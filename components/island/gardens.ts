@@ -85,6 +85,8 @@ export function gardens(b: Batch, obstacles: Obstacle[]) {
       x = p.x + s * v.z,
       z = p.z - s * v.x;
     if (
+      x < 327 ||
+      (x < 338 && z > 13 && z < 33) ||
       onShopWalk(x, z) ||
       Math.abs(z - 36) < 8 ||
       Math.abs(z + 42) < 8 ||
@@ -115,9 +117,9 @@ export function gardens(b: Batch, obstacles: Obstacle[]) {
   }
   obstacles.push({ x: 325.84, z: 51, w: 0.891, d: 11.83 });
   for (let j = 0; j < 15; j++) {
-    const x = 321 + rand() * 7,
-      z = 3 + rand() * 23;
-    tree(x, z, 7 + rand() * 6);
+    const x = 327 + rand() * 1.2,
+      z = -11 + rand() * 24;
+    tree(x, z, 3 + rand() * 3);
     shrub(x, z, 1.347);
   }
   for (let j = 0; j < 13; j++) {

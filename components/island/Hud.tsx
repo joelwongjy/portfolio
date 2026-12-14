@@ -50,12 +50,15 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
       <polygon points={outline} stroke="#9dded7" strokeWidth="14" fill="#b8cb78" />
       <path d="M157 -85H312V-122H574V85H157Z" fill="#deb88a" stroke="#fff4cf" strokeWidth="4" />
       <rect x="312" y="-122" width="262" height="207" fill="#97c17b" />
-      <path d="M220 -68V-112M264 42L343 36H475L554 30V-42H467M346 36V-2" fill="none" stroke="#fff3cb" strokeWidth="8" />
+      <path d="M317 77V28H332V36M264 42L343 36H475L554 30V-42H346V36" fill="none" stroke="#fff3cb" strokeWidth="8" />
       {parkRoads.map((line, i) => (
         <polyline key={i} fill="none" points={line} stroke={i ? "#fff2d1" : "#525764"} strokeWidth={i ? 8 : 10} />
       ))}
       <circle cx="475" cy="-7" r="28" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
       <circle cx="522" cy="-69" r="13" fill="#5dbccb" />
+      <path d="M320.5 -159V25" stroke="#107a73" strokeWidth="2.6" />
+      <path d="M317 0V28H332V36" fill="none" stroke="#ffcd4d" strokeWidth="3" />
+      <circle cx="320.5" cy="0" r="4.4" fill="#107a73" stroke="#fff7e3" strokeWidth="2" />
       <polyline points={beamLine} fill="none" stroke="#ac4435" strokeWidth="1.78" />
       {[
         [335, 36],
@@ -241,6 +244,20 @@ export function Journal({
   }, [panel]);
   const place = typeof panel === "number" ? places[panel] : null;
   const title = place?.section ?? (panel === "map" ? "Coast map" : panel === "rail" ? "Shōnan Monorail" : "Portfolio");
+  const interchange = (
+    <button
+      className={s.row}
+      onClick={() => {
+        game?.interchange();
+        show(null);
+      }}
+    >
+      <TrainIcon />
+      <strong>Monorail interchange</strong>
+      <span>Ōfuna ↔ Downtown</span>
+      <ChevronRightIcon />
+    </button>
+  );
   return (
     <dialog
       ref={ref}
@@ -286,8 +303,8 @@ export function Journal({
               <Chart status={status} big />
             </div>
             <p>
-              Follow the road east past the cinema to explore beyond the coast. Pick a stop to travel there. Open all
-              five stops on the coast to unlock cherry-red paint.
+              Drive through the five gold tickets along the shore to follow my career. Explore all five stops to unlock
+              cherry-red paint. The two monorails meet above the pier.
             </p>
             <small>
               Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
@@ -302,6 +319,7 @@ export function Journal({
         )}
         {(panel === "portfolio" || panel === "map") && (
           <>
+            {panel === "map" && interchange}
             {places.map((p, i) => (
               <button
                 className={s.row}
@@ -355,7 +373,8 @@ export function Journal({
         )}
         {panel === "rail" && (
           <>
-            <p>Ōfuna to Shōnan-Enoshima · 8 stations</p>
+            {interchange}
+            <p>At Ōfuna, follow the blue signs across the footbridge for the park line to Tomorrowland.</p>
             <p>
               Walk through a door with WASD, then press E to take the controls. Close the doors with E. Tap W to move up
               through power 1–4. Tap S to step down through neutral and brakes 1–7. On the right, pull the black lever

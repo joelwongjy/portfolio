@@ -161,6 +161,9 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
         }
       }
     }
+    // The first 122 metres north of the terminus run above the existing
+    // park. Avoid generating a second town through the rides and concourse.
+    if (d < 195) continue;
     if (tunnel) {
       part(0, 5.858, 8.61, 1.008, "#3b3538");
       part(0, -2.132, 8.5, 1.11, "#433634");

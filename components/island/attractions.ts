@@ -8,6 +8,7 @@ import { clamp, Obstacle, randomSequence } from "./map";
 import { rocket } from "./mountain";
 import { carPitch, discoveries, onShopWalk, Park, rides } from "./park";
 import { pilot } from "./pilot";
+import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 import { markSeven } from "./streamliner";
 
@@ -192,7 +193,7 @@ function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
   }
 }
 
-export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
+export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], models: Scenery) {
   const glow = new T.MeshBasicMaterial({ color: "#ffca4f" });
   const b = new Batch(k);
   for (const i of [0, 2]) track(b, i, obstacles);
@@ -208,6 +209,8 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     const x = 325 + rand() * 244,
       z = -114 + rand() * 192;
     if (
+      x < 329 ||
+      (x < 338 && z > 13 && z < 33) ||
       onShopWalk(x, z) ||
       obstacles.some((o) => Math.abs(o.x - x) < o.w + 3.6 && Math.abs(o.z - z) < o.d + 3.6) ||
       Math.hypot(x - 475, z + 7) < 33 ||
@@ -238,7 +241,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   }
   const scenery = b.finish();
   scene.add(scenery);
-  const express = markSeven(k);
+  const express = markSeven(k, models);
   const fleets = rides.map((_, id) =>
     id === 2
       ? express.cars.map((g) => {
@@ -263,17 +266,13 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
       scenery.visible = state.id !== 1;
       panel.group.visible = state.id === 2 && state.guest && !state.passenger;
       if (panel.group.visible) panel.update(state);
-      express.doors(state.dock ? 1 : -1, state.id === 2 || state.platform ? state.doorOpen : 0);
+      express.doors(state.dock ? 1 : -1, state.id === 2 || (state.platform && !state.inService) ? state.doorOpen : 0);
       stops.forEach((stop, i) => stop.signal(state.id === 2 && state.locked && Boolean(i) === Boolean(state.dock)));
       rides.forEach(({ path }, id) => {
         const length = path.getLength();
         const riding = state.id === id;
         if (!riding && id !== 2 && previous !== id && previous !== -2) return;
-        const d = riding
-          ? state.dock * length + state.travel
-          : id === 2
-          ? (state.platform?.dock ?? state.parkedDock) * length
-          : 0;
+        const d = riding ? state.dock * length + state.travel : id === 2 ? state.expressDistance : 0;
         fleets[id].forEach((g, i) => {
           const t = (d - i * (id === 2 ? carPitch : id === 1 ? 4.04 : 3.08)) / length;
           const p = point(path, t),

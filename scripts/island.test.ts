@@ -17,6 +17,12 @@ import {
   roads,
   spawn,
   trainAt,
+  touchesCoach,
+  railLength,
+  insideObstacle,
+  deckHeight,
+  onConcourse,
+  coachSpacing,
   Trip,
 } from "../components/island/map";
 import {
@@ -149,15 +155,15 @@ test("Approach, board, reach the driving compartment and walk back through the g
 });
 
 import { height, ramp } from "../components/island/map";
-import { discoveries, gates, Park, rides, secondStation, shopRows } from "../components/island/park";
+import { discoveries, gates, Park, platformPoint, rides, secondStation, shopRows } from "../components/island/park";
 
 const released = { gas: false, brake: false, left: false, right: false };
 test("The causeway and Ōfuna pedestrian connection meet the island at continuous heights", () => {
   for (let x = 96; x <= 346; x++) assert.ok(land(x, 42));
-  for (let z = -69; z >= -97; z--) {
-    assert.ok(ramp(220.5, z) && land(220.5, z));
-    assert.ok(Math.abs(height(220.5, z) - height(220.5, z + 1)) < 0.27);
-    assert.ok(!clear({ x: 220.5, z }, []));
+  for (let z = 76; z >= 47; z--) {
+    assert.ok(ramp(317, z) && land(317, z));
+    assert.ok(Math.abs(height(317, z) - height(317, z + 1)) < 0.27);
+    assert.ok(!clear({ x: 317, z }, []));
   }
 });
 
@@ -350,7 +356,7 @@ test("Homes face their street, have a walkable front path and stand on separate 
 test("Fast travel keeps the station visible and the postcard action within reach", () => {
   const trip = new Trip([]);
   trip.jump(0);
-  for (const offset of [0, 12.183]) assert.ok(distance(trainAt(trip.trainDistance - offset), places[0]) > 22);
+  for (const offset of [0, coachSpacing]) assert.ok(distance(trainAt(trip.trainDistance - offset), places[0]) > 22);
   trip.jump(4);
   const park = new Park();
   assert.equal(park.status(trip.car, trip).action, "Send a postcard");
@@ -400,6 +406,8 @@ test("Each island building has its own Blender mesh with baked color", () => {
 test("The pier, boats, woodland and railway have matching scenery templates", () => {
   for (const [pack, names] of Object.entries({
     coast: ["Cutter"],
+    rollingstock: ["Suspended", "DrivingEnd", "ExpressCab", "ExpressCoach"],
+    exhibits: ["Volunteer", "Parcel", "Assembly", "Lock", "Shackle", "ShopBag", "Pair", "Calendar", "Supper"],
     grove: ["Cedar", "Spruce", "Maple", "CloudPine", "Basalt", "Ochre", "Shale"],
     pier: ["OrbitDiner", "TideGate", "Soda", "Arcade", "Sundae", "Palm"],
     transit: ["Books", "Bakery", "Radio", "TeaHouse", "Villa", "Studio"],
@@ -431,4 +439,117 @@ test("The bay promenade has a clear walk from the post office to the lookout", (
     assert.ok(walker.canMove(p.x, p.z, obstacles), "Blocked promenade at " + p.x + ", " + p.z);
   }
   assert.ok(!walker.canMove(bayRail.x, bayRail.z, obstacles));
+});
+
+test("A straight drive from spawn collects the five career tickets inside the station district", () => {
+  const trip = new Trip([]);
+  for (let z = 35; z >= 11; z -= 6) {
+    for (let i = 0; i < 200 && trip.car.z > z; i++) trip.step(0.01, { ...released, gas: true });
+    assert.ok(distance(trip.car, { x: -0.84, z }) < 2.65);
+    assert.equal(nearPlace(trip.car), 0);
+  }
+});
+
+test("Both bogies stay on the rail and the carriage nose points in the direction of travel", () => {
+  for (let d = -coachSpacing; d < railLength + 1; d += 0.25) {
+    const p = trainAt(d);
+    for (const s of [-1, 1]) {
+      const truck = rail.getPointAt(((d + s * 3.35) / railLength + 1) % 1);
+      const dx = truck.x - p.x,
+        dz = truck.z - p.z;
+      assert.ok(Math.abs(dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) < 0.001);
+      assert.ok(-s * (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) > 3);
+    }
+  }
+});
+
+test("The convertible cannot put its bumper through a carriage from either side", () => {
+  for (const side of [-1, 1]) {
+    const trip = new Trip([]);
+    const car = trip.coaches[0];
+    trip.car = { x: car.x + side * 5, z: car.z, yaw: (-side * Math.PI) / 2 };
+    trip.speed = 16;
+    for (let i = 0; i < 30; i++) {
+      trip.step(0.01, { ...released, gas: true });
+      assert.ok(!trip.coaches.some((c) => touchesCoach(trip.car, c)));
+    }
+    assert.ok(Math.abs(trip.car.x - car.x) > 4.5);
+    const x = trip.car.x;
+    for (let i = 0; i < 60; i++) trip.step(0.01, { ...released, brake: true });
+    assert.ok((trip.car.x - x) * side > 1);
+  }
+});
+
+test("The tram yields to parked cars and pedestrians, then clears the crossing", () => {
+  for (const walking of [true, false]) {
+    const trip = new Trip([]);
+    const { x, z } = trainAt(21);
+    const walker = new Walker();
+    walker.coast({ x, z }, 0);
+    trip.departed = true;
+    if (!walking) trip.car = { x, z, yaw: 0.87 };
+    for (let i = 0; i < 750; i++) {
+      trip.moveTrain(0.01, walking ? walker : undefined);
+      assert.ok(!trip.coaches.some((c) => touchesCoach(trip.car, c)));
+      if (walking) assert.ok(walker.canMove(x, z, trip.coaches));
+    }
+    assert.ok(trip.trainDistance > 7 && trip.trainDistance < 16);
+    const coach = trip.coaches[0];
+    assert.ok(!walker.canMove(coach.x, coach.z, trip.coaches));
+    trip.car = { ...spawn };
+    for (let i = 0; i < 700; i++) trip.moveTrain(0.01);
+    assert.ok(trip.trainDistance > 40);
+    assert.ok(!trip.coaches.some((c) => insideObstacle(x, z, c, 0.25)));
+  }
+});
+
+test("The two platforms and the pier ramp meet the same walkable deck", () => {
+  const station = pose(stations[0].at);
+  const downtown = platformPoint(0, 4.31, 3.62);
+  assert.ok(Math.abs(station.y + 0.216 - deckHeight) < 0.001);
+  assert.ok(Math.abs(downtown.y - deckHeight) < 0.001);
+  assert.ok(onConcourse(station.x - 3.5, station.z + 24.3));
+  assert.ok(onConcourse(downtown.x, downtown.z));
+  for (let x = 317; x < downtown.x; x += 0.1) assert.ok(onConcourse(x, 28));
+  for (let z = 25; z < 47; z += 0.1) assert.ok(onConcourse(317, z));
+  assert.equal(height(317, 47), deckHeight);
+  assert.equal(height(317, 42), 0);
+  const walker = new Walker();
+  walker.coast({ x: 317, z: 78 }, 0);
+  for (let i = 0; i < 660; i++) walker.step(0.01, { ...released, gas: true }, []);
+  assert.equal(walker.concourse, true);
+  walker.yaw = Math.PI;
+  for (let i = 0; i < 660; i++) walker.step(0.01, { ...released, gas: true }, []);
+  assert.equal(walker.concourse, false);
+  assert.ok(walker.z > 77);
+});
+
+test("Switching away from a moving monorail lets it complete its leg", () => {
+  for (const direction of [-1, 1]) {
+    for (let index = 0; index < stations.length; index++) {
+      if (!stations[index + direction]) continue;
+      const s = new Service();
+      s.jump(index, direction);
+      s.door();
+      advance(s, 3);
+      s.change(4);
+      advance(s, 5);
+      for (let i = 0; i < 24000 && !s.opening; i++) s.unattended(0.01);
+      assert.ok(s.aligned && s.opening && s.index === index + direction, JSON.stringify(s));
+    }
+  }
+  const park = new Park(),
+    trip = new Trip([]);
+  park.interact(discoveries[2], trip);
+  park.interact(discoveries[2], trip);
+  for (let i = 0; i < 100; i++) park.step(0.01, released, trip);
+  park.setHandle(4);
+  for (let i = 0; i < 450; i++) park.step(0.01, released, trip);
+  const progress = park.travel;
+  park.leave(trip);
+  assert.equal(park.expressDistance, progress);
+  assert.ok(progress > 0);
+  for (let i = 0; i < 14000 && park.inService; i++) park.step(0.01, released, trip);
+  assert.ok(!park.inService);
+  assert.equal(park.parkedDock, secondStation);
 });

@@ -172,10 +172,10 @@ export function marquee(b: Batch, cy: number) {
     c.font = "700 47px Barlow";
     c.fillText("NOW SHOWING", 75, 112);
     c.font = "700 122px Barlow";
-    c.fillText("Hilltop Cinema", 68, 244, 677);
+    c.fillText("NUS & beyond", 68, 244, 677);
     c.fillStyle = "#ffde8c";
     c.font = "700 41px Barlow";
-    c.fillText("FILMS BY JOEL WONG", 76, 308);
+    c.fillText("JOEL WONG   /   5,100+ ON YOUTUBE", 76, 308, 702);
     for (let j = 0; j < 19; j++) {
       c.fillStyle = j % 3 ? "#57a6b3" : "#fabb69";
       c.fillRect(59 + ((j * 203) % 1036), 399 + ((j * 29) % 75), 16 + ((j * 28) % 90), 4);

@@ -102,7 +102,7 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[]) {
       );
     }
   }
-  for (const j of [-31.7, 4.87]) {
+  for (const j of park ? [-31.7, 4.87] : [-31.7]) {
     const { pos, a } = at(j);
     for (const y of [0.282, 0.542, 0.828, 1.136]) b.box(metal, ...pos(3.405, y), 3.761, 0.044, 0.05, a);
     for (let n = 0; n < 5; n++) b.box(steel, ...pos(1.513 + n * 0.953, 0.655), 0.066, 1.016, 0.068, a);

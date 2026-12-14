@@ -10,6 +10,8 @@ Open a scene in Blender 4.5 LTS to edit its models.
 | Pier | Gateway, diner, palm and three promenade shops |
 | Transit | Six building styles for the monorail route |
 | Grove | Four trees and three shoreline rocks |
+| RollingStock | Shōnan suspension and cab, park express cab and coach |
+| Exhibits | Five career miniatures, a separate lock shackle and three workshop builds |
 
 Each collection holds one model. Keep the named empty as its placement anchor and edit the mesh children. One unit is one metre. The front faces negative Y and Z is up. You can move the anchors around the Blender scene for editing. The game positions each model independently.
 
@@ -27,3 +29,9 @@ npm test
 With Python 3.11 and bpy 4.5.17 installed you can also run `ISLAND_SCENE=Streets python art/export_scene.py`. Use a separate process because the exporter replaces the active scene in memory. It reads `art/Streets.blend` and writes `public/models/streets.glb`. Commit the editable scene and its export together.
 
 Use M in the game to jump to a landmark. Follow the roads for the street frontages, cross the causeway for the pier, or press T for the monorail. The pier and railway packs load as you approach or enter rail mode. The original geometry remains available if a download fails.
+
+## Moving models
+
+Keep the suspended car centred on its floor. The driving end faces positive Z and is turned around for the opposite cab. Park express cars face negative Z. The game supplies glazing, the working doors, seats and controls. Keep both cabs hollow and check sightlines in pilot and passenger views after exporting.
+
+Use the Monorail interchange entry on either map to walk between the platforms. Follow the gold tickets from the starting point to see the career trail, or visit Pine Workshop to inspect the project models. The shackle is a separate mesh so it can lift as the player approaches.

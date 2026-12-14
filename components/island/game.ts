@@ -1,11 +1,12 @@
 import * as T from "three";
 
+import { exhibits } from "./exhibits";
 import { forest } from "./forest";
 import { capturePointer, DriveInput } from "./input";
 import { atmosphere, landscape } from "./land";
-import { clamp, height, nearPlace, Obstacle, places, randomSequence, trainAt, Trip } from "./map";
+import { clamp, deckHeight, height, nearPlace, Obstacle, places, randomSequence, Trip } from "./map";
 import { railwayWorld } from "./monorail";
-import { Park, ParkStatus } from "./park";
+import { Park, ParkStatus, PlatformWalk } from "./park";
 import { pier } from "./pier";
 import { Service, stations } from "./rail";
 import { Scenery } from "./scenery";
@@ -25,6 +26,8 @@ export type Status = {
   z: number;
   yaw: number;
   train?: { index: number; canStand: boolean; cab: boolean };
+  exhibit?: string;
+  tickets?: number;
   near: number;
 };
 export type Game = ReturnType<typeof start>;
@@ -138,6 +141,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const sky = atmosphere(scene, depths);
   const scenery = new Scenery();
   const boats = village(scene, k, obstacles, scenery);
+  const sound = new Sound();
+  let tickets = 0;
+  const gallery = exhibits(scene, k, scenery, obstacles, () => {
+    tickets++;
+    sound.stamp();
+  });
   const plants = forest(scene, k, obstacles, scenery);
   const park = new Park();
   const amusement = pier(scene, k, obstacles, scenery);
@@ -145,9 +154,30 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     look = 0,
     lookUp = -0.129;
   const trip = new Trip(obstacles);
+  const footObstacles = [...obstacles, ...trip.coaches];
   const car = convertible(k);
   car.body.scale.z = 1.104;
   const train = [carriage(k, true), carriage(k, false)];
+  // Attach a concertina gangway to the rotating ends, including on grades.
+  const connector = new Batch(k);
+  connector.box("#243239", 0, 0, 0, 1.63, 2.74, 1);
+  for (let i = 0; i < 8; i++) connector.box("#435356", 0, 0, (i - 3.5) / 8, 1.78, 2.84, 0.048);
+  const joint = connector.finish();
+  scene.add(joint);
+  const a = new T.Vector3(),
+    b = new T.Vector3();
+  function placeTrain() {
+    train.forEach((g, i) => {
+      const p = trip.coaches[i];
+      g.position.set(p.x, p.y, p.z);
+      g.rotation.set(p.pitch, p.yaw, 0, "YXZ");
+    });
+    train[0].localToWorld(a.set(0, 2.42, 5.73));
+    train[1].localToWorld(b.set(0, 2.42, -5.73));
+    joint.position.lerpVectors(a, b, 0.5);
+    joint.scale.z = a.distanceTo(b) + 0.14;
+    joint.lookAt(b);
+  }
   const shadow = new Batch(k, false);
   shadow.shadow(0, 0, 0, 4.42, 7.82);
   shadow.shadow(0, 0.003, 0, 3.79, 7.12);
@@ -156,7 +186,6 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const contact = shadow.finish();
   scene.add(car.body, contact, ...train);
   const effects = motion(scene, k);
-  const sound = new Sound();
   const input = new DriveInput();
   const controls = input.controls;
   const sim = new Service();
@@ -164,6 +193,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   let walking = false,
     stationWalk = true;
   const resetInput = () => {
+    gallery.clear();
     canvas.style.cursor = "grab";
     input.clear();
     fingers.clear();
@@ -173,7 +203,13 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   };
 
   const railView = railwayWorld(scene, k, scenery);
-  let railRefresh = -1;
+  function transfer(x: number, z: number, yaw: number) {
+    riding = false;
+    walking = true;
+    walker.coast({ x, z }, yaw);
+    walker.concourse = true;
+    updated = -1;
+  }
 
   let riding = false,
     cab = true,
@@ -241,28 +277,35 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     scenery.update(camera.position.x, camera.position.z, riding);
     const steps = Math.ceil(dt * 100);
     if (riding) {
-      railRefresh = -1;
-      for (let i = 0; i < steps; i++) sim.step(dt / steps);
+      for (let i = 0; i < steps; i++) {
+        sim.step(dt / steps);
+        trip.moveTrain(dt / steps);
+        park.step(dt / steps, controls, trip);
+      }
+      placeTrain();
+      amusement.update(park, trip, camera, look, lookUp);
+      boats(time, park.movie, park.mail);
 
       const walkerOnTrain = walking ? walker : undefined;
       if (walking) for (let i = 0; i < steps; i++) walker.step(dt / steps, controls, []);
       const p = railView.render(sim, camera, cab, orbit, pitch, walkerOnTrain);
       if (walking && sim.index === 0 && walker.kind === "platform" && walker.z < -24.17 && walker.x > 1.77) {
-        const heading = walker.yaw - Math.PI;
-        walker.coast({ x: 224 - walker.x, z: -96.94 }, heading);
-        riding = false;
-        resetInput();
+        transfer(320.5 - walker.x, 24.42, walker.yaw - Math.PI);
+        return;
       }
       sky.update(time, camera, dusk);
-      sun.intensity = 2.85;
-      sun.color.set("#fff0d0");
+      const away = T.MathUtils.smoothstep(sim.d, 105, 320);
+      sun.intensity = T.MathUtils.lerp(4.15 - dusk * 3.53, 2.85, away);
+      sun.color.set("#ffdda5").lerp(new T.Color("#ff8693"), dusk).lerp(new T.Color("#fff0d0"), away);
       sun.target.position.set(p.x, p.y, p.z);
-      sun.position.copy(sun.target.position).add(new T.Vector3(23, 74, -49));
+      sun.position.copy(sun.target.position).add(new T.Vector3(-48, 34, -65).lerp(new T.Vector3(23, 74, -49), away));
       sound.update(sim.speed, true);
       renderer.render(scene, camera);
       if (time - updated > 0.065) {
         notify({
-          ...trip.car,
+          x: camera.position.x,
+          z: camera.position.z,
+          yaw: -camera.rotation.y,
           walk: walkerOnTrain?.kind,
           atExit: walkerOnTrain?.atExit,
           atCab: walkerOnTrain?.atCab,
@@ -274,23 +317,26 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       }
       return;
     }
-    if (time > railRefresh) {
-      railView.render(sim, camera, false, 0, 0, undefined, true);
-      railRefresh = time + 1;
-    }
+    for (let i = 0; i < steps; i++) sim.unattended(dt / steps);
+    railView.render(sim, camera, false, 0, 0, undefined, true);
     for (let i = 0; i < steps; i++) {
       park.step(dt / steps, controls, trip);
+      if (walking || park.aboard) trip.moveTrain(dt / steps, walking && !park.aboard ? walker : undefined);
       if (park.aboard) continue;
       if (park.platform) {
         park.platform.step(dt / steps, walker.yaw, controls);
         const deck = park.platform.point;
         walker.x = deck.x;
         walker.z = deck.z;
-      } else if (walking) walker.step(dt / steps, controls, obstacles);
+        if (!park.platform.dock && park.platform.distance > 4.28) {
+          park.leave(trip);
+          transfer(deck.x, 31.56, walker.yaw);
+        }
+      } else if (walking) walker.step(dt / steps, controls, footObstacles);
       else trip.step(dt / steps, controls);
     }
-    if (walking && walker.z < -96.86 && Math.abs(walker.x - 220.5) < 2.46 && Math.cos(walker.yaw) > 0.01) {
-      const x = 224 - walker.x,
+    if (walking && walker.concourse && walker.z < 24.3) {
+      const x = 320.5 - walker.x,
         heading = walker.yaw;
       if (sim.index !== 0 || !sim.opening) sim.jump(0);
       walker.station(0, 1);
@@ -299,10 +345,16 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       walker.yaw = heading + Math.PI;
       walker.boarding = false;
       riding = true;
-      resetInput();
+      updated = -1;
       return;
     }
-    if (walking || park.aboard) trip.trainDistance += dt * 6.5;
+    if (walking && walker.concourse && walker.x > 330 && walker.z > 31.68) {
+      park.dock = park.boardingDock = 0;
+      park.platform = new PlatformWalk(0);
+      park.platform.distance = 4.19;
+      park.platform.offset = 334.9 - walker.x;
+      walker.concourse = false;
+    }
     const { speed, steering, car: p } = trip;
     const v = speed;
     car.body.visible = !trip.racing;
@@ -316,7 +368,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       g.rotation.y = i % 2 === 0 ? -steering * 0.4 : 0;
       g.rotation.x -= (v * dt) / 0.441;
     });
-    train.forEach((g, i) => place(g, trainAt(trip.trainDistance - i * 12.183), 0.137));
+    placeTrain();
     const active = walking ? walker : trip.car;
     if (Math.abs(speed) > 0.5 && !held) {
       returning = true;
@@ -339,12 +391,19 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     if (walking) {
       camera.position.set(
         walker.x,
-        (park.platform?.point.y ?? height(walker.x, walker.z)) + 1.644 + 0.038 * Math.sin(walker.stride),
+        (walker.concourse ? deckHeight : park.platform?.point.y ?? height(walker.x, walker.z)) +
+          1.644 +
+          0.038 * Math.sin(walker.stride),
         walker.z
       );
       camera.rotation.set(walker.pitch, -walker.yaw, 0, "YXZ");
       focus.copy(camera.position);
     }
+    if (gallery.title && (controls.gas || controls.brake || controls.left || controls.right || held)) {
+      gallery.clear();
+      updated = -1;
+    }
+    gallery.update(time, dt, active, camera);
     amusement.update(park, trip, camera, look, lookUp);
     if (park.aboard) focus.copy(camera.position);
     sun.target.position.copy(focus);
@@ -362,11 +421,19 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     renderer.render(scene, camera);
     if (
       time - updated > 0.065 &&
-      (park.aboard || trip.racing || walking || speed !== 0 || lastSpeed !== speed || updated < 0)
+      (park.aboard ||
+        trip.racing ||
+        walking ||
+        speed !== 0 ||
+        lastSpeed !== speed ||
+        updated < 0 ||
+        park.nearby(active) >= 0)
     ) {
       lastSpeed = speed;
       notify({
-        park: park.status(active, trip, walking),
+        tickets,
+        exhibit: gallery.title,
+        park: park.status(active, trip, walking, walker.concourse),
         x: park.aboard ? park.position.x : active.x,
         z: park.aboard ? park.position.z : active.z,
         yaw: active.yaw,
@@ -540,6 +607,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       updated = -1;
     },
     discover() {
+      if (walking && walker.concourse) return;
       if (park.id === 2) {
         if (!park.active) {
           park.interact(trip.car, trip);
@@ -579,6 +647,20 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       lookUp = park.id === 2 && park.guest && !park.passenger ? -0.364 : -0.129;
       updated = -1;
     },
+    inspect(place: number) {
+      trip.speed = 0;
+      gallery.next(place, walking ? walker : trip.car);
+      updated = -1;
+    },
+    returnToRoad() {
+      gallery.clear();
+      updated = -1;
+    },
+    interchange() {
+      park.leave(trip);
+      transfer(320.9, 28, Math.PI / 2);
+      resetInput();
+    },
     jump(id: number) {
       park.leave(trip);
       riding = false;
@@ -603,7 +685,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       riding = !riding;
       walking = riding && stationWalk;
       resetInput();
-      if (walking) walker.station(sim.index, sim.direction);
+      if (walking && sim.opening && sim.doors === 1) walker.station(sim.index, sim.direction);
+      else walking = false;
     },
     station(index: number) {
       sim.jump(index);
@@ -628,12 +711,13 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         }
       } else {
         if (!walking) {
+          walker.coast(trip.car, trip.car.yaw);
           trip.speed = 0;
           const p = trip.car;
-          const side =
-            [-1, 1].find((s) =>
-              walker.canMove(p.x + s * 2.2 * Math.cos(p.yaw), p.z + s * 2.2 * Math.sin(p.yaw), obstacles)
-            ) ?? 1;
+          const side = [-1, 1].find((s) =>
+            walker.canMove(p.x + s * 2.2 * Math.cos(p.yaw), p.z + s * 2.2 * Math.sin(p.yaw), footObstacles)
+          );
+          if (side === undefined) return;
           walker.coast({ x: p.x + side * 2.2 * Math.cos(p.yaw), z: p.z + side * 2.2 * Math.sin(p.yaw) }, p.yaw);
         }
         walking = !walking;
@@ -644,6 +728,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       if (!walking || !riding) return;
       riding = false;
       stationWalk = true;
+      if (!sim.index) {
+        transfer(317, 28, Math.PI / 2);
+        resetInput();
+        return;
+      }
       const [x, z, heading] = places[stations[sim.index].place].arrive;
       walker.coast({ x, z }, heading);
       resetInput();

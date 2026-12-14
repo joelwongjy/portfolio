@@ -264,7 +264,8 @@
 .mobile {
   display: none;
 }
-.visit {
+.visit,
+.trail {
   position: absolute;
   left: 50%;
   bottom: calc(var(--pad) + 78px);
@@ -611,7 +612,9 @@
     box-shadow: var(--shadow);
     border-radius: 30px;
   }
-  .world:has(.visit) .honk {
+  .world:has(.trail button:nth-child(2)) .map,
+  .world:has(.trail button:nth-child(2)) .dial,
+  .world:has(.visit, .trail) .honk {
     display: none;
   }
   .board button {
@@ -720,5 +723,44 @@
   }
   .ride span {
     padding: 0 5px;
+  }
+}
+
+.trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  bottom: var(--above-controls, calc(var(--pad) + 78px));
+}
+.trail button,
+.trail a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 28px;
+  background: var(--cream);
+  color: var(--dark);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  font-weight: 700;
+  border: 2px solid var(--dark);
+}
+.trail button:last-of-type {
+  background: var(--red);
+  color: var(--cream);
+  border-color: var(--cream);
+}
+@media (max-width: 680px) {
+  .trail button,
+  .trail a {
+    font-size: 14px;
+    height: 42px;
+    padding: 0 10px;
+  }
+  .trail kbd {
+    display: none;
   }
 }

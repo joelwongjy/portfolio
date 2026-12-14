@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { Scenery } from "./scenery";
 import { Batch, ink, metal, Palette, texture } from "./shapes";
 
 // One continuous skin per car. Each section describes longitudinal position,
@@ -127,7 +128,7 @@ function enamel(end: boolean) {
   });
 }
 
-function body(end: boolean, paint: T.Material, leaf = 0) {
+function body(end: boolean, paint: T.Material, leaf = 0, windows = false) {
   const sections = end
     ? endSections
     : [-2.49, -1.95, -1.35, -0.75, 0.75, 1.35, 1.95, 2.49].map((z) => [z, 1.041, -0.43, 1.073, 2.056]);
@@ -166,7 +167,8 @@ function body(end: boolean, paint: T.Material, leaf = 0) {
         uv.push((z - sections[0][0]) / (2.49 - sections[0][0]), 1 - y / 640);
         if (r && j) {
           const segment = !end && r > 3 && r <= 11 && [2, 3, 5, 6].includes(j) ? side * j : 0;
-          if (leaf !== segment) continue;
+          // The glazing and moving leaves stay live when the bodywork is swapped.
+          if (leaf !== segment || (!leaf && windows !== (r >= 7 && (r <= 12 || (end && z <= -2.535))))) continue;
           const base = a - rows - 1;
           if (side > 0) idx.push(base, base + 1, a, base, a, a - 1);
           else idx.push(base, a, base + 1, base, a - 1, a);
@@ -233,12 +235,15 @@ function coachInterior(k: Palette, b: Batch) {
   }
 }
 
-export function markSeven(k: Palette) {
+export function markSeven(k: Palette, scenery: Scenery) {
   const finish = (end: boolean) =>
     new T.MeshPhongMaterial({ map: enamel(end), shininess: 32, specular: "#696e79", emissive: "#131214" });
-  const paint = finish(false);
-  const nose = body(true, finish(true)),
+  const paint = finish(false),
+    cabPaint = finish(true);
+  const nose = body(true, cabPaint),
     coach = body(false, paint);
+  const windscreen = body(true, cabPaint, 0, true),
+    glazing = body(false, paint, 0, true);
   const sliding: { side: number; dir: number; group: T.Group }[] = [];
   const leaves = [-6, -5, -3, -2, 2, 3, 5, 6].map((n) => ({ n, mesh: body(false, paint, n) }));
   const inside = new Batch(k, false);
@@ -246,11 +251,18 @@ export function markSeven(k: Palette) {
   inside.finish();
   const cars = Array.from({ length: 5 }, (_, i) => {
     const b = new Batch(k, false);
-    const shell = (i === 0 || i === 4 ? nose : coach).clone();
+    const end = i === 0 || i === 4;
+    const fallback = new T.Group();
+    const shell = (end ? nose : coach).clone();
     shell.castShadow = shell.receiveShadow = true;
-    if (i === 4) shell.rotation.y = Math.PI;
     shell.scale.z = 1.27;
-    b.group.add(shell);
+    fallback.add(shell);
+    const windows = (end ? windscreen : glazing).clone();
+    windows.scale.z = 1.27;
+    const bodywork = scenery.site("rollingstock", end ? "ExpressCab" : "ExpressCoach", fallback);
+    bodywork.add(windows);
+    if (i === 4) bodywork.rotation.y = Math.PI;
+    b.group.add(bodywork);
     if (i > 0 && i < 4) {
       const cabin = inside.group.clone();
       cabin.name = "seats";

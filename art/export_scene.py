@@ -15,7 +15,7 @@ PACK = shutil.which("gltfpack")
 if not PACK:
     raise RuntimeError("Add gltfpack 1.3 to PATH")
 source = os.environ.get("ISLAND_SCENE", "Bay")
-if source not in {"Bay", "Coast", "Streets", "Pier", "Transit", "Grove"}:
+if source not in {"Bay", "Coast", "Streets", "Pier", "Transit", "Grove", "RollingStock", "Exhibits"}:
     raise ValueError(source)
 bpy.ops.wm.open_mainfile(filepath=str(ROOT / "art" / f"{source}.blend"))
 

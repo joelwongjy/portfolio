@@ -1,4 +1,4 @@
-import { clamp, curve } from "./map";
+import { clamp, curve, deckHeight } from "./map";
 import route from "./route.json";
 
 // Japan MLIT N02-23. The route vertices are metres east and south of
@@ -19,12 +19,13 @@ export const stations = [
 // A smooth, illustrative grade profile, independent of the measured plan.
 const origin = line.getPointAt(stations[0].at / length),
   heading = line.getTangentAt(stations[0].at / length);
-// Rotate the measured alignment as a rigid whole to meet the northern pier.
+// Rotate the measured alignment as a rigid whole to share a concourse with Downtown.
 const profile = (d: number) =>
   13 + 5 * Math.sin(d / 220) + 13 * Math.exp(-(((d - 3900) / 560) ** 2)) + 6 * Math.sin(d / 480);
 export const elevation = (d: number) => {
   const t = clamp((d - 100) / 320, 0, 1);
-  return 7.5 + (profile(d) - 7.5) * t * t * (3 - 2 * t);
+  const base = deckHeight - 0.216;
+  return base + (profile(d) - base) * t * t * (3 - 2 * t);
 };
 export const grade = (d: number) => (elevation(d + 5) - elevation(d - 5)) / 10;
 export function pose(d: number) {
@@ -35,9 +36,9 @@ export function pose(d: number) {
   const dx = p.x + extra * v.x - origin.x,
     dz = p.z + extra * v.z - origin.z;
   return {
-    x: 224 - heading.z * dx + heading.x * dz,
+    x: 320.5 - heading.z * dx + heading.x * dz,
     y: elevation(d),
-    z: -122 - heading.x * dx - heading.z * dz,
+    z: -heading.x * dx - heading.z * dz,
     yaw: Math.PI + Math.atan2(v.x, v.z) - Math.atan2(heading.x, heading.z),
     pitch: -Math.atan(grade(d)),
   };
@@ -134,6 +135,19 @@ export class Service {
       this.acceleration = 0;
     }
     this.d += (v + this.speed) * 0.5 * dt * this.direction;
+  }
+  // Leave a moving service in automatic control until its next platform.
+  unattended(dt: number) {
+    if (this.opening && this.doors === 1) return;
+    if (this.locked) {
+      const target = Math.min(this.limit / 3.6, Math.sqrt(Math.max(0, this.remaining) * 0.74));
+      this.change(this.speed > target + 0.2 ? -6 : this.speed < target - 0.2 ? 3 : 0);
+      if (this.remaining < 1.15) {
+        this.change(-7);
+        if (this.aligned) this.door();
+      }
+    }
+    this.step(dt);
   }
   step(dt: number) {
     if (!this.locked) {

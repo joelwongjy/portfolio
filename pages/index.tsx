@@ -18,6 +18,7 @@ import { Chart, Dial, Journal, Panel, TrainIcon } from "@/components/island/Hud"
 import { capturePointer } from "@/components/island/input";
 import s from "@/components/island/Island.module.css";
 import { Controls, places, spawn } from "@/components/island/map";
+import { projects } from "@/data/portfolio";
 import { hero } from "@/data/hero";
 
 const keys: Record<string, keyof Controls> = {
@@ -45,12 +46,27 @@ export default function Home() {
   const state = status ?? initial,
     train = state.train,
     near = state.near;
+  const exhibitProject = projects.find((p) => p.title === state.exhibit);
   const latest = useRef(state);
   latest.current = state;
   function show(p: Panel | null) {
     game.current?.pause(document.hidden || p !== null);
     setPanel(p);
   }
+  const stamp = useCallback(
+    (id: number) => {
+      if (stamps.includes(id)) return;
+      const ids = [...stamps, id];
+      setStamps(ids);
+      try {
+        localStorage.setItem("coast-stamps", JSON.stringify(ids));
+      } catch {}
+    },
+    [stamps]
+  );
+  useEffect(() => {
+    if (state.tickets === 5) stamp(0);
+  }, [state.tickets, stamp]);
   const visit = useCallback(() => {
     const { near, train } = latest.current;
     if (near < 0 && latest.current.park?.action) {
@@ -59,15 +75,12 @@ export default function Home() {
     }
     if (near < 0) return;
     if (!train && !stamps.includes(near)) {
-      const ids = [...stamps, near];
-      setStamps(ids);
+      stamp(near);
       game.current?.sound.stamp();
-      try {
-        localStorage.setItem("coast-stamps", JSON.stringify(ids));
-      } catch {}
     }
-    show(near);
-  }, [stamps]);
+    if (near === 0 || near === 2) game.current?.inspect(near);
+    else show(near);
+  }, [stamps, stamp]);
   useEffect(() => {
     const root = world.current!;
     const viewport = window.visualViewport;
@@ -122,7 +135,10 @@ export default function Home() {
       if (e.repeat) return;
       g.pause(false);
       if (ctrl && (!rail || latest.current.walk)) g.input.press(e.code, ctrl);
-      if (e.code === "Escape") show("portfolio");
+      if (e.code === "Escape") {
+        if (latest.current.exhibit) g.returnToRoad();
+        else show("portfolio");
+      }
       if (e.code === "KeyM") show(rail ? "rail" : "map");
       if (latest.current.park?.ride === "Monorail") {
         if (ctrl === "gas") g.pilot(1);
@@ -300,7 +316,9 @@ export default function Home() {
             {train ? (
               <div className={s.board}>
                 <button onClick={() => show("rail")}>Route</button>
-                <button onClick={() => game.current?.exit()}>Exit station</button>
+                <button onClick={() => game.current?.exit()}>
+                  {train.index === 0 ? "Park transfer" : "Exit station"}
+                </button>
               </div>
             ) : (
               <button className={s.map} onClick={() => show("map")} aria-label="Open coast map">
@@ -359,7 +377,9 @@ export default function Home() {
                 onClick={() => (state.atExit ? game.current?.exit() : game.current?.walk())}
               >
                 {state.atExit
-                  ? "E · Exit to the coast"
+                  ? train.index === 0
+                    ? "E · Park transfer"
+                    : "E · Exit to the coast"
                   : state.atCab
                   ? "E · Take the controls"
                   : state.walk === "platform"
@@ -372,10 +392,28 @@ export default function Home() {
           <RailHud game={game.current!} status={state} open={() => show("rail")} />
         ))}
       {near >= 0 && !train && (
-        <button className={s.visit} onClick={visit}>
-          <kbd>E</kbd>
-          {places[near].section} ↗
-        </button>
+        <div className={s.trail}>
+          {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
+          <button onClick={visit}>
+            <kbd>E</kbd>
+            {near === 0
+              ? state.exhibit
+                ? "Next job →"
+                : state.tickets
+                ? "Career trail · " + state.tickets + "/5"
+                : "Career trail"
+              : near === 2
+              ? state.exhibit
+                ? "Next build →"
+                : "Explore builds"
+              : places[near].section + " ↗"}
+          </button>
+          {exhibitProject && (
+            <a href={exhibitProject.primaryLink ?? exhibitProject.secondaryLink} target="_blank" rel="noreferrer">
+              {exhibitProject.primaryMessage ?? exhibitProject.secondaryMessage} ↗
+            </a>
+          )}
+        </div>
       )}
       {panel !== null && (
         <Journal

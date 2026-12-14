@@ -14,55 +14,62 @@ const silver = "#d4e2e4",
   red = "#ed301d",
   blue = "#2d5467";
 
-function car(k: Palette, unit: number, m: ReturnType<typeof cabinMaterials>) {
+function car(k: Palette, unit: number, m: ReturnType<typeof cabinMaterials>, scenery: Scenery) {
   const b = new Batch(k);
   const panels = inside(b, k, unit, m);
-  b.round(silver, 0, 0.036, 0, 2.65, 0.391, 12.75, 0.162);
-  b.round(ink, 0, -0.168, 0, 2.3, 0.277, 11.95, 0.131);
-  b.round(silver, 0, 2.768, 0, 2.648, 0.32, 12.74, 0.14);
-  b.box("#e3ddd0", 0, 2.551, 0, 2.598, 0.181, 12.49);
+  const shell = new Batch(k);
+  shell.round(silver, 0, 0.036, 0, 2.65, 0.391, 12.75, 0.162);
+  shell.round(ink, 0, -0.168, 0, 2.3, 0.277, 11.95, 0.131);
+  shell.round(silver, 0, 2.768, 0, 2.648, 0.32, 12.74, 0.14);
+  shell.box("#e3ddd0", 0, 2.551, 0, 2.598, 0.181, 12.49);
   for (const s of [-1, 1]) {
-    b.round(blue, 0, 3.069, s * 3.825, 1.23, 0.337, 2.326);
-    b.box(ink, 0, 3.546, s * 3.825, 0.392, 1.27, 1.028);
-    b.box(red, s * 1.325, 2.678, 0, 0.018, 0.134, 12.351);
+    shell.round(blue, 0, 3.069, s * 3.825, 1.23, 0.337, 2.326);
+    shell.box(ink, 0, 3.546, s * 3.825, 0.392, 1.27, 1.028);
+    shell.box(red, s * 1.325, 2.678, 0, 0.018, 0.134, 12.351);
     if (unit === s) {
-      b.box(silver, 0, 0.67, s * 6.257, 2.59, 1.02, 0.192);
-      b.box(ink, 0, 2.521, s * 6.354, 2.595, 0.442, 0.101);
+      shell.box(silver, 0, 0.67, s * 6.257, 2.59, 1.02, 0.192);
+      shell.box(ink, 0, 2.521, s * 6.354, 2.595, 0.442, 0.101);
       for (const side of [-1, 1]) {
         b.box(m.glass, side * 0.847, 1.669, s * 6.402, 0.857, 1.346, 0.012);
-        b.box(blue, side * 0.421, 1.542, s * 6.378, 0.056, 1.674, 0.084);
-        b.box(silver, side * 0.428, 1.632, s * 6.317, 0.039, 1.529, 0.042);
-        b.beam(ink, [side * 1.178, 1.061, s * 6.457], [side * 0.94, 2.271, s * 6.457], 0.014);
-        b.beam(ink, [side * 1.176, 1.311, s * 6.453], [side * 0.986, 2.327, s * 6.453], 0.008);
-        b.box(ink, side * 0.823, 0.425, s * 6.334, 0.688, 0.352, 0.18);
-        b.box("#fff8bc", side * 0.817, 0.445, s * 6.438, 0.514, 0.179, 0.038);
-        b.box(red, side * 1.266, 1.743, s * 6.434, 0.068, 1.846, 0.033);
+        shell.box(blue, side * 0.421, 1.542, s * 6.378, 0.056, 1.674, 0.084);
+        shell.box(silver, side * 0.428, 1.632, s * 6.317, 0.039, 1.529, 0.042);
+        shell.beam(ink, [side * 1.178, 1.061, s * 6.457], [side * 0.94, 2.271, s * 6.457], 0.014);
+        shell.beam(ink, [side * 1.176, 1.311, s * 6.453], [side * 0.986, 2.327, s * 6.453], 0.008);
+        shell.box(ink, side * 0.823, 0.425, s * 6.334, 0.688, 0.352, 0.18);
+        shell.box("#fff8bc", side * 0.817, 0.445, s * 6.438, 0.514, 0.179, 0.038);
+        shell.box(red, side * 1.266, 1.743, s * 6.434, 0.068, 1.846, 0.033);
       }
       b.box(m.glass, 0, 1.686, s * 6.393, 0.837, 1.375, 0.017);
-      b.box(metal, 0, 1.139, s * 6.332, 0.878, 0.188, 0.071);
-      b.box(metal, 0, 2.319, s * 6.33, 0.88, 0.167, 0.079);
-      b.beam(ink, [s * 0.361, 1.214, s * 6.442], [-s * 0.182, 2.331, s * 6.442], 0.012);
+      shell.box(metal, 0, 1.139, s * 6.332, 0.878, 0.188, 0.071);
+      shell.box(metal, 0, 2.319, s * 6.33, 0.88, 0.167, 0.079);
+      shell.beam(ink, [s * 0.361, 1.214, s * 6.442], [-s * 0.182, 2.331, s * 6.442], 0.012);
       for (let n = 0; n < 10; n++) {
         const chain = (i: number) => [(i - 5) * 0.083, 1.255 + 0.0054 * (i - 5) ** 2, s * 6.263];
         b.beam(ink, chain(n), chain(n + 1), 0.011);
       }
       for (const end of [-1, 1]) {
         b.box(metal, 0.431 * end, 1.796, s * 6.261, 0.034, 0.231, 0.029);
-        b.box(ink, end * 1.175, 1.961, s * 6.281, 0.034, 0.373, 0.173);
+        shell.box(ink, end * 1.175, 1.961, s * 6.281, 0.034, 0.373, 0.173);
       }
-      b.box(blue, 0.827 * s, 2.217, s * 6.251, 0.789, 0.149, 0.033);
-      b.box(ink, 0, 2.42, s * 6.254, 2.47, 0.102, 0.116);
+      shell.box(blue, 0.827 * s, 2.217, s * 6.251, 0.789, 0.149, 0.033);
+      shell.box(ink, 0, 2.42, s * 6.254, 2.47, 0.102, 0.116);
       b.round("#687d77", -s * 0.853, 0.812, s * 6.107, 0.756, 0.868, 0.441, 0.047);
       b.box(ink, -s * 0.845, 1.251, s * 6.105, 0.631, 0.027, 0.347);
       b.box(ink, 0.823 * s, 2.414, s * 6.085, 0.49, 0.116, 0.185);
       b.box("#153244", 0.823 * s, 2.387, s * 5.985, 0.421, 0.086, 0.042);
 
-      b.box(red, 0, 0.765, s * 6.406, 2.545, 0.124, 0.039);
-      b.box(red, 0, 2.699, s * 6.38, 2.534, 0.095, 0.044);
-      b.sign(unit > 0 ? "5001" : "5002", 0.83, 0.782, s * 6.438, 0.402, 0.12, red, ivory, s === 1 ? 0 : Math.PI);
-      for (const end of [-1, 1]) b.box(red, end * 0.223, 0.484, s * 6.392, 0.107, 0.728, 0.026, 0, 0, -end * 0.639);
-      b.sign("湘南モノレール", 0, 2.495, s * 6.472, 1.65, 0.309, ink, "#ffc664", s === 1 ? 0 : Math.PI);
+      shell.box(red, 0, 0.765, s * 6.406, 2.545, 0.124, 0.039);
+      shell.box(red, 0, 2.699, s * 6.38, 2.534, 0.095, 0.044);
+      b.sign(unit > 0 ? "5001" : "5002", 0.83, 0.782, s * 6.461, 0.402, 0.12, red, ivory, s === 1 ? 0 : Math.PI);
+      for (const end of [-1, 1]) shell.box(red, end * 0.223, 0.484, s * 6.392, 0.107, 0.728, 0.026, 0, 0, -end * 0.639);
+      b.sign("湘南モノレール", 0, 2.495, s * 6.493, 1.65, 0.309, ink, "#ffc664", s === 1 ? 0 : Math.PI);
     }
+  }
+  b.group.add(scenery.site("rollingstock", "Suspended", shell.finish()));
+  if (unit) {
+    const cab = scenery.site("rollingstock", "DrivingEnd");
+    cab.rotation.y = unit === 1 ? 0 : Math.PI;
+    b.group.add(cab);
   }
   const controls = unit ? desk(k) : undefined;
   if (controls) {
@@ -87,7 +94,7 @@ export function railwayWorld(scene: T.Scene, k: Palette, scenery: Scenery) {
   const root = new T.Group();
   scene.add(root);
   const m = cabinMaterials();
-  const cars = [-1, 0, 1].map((unit) => car(k, unit, m));
+  const cars = [-1, 0, 1].map((unit) => car(k, unit, m, scenery));
   cars.forEach((c) => root.add(c.group));
   const platforms = stations.map((_, i) => platform(k, i, m));
   root.add(...platforms.map((p) => p.group));

@@ -111,11 +111,50 @@ export const rail = curve(
   true
 );
 export const railLength = rail.getLength();
+export const coachSpacing = 13.25;
+function onRail(d: number) {
+  return rail.getPointAt((((d / railLength) % 1) + 1) % 1);
+}
+
+// A rigid coach spans its bogies. Local -Z points forward, and the visible
+// rotation and collision box both use Three's rotation about Y.
 export function trainAt(d: number) {
-  const t = (((d / railLength) % 1) + 1) % 1;
-  const { x, z } = rail.getPointAt(t);
-  const tangent = rail.getTangentAt(t);
-  return { x, z, yaw: Math.atan2(-tangent.x, -tangent.z) };
+  const front = onRail(d + 3.35),
+    rear = onRail(d - 3.35);
+  const dy = height(front.x, front.z) - height(rear.x, rear.z);
+  return {
+    x: (front.x + rear.x) / 2,
+    z: (front.z + rear.z) / 2,
+    y: height(rear.x, rear.z) + dy / 2 + 0.13,
+    pitch: Math.atan2(dy, distance(front, rear)),
+    yaw: Math.atan2(rear.x - front.x, rear.z - front.z),
+    // Extend the stop envelope over half the flexible connector.
+    w: 1.64,
+    d: coachSpacing / 2,
+  };
+}
+
+// Separating axes of the two oriented footprints. The car can face across
+// the tracks, so its bumpers, not just its centre, must clear the train.
+export function touchesCoach(car: Point & { yaw: number }, coach: ReturnType<typeof trainAt>) {
+  const dx = car.x - coach.x,
+    dz = car.z - coach.z;
+  if (Math.abs(dx) > 10 || Math.abs(dz) > 10) return false;
+  const angle = coach.yaw + car.yaw;
+  const c = Math.abs(Math.cos(angle)),
+    s = Math.abs(Math.sin(angle));
+  const w = 1.26,
+    d = 3.14;
+  const a = Math.cos(coach.yaw),
+    b = Math.sin(coach.yaw);
+  const u = Math.cos(car.yaw),
+    v = Math.sin(car.yaw);
+  return (
+    Math.abs(dx * a - dz * b) < coach.w + w * c + d * s &&
+    Math.abs(dx * b + dz * a) < coach.d + w * s + d * c &&
+    Math.abs(dx * u + dz * v) < w + coach.w * c + coach.d * s &&
+    Math.abs(dz * u - dx * v) < d + coach.w * s + coach.d * c
+  );
 }
 
 export const places = [
@@ -125,8 +164,10 @@ export const places = [
   { name: "Hilltop Cinema", section: "YouTube", x: 115, z: 9, arrive: [105, 11, 1.4], color: "#a34c79" },
   { name: "Bay Post Office", section: "Links", x: 54, z: 94, arrive: [53, 83, 3.05], color: "#387eae" },
 ] as const;
-export const spawn = { x: 0, z: 42, yaw: -0.22 };
-export const nearPlace = (p: Point) => places.findIndex((q) => distance(p, q) < 19);
+export const spawn = { x: 0, z: 42, yaw: -0.044 };
+// The career trail runs down the opposite side of the station road.
+export const nearPlace = (p: Point) =>
+  p.x >= -10 && p.x <= 6 && p.z > 5 && p.z < 39 ? 0 : places.findIndex((q) => distance(p, q) < 19);
 
 export const pierRoad = curve([
   [96, 42],
@@ -161,11 +202,16 @@ export const promenade = curve([
   [208, -27],
   [220.5, -68],
 ]);
-export const ramp = (x: number, z: number) => Math.abs(x - 220.5) < 2.45 && z < -68 && z >= -97;
+// Common platform level at the two ends of the interchange.
+export const deckHeight = 5.176;
+export const ramp = (x: number, z: number) => Math.abs(x - 317) < 2.45 && z >= 47 && z < 77;
+export const onConcourse = (x: number, z: number) =>
+  (x > 315 && x < 319 && z >= 24 && z <= 47.1) ||
+  (z > 25.35 && z < 30.65 && x > 315 && x < 333.2) ||
+  (x > 330.14 && x < 333.2 && z >= 30 && z < 32.1);
 export const onPier = (x: number, z: number) =>
   (x >= 157 && x <= 312 && z >= -85 && z <= 85) ||
   (x >= 108 && x < 157 && Math.abs(z - 42) < 5.25) ||
-  ramp(x, z) ||
   (x > 312 && x < 574 && z >= -122 && z <= 85);
 
 // The map, terrain mesh and wheels share the same coast and elevation.
@@ -183,7 +229,7 @@ const hill = (x: number, z: number, cx: number, cz: number, r: number) =>
   Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
 export const height = (x: number, z: number) =>
   ramp(x, z)
-    ? ((-68 - z) * 7.65) / 29
+    ? ((77 - z) * deckHeight) / 30
     : x >= 157
     ? 0
     : clamp((157 - x) / 28, 0, 1) *
@@ -227,6 +273,34 @@ export class Trip {
   speed = 0;
   steering = 0;
   trainDistance = 0;
+  readonly coaches = [trainAt(0), trainAt(-coachSpacing)];
+  private trainSpeed = 0;
+  private positionTrain(d: number) {
+    this.trainDistance = d;
+    this.coaches.forEach((coach, i) => Object.assign(coach, trainAt(d - i * coachSpacing)));
+  }
+  moveTrain(dt: number, walker?: Point) {
+    if (!this.departed && !walker) return;
+    this.departed = true;
+    const blocked = (coach: ReturnType<typeof trainAt>) =>
+      touchesCoach(this.car, coach) || (walker && insideObstacle(walker.x, walker.z, coach, 0.24));
+    // Brake on approach. Recheck both swept ends each physics step in case
+    // somebody steps onto the track while the train is already braking.
+    const ahead = this.trainSpeed ** 2 / 8 + 0.35;
+    const brake = blocked(trainAt(this.trainDistance + ahead));
+    this.trainSpeed = clamp(this.trainSpeed + (brake ? -4 : 1.85) * dt, 0, 6.5);
+    if (!this.trainSpeed) return;
+    const next = this.trainDistance + dt * this.trainSpeed;
+    const front = trainAt(next),
+      rear = trainAt(next - coachSpacing);
+    if (blocked(front) || blocked(rear)) {
+      this.trainSpeed = 0;
+      return;
+    }
+    this.trainDistance = next;
+    Object.assign(this.coaches[0], front);
+    Object.assign(this.coaches[1], rear);
+  }
 
   racing = false;
   departed = false;
@@ -235,13 +309,14 @@ export class Trip {
     this.racing = false;
     if (id < 0) {
       this.car = { ...spawn };
-      this.trainDistance = 0;
+      this.positionTrain(0);
+      this.trainSpeed = 0;
       this.departed = false;
     } else {
       const [x, z, yaw] = places[id].arrive;
       this.car = { x, z, yaw };
       // On fast travel, let the rear carriage clear the station entrance.
-      if (id === 0 && distance(trainAt(this.trainDistance), places[0]) < 32) this.trainDistance = 31;
+      if (id === 0 && distance(trainAt(this.trainDistance), places[0]) < 32) this.positionTrain(31);
     }
     this.speed = this.steering = 0;
   }
@@ -249,7 +324,7 @@ export class Trip {
     const throttle = Number(input.gas) - Number(input.brake);
     const braking = throttle * this.speed < 0;
     if (throttle) this.departed = true;
-    if (this.departed) this.trainDistance += dt * 6.5;
+    this.moveTrain(dt);
     const v = this.car;
     const lane =
       v.x > 110
@@ -261,18 +336,27 @@ export class Trip {
     if (!throttle && Math.abs(this.speed) < 0.07) this.speed = 0;
     this.steering +=
       (Number(input.right) - Number(input.left) - this.steering) * (1 - Math.exp(-dt * (this.racing ? 14 : 10)));
+    const prevYaw = v.yaw;
     v.yaw += this.steering * clamp(this.speed * 0.31, -1.78, this.racing ? 2.05 : 1.78) * dt;
     const x = v.x + Math.sin(v.yaw) * this.speed * dt,
       z = v.z - Math.cos(v.yaw) * this.speed * dt;
+    if (this.coaches.some((coach) => touchesCoach({ x, z, yaw: v.yaw }, coach))) {
+      v.yaw = prevYaw;
+      this.speed = 0;
+      return;
+    }
     if (clear({ x, z }, this.obstacles)) {
       v.x = x;
       v.z = z;
-    } else if (clear({ x: v.x, z }, this.obstacles)) {
+    } else if (clear({ x: v.x, z }, this.obstacles) && !this.coaches.some((c) => touchesCoach({ ...v, z }, c))) {
       v.z = z;
       this.speed *= Math.exp(-dt * 4);
-    } else if (clear({ x, z: v.z }, this.obstacles)) {
+    } else if (clear({ x, z: v.z }, this.obstacles) && !this.coaches.some((c) => touchesCoach({ ...v, x }, c))) {
       v.x = x;
       this.speed *= Math.exp(-dt * 4);
-    } else this.speed = 0;
+    } else {
+      v.yaw = prevYaw;
+      this.speed = 0;
+    }
   }
 }

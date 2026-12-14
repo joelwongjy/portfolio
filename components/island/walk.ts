@@ -1,4 +1,4 @@
-import { Controls, insideObstacle, land, Obstacle, Point } from "./map";
+import { Controls, insideObstacle, land, Obstacle, onConcourse, Point, ramp } from "./map";
 import { stations } from "./rail";
 
 export const span = 13.75;
@@ -13,6 +13,7 @@ export class Walker {
   stride = 0;
   side = 0;
   boarding = false;
+  concourse = false;
   direction = 1;
   get kind(): WalkKind {
     return !this.side ? "coast" : this.x * this.side > 1.36 ? "platform" : "aisle";
@@ -24,6 +25,7 @@ export class Walker {
     return this.kind === "platform" && Math.abs(this.z) < 2.25;
   }
   station(index: number, direction: number, inside = false) {
+    this.concourse = false;
     this.direction = index === 0 ? 1 : index === stations.length - 1 ? -1 : direction;
     this.side = sideAt(index);
     this.boarding = !inside;
@@ -33,6 +35,7 @@ export class Walker {
     this.pitch = -0.071;
   }
   coast(p: Point, yaw: number) {
+    this.concourse = false;
     this.side = 0;
     this.boarding = false;
     this.x = p.x;
@@ -41,6 +44,8 @@ export class Walker {
     this.pitch = -0.096;
   }
   canMove(x: number, z: number, obstacles: Obstacle[]) {
+    if (this.concourse) return onConcourse(x, z) || ramp(x, z);
+    if (!this.side && ramp(x, z) && !ramp(this.x, this.z) && this.z < 77) return false;
     if (!this.side) return land(x, z) && !obstacles.some((o) => insideObstacle(x, z, o, 0.2));
     const across = x * this.side;
     if (across >= 1.63) return across < 3.85 && Math.abs(z) < 24.32;
@@ -72,6 +77,10 @@ export class Walker {
     const z = this.z + scale * (-Math.cos(this.yaw) * forward + Math.sin(this.yaw) * strafe);
     if (this.canMove(x, this.z, obstacles)) this.x = x;
     if (this.canMove(this.x, z, obstacles)) this.z = z;
+    if (!this.side) {
+      if (this.concourse && this.z > 47) this.concourse = false;
+      else if (ramp(this.x, this.z) && this.z < 47.08) this.concourse = true;
+    }
     if (forward || strafe) this.stride += dt * 10;
   }
 }

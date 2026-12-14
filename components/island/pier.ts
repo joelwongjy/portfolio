@@ -3,7 +3,7 @@ import * as T from "three";
 import { attractions } from "./attractions";
 import { boulevard } from "./boulevard";
 import { ribbon } from "./land";
-import { circuit, curve, height, Obstacle, pierRoad, promenade, Trip } from "./map";
+import { circuit, curve, deckHeight, height, Obstacle, pierRoad, promenade, Trip } from "./map";
 import { mountain } from "./mountain";
 import { gates, Park } from "./park";
 import { Scenery } from "./scenery";
@@ -124,17 +124,8 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
       if (j % 4 === 0) b.ball(lamp, x, y + 1.146, z, 0.379);
       if (j < 13) for (const r of [0.425, 0.892]) b.beam(ivory, [x, y + r, z], [x + 3, height(x + 3, z) + r, z], 0.112);
     }
-    for (let i = 0; i < 29; i++) {
-      const x = 220.5 + a * 2.424,
-        z = -68 - i;
-      b.box(blue, x, height(x, z) + 0.351, z, 0.089, 1.516, 0.091);
-      b.beam(ivory, [x, height(x, z) + 1, z], [x, height(x, z - 1) + 1, z - 1], 0.107);
-    }
   }
-  for (const side of [-1, 1]) obstacles.push({ x: 220.5 + side * 2.432, z: -82.5, w: 0.055, d: 14.5 });
-  b.box("#dccfba", 220.5, 3.649, -82.5, 4.96, 0.311, 30.02, 0, Math.atan(7.65 / 29));
-  b.sign("大船   ŌFUNA", 220.5, 3.757, -68, 5.361, 0.964, teal);
-  for (const a of [-1, 1]) b.box(teal, 220.5 + a * 2.513, 1.93, -68, 0.188, 3.931, 0.188);
+  interchange(b, obstacles);
   b.box("#da9256", 295, 0.012, 39, 55, 0.053, 10);
   b.box(teal, 117, height(117, 36) + 2.221, 36, 0.261, 4.466, 0.242);
   b.sign("PIER  →", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
@@ -186,8 +177,11 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   dinerSite.position.copy(original.position);
   original.position.setScalar(0);
   scene.add(dinerSite);
-  obstacles.push({ x: 228, z: 24, w: 10, d: 5.32 }, { x: 228, z: 31.32, w: 0.966, d: 0.8 },
-    { x: 216.1, z: 26.7, w: 0.3, d: 0.3 });
+  obstacles.push(
+    { x: 228, z: 24, w: 10, d: 5.32 },
+    { x: 228, z: 31.32, w: 0.966, d: 0.8 },
+    { x: 216.1, z: 26.7, w: 0.3, d: 0.3 }
+  );
   for (const side of [-1, 1])
     for (let j = 0; j < 3; j++) obstacles.push({ x: 228 + side * (3.62 + j * 2.74), z: 31.61, w: 1.134, d: 1.068 });
   const space = mountain(scene, k, obstacles);
@@ -202,7 +196,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     [246, 34],
     [263, 34],
     [321, 46],
-    [319, 27],
+    [307, 23],
   ];
   for (let i = 0; i < 11; i++) for (const a of [-1, 1]) palms.push([345 + i * 10, 36 + a * 8]);
   const trunks = new Batch(k);
@@ -235,7 +229,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   scene.add(b.finish());
   const cars = racer(k);
   scene.add(cars);
-  const run = attractions(scene, k, obstacles);
+  const run = attractions(scene, k, obstacles, scenery);
   return {
     pick: run.pick,
     dispose: run.dispose,
@@ -250,3 +244,44 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   };
 }
 const teal = "#107979";
+
+// The elevated concourse links both end gates without blocking cars below.
+function interchange(b: Batch, obstacles: Obstacle[]) {
+  const y = deckHeight;
+  b.box("#e8d6ae", 324.16, y - 0.21, 28, 18.87, 0.42, 6);
+  b.box("#e8d6ae", 317, y - 0.21, 39, 4.55, 0.42, 16);
+  b.box("#e8d6ae", 317, y - 0.21, 62, 4.55, 0.42, Math.hypot(30, y), 0, Math.atan(y / 30));
+  b.box("#e99f37", 324.3, y + 0.013, 28, 14.6, 0.022, 0.31);
+  for (const x of [317, 331.6]) b.box("#e99f37", x, y + 0.014, x === 317 ? 26.5 : 29.5, 0.31, 0.024, 3.31);
+  function fence(x: number, z: number, u: number, v: number, drop = 0) {
+    const n = Math.ceil(Math.hypot(x - u, z - v) / 2);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      b.box(teal, x + (u - x) * t, y + 0.5 - drop * t, z + (v - z) * t, 0.079, 1.13, 0.079);
+    }
+    for (const h of [0.22, 0.63, 1.06]) b.beam(h > 1 ? ivory : teal, [x, y + h, z], [u, y + h - drop, v], 0.074);
+  }
+  fence(318.92, 25, 333.55, 25);
+  fence(319.2, 31, 329.59, 31);
+  fence(333.55, 25, 333.55, 31);
+  for (const s of [-1, 1]) {
+    const x = 317 + s * 2.23;
+    fence(x, s < 0 ? 25 : 31, x, 47);
+    fence(x, 47, x, 77, y);
+    obstacles.push({ x, z: 62, w: 0.06, d: 15 });
+    b.box(teal, x, 2.55, 46, 0.36, 5.24, 0.39);
+    b.box(teal, x, 1.75, 77, 0.134, 3.56, 0.132);
+    b.box(teal, x, 2.53, 27, 0.32, 5.04, 0.39);
+    obstacles.push({ x, z: 46, w: 0.18, d: 0.21 }, { x, z: 27, w: 0.18, d: 0.2 });
+  }
+  b.sign("MONORAIL    ↑", 317, 3.35, 77, 4.55, 0.89, teal);
+  b.sign("ŌFUNA  ↑     PARK  →", 317, y + 2.44, 30, 5.41, 0.819, teal);
+  b.sign("←  ŌFUNA     PARK  ↓", 331.5, y + 2.44, 25.3, 4.91, 0.79, blue);
+  b.sign("←  PARK LINE     EXIT  ↑", 317, y + 2.44, 29.96, 5.41, 0.819, blue, ivory, Math.PI);
+  for (const x of [317, 331.5]) {
+    const z = x === 317 ? 30 : 25.3;
+    b.box(blue, x, y + 2.44, z - 0.02, x === 317 ? 5.48 : 4.95, 0.849, 0.03);
+    for (const a of [-1, 1]) b.box(teal, x + a * 2.19, y + 1.277, z, 0.076, 2.6, 0.076);
+  }
+  b.sign("ŌFUNA   •   PARK LINE", 317, y - 0.31, 47.05, 4.54, 0.61, blue);
+}

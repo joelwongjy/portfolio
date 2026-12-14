@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { stationChapter } from "./exhibits";
 import { cabinMaterials } from "./interior";
 import { pose, stations } from "./rail";
 import { Batch, ink, ivory, metal, Palette, texture } from "./shapes";
@@ -143,18 +144,12 @@ export function platform(k: Palette, i: number, m: ReturnType<typeof cabinMateri
       b.beam(metal, [s * 4.164, 0.883, j + a * 1.013], [s * 4.687, 0.883, j + a * 1.013], 0.041);
     }
   }
+  stationChapter(b, i, s);
   const clocks = [clock(b, s * 3.283, -6.97), clock(b, s * 3.283, 6.97)];
   for (const n of [-1, 1]) {
-    const at = n * (i % 2 ? 14.25 : 9.13);
+    const at = n * 9.13;
     vending(b, s, at, tint, m.light);
     b.add(k.plane, m.spill, s * 4.12, 0.223, at, 1.98, 2.93, 1, 0, -half);
-    const board = n * (i % 2 ? 9.13 : 14.25);
-    b.box(ink, s * 5.224, 1.725, board, 0.11, 1.578, 2.41);
-    for (let j = -1; j <= 1; j++) {
-      b.add(k.plane, m.posters[(i + j + 4) % 4], s * 5.157, 1.77, board + j * 0.757, 0.714, 0.972, 1, yaw);
-    }
-    b.add(k.plane, m.strip, s * 5.155, 1.138, board, 2.214, 0.331, 1, yaw);
-    for (const dz of [-1, 1]) b.box(metal, s * 5.25, 2.924, board + dz, 0.064, 0.817, 0.061);
     for (const z of [n * 3.328, n * 11.803, n * 20.665]) {
       b.shadow(s * 4.457, 0.224, z, 1.132, 1.763);
       b.box("#b9603c", s * 4.523, 0.467, z, 0.649, 0.477, 1.397);

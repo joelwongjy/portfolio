@@ -210,15 +210,15 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   for (let i = 0; i < 19; i++) {
     const z = 56 - i * 3.125,
       x = -6.38 + Math.sin(z * 0.093) * 0.64;
-    if (z < 8) break;
+    if (z < 38) break;
     b.box("#a76232", x, 0.589, z, 0.234, 1.233, 0.218);
     b.box(ivory, x, 1.163, z, 0.235, 0.135, 0.221);
-    if (i !== 0 && i !== 12)
+    if (i !== 0)
       for (const y of [0.41, 0.872]) {
         const prev = -6.38 + Math.sin((z + 3.125) * 0.093) * 0.64;
         b.box("#bf743b", (x + prev) / 2, y, z + 1.56, 0.116, 0.163, 3.192, Math.atan2(prev - x, 3.125));
       }
-    obstacles.push({ x, z, w: 0.116, d: i === 12 ? 0.112 : 1.46 });
+    obstacles.push({ x, z, w: 0.116, d: 1.46 });
   }
   for (const [x, z, yaw] of [
     [5.34, 14, -0.26],

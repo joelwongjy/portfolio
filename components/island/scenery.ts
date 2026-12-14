@@ -2,7 +2,7 @@ import * as T from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-type Pack = "bay" | "coast" | "streets" | "pier" | "transit" | "grove";
+type Pack = "bay" | "coast" | "streets" | "pier" | "transit" | "grove" | "exhibits" | "rollingstock";
 type Site = { name: string; parent: T.Group; fallback?: T.Group; placements?: T.Matrix4[] };
 
 // Place the lightweight fallback immediately. Keep transforms, animations and
@@ -89,11 +89,15 @@ export class Scenery {
 
   update(x: number, z: number, riding: boolean) {
     this.load("coast");
+    this.load("exhibits");
     this.load("grove");
     this.load("streets");
     if (z > 15 && x < 155) this.load("bay");
     if (riding || x > 75) this.load("pier");
-    if (riding || x > 110) this.load("transit");
+    if (riding || x > 110) {
+      this.load("transit");
+      this.load("rollingstock");
+    }
   }
 
   dispose() {

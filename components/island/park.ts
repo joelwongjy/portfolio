@@ -18,9 +18,12 @@ export const shopRows = [
 ];
 
 export function onShopWalk(x: number, z: number) {
-  return shopRows.some((r) =>
-    x >= r.doors[0] - 8 && x <= r.doors[r.doors.length - 1] + 8 &&
-    z >= Math.min(r.z, r.street) && z <= Math.max(r.z, r.street)
+  return shopRows.some(
+    (r) =>
+      x >= r.doors[0] - 8 &&
+      x <= r.doors[r.doors.length - 1] + 8 &&
+      z >= Math.min(r.z, r.street) &&
+      z <= Math.max(r.z, r.street)
   );
 }
 
@@ -97,6 +100,27 @@ export class Park {
   dock = 0;
   boardingDock = 0;
   parkedDock = 0;
+  // An express already out on the beam finishes its trip even when the
+  // player changes vehicle. Its distance is independent of the next ride.
+  private running?: { d: number; speed: number; stop: number };
+  get expressDistance() {
+    return this.running?.d ?? (this.platform?.dock ?? this.parkedDock) * monorail.getLength();
+  }
+  get inService() {
+    return !!this.running;
+  }
+  private finishExpress(dt: number) {
+    if (!this.running) return;
+    const run = this.running;
+    const left = run.stop - run.d;
+    const limit = Math.min(16, Math.sqrt(Math.max(0, 6 * left)));
+    run.speed = clamp(run.speed + clamp(limit - run.speed, -4 * dt, 2 * dt), 0, 18);
+    run.d += run.speed * dt;
+    if (run.d >= run.stop - 0.025) {
+      this.parkedDock = run.stop >= monorail.getLength() ? 0 : secondStation;
+      this.running = undefined;
+    }
+  }
   coach = 1;
   handle = 0;
   passenger = false;
@@ -149,10 +173,11 @@ export class Park {
   nearby(p: Point) {
     return discoveries.findIndex((d) => distance(p, d) < d.radius);
   }
-  status(p: Point, trip: Trip, onFoot = false): ParkStatus {
+  status(p: Point, trip: Trip, onFoot = false, transferring = false): ParkStatus {
     const i = this.nearby(p);
     let action = discoveries[i]?.label ?? "";
     if ((i === 2 || i === 7) && onFoot) action = "Enter platform";
+    if (transferring) action = "";
     if (i === 4 && this.record) action = "Stop record";
     if (i === 5 && this.movie) action = "Stop projector";
     if (i === 6 && this.mail) action = "Check mailbox";
@@ -166,6 +191,8 @@ export class Park {
           : "Lock gates"
         : "Dispatch";
     if (this.platform) action = this.platform.pilot ? "Take controls" : "Board cabin";
+    if (this.running && (this.platform || (!this.aboard && (i === 2 || i === 7))) && !transferring)
+      action = "Express en route";
     return {
       platform: !!this.platform,
       action,
@@ -186,7 +213,14 @@ export class Park {
       this.parked = undefined;
     }
     trip.racing = false;
-    if (this.platform || this.id === 2) this.parkedDock = this.dock;
+    if (this.id === 2 && this.active) {
+      const length = monorail.getLength();
+      this.running = {
+        d: this.dock * length + this.travel,
+        speed: this.speed,
+        stop: (this.dock ? 1 : secondStation) * length,
+      };
+    } else if (this.platform || this.id === 2) this.parkedDock = this.dock;
     this.platform = undefined;
     this.coach = 1;
     this.id = -1;
@@ -202,6 +236,7 @@ export class Park {
   }
   interact(p: Point, trip: Trip, onFoot = false) {
     if (this.platform) {
+      if (this.running) return;
       this.id = 2;
       this.passenger = !this.platform.pilot;
       this.coach = clamp(Math.round(-this.platform.distance / carPitch), 1, 3);
@@ -231,7 +266,7 @@ export class Park {
       return;
     }
     const i = this.nearby(p);
-    if (i < 0) return;
+    if (i < 0 || (this.running && (i === 2 || i === 7))) return;
     trip.speed = 0;
     if (i < 3 || i === 7 || i === 8) {
       this.id = i === 7 ? 2 : i === 8 ? 3 : i;
@@ -258,6 +293,7 @@ export class Park {
     else if (i === 6) this.mail = !this.mail;
   }
   step(dt: number, input: Controls, trip: Trip) {
+    this.finishExpress(dt);
     if (this.aboard) {
       this.doorOpen = clamp(this.doorOpen + ((this.restraint ? -1 : 1) * dt) / 0.91, 0, 1);
       if (this.id === 2 && this.locked && this.handle > 0) {
