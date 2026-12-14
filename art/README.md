@@ -7,7 +7,7 @@ Open a scene in Blender 4.5 LTS to edit its models.
 | Bay | Post office, coffee house, hotel and boat rental |
 | Coast | Station, beacon, cutaway bedroom, outdoor cinema, tents and sailboat |
 | Streets | Fifteen homes and storefronts along the island roads |
-| Pier | Supper Lane arch, After Hours rehearsal studio, palm, OpenJio and thirteen neighboring buildings |
+| Pier | Supper Lane arch, NUS tutorial room, photo trailer, After Hours rehearsal studio, palm, OpenJio, thirteen neighboring buildings and Tomorrowland gateway |
 | Transit | Six building styles for the monorail route |
 | Grove | Four trees and three shoreline rocks |
 | RollingStock | Shōnan suspension and cab, park express cab and coach |

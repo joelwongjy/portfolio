@@ -1,7 +1,7 @@
 import { clamp, Controls, insideObstacle, land, Obstacle, onConcourse, Point, ramp } from "./map";
-import { stations } from "./rail";
+import { redLine, stations } from "./rail";
 
-export const span = 13.75;
+export const span = (redLine.coupledLength - redLine.carLength) / (redLine.cars.length - 1);
 export const doorway = 4.35;
 export const sideAt = (i: number) => [1, -1, 1, -1, 1, 1, -1, 1][i];
 export type WalkKind = "platform" | "aisle" | "coast";

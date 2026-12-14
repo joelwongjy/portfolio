@@ -28,7 +28,7 @@ export const project: {
         title: "PeerPrep",
         tagline: "Mock interviews in a shared code editor",
         description:
-          "Practice for technical interviews: PeerPrep pulls questions from LeetCode and pairs you with someone in a live, shared code editor. Built for CS3219, Software Engineering Principles and Patterns.",
+          "For CS3219 at NUS, we built a mock interview app. PeerPrep pairs you with another student so you can work on a LeetCode question in the same editor.",
         skills: [
           Skills.REACT,
           Skills.REACT_QUERY,
@@ -51,7 +51,7 @@ export const project: {
         title: "Wadio",
         tagline: "iOS countdown to the end of National Service",
         description:
-          "An iOS countdown to the end of National Service. It's the first thing I ever coded, built from scratch in four months, and it has been downloaded more than 10,000 times.",
+          "My first app. Put in your ORD date and it tells you how many days of National Service you have left.",
         skills: [Skills.SWIFT],
         primaryMessage: "App Store",
         primaryLink:
@@ -69,7 +69,7 @@ export const project: {
         title: "OpenJio",
         tagline: "Open invites for supper orders",
         description:
-          "Start an open invite for a late-night supper order and let friends join in. A progressive web app built for NUS Orbital.",
+          "“Anyone ordering supper?” was the idea behind my NUS Orbital project. One person opens an order and friends add what they want.",
         skills: [
           Skills.REACT,
           Skills.NODE_JS,
@@ -88,7 +88,7 @@ export const project: {
         title: "YouTube Channel",
         tagline: "Vlogs about NUS and after",
         description:
-          "Vlogs about student life at NUS and what came after. More than 5,100 subscribers.",
+          "More than 5,100 people subscribed to my vlogs. If you’re curious about NUS, start with “Day in the Life of the Laziest Students in NUS”.",
         skills: [Skills.FINALCUTPRO],
         primaryMessage: "Watch on YouTube",
         primaryLink: "https://youtube.com/joelwongjy",

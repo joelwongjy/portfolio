@@ -43,7 +43,7 @@ import {
   shops,
   sidewalks,
 } from "../components/island/neighborhoods";
-import { length, pose, Service, stations } from "../components/island/rail";
+import { length, pose, redLine, Service, stations } from "../components/island/rail";
 
 function advance(s: Service, seconds: number) {
   for (let i = 0; i < Math.round(seconds * 100); i++) s.step(0.01);
@@ -647,7 +647,7 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
       "Supper",
     ],
     grove: ["Cedar", "Spruce", "Maple", "CloudPine", "Basalt", "Ochre", "Shale"],
-    pier: ["OrbitDiner", "TideGate", ...storefronts, "Palm"],
+    pier: ["Tutorial", "SpireGate", "FilmVan", "OrbitDiner", "TideGate", ...storefronts, "Palm"],
     transit: ["Books", "Bakery", "Radio", "TeaHouse", "Villa", "Studio"],
   })) {
     const data = readPack(pack);
@@ -968,4 +968,163 @@ test("The desk counts calendar days and keeps editor input local", () => {
   assert.equal(demo.status("Pair").value, "let w = 2");
   demo.act("Pair", 0);
   assert.equal(demo.code, "");
+});
+
+import { district, explore } from "../components/island/discovery";
+import { driveCeiling, interchangeBoards, townGate } from "../components/island/clearance";
+
+test("The map learns the two lines separately and keeps past discoveries", () => {
+  assert.equal(explore(0, spawn), 0);
+  assert.equal(explore(0, { x: 475, z: 23, train: {} }), district.station);
+  const bridge = explore(0, { x: 167, z: 42 });
+  const station = explore(bridge, { x: 331, z: 35 });
+  const dinner = explore(station, { x: 394, z: 32 });
+  assert.equal(dinner, district.pier | district.supper | district.station);
+  assert.equal(explore(dinner, { x: 441, z: 36 }), dinner);
+  const all = explore(dinner, { x: 443, z: 36 });
+  assert.equal(explore(all, spawn), dinner | district.park);
+  for (const p of parkStops) assert.ok(explore(0, p) & district.park);
+});
+test("The lens clears the station deck and arch going either way, including at full zoom", () => {
+  for (const dir of [-1, 1])
+    for (const x of [317, 331, 335, 442]) {
+      for (const span of [6, 11, 20])
+        for (let offset = 0; offset <= span; offset += 0.25) {
+          const eye = { x: x + offset * dir, z: 36, y: 14 };
+          assert.ok(driveCeiling(eye, { x: eye.x - dir * span, z: 36 }) < 3.63);
+        }
+    }
+  assert.equal(driveCeiling({ x: 50, y: 7, z: 0 }, spawn), 7);
+});
+test("Both faces of each interchange sign clear the Shōnan and park trains", () => {
+  const paths = [Array.from({ length: 801 }, (_, i) => pose(i / 10)), rides[2].path.getSpacedPoints(10000)];
+  for (const { x, z, width } of interchangeBoards) {
+    for (const path of paths)
+      for (const p of path) {
+        const gap = Math.hypot(Math.max(0, Math.abs(p.x - x) - width / 2), Math.max(0, Math.abs(p.z - z) - 0.08));
+        assert.ok(gap > 1.64, "Station sign at " + x + " intrudes into railway");
+      }
+  }
+});
+test("The Shōnan red set is marshalled from Ōfuna and fits its 40.25 m nominal length", () => {
+  const pack = readPack("rollingstock");
+  const body = meshFootprint(pack, "Suspended");
+  assert.deepEqual(redLine.cars, ["5601", "5201", "5602"]);
+  // Check the exported aluminium shell including trim, separately from projecting cab fittings.
+  assert.ok(Math.abs(body.d * 2 - 12.75) < 0.01);
+  assert.ok(Math.abs(body.w * 2 - 2.65) < 0.08);
+  assert.ok(Math.abs(body.d * 2 + (redLine.cars.length - 1) * span - 40.25) < 0.01);
+  assert.equal(redLine.maxSpeed, 75);
+  assert.equal(redLine.bogieSpacing, 7.65);
+  assert.ok(pose(stations[0].at + span).z < pose(stations[0].at - span).z);
+});
+
+test("The exported gateway leaves space under the guideway and beside every passing coach", async () => {
+  // Decode the shipped geometry. The decorative spire rises above the
+  // track off to one side, so a single bounding box would be misleading.
+  const { MeshoptDecoder } = require("three/examples/jsm/libs/meshopt_decoder.module.js");
+  await MeshoptDecoder.ready;
+  const data = readPack("pier");
+  const raw = readFileSync("public/models/pier.glb");
+  const start = 28 + raw.readUInt32LE(12);
+  const node = data.nodes.find((n: { name: string }) => n.name === "SpireGate");
+  const child = data.nodes[node.children[0]];
+  const primitive = data.meshes[child.mesh].primitives[0];
+  function unpack(id: number) {
+    const attr = data.accessors[id];
+    assert.equal(attr.componentType, 5123);
+    const { byteStride, count, byteOffset, byteLength, mode } =
+      data.bufferViews[attr.bufferView].extensions.EXT_meshopt_compression;
+    const buffer = Buffer.alloc(byteStride * count);
+    MeshoptDecoder.decodeGltfBuffer(
+      buffer,
+      count,
+      byteStride,
+      raw.subarray(start + byteOffset, start + byteOffset + byteLength),
+      mode
+    );
+    return {
+      count: attr.count,
+      at: (i: number, axis = 0) => buffer.readUInt16LE((attr.byteOffset ?? 0) + i * byteStride + axis * 2),
+    };
+  }
+  const vertices = unpack(primitive.attributes.POSITION),
+    indices = unpack(primitive.indices);
+  const track = rides[2].path
+    .getSpacedPoints(12000)
+    .filter((p) => Math.abs(p.x - townGate.x) < 5 && Math.abs(p.z - townGate.z) < 13);
+  assert.ok(track.length > 80);
+  let top = -Infinity;
+  const points = Array.from({ length: vertices.count }, (_, i) => {
+    const [u, y, v] = [0, 1, 2].map((axis) => vertices.at(i, axis) * child.scale[axis] + child.translation[axis]);
+    return { x: townGate.x - v, z: townGate.z + u, y };
+  });
+  for (let i = 0; i < indices.count; i += 3) {
+    const tri = [0, 1, 2].map((k) => points[indices.at(i + k)]);
+    const low = Math.min(...tri.map((p) => p.z)),
+      high = Math.max(...tri.map((p) => p.z));
+    const y = Math.max(...tri.map((p) => p.y));
+    if (low <= townGate.z && high >= townGate.z) top = Math.max(top, y);
+    if (y < 4) continue;
+    const west = Math.min(...tri.map((p) => p.x)),
+      east = Math.max(...tri.map((p) => p.x));
+    for (const p of track) {
+      // Includes cab overhang on the curve and 0.6 m below the beam.
+      const gap = Math.hypot(Math.max(0, west - p.x, p.x - east), Math.max(0, low - p.z, p.z - high));
+      if (gap < 1.76) assert.ok(y < p.y - 1.47, "Obstruction at " + [west, y, low]);
+    }
+  }
+  assert.ok(top > townGate.y + 0.8 && top < 6.53);
+});
+
+import { blueHour, dayLength } from "../components/island/evening";
+test("Evening falls gradually, peaks for the show and wraps to daylight", () => {
+  assert.equal(blueHour(0), 0);
+  for (let t = 0; t < dayLength; t++) {
+    const value = blueHour(t);
+    assert.ok(Math.abs(value - blueHour(t + 1)) < 0.023);
+    assert.equal(value, blueHour(t + dayLength));
+    if (t >= 230 && t <= 271) assert.equal(value, 1);
+  }
+});
+test("Supper Lane has a passing express, but never takes an occupied train", () => {
+  const p = new Park(),
+    trip = new Trip([]),
+    street = { x: 394, z: 32 };
+  p.updateVenue(discoveries[2]);
+  assert.ok(!p.inService);
+  p.updateVenue(street);
+  assert.ok(p.inService);
+  let gateway = false;
+  for (let i = 0; i < 5200 && p.inService; i++) {
+    p.step(0.01, released);
+    if (p.expressDistance > 138 && p.expressDistance < 140) gateway = true;
+  }
+  assert.ok(gateway && !p.inService && p.parkedDock === secondStation);
+  p.interact(discoveries[7], trip, true);
+  for (let i = 0; i < 3000; i++) {
+    p.updateVenue(street);
+    p.step(0.01, released);
+  }
+  assert.ok(!p.inService && p.platform);
+});
+
+test("Entering the departure platform mid-service never teleports the express", () => {
+  const p = new Park(),
+    trip = new Trip([]);
+  p.updateVenue({ x: 394, z: 36 });
+  for (let i = 0; i < 740; i++) p.step(0.01, released);
+  const prior = p.expressDistance;
+  p.interact(discoveries[2], trip);
+  assert.ok(p.platform && !p.aboard);
+  assert.equal(p.expressDistance, prior);
+  assert.equal(p.status(discoveries[2]).action, "");
+  const length = rides[2].path.getLength();
+  for (let i = 0; i < 9000 && p.inService; i++) {
+    const before = p.expressDistance;
+    p.step(0.01, released);
+    assert.ok((p.expressDistance - before + length) % length < 0.204);
+  }
+  assert.equal(p.parkedDock, 0);
+  assert.equal(p.status(discoveries[2]).action, "Take controls");
 });

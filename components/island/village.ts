@@ -233,17 +233,17 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
       }
     obstacles.push({ x, z, w: 0.116, d: 1.46 });
   }
-  for (const [x, z, yaw] of [
-    [5.34, 14, -0.26],
-    [-11, -9, 0.643],
-    [48, -66, Math.PI],
-    [96, 9, 1.032],
-    [47, 76, 0],
-  ]) {
+  for (const [x, z, yaw, label] of [
+    [5.34, 14, -0.26, "STATION →"],
+    [-11, -9, 0.643, "← LIGHTHOUSE"],
+    [48, -66, Math.PI, "MARKET →"],
+    [96, 9, 1.032, "← PIER"],
+    [47, 76, 0, "← MARKET"],
+  ] as const) {
     const sign = new Batch(k);
     sign.box(wood, 0, 1.343, -0.115, 0.153, 2.74, 0.194);
     sign.box(wood, 0, 2.155, 0, 2.974, 0.806, 0.17);
-    sign.sign(x === 5.34 ? "STATION  →" : "MARKET", 0, 2.155, 0.092, 2.849, 0.698, teal);
+    sign.sign(label, 0, 2.155, 0.092, 2.849, 0.698, teal);
     const g = sign.finish();
     g.position.set(x, height(x, z), z);
     g.rotation.y = yaw;

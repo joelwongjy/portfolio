@@ -197,7 +197,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       const x = p.x + rand() * 4 - 2,
         z = p.z + rand() * 4 - 2,
         s = rand() * 2.4 + 0.87;
-      if (inYard(x, z, s)) continue;
+      if (inYard(x, z, s) || (x > 93 && Math.abs(z - 42) < 6.3 + s)) continue;
       const tint = pick(["#b48f69", "#8a7765", "#89827c", "#cd9863"]);
       const yaw = rand() * 7;
       place(["Shale", "Ochre", "Basalt"][(i + j) % 3], x, height(x, z) - 1.11, z, s * 1.9, s, s * 1.61, yaw);
@@ -212,6 +212,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       p = { x, z };
     if (
       !land(x, z) ||
+      (x > 93 && Math.abs(z - 42) < 7.2) ||
       (z > 6 && z < 62 && Math.abs(x) < 11 && careerSites.some((o) => insideObstacle(x, z, o, 0.52))) ||
       closest(p, roadPoints) < 4.58 ||
       closest(p, trackPoints) < 2.06 ||

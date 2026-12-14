@@ -260,11 +260,14 @@ export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
         col+=vec3(1.,.49,.18)*(.18*pow(sun,9.)+.22*pow(sun,74.));
         vec2 uv=d.xz/(h+.09)*2.85+vec2(11.+time*.038,23.);
         float n=.55*noiseAt(uv)+.27*noiseAt(uv*2.23)+.13*noiseAt(uv*5.1)+.05*noiseAt(uv*12.);
-        float clouds=smoothstep(.54,.59,n)*smoothstep(.015,.2,h);
+        float clouds=smoothstep(.522,.623,n)*smoothstep(.012,.21,h);
         vec3 cloud=mix(vec3(1.,.955,.84),vec3(.96,.84,.81),smoothstep(.61,.78,n));
         col=mix(col,cloud,clouds*.82);
         col+=vec3(1.,.79,.49)*(.29*pow(sun,270.)+smoothstep(.99954,.99965,sun));
-        vec3 evening=mix(vec3(.94,.32,.19),vec3(.066,.037,.18),smoothstep(-.03,.25,h));
+        vec3 evening=mix(vec3(1.,.472,.29),vec3(.27,.226,.46),smoothstep(.0,.24,h));
+        evening=mix(evening,vec3(.029,.053,.20),smoothstep(.16,.54,h));
+        evening=mix(evening,vec3(.93,.426,.41),clouds*(1.-smoothstep(.0,.44,h))*.73);
+        evening+=vec3(1.,.52,.24)*.37*pow(sun,11.);
         vec2 star=floor(d.xz/(.1+h)*480.);
         evening+=step(.9988,fract(sin(dot(star,vec2(19.21,41.74)))*21354.))*smoothstep(.14,.44,h);
         gl_FragColor=vec4(mix(col,evening,dusk),1.);
@@ -305,7 +308,7 @@ export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
         foam+=.54*(1.-smoothstep(.015,.11,abs(tide-1.18)))*smoothstep(.34,.71,wave);
         water=mix(water,vec3(.96,1.,.88),clamp(glints+foam,0.,1.));
         water=mix(water,vec3(.99,.85,.68),smoothstep(93.,260.,dist));
-        gl_FragColor=vec4(mix(water,water*vec3(.32,.24,.39),dusk),1.);
+        gl_FragColor=vec4(mix(water,water*vec3(.42,.35,.56),dusk),1.);
       }`,
     })
   );
@@ -314,6 +317,7 @@ export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
   // Distant ridges stay beyond the playable coast. A low-contrast base fades
   // into the sea haze, with progressively paler layers towards the horizon.
   const rand = randomSequence(77);
+  const ridges:T.MeshBasicMaterial[]=[];
   for (let layer = 0; layer < 3; layer++) {
     const ridge = new T.PlaneGeometry(1, 1, 220, 1);
     const pos = ridge.getAttribute("position");
@@ -335,10 +339,13 @@ export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
     }
     for (let i = 0; i <= 220; i++) colors.push(base.r, base.g, base.b);
     ridge.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    scene.add(new T.Mesh(ridge, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
+    const material=new T.MeshBasicMaterial({ vertexColors:true,side:T.DoubleSide,fog:false });
+    ridges.push(material);
+    scene.add(new T.Mesh(ridge,material));
   }
   return {
     update(time: number, camera: T.Camera, dusk = 0) {
+      for(const mat of ridges)mat.color.setRGB(1-.68*dusk,1-.81*dusk,1-.48*dusk);
       uniforms.dusk.value = dusk;
       uniforms.time.value = time;
       sea.position.x = Math.max(0, camera.position.x - 40);

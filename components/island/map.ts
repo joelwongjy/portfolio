@@ -224,6 +224,10 @@ export const pierRoad = curve([
   [159, 42],
   [200, 42],
   [271, 42],
+  [288, 40],
+  [311, 36],
+  [331, 36],
+  [352, 36],
 ]);
 export const promenade = curve([
   [208, 64],
@@ -372,7 +376,10 @@ export class Trip {
     if (throttle) this.departed = true;
     this.moveTrain(dt);
     const v = this.car;
-    const lane = v.x > 110 ? Math.abs(v.z - 42) < 5 || Math.abs(v.x - 208) < 6 : closest(v, roadPoints) < 4.6;
+    const lane =
+      v.x > 110
+        ? Math.abs(v.z - (42 - 6 * clamp((v.x - 271) / 40, 0, 1))) < 5.45 || Math.abs(v.x - 208) < 6
+        : closest(v, roadPoints) < 4.6;
     this.speed += throttle * (braking ? 14 : 9) * dt;
     this.speed *= Math.exp(-dt * (throttle ? (lane ? 0.49 : 0.88) : 1.55));
     this.speed = Math.max(-6, this.speed);

@@ -17,67 +17,93 @@ import { GITHUB, jobs, orgName, projects } from "@/data/portfolio";
 import { teachingExperience } from "@/data/teachingExperience";
 import portrait from "@/public/hero.jpg";
 
+import { district } from "./discovery";
 import type { Game, Status } from "./game";
 import s from "./Island.module.css";
 import { coast, pierRoad, places, promenade, rail, roads } from "./map";
 import { homes } from "./neighborhoods";
 import { parkStops, shopRows } from "./park";
-import { mover } from "./anaheim";
+import { mover, monorail } from "./anaheim";
 import { careerSites } from "./trail";
 import { stations } from "./rail";
 
 const points = (p: { x: number; z: number }[]) => p.map((a) => a.x.toFixed(1) + "," + a.z.toFixed(1)).join(" ");
-import beam from "./beam.json";
-const beamLine = beam.map(([u, v]) => [334 + (u - 604) * 0.18, 36 + (v - 1074) * 0.18].join(",")).join(" ");
+const beamLine = points(monorail.getSpacedPoints(510));
 const moverLine = points(mover.getSpacedPoints(360));
 const outline = points(coast),
   routes = roads.map((c) => points(c.getSpacedPoints(170))),
   tracks = points(rail.getSpacedPoints(128)),
   parkRoads = [pierRoad, promenade].map((c) => points(c.getSpacedPoints(180)));
 
-export function Chart({ status, big = false }: { status: Status; big?: boolean }) {
+export function Chart({ status, seen, big = false }: { status: Status; seen: number; big?: boolean }) {
   const { x, z, yaw } = status;
+  const east = x >= 296;
+  const island = x < 133;
+  const park = !!(seen & district.park);
+  const station = !!(seen & district.station);
+  const left = island ? -100 : east ? 211 : 52;
+  const labels: [number, number, string][] = [
+    [-65, -17, "Lighthouse"],
+    [63, -107, "Joel’s room"],
+    [135, -7, "Cinema"],
+    [53, 116, "Post office"],
+    [-39, 43, "Market"],
+    [220, 10, "After Hours"],
+    [240, 70, "Supper Lane →"],
+    [391, 74, "Supper Lane"],
+  ];
+  if (station) labels.push([301, -9, "Ōfuna"]);
+  if (park) labels.push([467, -94, "Tomorrowland"], [475, -5, "Mountain"], [484, -58, "Lagoon"]);
   return (
-    <svg
-      viewBox={
-        big
-          ? x > 307
-            ? "288 -160 322 306"
-            : x > 132
-            ? "89 -160 322 306"
-            : "-67 -110 222 238"
-          : x - 70 + " " + (z - 70) + " 140 140"
-      }
-      aria-hidden="true"
-    >
+    <svg viewBox={big ? left + " -135 390 268" : x - 70 + " " + (z - 70) + " 140 140"} aria-hidden="true">
       <rect x="-200" y="-200" width="950" height="500" fill="#63bec9" />
       <polygon points={outline} stroke="#9dded7" strokeWidth="14" fill="#b8cb78" />
       <path d="M157 -85H312V-122H574V85H157Z" fill="#deb88a" stroke="#fff4cf" strokeWidth="4" />
       <rect x="312" y="-122" width="262" height="207" fill="#97c17b" />
-      <path d="M317 77V28H332V36M264 42L343 36H475L554 30V-42H346V36" fill="none" stroke="#fff3cb" strokeWidth="8" />
+      <g fill="#88b85f">
+        <rect x="163" y="-77" width="34" height="87" rx="9" />
+        <rect x="225" y="-44" width="78" height="56" rx="12" />
+        <rect x="164" y="54" width="31" height="19" rx="5" />
+        <rect x="241" y="61" width="62" height="18" rx="6" />
+      </g>
+      <path d="M317 77V28H332V36M350 36H475L554 30V-42H346V36" fill="none" stroke="#fff3cb" strokeWidth="8" />
       {parkRoads.map((line, i) => (
         <polyline key={i} fill="none" points={line} stroke="#fff2d1" strokeWidth="8" />
       ))}
       <g fill="#ad5a3b" stroke="#fff0cb" strokeWidth="0.9">
+        <rect x={179} y={21} width={16} height={10} rx="1" />
+        <rect x={222} y={52} width={12} height={4} rx="1" />
         <rect x={218} y={18.8} width={20} height={10.4} rx="1" />
         {shopRows.map(({ z, doors }) =>
           doors.map((x) => <rect key={x + "-" + z} x={x - 6.78} y={z - 4.455} width={13.56} height={8.91} rx="0.6" />)
         )}
       </g>
-      <polyline points={moverLine} stroke="#126383" strokeWidth="1.9" fill="none" />
-      <circle cx="515" cy="-42" r="4.4" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
-      <circle cx="475" cy="-7" r="28" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
-      <circle cx="522" cy="-69" r="13" fill="#5dbccb" />
-      <path d="M320.5 -159V25" stroke="#107a73" strokeWidth="2.6" />
-      <path d="M317 0V28H332V36" fill="none" stroke="#ffcd4d" strokeWidth="3" />
-      <circle cx="320.5" cy="0" r="4.4" fill="#107a73" stroke="#fff7e3" strokeWidth="2" />
-      <polyline points={beamLine} fill="none" stroke="#ac4435" strokeWidth="1.78" />
-      {[
-        [335, 36],
-        [526, -62],
-      ].map(([x, z]) => (
-        <circle key={x} cx={x} cy={z} r="4.4" fill="#d64836" stroke="#fff7e3" strokeWidth="2" />
-      ))}
+      {park && (
+        <>
+          <polyline points={moverLine} stroke="#126383" strokeWidth="1.9" fill="none" />
+          <circle cx="515" cy="-42" r="4.4" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
+          <circle cx="475" cy="-7" r="28" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
+          <circle cx="522" cy="-69" r="13" fill="#5dbccb" />
+        </>
+      )}
+      {station && (
+        <>
+          <path d="M320.5 -159V25" stroke="#107a73" strokeWidth="2.6" />
+          <path d="M317 0V28H332V36" fill="none" stroke="#ffcd4d" strokeWidth="3" />
+          <circle cx="320.5" cy="0" r="4.4" fill="#107a73" stroke="#fff7e3" strokeWidth="2" />
+        </>
+      )}
+      {park && (
+        <>
+          <polyline points={beamLine} fill="none" stroke="#ac4435" strokeWidth="1.78" />
+          {[
+            [335, 36],
+            [526, -62],
+          ].map(([x, z]) => (
+            <circle key={x} cx={x} cy={z} r="4.4" fill="#d64836" stroke="#fff7e3" strokeWidth="2" />
+          ))}
+        </>
+      )}
       <polygon points={outline} stroke="#fae4a5" strokeWidth="5" fill="#b8cb78" />
       {[
         [18, 37],
@@ -92,6 +118,7 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
       ].map(([a, b]) => (
         <ellipse key={a} cx={a} cy={b} rx="14" ry="17" fill="#84b372" />
       ))}
+
       <path d="M94 42H160" stroke="#fff2d1" strokeWidth="8" />
       {routes.map((line, i) => (
         <polyline key={i} fill="none" stroke="#fff2d1" strokeWidth="5" strokeLinejoin="round" points={line} />
@@ -116,7 +143,7 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
       <polyline fill="none" stroke="#527769" strokeWidth="3" points={tracks} />
       <polyline fill="none" stroke="#f8edda" strokeWidth="1.6" strokeDasharray="2 3" points={tracks} />
       {places.map((a, i) => (
-        <g key={a.name} transform={`translate(${a.x} ${a.z})`}>
+        <g key={a.name} transform={`translate(${i === 0 ? 0 : a.x} ${i === 0 ? 34 : a.z})`}>
           <circle r={big ? 8 : 5} stroke="#fff6df" strokeWidth="1.8" fill={a.color} />
           {big && (
             <text y="3.7" fontSize="11" fill="white" textAnchor="middle" fontWeight="bold">
@@ -125,6 +152,51 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
           )}
         </g>
       ))}
+      {big && (
+        <g fill="#124b59" textAnchor="middle">
+          {[
+            [-73, -61],
+            [-61, 69],
+            [-44, 82],
+            [140, -64],
+            [130, 99],
+            [238, 105],
+            [548, 113],
+          ].map(([u, v]) => (
+            <path
+              key={u}
+              d="M-9 0q3 4 6 0t6 0t6 0"
+              transform={`translate(${u} ${v})`}
+              stroke="#cbf9e2"
+              strokeWidth="1.5"
+              fill="none"
+            />
+          ))}
+          {labels
+            .filter(([u, , label]) => u - left > label.length * 3.32 && left + 390 - u > label.length * 3.32)
+            .map(([u, v, label]) => (
+              <text
+                key={u}
+                x={u}
+                y={v}
+                fontSize="12"
+                fontWeight="700"
+                stroke="#fff6df"
+                strokeWidth="3.3"
+                paintOrder="stroke"
+              >
+                {label}
+              </text>
+            ))}
+          <g transform={`translate(${left + 29},-99)`}>
+            <text y="-9" fontSize="11" fontWeight="bold">
+              N
+            </text>
+            <path d="M0 -6L6 13 0 10 -6 13Z" fill="#134654" />
+            <path d="M0 -6V10L6 13Z" fill="#ffedd3" />
+          </g>
+        </g>
+      )}
       <path
         d="M0 -12L9 9 0 6 -9 9Z"
         strokeLinejoin="round"
@@ -137,63 +209,14 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
   );
 }
 
-function Overview({ status }: { status: Status }) {
-  const x = status.x;
-  const location = x < 132 ? 34 : x < 306 ? 105 : x < 350 ? 205 : 326;
-  return (
-    <svg
-      viewBox="0 0 370 126"
-      className={s.overview}
-      role="img"
-      aria-label="From the island cross the pier to Downtown. Walk to Ōfuna for the Shōnan line or board the park line for Tomorrowland."
-    >
-      <g strokeWidth="6" strokeLinecap="round" fill="none">
-        <path d="M34 88H205" stroke="#b89266" />
-        <path d="M39 30H205" stroke="#138779" />
-        <path d="M205 30V88" stroke="#617983" strokeWidth="3" strokeDasharray="2 6" />
-        <path d="M205 88H326" stroke="#335ca3" />
-      </g>
-      <g fill="#fff6dc" stroke="#153e45" strokeWidth="2.8">
-        {[39, 63, 87, 111, 135, 159, 183, 205].map((x) => (
-          <circle key={x} cx={x} cy={30} r={x === 205 ? 6 : 4} />
-        ))}
-        {[34, 105, 205, 326].map((x) => (
-          <circle key={x} cx={x} cy={88} r={6} />
-        ))}
-      </g>
-      <g textAnchor="middle" fontSize="13.5" fontWeight="700" fill="currentColor">
-        <text x="109" y="15">
-          Shōnan Monorail
-        </text>
-        <text x="39" y="52">
-          Enoshima
-        </text>
-        <text x="205" y="16">
-          Ōfuna
-        </text>
-        <text x="249" y="54">
-          Footbridge
-        </text>
-        <text x="314" y="75">
-          Park line
-        </text>
-        <text x="34" y="112">
-          Island
-        </text>
-        <text x="105" y="112">
-          Pier
-        </text>
-        <text x="205" y="112">
-          Downtown
-        </text>
-        <text x="318" y="112">
-          Tomorrowland
-        </text>
-      </g>
-      <path d={`M${location - 7} 67h14l-7 10Z`} fill="#e04422" />
-    </svg>
-  );
+function CoastNote({ seen }: { seen: number }) {
+  if (seen & district.park)
+    return <p>I brought back the PeopleMover. The red monorail runs a 1 km loop to Downtown and back.</p>;
+  if (seen & district.supper) return <p>The red train turns just past the clock.</p>;
+  if (seen & district.pier) return <p>OpenJio is on the left after the footbridge, by the clock.</p>;
+  return <p>The bridge by the cinema goes to the pier. My drums are over there.</p>;
 }
+
 export function Dial({ speed }: { speed: number }) {
   return (
     <div className={s.dial}>
@@ -260,8 +283,7 @@ function Details({ id }: { id: number }) {
   if (id === 4)
     return (
       <>
-        <h3>Find me online</h3>
-        <p>See what I’m building or follow my life outside of work.</p>
+        <h3>Joel Wong</h3>
         <div className={s.links}>
           <a href={GITHUB}>GitHub ↗</a>
           <a href={hero.resumeLink}>Résumé ↗</a>
@@ -294,6 +316,7 @@ export function Journal({
   status,
   game,
   stamps,
+  seen,
   paint,
 }: {
   panel: Panel;
@@ -301,6 +324,7 @@ export function Journal({
   status: Status;
   game?: Game;
   stamps: number[];
+  seen: number;
   paint: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -365,29 +389,16 @@ export function Journal({
               <a href={GITHUB}>
                 GitHub <ArrowTopRightOnSquareIcon />
               </a>
-              <Link href="/classic">Plain site</Link>
+              <Link href="/classic">Text version</Link>
             </div>
           </>
         )}
         {panel === "map" && (
           <>
             <div className={s.chart}>
-              <Chart status={status} big />
+              <Chart status={status} seen={seen} big />
             </div>
-            <Overview status={status} />
-            <p>
-              <strong>{stamps.length}/5 visits</strong> · Visit all five portfolio stops for cherry-red paint.
-            </p>
-            <p>
-              <strong>{status.tickets ?? 0}/8 market tickets</strong> ·{" "}
-              {status.tickets === 8
-                ? "Gold backpack pin earned."
-                : "Follow the gold tickets for a backpack pin this trip."}
-            </p>
-            <small>
-              Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
-              OpenFreeMap
-            </small>
+            <CoastNote seen={seen} />
             {stamps.length === 5 && (
               <button className={s.call} onClick={paint}>
                 Change paint
@@ -397,20 +408,24 @@ export function Journal({
         )}
         {(panel === "portfolio" || panel === "map") && (
           <>
-            {panel === "map" && (
+            {places.map((p, i) => (
               <button
                 className={s.row}
+                key={p.name}
                 onClick={() => {
-                  game?.market();
-                  show(null);
+                  if (panel === "map") {
+                    if (i === 0) game?.market();
+                    else game?.jump(i);
+                    show(null);
+                  } else show(i);
                 }}
               >
-                <MapIcon />
-                <strong>Farmers’ Market</strong>
-                <span>Experience</span>
+                <b style={{ background: p.color }}>{stamps.includes(i) ? "✓" : i + 1}</b>
+                <strong>{panel === "map" ? (i === 0 ? "Farmers’ Market" : p.name) : p.section}</strong>
+                <span>{panel === "map" ? p.section : i === 0 ? "Farmers’ Market" : p.name}</span>
                 <ChevronRightIcon />
               </button>
-            )}
+            ))}
             {panel === "map" && (
               <button
                 className={s.row}
@@ -439,8 +454,9 @@ export function Journal({
                 <ChevronRightIcon />
               </button>
             )}
-            {panel === "map" && interchange}
+            {panel === "map" && !!(seen & district.station) && interchange}
             {panel === "map" &&
+              !!(seen & district.park) &&
               parkStops.map((stop, i) => (
                 <button
                   key={stop.name}
@@ -455,23 +471,6 @@ export function Journal({
                   <ChevronRightIcon />
                 </button>
               ))}
-            {places.map((p, i) => (
-              <button
-                className={s.row}
-                key={p.name}
-                onClick={() => {
-                  if (panel === "map") {
-                    game?.jump(i);
-                    show(null);
-                  } else show(i);
-                }}
-              >
-                <b style={{ background: p.color }}>{stamps.includes(i) ? "✓" : i + 1}</b>
-                <strong>{panel === "map" ? p.name : p.section}</strong>
-                <span>{panel === "map" ? p.section : p.name}</span>
-                <ChevronRightIcon />
-              </button>
-            ))}
             {panel === "map" && (
               <button
                 className={s.row}
@@ -484,11 +483,24 @@ export function Journal({
                 Back to start
               </button>
             )}
-            <button className={s.row} onClick={() => show("rail")}>
-              <TrainIcon />
-              Shōnan Monorail
-              <ChevronRightIcon />
-            </button>
+            {(panel === "portfolio" || !!(seen & district.station)) && (
+              <button className={s.row} onClick={() => show("rail")}>
+                <TrainIcon />
+                Shōnan Monorail
+                <ChevronRightIcon />
+              </button>
+            )}
+            {panel === "map" && (
+              <>
+                <small>
+                  {stamps.length}/5 visits · {status.tickets ?? 0}/8 market tickets
+                </small>
+                <small>
+                  Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
+                  OpenFreeMap
+                </small>
+              </>
+            )}
           </>
         )}
         {typeof panel === "number" && (
@@ -510,16 +522,13 @@ export function Journal({
         {panel === "rail" && (
           <>
             {interchange}
-            <p>At Ōfuna, follow the blue signs across the footbridge for the park line to Tomorrowland.</p>
+            <p>At Ōfuna, cross the footbridge to change trains. The red one goes to the park.</p>
+            <p>Walk in with WASD. Press E to take the controls and E again to close the doors.</p>
+            <p>Pull the lever towards you for power or push it away to brake. W and S move it one step at a time.</p>
+            <p>Stop within 2.5 m of the marker. Keep the brake on and press E to open the doors.</p>
             <p>
-              Walk through a door with WASD, then press E to take the controls. Close the doors with E. Tap W to move up
-              through power 1–4. Tap S to step down through neutral and brakes 1–7. On the right, pull the black lever
-              toward you for power. Push it away to brake. Drag elsewhere to look around. Pinch or scroll to zoom. B
-              applies full service braking, N coasts and Space applies the emergency brake.
-            </p>
-            <p>
-              Use the braking distance for full service braking. Stop within 2.5 metres of the marker, hold a brake
-              setting and press E to open the doors. C switches cameras.
+              B brakes fully, N coasts and Space is the emergency brake. C changes the camera. Drag to look around and
+              pinch or scroll to zoom.
             </p>
             {stations.map((st, i) => (
               <button
@@ -538,9 +547,9 @@ export function Journal({
               </button>
             ))}
             <p>
-              Route adapted from Japan’s{" "}
-              <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html">MLIT railway data</a>.
-              Buildings and grades are illustrated.
+              I traced the line from Ōfuna to Shōnan-Enoshima using{" "}
+              <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html">MLIT railway data</a>. I made
+              up the hills, the buildings and the transfer to the park.
             </p>
           </>
         )}
@@ -550,11 +559,11 @@ export function Journal({
               Driving controls <span>{help ? "−" : "+"}</span>
             </button>
             {help && (
-              <p>
-                Drive or walk with WASD or the arrow keys. F switches between the car and walking. Drag to look around
-                and scroll to zoom. H honks in the car and waves on foot. M opens the map, R resets and T switches to
-                the Shōnan Monorail. Press E at a stop to look inside.
-              </p>
+              <>
+                <p>WASD or arrows to move. F to get in or out of the car. E to use what’s nearby.</p>
+                <p>Drag to look around and scroll to zoom. H honks or waves.</p>
+                <p>M opens the map. T takes you to the Shōnan Monorail. R resets the car.</p>
+              </>
             )}
           </>
         )}

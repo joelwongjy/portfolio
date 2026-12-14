@@ -135,20 +135,20 @@ export class Sound {
     this.note(181, 0, 0.162, 0.116);
   }
   private nextRecord = 0;
-  jukebox(time: number) {
-    if (!this.on || time < this.nextRecord) return;
+  jukebox(time: number, volume = 1) {
+    if (!this.on || volume < 0.01 || time < this.nextRecord) return;
     const n = Math.floor(time / 0.25) % 32;
     const root = [196, 196, 261.63, 293.66][Math.floor(n / 8)];
     if ([0, 3, 8, 11, 14].includes(n % 16)) {
-      this.note(67, 0, 0.24, 0.14);
-      this.burst(140, 0.13, 2.8);
+      this.note(67, 0, 0.24, 0.14 * volume);
+      this.burst(140, 0.13, 2.8 * volume);
     }
-    if (n % 8 === 4) this.burst(1110, 0.24, 5);
-    if (n % 2 === 0) this.burst(5200, 0.084, 4);
+    if (n % 8 === 4) this.burst(1110, 0.24, 5 * volume);
+    if (n % 2 === 0) this.burst(5200, 0.084, 4 * volume);
     const degree = [0, 4, 7, 9, 12, 9, 7, 4][n % 8];
-    this.note(root * Math.pow(2, degree / 12), 0, 0.32, 0.066);
-    if (n % 2 === 0) this.note(root / 2, 0, 0.39, 0.086);
-    if (n % 4 === 2) for (const d of [4, 7, 12]) this.note(root * Math.pow(2, d / 12), 0.038, 0.179, 0.037);
+    this.note(root * Math.pow(2, degree / 12), 0, 0.32, 0.066 * volume);
+    if (n % 2 === 0) this.note(root / 2, 0, 0.39, 0.086 * volume);
+    if (n % 4 === 2) for (const d of [4, 7, 12]) this.note(root * Math.pow(2, d / 12), 0.038, 0.179, 0.037 * volume);
     this.nextRecord = (Math.floor(time / 0.25) + 1) * 0.25;
   }
   stamp() {

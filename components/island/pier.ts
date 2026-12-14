@@ -2,8 +2,10 @@ import * as T from "three";
 
 import { visitor } from "./visitors";
 import { attractions } from "./attractions";
+import { pierLife } from "./pierLife";
 import { boulevard } from "./boulevard";
 import { ribbon } from "./land";
+import { interchangeBoards } from "./clearance";
 import { deckHeight, height, Obstacle, pierRoad, promenade } from "./map";
 import { mountain } from "./mountain";
 import { Scenery } from "./scenery";
@@ -27,11 +29,12 @@ function rehearsalRoom(k: Palette) {
     }
   }
   b.box(ink, 0, 7.324, 5.04, 19.78, 1.854, 0.661);
-  b.sign("After Hours", 0, 7.33, 5.415, 7.465, 1.32, ink, ivory);
+  b.sign("AFTER HOURS", 0, 7.33, 5.415, 7.465, 1.32, ink, ivory);
   return b.finish();
 }
 
 export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
+  const practice = pierLife(scene, k, scenery, obstacles);
   const b = new Batch(k);
   const lamp = new T.MeshBasicMaterial({ color: "#fff3af" });
   b.box("#bda38a", 234.5, -1.236, 0, 155, 2.46, 170);
@@ -55,9 +58,14 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     }
   }
   interchange(b, obstacles);
-  b.box("#da9256", 295, 0.012, 39, 55, 0.053, 10);
+  for (let i = 0; i < 9; i++) {
+    const x = 272.5 + 9 * i,
+      z = 42 - 6 * T.MathUtils.smoothstep(x, 272, 317);
+    b.box(ivory, x, 0.116, z, 3.75, 0.021, 0.133, x > 272 && x < 317 ? 0.169 : 0);
+  }
   b.box(teal, 117, height(117, 36) + 2.221, 36, 0.261, 4.466, 0.242);
-  b.sign("SUPPER  →", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
+  b.sign("SUPPER  ↑", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
+  for (const s of [-1, 1]) obstacles.push({ x: 137.5, z: 42 + s * 5.314, w: 19.5, d: 0.13 });
   const studio = scenery.site("pier", "OrbitDiner", rehearsalRoom(k));
   studio.position.set(228, 0, 24);
   scene.add(studio);
@@ -120,7 +128,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   obstacles.push({ x: 226.29, z: 30.937, w: 1.35, d: 0.465 });
   for (const side of [-1, 1]) obstacles.push({ x: 228 + side * 5.112, z: 29.739, w: 0.922, d: 0.47 });
   mountain(scene, k, obstacles, scenery);
-  boulevard(b, obstacles, scenery);
+  const updateClock = boulevard(b, obstacles, scenery);
   const palms = [
     [165, 52],
     [165, 32],
@@ -128,6 +136,17 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     [240, 35],
     [242, 16],
     [216, 15],
+    [173, 31],
+    [199, 55],
+    [194, 18],
+    [169, 54],
+    [213, 57],
+    [239, 57],
+    [254, 25],
+    [260, 59],
+    [275, 26],
+    [282, 56],
+    [299, 49],
     [246, 34],
     [263, 34],
     [321, 46],
@@ -166,6 +185,8 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     ...park,
     update: (...args: Parameters<typeof park.update>) => {
       const state = args[0];
+      practice(state.elapsed);
+      updateClock();
       const age = state.elapsed - state.drumAt;
       const hit = state.record ? Math.exp(-12 * age) : 0;
       kick.group.scale.z = 1 + (state.instrument === "kick" ? hit * 0.276 : 0);
@@ -213,13 +234,12 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
     obstacles.push({ x, z: 46, w: 0.18, d: 0.21 }, { x, z: 27, w: 0.18, d: 0.2 });
   }
   b.sign("SHŌNAN  •  PARK LINE  ↑", 317, 3.35, 77, 4.55, 0.89, teal);
-  b.sign("ŌFUNA ↑   TOMORROWLAND →", 317, y + 2.44, 30, 5.41, 0.819, teal);
-  b.sign("←  ŌFUNA     PARK  ↓", 331.5, y + 2.44, 25.3, 4.91, 0.79, blue);
-  b.sign("←  PARK LINE     EXIT  ↑", 317, y + 2.44, 29.96, 5.41, 0.819, blue, ivory, Math.PI);
-  for (const x of [317, 331.5]) {
-    const z = x === 317 ? 30 : 25.3;
-    b.box(blue, x, y + 2.44, z - 0.02, x === 317 ? 5.48 : 4.95, 0.849, 0.03);
-    for (const a of [-1, 1]) b.box(teal, x + a * 2.19, y + 1.277, z, 0.076, 2.6, 0.076);
+
+  for (const { x, z, width, front, back } of interchangeBoards) {
+    b.box(blue, x, y + 2.44, z, width, 0.938, 0.134);
+    b.sign(front, x, y + 2.44, z + 0.072, width - 0.041, 0.893, teal);
+    b.sign(back, x, y + 2.44, z - 0.072, width - 0.041, 0.893, blue, ivory, Math.PI);
+    for (const side of [-1, 1]) b.box(teal, x + side * (width / 2 - 0.115), y + 1.085, z, 0.086, 2.14, 0.086);
   }
   b.sign("ŌFUNA   •   PARK LINE", 317, y - 0.31, 47.05, 4.54, 0.61, blue);
 }

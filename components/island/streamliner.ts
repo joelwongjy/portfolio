@@ -86,7 +86,19 @@ function enamel(end: boolean) {
       c.lineTo(0, 591);
       c.fill();
     }
-    const left = end ? 566 : 56,
+    // Keep the intake on the same curved surface as the window band.
+    // A separate flat grille intersects the windscreen at its edges.
+    if (end) {
+      for (let j = 0; j < 9; j++) {
+        const x = 566 - j * 6.3;
+        const y = 88 + j * 14;
+        c.fillStyle = "#741d26";
+        c.fillRect(x, y, 67, 6);
+        c.fillStyle = "#f56748";
+        c.fillRect(x, y + 6, 67, 2);
+      }
+    }
+    const left = end ? 673 : 56,
       right = 1481,
       step = (right - left) / 6;
     for (let j = 0; j < 6; j++) {
@@ -102,9 +114,9 @@ function enamel(end: boolean) {
       c.lineTo(x + sl + 8, 224);
       c.fill();
       c.fillStyle = "#b3dbea39";
-      c.fillRect(x + step * 0.49, 86, 4, 106);
       c.save();
       c.clip();
+      c.fillRect(x + step * 0.49, 86, 4, 106);
       polygon("#a3c9ee29", x + step * 0.369, 70, x + step * 0.714, 70, x + step * 0.176, 221, x - step * 0.17, 221);
       c.fillStyle = "#92aebd";
       c.fillRect(x, 201, step, 2);
@@ -120,7 +132,7 @@ function enamel(end: boolean) {
     c.fillRect(left + 116, 434, right - left - 246, 16);
     c.fillStyle = "#fff0cf";
     c.fillRect(left + 116, 439, right - left - 246, 4);
-    for (const x of [left - 31, right + 13])
+    for (const x of end ? [right + 13] : [left - 31, right + 13])
       for (let j = 0; j < 12; j++) {
         c.fillStyle = "#89161f";
         c.fillRect(x, 84 + j * 12, 22, 5);
@@ -237,7 +249,7 @@ function coachInterior(k: Palette, b: Batch) {
 
 export function markSeven(k: Palette, scenery: Scenery) {
   const finish = (end: boolean) =>
-    new T.MeshPhongMaterial({ map: enamel(end), shininess: 32, specular: "#696e79", emissive: "#131214" });
+    new T.MeshPhongMaterial({ map: enamel(end), shininess: 53, specular: "#333945", emissive: "#131214" });
   const paint = finish(false),
     cabPaint = finish(true);
   const nose = body(true, cabPaint),

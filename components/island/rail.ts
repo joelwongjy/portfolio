@@ -67,7 +67,17 @@ export function curvature(d: number) {
   return Math.atan2(Math.sin(a), Math.cos(a)) / 20;
 }
 export const notchName = (n: number) => (n === -8 ? "EB" : n < 0 ? "B" + -n : n > 0 ? "P" + n : "N");
-const max = 75 / 3.6,
+// Red set, listed from the Ōfuna end. Lengths in metres, speed in km/h.
+// https://www.shonan-monorail.co.jp/fun/monorail5000.html
+export const redLine = {
+  cars: ["5601", "5201", "5602"],
+  carLength: 12.75,
+  width: 2.65,
+  coupledLength: 40.25,
+  bogieSpacing: 7.65,
+  maxSpeed: 75,
+} as const;
+const max = redLine.maxSpeed / 3.6,
   service = 4 / 3.6,
   emergency = 4.5 / 3.6;
 export class Service {
@@ -104,7 +114,7 @@ export class Service {
     return Math.abs(predicted.d - this.d);
   }
   get limit() {
-    let limit = 75;
+    let limit: number = redLine.maxSpeed;
     for (let i = 0; i <= 120; i += 20) {
       const k = Math.abs(curvature(this.d + i * this.direction));
       if (k > 0.002) limit = Math.min(limit, Math.max(30, 5 * Math.floor((Math.sqrt(1.56 / k) * 3.6) / 5)));

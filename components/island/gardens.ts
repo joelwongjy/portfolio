@@ -114,12 +114,12 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
   b.box("#c7b39c", 331.38, 0.026, 51, 10.091, 0.082, 28);
   for (let j = 0; j < 12; j++) {
     const x = 325.84,
-      z = 40 + j * 1.97;
+      z = 43 + j * 1.97;
     b.box("#c59878", x, 0.388, z, 1.754, 0.766, 1.983);
     shrub(x, z, 1.489, j % 3 === 0);
     if (j % 3 === 1) tree(x, z, 7.14 + rand() * 4);
   }
-  obstacles.push({ x: 325.84, z: 51, w: 0.891, d: 11.83 });
+  obstacles.push({ x: 325.84, z: 54, w: 0.891, d: 11.83 });
   for (let j = 0; j < 15; j++) {
     const x = 327 + rand() * 1.2,
       z = -11 + rand() * 24;

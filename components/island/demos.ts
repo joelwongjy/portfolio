@@ -39,43 +39,42 @@ export class Demos {
   status(model: string): Demo {
     switch (model) {
       case "ShopBag":
-        if (this.live) return { buttons: ["Order tuna", "Order salmon"], message: "Live at the fish market" };
-        if (this.packed)
-          return { buttons: ["Find my parcel →"], message: this.product + " packed for the Shopee truck" };
+        if (this.live) return { buttons: ["Order tuna", "Order salmon"], message: "Taking orders" };
+        if (this.packed) return { buttons: ["Find my parcel →"], message: this.product + " packed for pickup" };
         return {
           buttons: ["Start live sale"],
-          message: this.sale === "delivered" ? "Order delivered by gull" : undefined,
+          message: this.sale === "delivered" ? "Delivered" : undefined,
         };
       case "Parcel":
         return this.packed
           ? { buttons: ["Send parcel"], message: this.product + " aboard" }
           : {
               buttons: ["Visit fish market →"],
-              message: this.sale === "delivered" ? this.product + " delivered" : "Awaiting a fish order",
+              message: this.sale === "delivered" ? this.product + " delivered" : "No orders yet",
             };
       case "Lock":
         return {
           buttons: [this.unlocked ? "Lock gate" : "Tap badge"],
-          message: this.unlocked ? "Access granted. Even to gulls." : "No gulls allowed",
+          message: this.unlocked ? "Gate open" : "No gulls allowed",
         };
       case "Java":
         return {
           buttons: [this.coffee ? "Clear cups" : "Brew Java"],
-          message: this.coffee ? "Two fresh instances of Coffee" : undefined,
+          message: this.coffee ? "Two cups ready" : undefined,
         };
       case "Orchard":
         return { buttons: ["Red apple", "Green apple"], message: "Class vote · " + this.votes.join(" to ") };
       case "Volunteer":
         return {
           buttons: [this.rescued ? "Return buoy" : "Throw lifebuoy"],
-          message: this.rescued ? "One wet volunteer rescued" : undefined,
+          message: this.rescued ? "Back on shore" : undefined,
         };
       case "Florist":
         return { buttons: [this.flowers === 74 ? "New bouquet" : "Add stems"], message: this.flowers + " / 74 stems" };
       case "Assembly":
         return {
           buttons: [this.spinning ? "Stop fan" : "Test flight"],
-          message: this.spinning ? "Airborne fish approved" : undefined,
+          message: this.spinning ? "Fan running" : undefined,
         };
       case "Pair":
         return { buttons: this.code ? ["Clear"] : [], input: "text", value: this.code };

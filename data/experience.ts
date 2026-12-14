@@ -28,7 +28,7 @@ export const experience: {
       organisation: "tiktok",
       organisationLink: "https://www.tiktok.com/about?lang=en",
       description: "Short-form video and social commerce",
-      points: ["Frontend engineer on TikTok Shop"],
+      points: ["I work on the frontend of TikTok Shop."],
       stacks: [
         {
           title: "Tech Stack",
@@ -43,7 +43,7 @@ export const experience: {
       organisation: "kisi",
       organisationLink: "https://www.getkisi.com/",
       description: "Cloud-based access control",
-      points: ["Built integrations that connect third-party APIs to Kisi locks"],
+      points: ["I connected Kisi’s door locks to other apps through their APIs."],
       stacks: [
         {
           title: "Tech Stack",
@@ -59,9 +59,8 @@ export const experience: {
       organisationLink: "https://www.propelsoftware.com/",
       description: "Product lifecycle management (PLM) software",
       points: [
-        "Built the new Product Information Management (PIM) platform with Salesforce Lightning Web Components (LWC) and Apex",
-        "Built lazily rendered components that made pages in the PLM app load faster",
-        "Migrated views from React and Redux to LWC",
+        "I worked on Propel’s product information platform in Salesforce, using Lightning Web Components and Apex.",
+        "I moved views from React and Redux to Lightning and sped up page loads by waiting to render components until they were needed.",
       ],
       stacks: [
         {
@@ -78,8 +77,8 @@ export const experience: {
       organisationLink: "https://shopee.sg/",
       description: "Southeast Asia's largest e-commerce platform",
       points: [
-        "Built features for the product detail page of the core Shopee web app, on the Orders team",
-        "Migrated a monolithic repository to a micro-frontend architecture",
+        "On the Orders team, I worked on the product page you see when you open a listing on the web.",
+        "I also helped split the web app into micro-frontends.",
       ],
       stacks: [
         {
@@ -96,8 +95,7 @@ export const experience: {
       organisationLink: "https://bantu.life/",
       description: "Volunteer management for social enterprises",
       points: [
-        "Started an overhaul of bantu.life, the volunteer management platform",
-        "Redesigned the interface and rebuilt the website on my own in a month",
+        "I redesigned and rebuilt bantu.life, a site for managing volunteers, on my own in a month.",
       ],
       stacks: [
         {
@@ -115,8 +113,8 @@ export const experience: {
         "https://gdsc.community.dev/national-university-of-singapore/",
       description: "A tech-for-good student club supported by Google Developers",
       points: [
-        "Led a 74-member club that started three software projects for non-profits in Singapore",
-        "Ran technical workshops and a hackathon for students",
+        "I led a club of 74 students at NUS. We started three projects for local non-profits.",
+        "I also ran programming workshops and a student hackathon.",
       ],
       stacks: [],
     },
@@ -129,8 +127,7 @@ export const experience: {
         "https://gdsc.community.dev/national-university-of-singapore/",
       description: "Building apps for non-profits in Singapore",
       points: [
-        "Built a web app with five other developers for CampusImpact, a non-profit for young people",
-        "A year-long project: a questionnaire and analytics module that gives teachers a feedback loop",
+        "Six of us spent a year on a web app for CampusImpact. Teachers could send out a questionnaire and see how their students responded.",
       ],
       stacks: [
         {

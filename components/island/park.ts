@@ -164,6 +164,10 @@ export class Park {
   get inService() {
     return !!this.running;
   }
+  private sendExpress() {
+    const length = monorail.getLength();
+    this.running = { d: this.parkedDock * length, speed: 0, stop: (this.parkedDock ? 1 : secondStation) * length };
+  }
   private finishExpress(dt: number) {
     if (!this.running) return;
     const run = this.running;
@@ -174,6 +178,10 @@ export class Park {
     if (run.d >= run.stop - 0.025) {
       this.parkedDock = run.stop >= monorail.getLength() ? 0 : secondStation;
       this.running = undefined;
+      this.nextDeparture = this.elapsed + 20;
+      // Keep going around the loop if the guest is waiting at the
+      // other end. A parked model must never jump across the map.
+      if (this.platform && this.platform.dock !== this.parkedDock) this.sendExpress();
     }
   }
   coach = 1;
@@ -232,7 +240,23 @@ export class Park {
     if (this.id === 1) return discoveries[1];
     return rides[this.id].path.getPointAt((1 + this.dock + this.travel / rides[this.id].path.getLength()) % 1);
   }
+  private nextDeparture = 0;
   updateVenue(p: Point) {
+    // The empty express runs between stops while the player is out on
+    // Supper Lane. Never take a train away from someone on the platform.
+    if (
+      !this.aboard &&
+      !this.platform &&
+      !this.running &&
+      this.elapsed >= this.nextDeparture &&
+      p.x >= 361 &&
+      p.x < 441 &&
+      Math.abs(p.z - 36) < 17
+    ) {
+      this.sendExpress();
+    }
+    if (this.platform && !this.running && this.platform.dock !== this.parkedDock && this.nextDeparture > 0)
+      this.sendExpress();
     if (this.record && this.nearby(p) !== 4) this.record = false;
     if (this.movie && this.nearby(p) !== 5) this.movie = false;
   }
@@ -256,8 +280,18 @@ export class Park {
           : "Lock gates"
         : "Dispatch";
     if (this.platform) action = this.platform.pilot ? "Take controls" : "Board cabin";
-    if (this.running && (this.platform || (!this.aboard && (i === 2 || i === 7))) && !transferring)
-      action = "Express en route";
+    let arrival = "";
+    if (this.running && (this.platform || (!this.aboard && (i === 2 || i === 7))) && !transferring) {
+      const seconds = Math.ceil((this.running.stop - this.running.d) / 16 + (16 - this.running.speed) ** 2 / 64 + 2.5);
+      action = this.platform ? "" : "Enter platform";
+      if (this.platform) {
+        const otherEnd = (this.running.stop >= monorail.getLength() ? 0 : secondStation) !== this.platform.dock;
+        const extra = otherEnd
+          ? Math.ceil((monorail.getLength() * (this.platform.dock || 1 - secondStation)) / 16 + 6.7)
+          : 0;
+        arrival = "Next train in " + (seconds + extra) + "s";
+      }
+    }
     return {
       platform: !!this.platform,
       waiting: this.waiting,
@@ -265,14 +299,16 @@ export class Park {
       ride: rides[this.id]?.name,
       onboard: this.aboard,
       dispatch: this.active,
-      result: this.waiting
-        ? "Next train in " +
-          Math.max(
-            1,
-            Math.ceil((((moverLength - this.belt) % (moverLength / moverTrains)) - boardingPhase) / rides[0].speed)
-          ) +
-          "s"
-        : this.result,
+      result:
+        arrival ||
+        (this.waiting
+          ? "Next train in " +
+            Math.max(
+              1,
+              Math.ceil((((moverLength - this.belt) % (moverLength / moverTrains)) - boardingPhase) / rides[0].speed)
+            ) +
+            "s"
+          : this.result),
       guest: this.guest,
       passenger: this.passenger,
       locked: this.locked,
@@ -293,7 +329,7 @@ export class Park {
         speed: this.speed,
         stop: (this.dock ? 1 : secondStation) * length,
       };
-    } else if (this.platform || this.id === 2) this.parkedDock = this.dock;
+    } else if (!this.running && (this.platform || this.id === 2)) this.parkedDock = this.dock;
     this.platform = undefined;
     this.coach = 1;
     this.id = -1;
@@ -345,14 +381,14 @@ export class Park {
       return;
     }
     const i = this.nearby(p);
-    if (i < 0 || (this.running && (i === 2 || i === 7))) return;
+    if (i < 0) return;
     trip.speed = 0;
     if (i <= 3 || i === 7) {
       this.id = i === 7 ? 2 : i;
       this.steering = this.offset = 0;
       this.dock = i === 7 ? secondStation : 0;
       this.boardingDock = this.dock;
-      if (this.id === 2 && onFoot) {
+      if (this.id === 2 && (onFoot || this.running)) {
         this.id = -1;
         this.platform = new PlatformWalk(this.dock);
       }

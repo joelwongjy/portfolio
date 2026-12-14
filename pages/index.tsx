@@ -14,9 +14,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { RailHud } from "@/components/island/Cockpit";
 import type { Game, Status } from "@/components/island/game";
-import { Chart, Dial, Journal, Panel, TrainIcon } from "@/components/island/Hud";
+import { Chart, Dial, Journal, Panel } from "@/components/island/Hud";
 import { capturePointer } from "@/components/island/input";
 import s from "@/components/island/Island.module.css";
+import { atlasKey, explore } from "@/components/island/discovery";
 import { atSupper, Controls, places, spawn } from "@/components/island/map";
 import { careerSites } from "@/components/island/trail";
 import { projects } from "@/data/portfolio";
@@ -51,6 +52,16 @@ export default function Home() {
     inSpace = state.park?.ride === "Space Mountain",
     movie = state.park?.movie,
     near = state.near;
+  const [seen, setSeen] = useState(0);
+  const districts = explore(seen, state);
+  useEffect(() => {
+    if (districts === seen) return;
+    setSeen(districts);
+    try {
+      localStorage.setItem(atlasKey, String(districts));
+    } catch {}
+  }, [seen, districts]);
+  const passing = !state.walk && !train && Math.abs(state.speed) > 27;
   const editor = useRef<HTMLInputElement>(null);
   const audioChosen = useRef(false);
   const [cleanView, setCleanView] = useState(false);
@@ -140,12 +151,14 @@ export default function Home() {
   useEffect(() => {
     let live = true;
     try {
+      setSeen(Number(localStorage.getItem(atlasKey)) & 15);
       const ids = JSON.parse(localStorage.getItem("coast-stamps") || "[]");
       if (Array.isArray(ids)) setStamps(places.map((_, i) => i).filter((i) => ids.includes(i)));
     } catch {}
     Promise.all([
       import("@/components/island/game"),
       document.fonts.load("700 24px Outfit").catch(() => []),
+      document.fonts.load("700 24px Barlow").catch(() => []),
       document.fonts.load("400 24px Audiowide").catch(() => []),
     ])
       .then(([m]) => {
@@ -276,7 +289,7 @@ export default function Home() {
         <title>Joel Wong · Coast Drive</title>
         <meta
           name="description"
-          content="Joel Wong, frontend engineer in Singapore. Explore my work in a vintage convertible or drive the Shōnan Monorail."
+          content="Joel Wong, frontend engineer at TikTok in Singapore. Work, side projects and videos from NUS."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </Head>
@@ -284,15 +297,15 @@ export default function Home() {
         className={s.worldCanvas}
         ref={canvas}
         data-ready={!!status}
-        aria-label="Explore the coast or drive the Shōnan Monorail"
+        aria-label="Explore Joel’s coastal town by car or on foot"
       />
       {!status && (
         <div className={s.loader}>
-          {failed ? "3D is unavailable on this device." : "Heading to the coast…"}
-          <Link href="/classic">Open plain portfolio</Link>
+          {failed ? "3D is unavailable on this device." : "Loading town…"}
+          <Link href="/classic">View portfolio without 3D</Link>
         </div>
       )}
-      {!movie && !state.exhibit && !train && !state.park?.onboard && (
+      {!movie && !state.exhibit && !train && !rehearsing && !state.park?.onboard && (
         <h1 className={s.wordmark}>
           <svg viewBox="0 0 42 42" aria-hidden="true">
             <circle cx="21" cy="21" r="20" fill="#fff6dd" />
@@ -320,19 +333,15 @@ export default function Home() {
           </button>
           {!state.park?.onboard && (
             <>
-              <button
-                className={s.trainButton}
-                onClick={() => game.current?.switchVehicle()}
-                title={train ? "Return to car (T)" : "Drive the Shōnan Monorail (T)"}
-              >
-                {!train && <TrainIcon />}
-                <span>{train ? "Drive car" : "Shōnan Monorail"}</span>
-                {!train && (
-                  <b className={s.shortLine} aria-hidden="true">
-                    Shōnan
-                  </b>
-                )}
-              </button>
+              {train && (
+                <button
+                  className={s.trainButton}
+                  onClick={() => game.current?.switchVehicle()}
+                  title="Return to car (T)"
+                >
+                  Drive car
+                </button>
+              )}
               <button className={s.primary} onClick={() => show("portfolio")}>
                 <Bars3Icon />
                 <span>Portfolio</span>
@@ -424,7 +433,7 @@ export default function Home() {
         </div>
       )}
       {state.park?.result && <div className={s.result}>{state.park.result}</div>}
-      {!rehearsing && near !== 3 && state.park?.action && !state.park.onboard && (
+      {!passing && !rehearsing && near !== 3 && state.park?.action && !state.park.onboard && (
         <button
           className={s.visit + (state.x > 310 ? " " + s.future : "") + " " + (near >= 0 ? s.extra : "")}
           onClick={() => (near < 0 ? visit() : game.current?.discover())}
@@ -449,7 +458,7 @@ export default function Home() {
               </div>
             ) : (
               <button className={s.map} onClick={() => show("map")} aria-label="Open coast map">
-                <Chart status={state} />
+                <Chart status={state} seen={districts} />
                 <b>N</b>
                 <span>Map</span>
               </button>
@@ -534,7 +543,7 @@ export default function Home() {
                   type="text"
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder="Type on both screens…"
+                  placeholder="Write some code…"
                   aria-label="Shared editor"
                   maxLength={48}
                   defaultValue={state.demo.value}
@@ -584,7 +593,7 @@ export default function Home() {
           />
         </div>
       )}
-      {near === 3 && !train && (
+      {near === 3 && !train && !passing && (
         <div className={s.trail + (movie ? " " + s.screening : "")}>
           <button onClick={visit}>
             <kbd>{movie ? "Esc" : "E"}</kbd>
@@ -605,7 +614,7 @@ export default function Home() {
           )}
         </div>
       )}
-      {near >= 0 && near !== 3 && !train && !clean && (
+      {near >= 0 && near !== 3 && !train && !clean && !passing && (
         <div className={s.trail}>
           {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 
@@ -615,8 +624,6 @@ export default function Home() {
               {near === 0
                 ? state.exhibit
                   ? "Next stall →"
-                  : state.tickets
-                  ? (state.vendor ?? "Market") + " · " + state.tickets + "/" + careerSites.length + " tickets"
                   : state.vendor
                   ? "Visit " + state.vendor
                   : "Explore market"
@@ -644,6 +651,7 @@ export default function Home() {
           panel={panel}
           show={show}
           game={game.current}
+          seen={districts}
           stamps={stamps}
           paint={() => {
             setAlternate(!alternate);

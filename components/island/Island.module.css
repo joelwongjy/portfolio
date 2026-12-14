@@ -5,13 +5,19 @@
   font-display: swap;
 }
 @font-face {
+  font-family: Barlow;
+  src: url(/fonts/barlow.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
   font-family: Audiowide;
   src: url(/fonts/audiowide.woff2) format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 .future {
-  font: 400 clamp(13px, 1.31vw, 17px) / 1.2 Audiowide, sans-serif;
+  font: 700 clamp(17px, 1.36vw, 21px) / 1.2 Outfit, sans-serif;
   letter-spacing: 0.01em;
 }
 .world {
@@ -336,7 +342,8 @@
   text-decoration: underline;
 }
 .journal small {
-  font-weight: 700;
+  display: block;
+  font-weight: 600;
   color: #4c6d6b;
 }
 .links {
@@ -410,8 +417,8 @@
 }
 .chart {
   margin: 15px auto;
-  max-width: 240px;
-  border-radius: 50%;
+  width: 100%;
+  border-radius: 12px;
   overflow: hidden;
   background: #63bec9;
 }
@@ -535,12 +542,10 @@
   .top .primary svg {
     display: none;
   }
-  .top:not(.railMenu) .trainButton,
   .railMenu .primary {
     width: 40px;
     padding: 0;
   }
-  .top:not(.railMenu) .trainButton span,
   .railMenu .primary span {
     position: absolute;
     width: 1px;
@@ -985,27 +990,9 @@
     min-height: 34px;
   }
 }
-.overview {
+.chart svg {
   display: block;
-  margin: 0 auto 10px;
   width: 100%;
-  max-width: 470px;
-}
-.shortLine {
-  display: none;
-}
-@media (max-width: 700px) and (min-width: 370px) {
-  .top:not(.railMenu) .trainButton {
-    width: auto;
-    padding: 0 11px;
-  }
-  .top:not(.railMenu) .trainButton svg {
-    display: none;
-  }
-  .shortLine {
-    display: inline;
-    font-size: 14px;
-  }
 }
 .trail.screening {
   bottom: max(var(--pad), calc(env(safe-area-inset-bottom) + 14px));

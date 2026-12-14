@@ -1,4 +1,7 @@
+import * as T from "three";
 import { Obstacle, randomSequence } from "./map";
+import { townGate } from "./clearance";
+import { print } from "./prints";
 import { visitor } from "./visitors";
 import { shopRows, storefronts } from "./park";
 import { Scenery } from "./scenery";
@@ -13,6 +16,7 @@ const iron = "#193c36",
   paving = "#ead3b3";
 
 function streetClock(b: Batch, x: number, z: number) {
+  const hands: { hand: T.Group; side: number; period: number }[] = [];
   for (const [y, d, h, color] of [
     [0.28, 1.01, 0.43, iron],
     [0.51, 0.89, 0.09, brass],
@@ -32,14 +36,24 @@ function streetClock(b: Batch, x: number, z: number) {
       const a = (i * Math.PI) / 6;
       b.box(iron, dx, 4.02 + 0.63 * Math.cos(a), z + 0.63 * Math.sin(a), 0.026, 0.136, 0.043, 0, a);
     }
-    for (const [a, r] of [
-      [-1.05, 0.37],
-      [1.05, 0.544],
-    ])
-      b.beam(iron, [dx, 4.02, z], [dx, 4.02 + r * Math.cos(a), z + side * r * Math.sin(a)], 0.057);
+    for (const [period, r] of [
+      [720, 0.371],
+      [60, 0.553],
+    ]) {
+      const hand = new Batch(b.kit, false);
+      hand.box(iron, 0, r / 2, 0, 0.025, r, 0.063);
+      hand.group.position.set(dx, 4.02, z);
+      b.group.add(hand.finish());
+      hands.push({ hand: hand.group, side, period });
+    }
     b.ball(brass, dx, 4.02, z, 0.15);
   }
   b.ball(brass, x, 5, z, 0.269);
+  return () => {
+    // Singapore and the station clocks in Japan are an hour apart.
+    const minutes = Date.now() / 60000 + 480;
+    for (const { hand, side, period } of hands) hand.rotation.x = (-side * (minutes % period) * 2 * Math.PI) / period;
+  };
 }
 function streetLamp(b: Batch, x: number, z: number, flowers: string) {
   b.cylinder(iron, x, 1.685, z, 0.118, 3.236);
@@ -50,7 +64,7 @@ function streetLamp(b: Batch, x: number, z: number, flowers: string) {
     const end = x + side * 0.64;
     b.beam(iron, [x, 2.477, z], [end, 2.842, z], 0.062);
     b.cylinder(iron, end, 3.017, z, 0.216, 0.332);
-    b.ball("#fff2c4", end, 3.31, z, 0.48);
+    b.ball(b.kit.bulb, end, 3.31, z, 0.48);
     b.cylinder(iron, end, 2.175, z, 0.457, 0.241);
     b.cylinder(iron, end, 2.553, z, 0.027, 0.595);
     b.add(b.kit.rock, "#477441", end, 2.357, z, 0.694, 0.407, 0.683);
@@ -63,10 +77,22 @@ function streetLamp(b: Batch, x: number, z: number, flowers: string) {
         0.161
       );
   }
-  b.ball("#fff2c4", x, 3.631, z, 0.697);
+  b.ball(b.kit.bulb, x, 3.631, z, 0.697);
 }
 
+export const lamps = [36, -42].flatMap((street) =>
+  [-1, 1].flatMap((side) =>
+    Array.from({ length: street === 36 ? 7 : 6 }, (_, i) => ({
+      street,
+      side,
+      z: street + side * 7.224,
+      x: 352.8 + i * 14,
+      clock: i === 3 && street === 36 && side === -1,
+    }))
+  )
+);
 function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
+  let updateClock: () => void = () => {};
   for (const street of [36, -42]) {
     const width = street === 36 ? 98 : 84,
       start = 352,
@@ -81,15 +107,14 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       for (let i = 0; i < width; i += 2)
         b.box("#b99c81", start + i, 0.081, edge + (side * depth) / 2, 0.021, 0.006, depth);
       for (let i = 1; i < depth; i += 2) b.box("#b99c81", center, 0.081, edge + side * i, width, 0.006, 0.021);
-      for (let i = 0; i < width; i += 14) {
-        const clock = i === 42 && street === 36 && side < 0,
-          x = start + i + (clock ? 5.42 : 0.8),
-          z = edge + side * 1.364;
-        if (clock) streetClock(b, x, z);
+      for (const [i, site] of Array.from(lamps.filter((l) => l.street === street && l.side === side).entries())) {
+        const { clock, z } = site,
+          x = site.x + (clock ? 4.62 : 0);
+        if (clock) updateClock = streetClock(b, x, z);
         else streetLamp(b, x, z, side === 1 ? "#cf3d32" : "#f18566");
         const radius = clock ? 0.51 : 0.19;
         obstacles.push({ x, z, w: radius, d: radius });
-        if (i % 28 === 0) {
+        if (i % 2 === 0) {
           const bx = x + 4.16;
           for (const offset of [-1, 1]) b.box(iron, bx + offset, 0.361, z, 0.118, 0.585, 0.634);
           for (let t = -1; t <= 1; t++) {
@@ -142,6 +167,7 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       j++;
     }
   }
+  return updateClock;
 }
 
 export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
@@ -162,7 +188,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
   arch.position.set(161, 0, 42);
   arch.rotation.y = -Math.PI / 2;
   for (const side of [-1, 1]) obstacles.push({ x: 161, z: 42 + side * 6.378, w: 0.79, d: 0.79 });
-  for (let j = 0; j < 20; j++) {
+  for (let j = 0; j < 15; j++) {
     const x = 161 + j * 7.5;
     b.box(ivory, x, 0.108, 42, 3.629, 0.018, 0.127);
     for (const a of [-1, 1]) {
@@ -182,7 +208,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
     [235, -65, 48, 23],
     [196, -19, 12, 45],
     [229, -14, 17, 45],
-    [252, 54, 42, 7],
+    [258, 57, 32, 5],
     [274, -13, 21, 48],
     [172, -68, 23, 16],
     [299, -60, 15, 19],
@@ -202,7 +228,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       obstacles.push({ x: xx, z: zz, w: 0.244, d: 0.244 });
     }
   }
-  mainStreet(b, obstacles, scenery);
+  const updateClock = mainStreet(b, obstacles, scenery);
   // A planetarium court at the entrance to Tomorrowland.
   for (const a of [-1, 1]) {
     b.box(ivory, 475 + a * 12, 0.087, 29, 0.443, 0.162, 19);
@@ -246,6 +272,49 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
     );
     b.box(blue, 475 + 6.3 * Math.cos(a), 0.081, 33 + 6.3 * Math.sin(a), 0.063, 0.025, 1.946, -a);
   }
-  b.sign("TOMORROWLAND", 442, 5.428, 36, 11.382, 1.496, blue, ivory, -Math.PI / 2);
-  for (const a of [-1, 1]) b.box(blue, 442, 2.63, 36 + a * 5.506, 0.241, 5.26, 0.26);
+  const pylons = new Batch(k);
+  for (const side of [-1, 1]) {
+    pylons.box(blue, side * 6.91, 2.74, 0, 0.343, 5.48, 0.316);
+    obstacles.push({ x: townGate.x, z: townGate.z + side * 6.915, w: 1.045, d: 1.045 });
+  }
+  pylons.box(blue, 0, townGate.y, 0, 15, 1.76, 0.756);
+  const entry = scenery.site("pier", "SpireGate", pylons.finish());
+  entry.position.set(townGate.x, 0, townGate.z);
+  entry.rotation.y = -Math.PI / 2;
+  b.group.add(entry);
+  const name = print(2048, 232, (c) => {
+    c.fillStyle = "#143959";
+    c.fillRect(0, 0, 2048, 232);
+    // A dimensional signwriter's alphabet, with open counters and a low
+    // crossbar. The lettering follows the rhythm of the two swept pylons.
+    const forms: Record<string, string> = {
+      T: "M1 0H89M45 0V100",
+      O: "M45 0C10 0 0 14 0 50S10 100 45 100 90 86 90 50 80 0 45 0Z",
+      M: "M0 100V0L45 72 90 0V100",
+      R: "M0 100V0H53Q88 0 88 29T53 58H0M49 58L90 100",
+      W: "M0 0L16 100 45 39 74 100 90 0",
+      L: "M0 0V100H79",
+      A: "M0 100L45 0 90 100M19 66H71",
+      N: "M0 100V0L90 100V0",
+      D: "M0 0H40Q90 0 90 50T40 100H0Z",
+    };
+    c.lineJoin = "round";
+    c.lineCap = "square";
+    c.lineWidth = 15;
+    c.translate(148, 59);
+    c.transform(1.22, 0, -0.116, 1.16, 0, 0);
+    for (const glyph of "TOMORROWLAND") {
+      const path = new Path2D(forms[glyph]);
+      c.translate(0, 5);
+      c.strokeStyle = "#168385";
+      c.stroke(path);
+      c.translate(0, -5);
+      c.strokeStyle = "#fff2cb";
+      c.stroke(path);
+      c.translate(glyph === "L" ? 110 : glyph === "W" ? 117 : 126, 0);
+    }
+  });
+  for (const side of [-1, 1])
+    b.add(k.plane, name, townGate.x + side * 0.393, townGate.y, townGate.z, 14.02, 1.594, 1, (side * Math.PI) / 2);
+  return updateClock;
 }

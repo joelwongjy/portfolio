@@ -30,6 +30,7 @@ export class Palette {
   leaf = new T.ConeGeometry(0.5, 1, 4);
   plane = new T.PlaneGeometry();
   paint = new T.MeshLambertMaterial();
+  bulb = new T.MeshBasicMaterial({ color: "#fff2be" });
   foliage = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   shade = new T.MeshBasicMaterial({
     map: texture(64, 64, (c) => {
@@ -179,19 +180,32 @@ export class Batch {
     this.add(this.kit.plane, this.kit.shade, x, y, z, w, d, 1, 0, -Math.PI / 2);
   }
   sign(text: string, x: number, y: number, z: number, w: number, h: number, bg = ink, fg = ivory, yaw = 0) {
-    const futuristic = /MONORAIL|TOMORROWLAND|DOWNTOWN|AUTOPIA|PARK LINE|PEOPLEMOVER|SPACE MOUNTAIN/.test(text);
-    const map = texture(1024, 256, (c) => {
-      c.scale(2, 2);
+    // Draw in the panel’s actual proportions. Using one 4:1 texture made
+    // narrow labels look pinched and stretched the station names sideways.
+    const W = w >= 4 ? 1536 : w >= 1.65 ? 1024 : 512;
+    const H = Math.round((W * h) / w);
+    const map = texture(W, H, (c) => {
       c.fillStyle = bg;
-      c.fillRect(0, 0, 512, 128);
-      c.lineWidth = 4;
-      c.strokeStyle = fg;
-      c.strokeRect(8, 8, 496, 112);
+      c.fillRect(0, 0, W, H);
       c.fillStyle = fg;
-      c.font = futuristic ? "400 74px Audiowide,sans-serif" : "700 80px Outfit, sans-serif";
+      const transit = /ŌFUNA|SHŌNAN|EXIT|STATION|PARK|SUPPER|MARKET/i.test(text);
+      const park = /MONORAIL|TOMORROWLAND|DOWNTOWN|AUTOPIA|PEOPLEMOVER|SPACE MOUNTAIN/.test(text);
+      const face = transit
+        ? "700 100px Barlow, sans-serif"
+        : park
+        ? "400 100px Audiowide, sans-serif"
+        : "700 100px Outfit, sans-serif";
+      c.font = face;
+      const label = transit ? text : text.replace(/ +/g, " ");
+      const m = c.measureText(label);
+      const scale = Math.min(
+        (W * 0.91) / m.width,
+        (H * (transit ? 0.62 : 0.55)) / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent)
+      );
+      c.translate(W / 2, H / 2);
+      c.scale(scale, scale);
       c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(text, 256, 68, 462);
+      c.fillText(label, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
     });
     this.add(this.kit.plane, new T.MeshBasicMaterial({ map }), x, y, z, w, h, 1, yaw);
   }

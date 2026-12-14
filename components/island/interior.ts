@@ -7,6 +7,13 @@ import { doorway, span } from "./walk";
 const half = Math.PI / 2;
 export function cabinMaterials() {
   return {
+    windshield: new T.MeshPhongMaterial({
+      color: "#073a48",
+      opacity: 0.66,
+      transparent: true,
+      depthWrite: false,
+      shininess: 54,
+    }),
     glass: new T.MeshPhongMaterial({
       color: "#8ee1d8",
       opacity: 0.21,

@@ -22,9 +22,9 @@ export const teachingExperience: TeachingExperience = {
   organisation: "nus",
   organisationLink: "http://www.nus.edu.sg/",
   description:
-    "Teaching programming sessions on Object-Oriented Programming principles",
+    "Java tutorials for CS2030S and CS2030",
   points: [
-    "Placed on the Honour List of Tutors awarded to recognise excellence in Teaching among student tutors who have contributed to the teaching/learning at NUS",
+    "I taught Java in CS2030S and CS2030 and made the NUS Honour List of Tutors.",
   ],
   modules: [
     { "Year 2 Semester 1": ["CS2030S"] },

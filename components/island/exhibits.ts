@@ -19,17 +19,17 @@ const roles = [
   [
     "gdsc",
     "Software Engineer",
-    "I built a feedback tool for teachers with five other developers.",
+    "Six of us spent a year building a survey tool for teachers at CampusImpact.",
     "#235b97",
     "Orchard",
   ],
-  ["bantu", "", "I redesigned and rebuilt the volunteer site solo in a month.", "#117961", "Volunteer"],
-  ["gdsc", "Lead (President)", "I led 74 students building software for Singapore non-profits.", "#31569a", "Florist"],
-  ["nus", "", "I taught object-oriented programming in Java at NUS.", "#315276", "Java"],
-  ["shopee", "", "I built product page features on the Orders team.", "#be4121", "Parcel"],
-  ["propel", "", "I built tools for managing product data on Salesforce.", "#155c79", "Assembly"],
-  ["kisi", "", "I connected third-party apps to physical door locks.", "#254f9a", "Lock"],
-  ["tiktok", "", "I build the shopping experience on TikTok Shop.", "#1c3441", "ShopBag"],
+  ["bantu", "", "I spent a month redesigning and coding the volunteer site bantu.life.", "#117961", "Volunteer"],
+  ["gdsc", "Lead (President)", "One flower for each of the 74 people in our club at NUS.", "#31569a", "Florist"],
+  ["nus", "", "I taught Java at NUS. I put a CS2030S classroom on the pier.", "#315276", "Java"],
+  ["shopee", "", "I worked on the product page you see when you open a Shopee listing.", "#be4121", "Parcel"],
+  ["propel", "", "At Propel I moved screens from React to Salesforce Lightning.", "#155c79", "Assembly"],
+  ["kisi", "", "My code let other apps unlock doors through Kisi.", "#254f9a", "Lock"],
+  ["tiktok", "", "I work on TikTok Shop. Here you can order a fish and follow the parcel.", "#1c3441", "ShopBag"],
 ]
   .map(([org, role, detail, color, model]) => {
     const job = [...jobs, teachingExperience].find((j) => j.organisation === org && (!role || j.title === role));
@@ -47,17 +47,24 @@ function enamel(info: Chapter) {
     c.fillRect(9, 9, 878, 182);
     c.textAlign = "left";
     c.fillStyle = "#fff4d8";
-    c.font = "700 105px Outfit, sans-serif";
+    c.font = "700 98px Barlow, sans-serif";
     c.fillText(info.title, 34, 135, 452);
     c.textAlign = "right";
     c.font = "700 40px Outfit, sans-serif";
     c.fillText(info.dates, 854, 122, 350);
     c.fillStyle = ink;
     c.textAlign = "center";
-    c.font = "700 59px Outfit, sans-serif";
-    c.fillText(info.sub, 448, 266, 834);
-    c.font = "600 45px Outfit, sans-serif";
-    c.fillText(info.detail, 448, 337, 830);
+    c.font = "700 48px Barlow, sans-serif";
+    c.fillText(info.sub, 448, 250);
+    c.font = "500 33px Outfit, sans-serif";
+    const lines = [""];
+    for (const word of info.detail.split(" ")) {
+      const last = lines.length - 1;
+      const line = (lines[last] + " " + word).trim();
+      if (c.measureText(line).width <= 820) lines[last] = line;
+      else lines.push(word);
+    }
+    lines.forEach((line, i) => c.fillText(line, 448, 333 + (i - (lines.length - 1) / 2) * 40));
   });
 }
 
@@ -71,15 +78,9 @@ export function stationChapter(b: Batch, index: number, side: number) {
 }
 
 const builds = [
-  ["PeerPrep", "Pair", "Two people, one live editor", "Mock technical interviews", "#235d7c"],
-  [
-    "Wadio",
-    "Calendar",
-    "My first app",
-    "I spent four months building an ORD countdown. Over 10,000 downloads.",
-    "#b8442c",
-  ],
-  ["OpenJio", "Supper", "NUS Orbital", "I built OpenJio so friends could join a late-night supper order.", "#117662"],
+  ["PeerPrep", "Pair", "CS3219", "We paired students up to practise interviews in a shared editor.", "#235d7c"],
+  ["Wadio", "Calendar", "My first app", "Four months of coding to answer “How many days till ORD?”", "#b8442c"],
+  ["OpenJio", "Supper", "NUS Orbital", "I made OpenJio at NUS so friends could join a supper order.", "#117662"],
 ].map(([title, model, sub, detail, color]) => ({
   title,
   model,

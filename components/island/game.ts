@@ -1,7 +1,10 @@
 import * as T from "three";
 
+import { driveCeiling } from "./clearance";
+
 import type { Demo } from "./demos";
 import { driveIn } from "./driveIn";
+import { blueHour, nightShow } from "./evening";
 import { explorer } from "./explorer";
 import { exhibits } from "./exhibits";
 import { forest } from "./forest";
@@ -160,7 +163,17 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   sun.shadow.normalBias = 0.031;
   sun.shadow.bias = -0.00017;
   sun.shadow.radius = 1.85;
-  scene.add(sun, sun.target, new T.HemisphereLight("#c8dfff", "#ffcbab", 1.44));
+  const hemisphere = new T.HemisphereLight("#c8dfff", "#ffcbab", 1.44);
+  scene.add(sun, sun.target, hemisphere);
+  const show = nightShow(scene);
+  const haze = new T.Color("#b28696"),
+    twilight = new T.Color("#95a4fa"),
+    eveningSun = new T.Color("#ff8794");
+  function light(t: number) {
+    scene.fog!.color.set("#e8d8c7").lerp(haze, t);
+    hemisphere.color.set("#c8dfff").lerp(twilight, t * 0.61);
+    hemisphere.intensity = 1.44 - t * 0.191;
+  }
   // One local bulb follows the active set. Keep the light count fixed to
   // avoid recompiling materials as the player crosses a threshold.
   const practical = new T.PointLight("#ffce89", 0, 9, 1.55);
@@ -314,6 +327,10 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     last = now;
     if (paused) return;
     time += dt;
+    const evening = blueHour(time);
+    dusk += ((park.dusk ? 1 : 0) - dusk) * (1 - Math.exp(-dt * 1.54));
+    const night = Math.max(evening, dusk);
+    show(time, riding ? 0 : park.aboard ? park.position.x : walking ? walker.x : trip.car.x);
     const fov =
       park.id === 2
         ? clamp((2 * Math.atan(0.704 / camera.aspect) * 180) / Math.PI, 64, 135)
@@ -353,10 +370,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         transfer(320.5 - walker.x, 24.42, walker.yaw - Math.PI);
         return;
       }
-      sky.update(time, camera, dusk);
+      light(night);
+      sky.update(time, camera, night);
       const away = T.MathUtils.smoothstep(sim.d, 105, 320);
-      sun.intensity = T.MathUtils.lerp(4.15 - dusk * 3.53, 2.85, away);
-      sun.color.set("#ffdda5").lerp(new T.Color("#ff8693"), dusk).lerp(new T.Color("#fff0d0"), away);
+      sun.intensity = T.MathUtils.lerp(4.15 - night * 3.53, 2.85, away);
+      sun.color.set("#ffdda5").lerp(eveningSun, night).lerp(new T.Color("#fff0d0"), away);
       sun.target.position.set(p.x, p.y, p.z);
       sun.position.copy(sun.target.position).add(new T.Vector3(-48, 34, -65).lerp(new T.Vector3(23, 74, -49), away));
       sound.update(sim.speed, true);
@@ -425,6 +443,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     // writes to the physics state or changes the parked car.
     boats(time, park.mail);
     cinema.project(renderer, time, park.movie, (lens, shot) => {
+      light(0.24);
       sky.update(time, lens, 0.24);
       plants(lens, time);
       sun.intensity = 3.4;
@@ -472,6 +491,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       const rise = trainLift(camera.position, focus, trip.coaches);
       cameraRise = Math.max(rise, cameraRise * Math.exp(-dt * 3.8));
       camera.position.y += cameraRise;
+      camera.position.y = driveCeiling(camera.position, focus);
     } else cameraRise = 0;
     camera.lookAt(focus.x, focus.y + d * 0.13, focus.z);
     if (walking && park.platform) {
@@ -505,21 +525,35 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       if (atTable) practical.position.set(supperTable.x, 3.862, supperTable.z + 0.682);
       else practical.position.set(55.035, height(56, -81) + 3.472, -82.129);
       practical.color.set(atTable ? "#ffdca6" : "#ffce89");
-      practical.intensity = atTable ? 10 : 5.1;
+      practical.intensity = atTable ? 10 + night * 34 : 5.1;
+    } else if (!park.aboard && Math.abs(active.x - 394) < 24 && Math.abs(active.z - 25) < 24) {
+      practical.position.set(394, 3.54, 25.34);
+      practical.color.set("#ffd083");
+      practical.intensity =
+        (10 + night * 34) * (1 - T.MathUtils.smoothstep(Math.hypot(active.x - 394, active.z - 25), 15, 24));
+    } else if (!park.aboard && Math.abs(active.x - 228) < 16 && Math.abs(active.z - 28) < 17) {
+      practical.position.set(227, 4.38, 27.968);
+      practical.color.set("#ffb475");
+      practical.intensity =
+        (19 + night * 22) * (1 - T.MathUtils.smoothstep(Math.hypot(active.x - 228, active.z - 28), 13, 16));
     } else practical.intensity = 0;
     if (park.movie) cinema.view(camera);
     else if (!walking && !park.aboard && !gallery.title && Math.abs(speed) > 1)
       cinema.reel.record(time, p, trip.trainDistance, camera.position);
     if (park.aboard || gallery.title || park.record || park.movie) focus.copy(camera.position);
+    light(night);
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(new T.Vector3(-48, 34, -65));
-    dusk += ((park.dusk ? 1 : 0) - dusk) * (1 - Math.exp(-dt * 1.54));
-    sun.intensity = 4.15 - dusk * 3.53;
-    sun.color.set("#ffdda5").lerp(new T.Color("#ff8693"), dusk);
-    sky.update(time, camera, dusk);
+
+    sun.intensity = 4.15 - night * 3.53;
+    sun.color.set("#ffdda5").lerp(eveningSun, night);
+    sky.update(time, camera, night);
     plants(camera, time);
     if (park.id === 1 && park.active) sound.flight(park.travel);
-    else if (park.record && park.nearby(active) === 4) sound.jukebox(time);
+    else if (!park.aboard && !park.movie) {
+      const distance = Math.hypot(active.x - 228, active.z - 31);
+      sound.jukebox(time, park.record ? 1 : 0.44 * (1 - T.MathUtils.smoothstep(distance, 5, 31)));
+    }
     effects.update(time, dt, car.body.position, trip);
     sound.update(
       park.waiting ? 0 : park.aboard ? park.speed : Math.abs(speed),
@@ -731,6 +765,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       const was = park.aboard;
       park.interact(walking ? walker : trip.car, trip, walking);
       if (park.platform) {
+        walking = true;
         const p = park.platform.point;
         walker.coast(p, p.yaw + Math.PI + (park.dock ? 0.72 : -0.72));
       }

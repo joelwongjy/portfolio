@@ -4,7 +4,7 @@ import { desk } from "./desk";
 import { cabinMaterials, inside } from "./interior";
 import { clamp, randomSequence } from "./map";
 import { platform } from "./platform";
-import { length, pose, Service, stations } from "./rail";
+import { length, pose, redLine, Service, stations } from "./rail";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette } from "./shapes";
 import { block, finishes, inTunnel } from "./town";
@@ -17,14 +17,18 @@ const silver = "#d4e2e4",
 function car(k: Palette, unit: number, m: ReturnType<typeof cabinMaterials>, scenery: Scenery) {
   const b = new Batch(k);
   const panels = inside(b, k, unit, m);
+  const fleetNumber = redLine.cars[unit + 1];
+  for (const side of [-1, 1]) {
+    b.sign(fleetNumber, side * 1.355, 0.368, -side * 5.785, 0.498, 0.164, "#ced9d9", "#283742", (side * Math.PI) / 2);
+  }
   const shell = new Batch(k);
-  shell.round(silver, 0, 0.036, 0, 2.65, 0.391, 12.75, 0.162);
+  shell.round(silver, 0, 0.036, 0, redLine.width, 0.391, redLine.carLength, 0.162);
   shell.round(ink, 0, -0.168, 0, 2.3, 0.277, 11.95, 0.131);
   shell.round(silver, 0, 2.768, 0, 2.648, 0.32, 12.74, 0.14);
   shell.box("#e3ddd0", 0, 2.551, 0, 2.598, 0.181, 12.49);
   for (const s of [-1, 1]) {
-    shell.round(blue, 0, 3.069, s * 3.825, 1.23, 0.337, 2.326);
-    shell.box(ink, 0, 3.546, s * 3.825, 0.392, 1.27, 1.028);
+    shell.round(blue, 0, 3.069, (s * redLine.bogieSpacing) / 2, 1.23, 0.337, 2.326);
+    shell.box(ink, 0, 3.546, (s * redLine.bogieSpacing) / 2, 0.392, 1.27, 1.028);
     shell.box(red, s * 1.325, 2.678, 0, 0.018, 0.134, 12.351);
     if (unit === s) {
       shell.box(silver, 0, 0.67, s * 6.257, 2.59, 1.02, 0.192);
@@ -60,9 +64,12 @@ function car(k: Palette, unit: number, m: ReturnType<typeof cabinMaterials>, sce
 
       shell.box(red, 0, 0.765, s * 6.406, 2.545, 0.124, 0.039);
       shell.box(red, 0, 2.699, s * 6.38, 2.534, 0.095, 0.044);
-      b.sign(unit > 0 ? "5001" : "5002", 0.83, 0.782, s * 6.461, 0.402, 0.12, red, ivory, s === 1 ? 0 : Math.PI);
+      const face = s === 1 ? 0 : Math.PI;
+      b.sign(fleetNumber, -s * 0.861, 0.8, s * 6.465, 0.448, 0.164, "#dc3826", ivory, face);
+      // One-sided glazing keeps the driver's view clear from the inside.
+      b.add(k.plane, m.windshield, 0, 1.723, s * 6.429, 2.405, 1.485, 1, face);
+      b.sign("大船 － 湘南江の島", 0, 1.324, s * 6.464, 0.588, 0.148, "#b2dfd1", "#142f38", face);
       for (const end of [-1, 1]) shell.box(red, end * 0.223, 0.484, s * 6.392, 0.107, 0.728, 0.026, 0, 0, -end * 0.639);
-      b.sign("湘南モノレール", 0, 2.495, s * 6.493, 1.65, 0.309, ink, "#ffc664", s === 1 ? 0 : Math.PI);
     }
   }
   b.group.add(scenery.site("rollingstock", "Suspended", shell.finish()));
