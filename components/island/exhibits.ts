@@ -9,6 +9,8 @@ import { print } from "./prints";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 
+import { Demos } from "./demos";
+import { marketProp, terminals } from "./props";
 import { careerSites, ticketRadius, ticketX } from "./trail";
 
 // The eight stations and market stalls tell the same story.
@@ -106,6 +108,7 @@ function fare(k: Palette, year: string, index: number) {
 }
 
 export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles: Obstacle[], onTicket: () => void) {
+  const demo = new Demos();
   const entry = new Batch(k);
   marketEntry(entry, scenery, obstacles);
   scene.add(entry.finish());
@@ -124,7 +127,8 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     const bird = scenery.site("exhibits", site.bird);
     bird.position.fromArray(perch);
     bird.scale.setScalar(scale);
-    b.group.add(set, bird);
+    const prop = marketProp(info.model, k, demo);
+    b.group.add(set, bird, prop.group);
     marketSign(b, info.model, info.title);
     if (["ShopBag", "Assembly", "Lock", "Java"].includes(info.model)) {
       for (const side of [-1, 1]) {
@@ -168,6 +172,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
         surprise = t;
       },
       update(t: number, dt: number, p: Point, viewing: boolean) {
+        prop.update(t);
         if (ticket.visible) {
           if (collected < 0 && Math.hypot(p.x - ticketX, p.z - z) < ticketRadius) {
             collected = t;
@@ -197,8 +202,8 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
         bird.position.y = perch[1] + hop * (cargo ? 0.05 : gate ? 0.11 : 0.23);
         bird.scale.y = scale * (1 + 0.018 * Math.sin(3 * t + i));
         if (cargo) cargo.rotation.z = 0.044 * Math.sin(t * 2.6) + 0.237 * rock;
-        if (fan) fan.rotation.z -= dt * (0.86 + open * 5.2 + hop * 8);
-        if (gate) gate.rotation.z = open * 1.33;
+        if (fan) fan.rotation.z -= dt * (demo.spinning ? 25 : 0.38 + hop * 8);
+        if (gate) gate.rotation.z = T.MathUtils.damp(gate.rotation.z, demo.unlocked ? 1.33 : 0, 6, dt);
       },
     };
   });
@@ -242,6 +247,18 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       for (let a = -1; a <= 1; a++) steam.ball(ivory, a * 0.28, 0.64 + 0.08 * a, 0, 0.099, 0.272, 0.081);
       model.add(steam.finish());
     }
+    const sync = i === 0 ? terminals(model, k, demo) : undefined;
+    const bowls =
+      i === 2
+        ? [-1, 1].map((sign) => {
+            const bowl = scenery.site("exhibits", "Supper");
+            bowl.scale.setScalar(0.458);
+            bowl.position.set(sign * 1.157, 1.366, 0.224);
+            bowl.rotation.y = sign * 0.7;
+            b.group.add(bowl);
+            return bowl;
+          })
+        : [];
     const days = i === 1 ? print(512, 256, () => {}) : undefined;
     if (days) {
       const numbers = new T.Mesh(k.plane, days);
@@ -266,7 +283,10 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
           steam.group.position.y = phase * 0.53;
           steam.group.scale.setScalar(1 - phase * 0.38);
         }
-        const remaining = viewing || distance(p, { x, z }) < 12 ? 10 - (Math.floor(t * 2) % 11) : 10;
+        bowls.forEach((bowl, n) => (bowl.visible = n + 1 < demo.diners));
+        sync?.();
+        if (!days || (!viewing && distance(p, { x, z }) > 12)) return;
+        const remaining = demo.days();
         if (days && last !== remaining) {
           last = remaining;
           const c = (days.map!.image as HTMLCanvasElement).getContext("2d")!;
@@ -275,7 +295,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
           c.font = "700 244px Outfit";
           c.textAlign = "center";
           c.fillStyle = ink;
-          c.fillText(String(remaining).padStart(2, "0"), 256, 217);
+          c.fillText(String(remaining).padStart(2, "0"), 256, 217, 486);
           days.map!.needsUpdate = true;
         }
       },
@@ -283,6 +303,15 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
   });
   let selection: (typeof coast)[number] | (typeof workshop)[number] | undefined;
   return {
+    get controls() {
+      return selection ? demo.status(selection.info.model) : undefined;
+    },
+    perform(choice: number | string, t: number) {
+      if (!selection) return;
+      const target = demo.act(selection.info.model, choice);
+      if (target) selection = coast.find((item) => item.info.model === target) ?? selection;
+      if ("honk" in selection) selection.honk(t);
+    },
     clear() {
       selection = undefined;
     },
@@ -311,9 +340,13 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       if (!selection) return;
       const { x, y, z, yaw, width, center } = selection;
       const tan = Math.tan((camera.fov * Math.PI) / 360);
-      const d = Math.max(4.7, Math.max(width * 1.28, (width * 1.16) / camera.aspect) / tan);
+      const project = workshop.some((item) => selection === item);
+      const d = Math.max(
+        project ? 3.29 : 4.25,
+        Math.max(width * (project ? 1.04 : 1.25), (width * (project ? 0.91 : 1.035)) / camera.aspect) / tan
+      );
       camera.position.set(x + Math.sin(yaw) * d, y + center + d * 0.159, z + Math.cos(yaw) * d);
-      camera.lookAt(x, y + center - d * tan * 0.133, z);
+      camera.lookAt(x, y + center - d * tan * (camera.aspect < 0.8 ? 0.198 : 0.174), z);
     },
   };
 }

@@ -20,6 +20,7 @@ import {
 import { pilot } from "./pilot";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
+import { visitor } from "./visitors";
 import { markSeven } from "./streamliner";
 
 const orange = "#f05327",
@@ -177,6 +178,11 @@ function station(b: Batch, models: Scenery, obstacles: Obstacle[]) {
     b.group.add(palm);
     obstacles.push({ x: x + s * 8.8, z: z + 7.4, w: 0.52, d: 0.52 });
   }
+  visitor(b, x + 0.28, 4.91, z + 2.34, -2.9, 1, false, true);
+  visitor(b, x + 1.46, 4.91, z + 2.56, -2.81, 3);
+  visitor(b, x + 1.61, 4.91, z + 3.47, -2.49, 4);
+  visitor(b, x + 5.13, 0.12, z + 4.11, -1.94, 0);
+  visitor(b, x + 5.34, 0.12, z + 5.02, -2.89, 4);
   return jets;
 }
 
@@ -204,8 +210,12 @@ function showTunnel(b: Batch) {
         #include <colorspace_fragment>
       }`,
   });
+  const sides: T.Group[] = [];
   const panel = new T.PlaneGeometry(1, 1, 52, 1);
   for (const s of [-1, 1]) {
+    const side = new Batch(b.kit);
+    sides.push(side.group);
+    b.group.add(side.group);
     const surface = panel.clone();
     const pos = surface.getAttribute("position");
     for (let i = 0; i <= 52; i++) {
@@ -216,15 +226,23 @@ function showTunnel(b: Batch) {
       const x = p.x + s * 1.57 * Math.cos(a),
         z = p.z - s * 1.57 * Math.sin(a);
       for (let r = 0; r < 2; r++) pos.setXYZ(i + 53 * r, x, p.y + (r ? -0.13 : 2.45), z);
-      b.box(blue, x + s * 0.103 * Math.cos(a), p.y + 1.16, z - s * 0.103 * Math.sin(a), 0.149, 2.61, 0.667, a);
+      side.box(blue, x + s * 0.103 * Math.cos(a), p.y + 1.16, z - s * 0.103 * Math.sin(a), 0.149, 2.61, 0.667, a);
       if (i % 8 === 0 || i === 52)
-        b.box(ivory, x + s * 0.177 * Math.cos(a), p.y + 1.16, z - s * 0.177 * Math.sin(a), 0.131, 2.62, 0.086, a);
+        side.box(ivory, x + s * 0.177 * Math.cos(a), p.y + 1.16, z - s * 0.177 * Math.sin(a), 0.131, 2.62, 0.086, a);
       if (s === 1) b.box("#254869", p.x, p.y + 2.491, p.z, 3.59, 0.139, 0.691, a);
     }
-    b.group.add(new T.Mesh(surface, walls));
+    side.finish().add(new T.Mesh(surface, walls));
   }
   panel.dispose();
-  return clock;
+  return (state: Park, orbit: number) => {
+    clock.value = state.elapsed;
+    // Cut away the near wall for the exterior camera, preserving the view
+    // the rider chose even in the projection tunnel.
+    const outside = state.id === 0 && !state.guest && state.travel > 232 && state.travel < 274;
+    const right = Math.sin(orbit + 1.231) > 0;
+    sides[0].visible = !outside || !right;
+    sides[1].visible = !outside || right;
+  };
 }
 
 function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
@@ -258,25 +276,66 @@ function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
         zz = z + Math.cos(a) * r;
       b.box(ivory, xx, 2.135, zz, 0.218, 4.147, 0.187, a);
       b.box(glow, xx, 7.803 + raise, zz, 0.168, 0.262, 0.257, a);
-      if (u === 1698 && j % 4 === 0) {
-        const h = 1 + (j % 5) * 0.353;
-        b.box(metal, x + Math.sin(a) * (2 + (j % 3)), 4.11 + h / 2, z + Math.cos(a) * (2 + (j % 3)), 0.631, h, 0.556);
-        b.ball(glow, x + Math.sin(a) * (2 + (j % 3)), 4.15 + h, z + Math.cos(a) * (2 + (j % 3)), 0.164);
-      }
     }
   }
-  // Miniature illuminated skyline in the progress theatre.
-  const downtown = east(1698),
-    theatre = south(646);
-  for (let j = 0; j < 27; j++) {
-    const a = j * 2.471,
-      rad = 1.2 + (j % 5) * 0.65;
-    const tx = downtown + Math.sin(a) * rad,
-      tz = theatre + Math.cos(a) * rad,
-      h = 1 + (j % 4) * 0.411;
-    b.box(j % 2 ? blue : ivory, tx, 4.186 + h * 0.5, tz, 0.746, h, 0.739);
-    for (let r = 0; r < 4; r++) b.box(glow, tx, 4.34 + h * 0.195 * r, tz, 0.751, 0.047, 0.747);
+  // A miniature Singapore waterfront. The lower loop faces the bay
+  // first, then the three towers, the observation wheel and the gardens.
+  const colors = ["#ffd493", "#ff9264", "#74e3ff"];
+  const windows = colors.map((color) => new T.MeshBasicMaterial({ color }));
+  const town = new Batch(b.kit, false);
+  town.group.position.set(east(1698), 4.018, south(646));
+  town.group.rotation.y = -0.48;
+  town.cylinder("#145b76", 0, 0, 0, 8.41, 0.079);
+  town.cylinder("#203850", 0, 0.058, -0.75, 6.4, 0.083);
+  for (let j = 0; j < 13; j++) {
+    const angle = -1.36 + j * 0.226;
+    const x = Math.sin(angle) * 3.07,
+      z = -Math.cos(angle) * 3.07 - 0.5;
+    const h = 0.51 + ((j * 17) % 11) * 0.135;
+    town.box(j % 2 ? "#304566" : "#497494", x, h * 0.5 + 0.09, z, 0.435, h, 0.493, 0);
+    for (let r = 0; r < 6; r++)
+      for (let n = 0; n < 3; n++) {
+        if ((j + r * 7 + n) % 4)
+          town.box(windows[(j + n) % 3], x + (n - 1) * 0.126, 0.21 + h * 0.148 * r, z + 0.249, 0.083, 0.052, 0.011);
+      }
   }
+  for (const s of [-1, 0, 1]) {
+    const x = s * 0.958 - 0.49;
+    town.box("#c2cfe1", x, 1.44, -0.34, 0.643, 2.76, 0.471);
+    town.box("#226a91", x, 1.44, -0.091, 0.559, 2.67, 0.044);
+    for (let r = 0; r < 14; r++) town.box(windows[2], x, 0.197 + r * 0.19, -0.058, 0.54, 0.036, 0.027);
+    town.beam(ivory, [x, 0.122, 0.46], [x, 2.66, -0.21], 0.153);
+  }
+  town.round("#fff0c6", -0.49, 2.857, -0.36, 3.95, 0.253, 0.778, 0.116);
+  town.round("#3a956e", -0.49, 2.993, -0.36, 3.65, 0.064, 0.562, 0.028);
+  for (let j = 0; j < 9; j++) town.ball("#73be67", -1.94 + j * 0.35, 3.09, -0.486, 0.164, 0.24, 0.171);
+  for (const s of [-1, 1]) town.beam(ivory, [1.98 + 0.43 * s, 0.1, 0.07], [1.98, 1.36, 0.07], 0.064);
+  const wheel = new Batch(b.kit, false);
+  wheel.group.position.set(1.98, 1.36, 0.103);
+  wheel.add(new T.TorusGeometry(0.849, 0.036, 6, 42), windows[0], 0, 0, 0);
+  for (let j = 0; j < 16; j++) {
+    const x = 0.849 * Math.cos((j * Math.PI) / 8),
+      y = 0.849 * Math.sin((j * Math.PI) / 8);
+    wheel.beam(metal, [0, 0, 0], [x, y, 0], 0.021);
+    wheel.box(windows[1], x, y, 0, 0.133, 0.084, 0.119);
+  }
+  town.group.add(wheel.finish());
+  for (let j = 0; j < 5; j++) {
+    const x = -2.17 + j * 0.86,
+      z = 1.8 + 0.296 * Math.sin(j * 2.36),
+      h = 0.62 + 0.29 * (j % 3);
+    town.cylinder("#824e69", x, h * 0.5, z, 0.135, h);
+    for (let n = 0; n < 7; n++)
+      town.beam(
+        "#dc719b",
+        [x, 0.43 * h, z],
+        [x + 0.28 * Math.sin(n * 0.897), h, z + 0.28 * Math.cos(n * 0.897)],
+        0.039
+      );
+    town.cylinder(windows[j % 2], x, h, z, 0.604, 0.048);
+    town.cylinder("#479969", x, h + 0.074, z, 0.521, 0.111);
+  }
+  b.group.add(town.finish());
   for (let n = 0; n < 9; n++) {
     const a = (n * Math.PI * 2) / 9;
     b.add(
@@ -292,6 +351,15 @@ function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
   }
   b.ball(glow, east(1534), 6, south(702), 1.35);
   b.add(new T.TorusGeometry(2.752, 0.068, 6, 42), glow, east(1534), 6, south(702), 1, 1, 1, 0.21, 1.248);
+  return (state: Park) => {
+    wheel.group.rotation.z = state.elapsed * 0.32;
+    windows.forEach((material, i) => {
+      const d = state.travel - i * 2;
+      const fade =
+        state.id === 0 ? T.MathUtils.smoothstep(d, 100, 109) * (1 - T.MathUtils.smoothstep(d, 119, 128)) : 0.4;
+      material.color.set(colors[i]).multiplyScalar(0.14 + 1.8 * fade);
+    });
+  };
 }
 
 export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], models: Scenery) {
@@ -303,7 +371,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   const stops = [depot(k, false, obstacles, models), depot(k, true, obstacles, models)];
   for (const stop of stops) scene.add(stop.group);
   motorway(scene, b);
-  exhibits(b, obstacles, glow);
+  const city = exhibits(b, obstacles, glow);
   const lagoon = gardens(b, obstacles, models);
   const rand = randomSequence(12);
   const samples = rides.flatMap(({ path }, id) =>
@@ -359,6 +427,12 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
         })
       : Array.from({ length: id === 3 ? 1 : 4 * moverTrains }, (_, i) => {
           const g = id === 3 ? roadster(k) : peopleCar(k, models, Math.floor(i / 4) % moverColors.length);
+          if (id === 0 && i % 4 !== 0 && i % 3 !== 0) {
+            const riders = new Batch(k, false);
+            visitor(riders, 0.342, 0.981, 0.79, Math.PI + 0.16, i, true);
+            if (i % 2) visitor(riders, -0.366, 0.981, 0.79, Math.PI - 0.26, i + 1, true);
+            g.add(riders.finish());
+          }
           scene.add(g);
           return g;
         })
@@ -383,7 +457,8 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
         return;
       }
       lagoon(state.elapsed);
-      tunnel.value = state.elapsed;
+      tunnel(state, orbit);
+      city(state);
       jets.rotation.y = state.elapsed * 0.39;
       panel.group.visible = state.id === 2 && state.guest && !state.passenger;
       if (panel.group.visible) panel.update(state);
@@ -435,12 +510,8 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
             if (cabin) cabin.visible = !!state.platform || (riding && (state.passenger || state.doorOpen > 0));
             if (!riding || i !== (state.passenger ? state.coach : 0)) return;
           } else if (!riding || i !== (id === 0 ? state.boarded * 4 : 0)) return;
-          if (state.waiting) {
-            camera.position.set(511.85, 6.389, -38.77);
-            camera.lookAt(517.6, 5.836, -43.5);
-            return;
-          }
-          if (state.guest || (id === 0 && d > 235 && d < 269)) {
+
+          if (state.guest) {
             camera.position
               .set(
                 id === 2 ? (state.passenger ? 0.235 : 0.057) : 0,
@@ -450,8 +521,24 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
               .applyQuaternion(g.quaternion)
               .add(g.position);
             camera.quaternion.copy(g.quaternion);
-            camera.rotateY(orbit);
-            camera.rotateX(tilt);
+            // Give the model city a sightline from the lower loop. A drag
+            // yields the lens to the guest instead of fighting their view.
+            const reveal =
+              id === 0
+                ? T.MathUtils.smoothstep(d, 98, 108) *
+                  (1 - T.MathUtils.smoothstep(d, 116, 126)) *
+                  (1 - T.MathUtils.smoothstep(Math.abs(orbit), 0, 0.45))
+                : 0;
+            camera.rotateY(orbit + 1.41 * reveal);
+            camera.rotateX(tilt - 0.176 * reveal);
+            if (id === 0 && d < 0) {
+              const approach = 1 - T.MathUtils.smoothstep(d, -3.8, 0);
+              const wait = new T.PerspectiveCamera();
+              wait.position.set(511.85, 6.389, -38.77);
+              wait.lookAt(517.6, 5.836, -43.5);
+              camera.position.lerp(wait.position, approach);
+              camera.quaternion.slerp(wait.quaternion, approach);
+            }
           } else {
             if (id === 2) {
               const angle = orbit + (state.dock ? -0.848 : 0.846);

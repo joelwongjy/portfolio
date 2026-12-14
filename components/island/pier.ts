@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { visitor } from "./visitors";
 import { attractions } from "./attractions";
 import { boulevard } from "./boulevard";
 import { ribbon } from "./land";
@@ -108,6 +109,25 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   dinerSite.position.copy(original.position);
   original.position.setScalar(0);
   scene.add(dinerSite);
+  // A street kit beside the diner jukebox.
+  visitor(b, 230.31, 0.046, 31.27, -0.24, 3);
+  b.cylinder(red, 230.31, 0.55, 32.09, 0.935, 0.653, half);
+  b.cylinder(ivory, 230.31, 0.55, 32.43, 0.877, 0.037, half);
+  b.cylinder(blue, 230.31, 0.55, 32.46, 0.71, 0.026, half);
+  b.sign("JOEL", 230.31, 0.55, 32.49, 0.571, 0.239, blue, ivory);
+  b.cylinder(metal, 229.649, 0.512, 32.062, 0.046, 1.014);
+  b.cylinder(red, 229.649, 1.012, 32.062, 0.491, 0.19);
+  b.cylinder(ivory, 229.649, 1.114, 32.062, 0.523, 0.032);
+  b.cylinder(metal, 230.91, 0.76, 31.89, 0.048, 1.49);
+  b.cylinder(gold, 230.91, 1.54, 31.89, 0.736, 0.043);
+  const sticks = [-1, 1].map((side) => {
+    const stick = new Batch(k);
+    stick.beam(ivory, [0, 0, 0], [side * 0.28, 0.29, 0.52], 0.038);
+    stick.group.position.set(230.31 + side * 0.26, 1.13, 31.51);
+    scene.add(stick.finish());
+    return stick.group;
+  });
+  obstacles.push({ x: 230.28, z: 31.93, w: 1, d: 0.72 });
   obstacles.push(
     { x: 228, z: 24, w: 10, d: 5.32 },
     { x: 228, z: 31.32, w: 0.966, d: 0.8 },
@@ -158,7 +178,20 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   });
   trunks.finish();
   scene.add(b.finish());
-  return attractions(scene, k, obstacles, scenery);
+  const park = attractions(scene, k, obstacles, scenery);
+  return {
+    ...park,
+    update: (...args: Parameters<typeof park.update>) => {
+      const state = args[0];
+      sticks.forEach((stick, i) => {
+        const age = state.elapsed - state.drumAt;
+        stick.rotation.x = state.record
+          ? 0.37 + 0.34 * Math.cos(state.elapsed * 4 * Math.PI + i * Math.PI) + 0.47 * Math.exp(-12 * age)
+          : 0.32;
+      });
+      park.update(...args);
+    },
+  };
 }
 const teal = "#107979";
 
@@ -191,8 +224,8 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
     b.box(teal, x, 2.53, 27, 0.32, 5.04, 0.39);
     obstacles.push({ x, z: 46, w: 0.18, d: 0.21 }, { x, z: 27, w: 0.18, d: 0.2 });
   }
-  b.sign("MONORAIL    ↑", 317, 3.35, 77, 4.55, 0.89, teal);
-  b.sign("ŌFUNA  ↑     PARK  →", 317, y + 2.44, 30, 5.41, 0.819, teal);
+  b.sign("SHŌNAN  •  PARK LINE  ↑", 317, 3.35, 77, 4.55, 0.89, teal);
+  b.sign("ŌFUNA ↑   TOMORROWLAND →", 317, y + 2.44, 30, 5.41, 0.819, teal);
   b.sign("←  ŌFUNA     PARK  ↓", 331.5, y + 2.44, 25.3, 4.91, 0.79, blue);
   b.sign("←  PARK LINE     EXIT  ↑", 317, y + 2.44, 29.96, 5.41, 0.819, blue, ivory, Math.PI);
   for (const x of [317, 331.5]) {

@@ -50,9 +50,18 @@ export function explorer(k: Palette, head: T.Group) {
   body.add(torso.finish());
   const aim = new T.Vector3(),
     offset = new T.Vector3();
-  let radius = 6;
+  let radius = 6,
+    waveAt = -5;
+  const pin = new Batch(k);
+  pin.cylinder("#ffc03b", 0, 1.21, 0.421, 0.169, 0.021, Math.PI / 2);
+  pin.cylinder("#fff5cb", 0, 1.21, 0.439, 0.083, 0.017, Math.PI / 2);
+  torso.group.add(pin.finish());
   return {
     body,
+    pin: pin.group,
+    wave(t: number) {
+      waveAt = t;
+    },
     follow(w: Walker, camera: T.PerspectiveCamera, time: number, dt: number, zoom: number, obstacles: Obstacle[]) {
       const ground = w.concourse ? deckHeight : height(w.x, w.z);
       body.position.set(w.x, ground + 0.035, w.z);
@@ -64,6 +73,9 @@ export function explorer(k: Palette, head: T.Group) {
       for (const { arm, leg, s } of limbs) {
         arm.rotation.x = -s * swing * 0.61;
         arm.rotation.z = s * (0.082 + 0.069 * Math.abs(swing));
+        const age = time - waveAt;
+        if (s > 0 && age < 1.23)
+          arm.rotation.z += Math.min(1, age * 5, (1.23 - age) * 5) * (2.47 + 0.28 * Math.sin(age * 16));
         leg.rotation.x = s * swing * 0.74;
       }
       // Raise the pivot over the shoulders. Retract before walls, and ease

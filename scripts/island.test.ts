@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { Vector3 } from "three";
+import { flightFrame, sample } from "../components/island/flight";
 import { flight, cues, mover } from "../components/island/anaheim";
 import { careerSites, ticketRadius, ticketX } from "../components/island/trail";
 import { DriveInput } from "../components/island/input";
@@ -274,19 +276,70 @@ test("Space Mountain clears itself at crossings and coasts without driver input"
   let top = 0,
     seconds = 0;
   while (park.active && seconds < 120) {
+    const before = park.speed;
     park.step(0.01, { ...released, brake: true });
-    if (park.travel < cues.release) assert.ok(park.speed < 4.4);
+    assert.ok(Math.abs(park.speed - before) < 0.075, "Abrupt speed change at " + park.travel);
+    if (park.active && park.travel < cues.release) assert.ok(seconds < 42);
     if (park.travel > cues.release && park.travel < cues.reentry) top = Math.max(top, park.speed);
     seconds += 0.01;
   }
   assert.ok(top > 13 && top <= 14.3);
-  assert.ok(seconds > 90 && seconds < 115);
+  assert.ok(seconds > 80 && seconds < 95);
   assert.equal(park.travel, 0);
   assert.equal(park.result, "Back at the station");
   park.interact(parkStops[1], trip, true);
   assert.ok(park.active);
 });
 
+test("Dispatch closes the gates, holds the rocket and reopens only at the dock", () => {
+  const park = new Park(),
+    trip = new Trip([]);
+  const board = () => park.interact(parkStops[1], trip, true);
+  board();
+  for (let i = 0; i < 200; i++) park.step(0.01, released);
+  assert.equal(park.doorOpen, 1);
+  board();
+  for (let i = 0; i < 50; i++) park.step(0.01, released);
+  assert.ok(park.doorOpen > 0 && park.doorOpen < 1);
+  for (let i = 0; i < 230; i++) park.step(0.01, released);
+  assert.ok(park.locked && park.travel === 0);
+  for (let i = 0; i < 10000 && park.active; i++) {
+    assert.ok(park.locked);
+    park.step(0.01, released);
+  }
+  assert.ok(!park.active);
+  for (let i = 0; i < 110; i++) park.step(0.01, released);
+  assert.equal(park.doorOpen, 1);
+});
+test("Both directions bank into the turn, lifting the outside wheel", () => {
+  let left = 0,
+    right = 0;
+  for (let d = cues.release; d < cues.brakes; d += 0.1) {
+    const pose = flightFrame(d);
+    const dir = sample(d + 0.25)
+      .sub(sample(d - 0.25))
+      .normalize();
+    const turn = sample(d + 2.5)
+      .add(sample(d - 2.5))
+      .addScaledVector(sample(d), -2)
+      .dot(new Vector3(-dir.z, 0, dir.x).normalize());
+    const rise = new Vector3(0.94, 0, 0).applyQuaternion(pose.quaternion).y;
+    if (Math.abs(rise) < 0.082 || Math.abs(turn) < 0.05) continue;
+    assert.ok(turn * rise < 0, "Outward bank at " + d);
+    if (turn > 0) right++;
+    else left++;
+  }
+  assert.ok(left > 500 && right > 500);
+});
+test("PeopleMover slows for boarding without stretching a train", () => {
+  assert.ok(moverDistance(6, 0) < 2.5);
+  assert.ok(moverDistance(106, 0) - moverDistance(100, 0) > 6);
+  for (let d = 0; d < moverLength; d += 0.5) {
+    assert.ok(
+      Math.abs(((moverDistance(d, 0) - moverDistance(d, 3) + moverLength) % moverLength) - 3 * moverPitch) < 1e-7
+    );
+  }
+});
 test("Adjacent PeopleMover roofs and rocket cars clear the tightest turns", () => {
   for (const [path, pitch, width, depth, chord] of [
     [mover, moverPitch, 1.02, 1.483 * moverScale, 1.04],
@@ -718,4 +771,49 @@ test("Switching away from a moving monorail lets it complete its leg", () => {
   for (let i = 0; i < 14000 && park.inService; i++) park.step(0.01, released);
   assert.ok(!park.inService);
   assert.equal(park.parkedDock, secondStation);
+});
+
+import { passage } from "../components/island/lagoon";
+test("Lagoon boats dwell at the dock without overlapping on approach", () => {
+  assert.equal(passage(3.9, 0).angle, 0);
+  assert.equal(passage(4, 0).speed, 0);
+  for (let t = 0; t < 48; t += 0.05) {
+    for (let i = 0; i < 3; i++) {
+      const a = passage(t, i).angle,
+        b = passage(t, (i + 1) % 3).angle;
+      assert.ok(14.84 * Math.abs(Math.sin((a - b) / 2)) > 9.5);
+    }
+  }
+});
+
+import { Demos } from "../components/island/demos";
+test("A live order travels between two stalls exactly once", () => {
+  const demo = new Demos();
+  assert.equal(demo.act("Parcel", 0), "ShopBag");
+  demo.act("ShopBag", 0);
+  assert.ok(demo.live && !demo.packed);
+  demo.act("ShopBag", 1);
+  assert.equal(demo.product, "Salmon");
+  assert.equal(demo.act("ShopBag", 0), "Parcel");
+  assert.ok(demo.packed);
+  demo.act("Parcel", 0);
+  assert.ok(!demo.packed);
+  assert.equal(demo.act("Parcel", 0), "ShopBag");
+  demo.act("Lock", 0);
+  assert.ok(demo.unlocked);
+  demo.act("Lock", 0);
+  assert.ok(!demo.unlocked);
+});
+test("Workshop counts calendar days and keeps editor input local", () => {
+  const now = new Date(2028, 1, 28, 23, 59);
+  const demo = new Demos(now);
+  assert.equal(demo.days(now), 100);
+  demo.act("Calendar", "2028-03-01");
+  assert.equal(demo.days(now), 2);
+  demo.act("Calendar", "");
+  assert.equal(demo.days(now), 2);
+  demo.act("Pair", "let w = 2");
+  assert.equal(demo.status("Pair").value, "let w = 2");
+  demo.act("Pair", 0);
+  assert.equal(demo.code, "");
 });

@@ -131,6 +131,63 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
   );
 }
 
+function Overview({ status }: { status: Status }) {
+  const x = status.x;
+  const location = x < 132 ? 34 : x < 306 ? 105 : x < 350 ? 205 : 326;
+  return (
+    <svg
+      viewBox="0 0 370 126"
+      className={s.overview}
+      role="img"
+      aria-label="From the island cross Tomorrow Pier to Downtown. Walk to Ōfuna for the Shōnan line or board the park line for Tomorrowland."
+    >
+      <g strokeWidth="6" strokeLinecap="round" fill="none">
+        <path d="M34 88H205" stroke="#b89266" />
+        <path d="M39 30H205" stroke="#138779" />
+        <path d="M205 30V88" stroke="#617983" strokeWidth="3" strokeDasharray="2 6" />
+        <path d="M205 88H326" stroke="#335ca3" />
+      </g>
+      <g fill="#fff6dc" stroke="#153e45" strokeWidth="2.8">
+        {[39, 63, 87, 111, 135, 159, 183, 205].map((x) => (
+          <circle key={x} cx={x} cy={30} r={x === 205 ? 6 : 4} />
+        ))}
+        {[34, 105, 205, 326].map((x) => (
+          <circle key={x} cx={x} cy={88} r={6} />
+        ))}
+      </g>
+      <g textAnchor="middle" fontSize="13.5" fontWeight="700" fill="currentColor">
+        <text x="109" y="15">
+          Shōnan Monorail
+        </text>
+        <text x="39" y="52">
+          Enoshima
+        </text>
+        <text x="205" y="16">
+          Ōfuna
+        </text>
+        <text x="249" y="54">
+          Footbridge
+        </text>
+        <text x="314" y="75">
+          Park line
+        </text>
+        <text x="34" y="112">
+          Island
+        </text>
+        <text x="105" y="112">
+          Pier
+        </text>
+        <text x="205" y="112">
+          Downtown
+        </text>
+        <text x="318" y="112">
+          Tomorrowland
+        </text>
+      </g>
+      <path d={`M${location - 7} 67h14l-7 10Z`} fill="#e04422" />
+    </svg>
+  );
+}
 export function Dial({ speed }: { speed: number }) {
   return (
     <div className={s.dial}>
@@ -311,9 +368,15 @@ export function Journal({
             <div className={s.chart}>
               <Chart status={status} big />
             </div>
+            <Overview status={status} />
             <p>
-              Collect the eight gold tickets at the farmers’ market. Honk to surprise the vendors. Explore all five
-              stops to unlock cherry-red paint. The two monorails meet above the pier.
+              <strong>{stamps.length}/5 visits</strong> · Visit all five portfolio stops for cherry-red paint.
+            </p>
+            <p>
+              <strong>{status.tickets ?? 0}/8 market tickets</strong> ·{" "}
+              {status.tickets === 8
+                ? "Gold backpack pin earned."
+                : "Follow the gold tickets for a backpack pin this trip."}
             </p>
             <small>
               Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
@@ -339,6 +402,20 @@ export function Journal({
                 <MapIcon />
                 <strong>Farmers’ Market</strong>
                 <span>Experience</span>
+                <ChevronRightIcon />
+              </button>
+            )}
+            {panel === "map" && (
+              <button
+                className={s.row}
+                onClick={() => {
+                  game?.diner();
+                  show(null);
+                }}
+              >
+                <MapIcon />
+                <strong>Orbit Diner</strong>
+                <span>Drums & hip-hop</span>
                 <ChevronRightIcon />
               </button>
             )}
@@ -455,8 +532,8 @@ export function Journal({
             {help && (
               <p>
                 Drive or walk with WASD or the arrow keys. F switches between the car and walking. Drag to look around
-                and scroll to zoom. H honks, M opens the map, R resets and T changes vehicles. Press E at a stop to look
-                inside.
+                and scroll to zoom. H honks in the car and waves on foot. M opens the map, R resets and T switches to
+                the Shōnan Monorail. Press E at a stop to look inside.
               </p>
             )}
           </>

@@ -1,6 +1,8 @@
 import * as T from "three";
 
+import { visitor } from "./visitors";
 import { cues, flight, mountainCenter } from "./anaheim";
+import { flightFrame as frame, flightLength as length, sample } from "./flight";
 import { Obstacle, randomSequence } from "./map";
 import { Park, rocketPitch } from "./park";
 import { Scenery } from "./scenery";
@@ -45,38 +47,14 @@ export function mountain(scene: T.Scene, k: Palette, obstacles: Obstacle[], mode
   }
 }
 
-const length = flight.getLength();
-function sample(distance: number) {
-  return flight.getPointAt((distance / length + 1) % 1);
-}
-
-// Use the same chord and bank for both bogies, the ties and the rider's eye.
-function frame(d: number) {
-  const ahead = sample(d + 1.42),
-    behind = sample(d - 1.42);
-  const pose = new T.Object3D();
-  pose.position.copy(sample(d));
-  pose.lookAt(behind.sub(ahead).add(pose.position));
-  if (d > cues.release && d < cues.brakes) {
-    const from = sample(d)
-        .sub(sample(d - 5))
-        .normalize(),
-      to = sample(d + 5)
-        .sub(sample(d))
-        .normalize();
-    const weight =
-      T.MathUtils.smoothstep(d, cues.release, cues.release + 10) *
-      (1 - T.MathUtils.smoothstep(d, cues.reentry, cues.brakes));
-    pose.rotateZ(weight * T.MathUtils.clamp((from.x * to.z - from.z * to.x) * 1.23, -0.61, 0.61));
-  }
-  return pose;
-}
 const lit = (color: string) => new T.MeshBasicMaterial({ color });
 function hangar(k: Palette, models: Scenery) {
   const b = new Batch(k, false);
   const ice = lit("#a5e7ff"),
     amber = lit("#ff6935"),
     blue = lit("#397cff");
+  const doors = new Batch(k, false),
+    signal = lit("#ff5531");
   const vessel = models.site("tomorrowland", "ResearchVessel");
   vessel.position.set(0, 5.61, -9.93);
   vessel.rotation.x = 0.19;
@@ -97,8 +75,8 @@ function hangar(k: Palette, models: Scenery) {
       b.box("#243452", s * 1.56, 0.82, z, 0.274, 1.33, 0.298);
       b.box("#8b9bbc", s * 1.55, 1.438, z, 0.32, 0.132, 0.32);
       b.box(amber, s * 1.407, 1.096, z, 0.036, 0.45, 0.081);
-      b.box("#97afd7", s * 1.56, 1.233, z + 0.946, 0.084, 0.102, 1.77);
-      for (let n = 1; n < 9; n++) b.box("#637399", s * 1.56, 0.736, z + n * 0.21, 0.042, 0.916, 0.035);
+      doors.box("#97afd7", s * 1.56, 1.233, z + 0.946, 0.084, 0.102, 1.77);
+      for (let n = 1; n < 9; n++) doors.box("#637399", s * 1.56, 0.736, z + n * 0.21, 0.042, 0.916, 0.035);
       for (let n = 0; n < 7; n++) b.box(amber, s * 1.22, 0.181, z + n * 0.26, 0.104, 0.014, 0.166);
       b.box("#141639", s * 7.43, 2.19, z, 0.48, 2.05, 1.81);
       b.box(blue, s * 7.12, 2.85, z, 0.105, 0.056, 1.487);
@@ -127,7 +105,20 @@ function hangar(k: Palette, models: Scenery) {
     b.beam("#b4c9f8", [s * 3.83, 6.12, -10], [s * 3.83, 9, -10], 0.066);
   }
   b.sign("SPACE MOUNTAIN", 0, 3.526, -11.92, 4.38, 0.631, "#152865", "#b8efff");
-  return b.finish();
+  for (let i = 0; i < 14; i++) {
+    visitor(b, 2.28 + (i % 2) * 0.78, 0.176, 4.2 - i * 0.924, -1.28 + (i % 3) * 0.12, i);
+  }
+  visitor(b, -2.39, 0.176, -4.24, 1.1, 0, false, true);
+  visitor(b, -3.55, 0.176, -7.26, 0.52, 2, false, true);
+  b.box("#33466a", -3.04, 0.77, -6.61, 1.6, 1.22, 0.62);
+  b.box(ice, -3.04, 1.399, -6.61, 1.36, 0.05, 0.52);
+  for (const x of [-1.73, 1.73]) {
+    b.box("#132038", x, 2.94, -11.98, 0.54, 0.71, 0.23);
+    b.cylinder(signal, x, 2.94, -11.84, 0.326, 0.06, half);
+  }
+  const gates = doors.finish();
+  b.group.add(gates);
+  return { hall: b.finish(), gates, signal };
 }
 
 // A moving field of illumination on the inner skin follows the actual rails.
@@ -135,7 +126,24 @@ function hangar(k: Palette, models: Scenery) {
 function corridor(scene: T.Scene, clock: { value: number }, along: { value: number }) {
   const tube = new T.TubeGeometry(flight, 1450, 2.59, 32, true);
   const position = tube.getAttribute("position");
-  for (let i = 0; i < position.count; i++) position.setY(i, position.getY(i) + 1.236);
+  // The service trench has flat sides. It necks down to the transfer
+  // drum before opening into an octagonal projection hall.
+  for (let i = 0; i <= 1450; i++) {
+    const d = (length * i) / 1450,
+      origin = sample(d);
+    for (let j = 0; j <= 32; j++) {
+      const n = i * 33 + j,
+        a = (j * tau) / 32;
+      const trench = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+      const hall = 1.32 / Math.cos((((j % 4) - 2) * tau) / 32);
+      const scale =
+        d < cues.transfer
+          ? T.MathUtils.lerp(trench, 0.91, T.MathUtils.smoothstep(d, cues.transfer - 6, cues.transfer))
+          : T.MathUtils.lerp(0.91, hall, T.MathUtils.smoothstep(d, cues.climb - 3, cues.climb + 3));
+      const v = new T.Vector3().fromBufferAttribute(position, n).sub(origin).multiplyScalar(scale).add(origin);
+      position.setXYZ(n, v.x, v.y + 1.236, v.z);
+    }
+  }
   const shell = new T.ShaderMaterial({
     uniforms: {
       clock,
@@ -162,18 +170,23 @@ function corridor(scene: T.Scene, clock: { value: number }, along: { value: numb
         float rail=beam(a*12.,.013);
         c+=vec3(.013,.012,.023)*(rib+rail);
         if(d<outbound.z){
-          float lights=beam(a*8.+.5,.22)*beam(d*.63,.108);
-          float wave=.58+.42*sin(d*.93-clock*3.);
-          c+=vec3(1.,.066,.006)*(lights+beam(a*8.+.5,.46)*beam(d*.63,.37)*.24)*wave;
-          c+=vec3(.04,.117,.23)*rail;
+          float panel=beam(a*4.,.42)*beam(d*.23,.452);
+          float seam=beam(a*4.+.5,.095)+beam(d*.23+.5,.055);
+          float lamp=beam(a*4.+.5,.081)*beam(d*.23,.36);
+          c+=vec3(.038,.048,.067)*panel+vec3(.063,.076,.098)*seam;
+          c+=vec3(1.,.32,.049)*lamp*(.66+.34*sin(d*.73-clock*2.));
+          c+=vec3(.27,.52,.69)*beam(a*4.,.21)*beam(d*.23-.38,.019);
         }else if(d<outbound.w){
           float sweep=a*4.+d*.164-clock*.82;
           float flow=beam(sweep,.066)+.34*beam(sweep,.37);
           c+=vec3(.03,.34,1.)*(flow+.55*rib)+vec3(.25,.79,1.)*beam(sweep,.018);
         }else if(d<inbound.x){
-          float line=a*6.-clock*.562+d*.044;
-          c+=vec3(.11,.112,.76)*(.26*rib+.08*rail+.21*beam(line+.5,.49));
-          c+=vec3(1.,.023,.08)*(beam(line,.017)+.34*beam(line,.096))+.12*beam(line,.012);
+          float panel=beam(a*8.+.5,.47)*beam(d*.149,.46);
+          float band=beam(d*.149+.5,.018);
+          float trail=beam(d*.034-clock*.147,.32);
+          c+=panel*vec3(.016,.024,.092)*(.29+trail);
+          c+=vec3(.16,.39,.64)*band*(.12+trail)*beam(a*8.+.5,.39);
+          c+=vec3(.74,.19,.084)*beam(a*8.,.025)*beam(d*.149,.21);
         }else{
           float lane=floor(a*104.);
           float seed=fract(sin(lane*123.)*435.24);
@@ -279,13 +292,55 @@ function sky(scene: T.Scene) {
   return spiral;
 }
 
+// Fog alone turns remote rails into black lines across the planets.
+// Fade them to transparency beyond the reach of the train lights.
+function darkMetal(color: string) {
+  return new T.ShaderMaterial({
+    uniforms: { tint: { value: new T.Color(color) } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `varying float rangeM;
+      void main(){
+        vec4 eye=modelViewMatrix*instanceMatrix*vec4(position,1.);
+        rangeM=length(eye.xyz);
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader: `varying float rangeM;
+      uniform vec3 tint;
+      void main(){
+        gl_FragColor=vec4(tint,1.-smoothstep(2.6,7.4,rangeM));
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 export function darkRide(scene: T.Scene, k: Palette, models: Scenery) {
   scene.name = "Space Station 77";
   scene.background = new T.Color("#020311");
   scene.fog = new T.FogExp2("#030416", 0.064);
   const clock = { value: 0 };
   const spiral = sky(scene);
-  const bay = hangar(k, models);
+  const { hall: bay, gates, signal } = hangar(k, models);
+  const outbound = [rocket(k, models), rocket(k, models)];
+  scene.add(...outbound);
+  let boarding = 0,
+    previous = -1,
+    previousD = -1;
+  const gaze = new T.Quaternion();
+  const blackout = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: { fade: { value: 0 } },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: "void main(){gl_Position=vec4(position.xy,0.,1.);}",
+      fragmentShader: "uniform float fade;void main(){gl_FragColor=vec4(.0,.0,.015,fade);}",
+    })
+  );
+  blackout.frustumCulled = false;
+  blackout.renderOrder = 1000;
+  scene.add(blackout);
   const light = new T.HemisphereLight("#b4caff", "#50588f", 1.66);
   const fill = new T.DirectionalLight("#83b4ff", 1.92);
   fill.position.set(-4, 4, 6);
@@ -293,29 +348,86 @@ export function darkRide(scene: T.Scene, k: Palette, models: Scenery) {
   const along = { value: 0 };
   corridor(scene, clock, along);
   const b = new Batch(k, false);
-  const railPaint = lit("#4c6291");
+  const railPaint = lit("#4c6291"),
+    nightRail = darkMetal("#0c1220");
   const n = Math.ceil(length / 0.77);
-  let previous = frame(0);
+  let previousFrame = frame(0);
   for (let j = 1; j <= n; j++) {
     const d = (length * j) / n;
     const current = frame(d);
     for (const side of [-1, 1]) {
       const rail = (pose: T.Object3D) =>
         new T.Vector3(side * 0.47, -0.092, 0).applyQuaternion(pose.quaternion).add(pose.position);
-      b.beam(railPaint, rail(previous).toArray(), rail(current).toArray(), 0.091);
+      b.beam(
+        d > cues.crest && d < cues.reentry ? nightRail : railPaint,
+        rail(previousFrame).toArray(),
+        rail(current).toArray(),
+        0.091
+      );
     }
     const p = current.position;
-    b.add(k.cube, "#344468", p.x, p.y - 0.19, p.z, 1.236, 0.131, 0.135, 0, 0, 0, current.quaternion);
+    b.add(
+      k.cube,
+      d > cues.crest && d < cues.reentry ? nightRail : "#344468",
+      p.x,
+      p.y - 0.19,
+      p.z,
+      1.236,
+      0.131,
+      0.135,
+      0,
+      0,
+      0,
+      current.quaternion
+    );
     if (d < cues.crest || d > cues.brakes)
       b.add(k.cube, "#40537e", p.x, p.y - 0.123, p.z, 0.145, 0.151, 0.754, 0, 0, 0, current.quaternion);
-    previous = current;
+    previousFrame = current;
   }
   scene.add(b.finish());
+  // Sparse beacon clusters beside the drop provide a near point of
+  // reference without lighting the rails around the following bend.
+  const beacons = new Batch(k, false);
+  const marker = darkMetal("#77b5ef");
+  for (const d of [238, 319, 388, 483, 594]) {
+    const pose = frame(d);
+    for (const side of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const p = new T.Vector3(side * 2.14, 1.22 + i * 0.245, 0).applyQuaternion(pose.quaternion).add(pose.position);
+        beacons.add(k.cube, marker, p.x, p.y, p.z, 0.045, 0.144, 0.079, 0, 0, 0, pose.quaternion);
+      }
+  }
+  scene.add(beacons.finish());
   const train = [rocket(k, models), rocket(k, models)];
   scene.add(...train);
   return (state: Park, camera: T.PerspectiveCamera, orbit: number, tilt: number) => {
     const d = state.travel;
+    const dt = state.elapsed - previous;
+    if (previous < 0 || dt > 0.2) boarding = state.elapsed;
+    const age = state.elapsed - boarding;
     clock.value = state.elapsed;
+    gates.position.y = -1.34 * T.MathUtils.smoothstep(state.doorOpen, 0, 1);
+    signal.color.set(state.active && state.launchTime > 1.25 ? "#45ffc4" : "#ff5531");
+    outbound.forEach((car, i) => {
+      const dist = 10.7 + age * (2.7 + age * 1.56) - i * rocketPitch;
+      car.visible = dist < 25 && d < 4;
+      if (car.visible) {
+        const pose = frame(dist);
+        car.position.copy(pose.position);
+        car.quaternion.copy(pose.quaternion);
+      }
+    });
+    blackout.material.uniforms.fade.value = Math.max(
+      1 - T.MathUtils.smoothstep(age, 0, 0.47),
+      T.MathUtils.smoothstep(d, cues.release - 14, cues.release - 4) *
+        (1 - T.MathUtils.smoothstep(d, cues.release - 2, cues.release + 6)) *
+        0.993
+    );
+    (scene.fog as T.FogExp2).density =
+      0.064 +
+      0.129 *
+        T.MathUtils.smoothstep(d, cues.crest, cues.crest + 8) *
+        (1 - T.MathUtils.smoothstep(d, cues.reentry - 7, cues.reentry));
     along.value = d;
     const inBay = Math.min(d, length - d);
     const inFlight =
@@ -329,18 +441,29 @@ export function darkRide(scene: T.Scene, k: Palette, models: Scenery) {
     spiral.material.opacity =
       T.MathUtils.smoothstep(d, cues.climb - 4, cues.climb + 7) *
       (1 - T.MathUtils.smoothstep(d, cues.crest - 10, cues.crest - 2));
-    spiral.position.copy(sample(Math.min(cues.crest - 1, d + 9.2)));
+    spiral.position.copy(sample(cues.crest - 1));
     spiral.position.y += 1.31;
-    const size = Math.min(5.03, (cues.crest - d) * 0.59);
+    const size = 6.48;
     spiral.scale.set(size, size, 1);
-    spiral.material.rotation = state.elapsed * 0.59;
+    spiral.material.rotation = state.elapsed * 0.17;
     train.forEach((car, i) => {
       const pose = frame(d - i * rocketPitch);
       car.position.copy(pose.position);
       car.quaternion.copy(pose.quaternion);
     });
-    camera.position.set(0, 1.561, -0.852).applyQuaternion(train[0].quaternion).add(train[0].position);
-    camera.quaternion.copy(train[0].quaternion);
+    const v = state.speed / 14.3;
+    const target = train[0].quaternion.clone().slerp(frame(d + 2.7 * v).quaternion, 0.5);
+    if (previous < 0 || dt > 0.2 || Math.abs(d - previousD) > 2) gaze.copy(target);
+    else gaze.slerp(target, 1 - Math.exp(-dt * 13));
+    const sway = new T.Vector3(0, 0, -1).applyQuaternion(gaze).applyQuaternion(train[0].quaternion.clone().invert());
+    const rattle = 0.004 * v * Math.sin(d * 8.15);
+    camera.position
+      .set(-sway.x * 0.24, 1.561 + rattle - sway.y * 0.18, -0.852 + 0.058 * v)
+      .applyQuaternion(train[0].quaternion)
+      .add(train[0].position);
+    camera.quaternion.copy(gaze);
+    previous = state.elapsed;
+    previousD = d;
     camera.rotateY(orbit);
     camera.rotateX(tilt + 0.083 + bright * 0.124);
   };

@@ -1,4 +1,5 @@
 import { Obstacle, randomSequence } from "./map";
+import { visitor } from "./visitors";
 import { shopRows } from "./park";
 import { Scenery } from "./scenery";
 import { Batch, ivory, wood } from "./shapes";
@@ -7,6 +8,43 @@ const teal = "#08817c",
   gold = "#ffbc31",
   blue = "#344866",
   pink = "#e85345";
+function juiceStand(b: Batch, x: number, z: number) {
+  // Roll-up shutters are open. Leave space for the vendor behind the bar.
+  b.box(teal, x, 1.84, z - 1.62, 9.62, 3.68, 5.58);
+  b.box(blue, x, 1.59, z + 1.21, 7.644, 2.82, 0.09);
+  b.box(ivory, x, 3.74, z + 0.36, 10.21, 0.36, 10.54);
+  b.box(teal, x, 3.98, z + 0.36, 10.47, 0.17, 10.71);
+  for (const a of [-1, 1]) {
+    b.box(teal, x + a * 4.15, 1.79, z + 2.65, 1.31, 3.58, 3.6);
+    b.box(ivory, x + a * 3.47, 1.72, z + 4.38, 0.162, 3.46, 0.19);
+    for (let i = 0; i < 3; i++) b.box(gold, x + a * 4.14, 1.36 + i * 0.208, z + 4.47, 1.3, 0.067, 0.041);
+  }
+  for (let i = -9; i <= 9; i++)
+    b.box(i % 2 ? ivory : "#ef7031", x + i * 0.516, 3.319, z + 4.97, 0.521, 0.158, 1.744, 0, 0.296);
+  b.sign("SUNNY’S   •   FRESH JUICE", x, 3.966, z + 5.74, 6.84, 0.91, teal, ivory);
+  b.box("#c66836", x, 0.56, z + 4, 6.91, 1.12, 0.85);
+  b.box(ivory, x, 1.161, z + 4, 7.09, 0.102, 1.084);
+  for (let i = -4; i < 5; i++) {
+    b.box(wood, x, 1.28 + i * 0.27, z + 1.37, 6.97, 0.043, 0.326);
+    for (let j = 0; j < 11; j++)
+      b.cylinder([pink, gold, teal][(j + 5 + i) % 3], x - 2.8 + j * 0.54, 1.412 + i * 0.27, z + 1.38, 0.147, 0.2);
+  }
+  b.sign("KOPI   2    /    OJ   3", x - 1.77, 2.11, z + 1.71, 2.61, 0.782, blue, ivory);
+  for (let j = 0; j < 10; j++)
+    b.ball(j % 2 ? gold : "#ee6528", x + 1.8 + 0.296 * (j % 4), 1.357 + 0.211 * Math.floor(j / 4), z + 4, 0.303);
+  for (let j = 0; j < 3; j++) b.cylinder(ivory, x - 1.72 + 0.248 * j, 1.37, z + 4, 0.188, 0.319);
+  visitor(b, x - 0.4, 0.029, z + 3.39, 0.45, 2, false, true);
+  visitor(b, x + 0.04, 0.028, z + 5.19, -2.86, 3);
+  visitor(b, x + 0.88, 0.028, z + 5.42, -2.55, 4);
+  visitor(b, x - 2.15, 0.028, z + 5.67, 2.27, 6);
+  for (let i = 0; i < 3; i++) {
+    const dx = x + 4.56 + (i === 1 ? 0.833 : 0.0),
+      y = 0.313 + (i === 2 ? 0.552 : 0);
+    b.box("#c28b56", dx, y, z + 5.41, 0.804, 0.543, 0.74);
+    b.box(ivory, dx, y, z + 5.41, 0.144, 0.557, 0.747);
+    b.sign("CITRUS", dx, y, z + 5.795, 0.592, 0.19, teal, ivory);
+  }
+}
 export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
   const k = b.kit,
     rand = randomSequence(996);
@@ -71,8 +109,18 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       b.box(ivory, x, 0.128, 36 + a * 6.41, 10, 0.343, 0.463);
       b.box("#b65a36", x, 0.421, 36 + a * 8, 7.061, 0.839, 1.872);
       for (let n = -4; n <= 4; n++) {
-        b.add(k.rock, n % 2 ? "#549742" : "#36874b", x + n * 0.755, 1.023, 36 + a * 8, 1.513, 0.998, 1.362);
-        b.ball(n % 2 ? gold : pink, x + n * 0.755, 1.462, 36 + a * 8, 0.373);
+        b.add(
+          k.rock,
+          n % 2 ? "#549742" : "#36874b",
+          x + n * 0.755,
+          1.023,
+          36 + a * 8,
+          1.513,
+          1.04 + 0.35 * Math.cos(n * 1.37 + j),
+          1.362
+        );
+        if ((j + n) % 3)
+          b.ball(j % 2 ? gold : pink, x + n * 0.755, 1.47 + 0.16 * Math.cos(n * 1.37 + j), 36 + a * 8.231, 0.25);
       }
       obstacles.push({ x, z: 36 + a * 8, w: 3.531, d: 0.97 });
     }
@@ -88,6 +136,12 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       // One tiled apron per storefront, tucked under the edge of the promenade.
       b.box("#eac79e", x, 0, center, 14, 0.036, depth);
       for (const offset of [-7, -3.5, 0, 3.5]) b.box("#be9577", x + offset, 0.019, center, 0.041, 0.004, depth);
+      if (x === 394 && z === 18) {
+        juiceStand(b, x, z);
+        obstacles.push({ x, z, w: 4.8, d: 4.46 }, { x: x + 4.94, z: z + 5.41, w: 0.851, d: 0.41 });
+        j++;
+        continue;
+      }
       const h = 4 + rand() * 11,
         tint = [ivory, "#ed8c5d", "#f6bd58", "#57adab", "#d06245"][j % 5];
       shops.box(tint, x, h * 0.5, z, 10, h, 9);
@@ -102,6 +156,10 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
             shops.box(ivory, x + n * 2.285, 1.882 + r * 3, z + 4.584 * a, 0.122, 1.724, 0.093);
         }
         shops.box(j % 2 ? pink : teal, x, 3.18, z + a * 4.918, 9.226, 0.194, 1.273, 0, a * 0.311);
+      }
+      if (j % 3 === 1) {
+        visitor(b, x - 1.18, 0.022, z + side * 5.67, side > 0 ? 2.63 : 0.61, j);
+        visitor(b, x - 0.32, 0.022, z + side * 5.91, side > 0 ? -2.37 : -0.84, j + 2);
       }
       const shop = scenery.site("pier", ["Soda", "Arcade", "Sundae"][j % 3], shops.group, b.group);
       shop.position.set(x, 0, z);
@@ -125,6 +183,9 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       b.ball("#479056", x, 0.818, z, 1.758, 0.894, 1.758);
     }
   }
+  visitor(b, 471.59, 0.069, 24.37, 0.65, 1, false, true);
+  visitor(b, 478.43, 0.068, 26.59, -2.89, 5);
+  visitor(b, 478.94, 0.068, 27.27, -2.87, 4);
   // An inlaid compass and a paved approach to the launch pavilion.
   b.box("#edb97e", 475, 0.012, 51.5, 13.6, 0.043, 25.84);
   for (const side of [-1, 1])

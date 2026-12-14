@@ -1,5 +1,8 @@
+import { cues } from "./anaheim";
 export class Sound {
   private context?: AudioContext;
+  private breeze?: GainNode;
+  private noise?: AudioBuffer;
   private motor?: OscillatorNode;
   private volume?: GainNode;
   private nextBeat = 0;
@@ -25,7 +28,9 @@ export class Sound {
     const wind = ctx.createBufferSource();
     wind.buffer = noise;
     wind.loop = true;
-    wind.connect(ctx.destination);
+    this.noise = noise;
+    this.breeze = ctx.createGain();
+    wind.connect(this.breeze).connect(ctx.destination);
     wind.start();
     this.motor = ctx.createOscillator();
     this.motor.type = "triangle";
@@ -59,32 +64,75 @@ export class Sound {
     notes.forEach((f, i) => this.note(f, i * 0.211, 0.58, 0.074));
     this.note(103, opening ? 1.9 : 2.417, 0.14, 0.163);
   }
+  private burst(hz: number, sec: number, level: number) {
+    const ctx = this.context;
+    if (!this.on || !ctx || !this.noise) return;
+    const sample = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain();
+    sample.buffer = this.noise;
+    filter.type = "bandpass";
+    filter.frequency.value = hz;
+    gain.gain.setValueAtTime(level, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + sec);
+    sample.connect(filter).connect(gain).connect(ctx.destination);
+    sample.start(ctx.currentTime, Math.random() * 2, sec);
+  }
+  whistle() {
+    this.note(1175, 0, 0.23, 0.041);
+    this.note(1568, 0.119, 0.414, 0.031);
+  }
   private lastPulse = -1;
-  // Original arpeggio. The chain lift, countdown and coast are cued by
-  // distance so pausing the game or dropping frames cannot desync the score.
-  flight(d: number, release: number, reentry: number) {
-    if (!this.on || !this.context) return;
-    const left = release - d;
-    const pulse =
-      left > 13.05 ? Math.floor(d / 1.68) : left > 0 ? 200 - Math.ceil(left / 4.35) : 300 + Math.floor(-left / 2.41);
+  private lastDistance = 0;
+  dispatch() {
+    this.lastPulse = -1;
+    this.lastDistance = 0;
+    this.burst(370, 0.4, 3);
+    this.note(93, 0.84, 0.14, 0.118);
+    this.note(720, 2.14, 0.33, 0.039);
+    this.note(960, 2.4, 0.52, 0.044);
+  }
+  flight(d: number) {
+    if (!this.on || !this.context || d === 0) return;
+    const before = this.lastDistance;
+    this.lastDistance = d;
+    const crossed = (cue: number) => d >= cue && before < cue && d - before < 2;
+    if (crossed(cues.transfer)) for (let j = 0; j < 6; j++) this.note(165 * 2 ** (j / 4), 0.155 * j, 1.6, 0.032);
+    for (let j = 1; j <= 3; j++) if (crossed(cues.release - 4.35 * j)) this.note(784, 0, 0.23, 0.06);
+    if (crossed(cues.release)) {
+      this.burst(267, 0.66, 4);
+      [65, 98, 196, 294].forEach((f) => this.note(f, 0, 1.8, 0.05));
+    }
+    if (crossed(cues.reentry)) [523, 392, 330, 262].forEach((f, i) => this.note(f, i * 0.172, 1.16, 0.039));
+    if (crossed(cues.brakes)) this.burst(1540, 1.91, 7);
+    if (crossed(cues.dock)) this.burst(375, 0.46, 2);
+    const chain = (d > cues.lift && d < cues.transfer) || (d > cues.climb && d < cues.crest);
+    const pulse = Math.floor(d / (chain ? 0.81 : 5.32));
     if (pulse === this.lastPulse) return;
     this.lastPulse = pulse;
-    if (pulse >= 197 && pulse < 200) {
-      this.note(752, 0, 0.23, 0.082);
-      return;
+    if (chain) {
+      this.burst(pulse % 3 ? 1140 : 790, 0.086, 3.6);
+      this.note(pulse % 2 ? 108 : 89, 0, 0.097, 0.043);
+    } else if (d < cues.countdown || d > cues.release) {
+      this.burst(154, 0.14, 1.65);
+      this.note(73, 0.052, 0.097, 0.046);
     }
-    const root = [146.83, 116.54, 174.61, 130.81][Math.floor(pulse / 16) % 4];
-    const chord = [0, 7, 12, 15, 19, 15, 12, 7];
-    const base = d > reentry ? 196 : root;
-    this.note(base * Math.pow(2, chord[pulse % 8] / 12), 0, 0.48, 0.037);
-    if (pulse % 4 === 0) this.note(base / 2, 0, 0.73, 0.067);
-    if (left > 0) this.note(88, 0, 0.123, 0.055);
+  }
+  snare() {
+    this.burst(875, 0.27, 9);
+    this.note(181, 0, 0.162, 0.116);
   }
   private nextRecord = 0;
   jukebox(time: number) {
     if (!this.on || time < this.nextRecord) return;
     const n = Math.floor(time / 0.25) % 32;
     const root = [196, 196, 261.63, 293.66][Math.floor(n / 8)];
+    if ([0, 3, 8, 11, 14].includes(n % 16)) {
+      this.note(67, 0, 0.24, 0.14);
+      this.burst(140, 0.13, 2.8);
+    }
+    if (n % 8 === 4) this.burst(1110, 0.24, 5);
+    if (n % 2 === 0) this.burst(5200, 0.084, 4);
     const degree = [0, 4, 7, 9, 12, 9, 7, 4][n % 8];
     this.note(root * Math.pow(2, degree / 12), 0, 0.32, 0.066);
     if (n % 2 === 0) this.note(root / 2, 0, 0.39, 0.086);
@@ -94,9 +142,11 @@ export class Sound {
   stamp() {
     [523, 659, 784, 1046].forEach((f, i) => this.note(f, i * 0.077, 0.55, 0.075));
   }
-  update(speed: number, train: boolean) {
+  update(speed: number, train: boolean, flight = false) {
     const ctx = this.context;
     if (!ctx || !this.on || !this.volume || !this.motor) return;
+    this.breeze?.gain.setTargetAtTime(flight ? 0.23 + 1.65 * (speed / 14.3) ** 2 : 1, ctx.currentTime, 0.25);
+    if (flight) speed = 0;
     this.motor.frequency.setTargetAtTime(41 + speed * (train ? 5 : 3.4), ctx.currentTime, 0.09);
     this.volume.gain.setTargetAtTime(Math.min(speed * 0.014, train ? 0.019 : 0.053), ctx.currentTime, 0.06);
     if (train && speed > 0.5 && ctx.currentTime > this.nextBeat) {

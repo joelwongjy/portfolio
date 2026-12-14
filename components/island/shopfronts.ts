@@ -217,6 +217,20 @@ export function projector(b: Batch, cy: number) {
   screen.visible = false;
   b.group.add(screen);
   const c = (film.map!.image as HTMLCanvasElement).getContext("2d")!;
+  // The campus thumbnail and channel masthead are from Joel's project
+  // artwork. The little animated short plays after the personal reel.
+  let start = -1;
+  const slides = [
+    ["projects/youtube.jpg", "NUS Open House", "A bouncy castle at CAPT", 486, 250, 273, 154],
+    ["projects/openjio.jpg", "OpenJio", "Supper with friends at NUS", 0, 0, 0, 0],
+    ["projects/wadio.jpg", "Wadio", "My first iOS app", 0, 0, 0, 0],
+    ["projects/youtube.jpg", "Joel Wong", "Vlogs about NUS and after", 487, 42, 136, 74],
+  ] as const;
+  const images = slides.map(([file]) => {
+    const pic = new Image();
+    pic.src = "/" + file;
+    return pic;
+  });
   let frame = -1;
   const ellipse = (x: number, y: number, w: number, h: number, r = 0) => {
     c.beginPath();
@@ -233,8 +247,47 @@ export function projector(b: Batch, cy: number) {
   };
   return (t: number, on: boolean) => {
     screen.visible = on;
-    if (!on || Math.floor(t * 20) === frame) return;
+    if (!on) {
+      start = -1;
+      return;
+    }
+    if (start < 0) start = t;
+    t = (t - start) % 36;
+    if (Math.floor(t * 20) === frame) return;
     frame = Math.floor(t * 20);
+    if (t < 20) {
+      const i = Math.floor(t / 5),
+        age = t % 5,
+        pic = images[i];
+      const [, title, subtitle, sx, sy, sw, sh] = slides[i];
+      c.save();
+      c.fillStyle = "#102635";
+      c.fillRect(0, 0, 896, 420);
+      c.globalAlpha = Math.min(1, age * 4, (5 - age) * 4);
+      const lift = 10 * Math.sin(0.62 * age);
+      c.fillStyle = "#ffce6c";
+      c.fillRect(38, 57, 92, 8);
+      c.font = "700 24px Outfit";
+      c.fillText("JOEL WONG    /    0" + (i + 1), 38, 110);
+      c.fillStyle = ivory;
+      c.font = "700 58px Outfit";
+      c.fillText(title, 38, 203, 332);
+      c.font = "500 26px Outfit";
+      c.fillText(subtitle, 38, 253, 317);
+      c.font = "700 22px Outfit";
+      c.fillStyle = "#75d5c7";
+      c.fillText("SINGAPORE", 38, 359);
+      c.translate(629, 210 - lift);
+      c.rotate(0.034 - age * 0.009);
+      c.fillStyle = ivory;
+      c.fillRect(-233, -142, 466, 294);
+      if (pic.naturalWidth)
+        c.drawImage(pic, sx, sy, sw || pic.naturalWidth, sh || pic.naturalHeight, -223, -132, 446, 251);
+      c.restore();
+      film.map!.needsUpdate = true;
+      return;
+    }
+    t -= 20;
     const g = c.createLinearGradient(0, 0, 0, 398);
     g.addColorStop(0, "#171635");
     g.addColorStop(0.6, "#8d4680");

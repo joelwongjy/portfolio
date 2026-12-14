@@ -900,3 +900,117 @@
     font-size: 14px;
   }
 }
+.clean {
+  position: absolute;
+  right: var(--pad);
+  top: var(--pad);
+  font-size: 14px;
+  background: #102634cc;
+  padding: 12px 16px;
+  color: var(--cream);
+  border-radius: 24px;
+}
+.demo {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px auto 0;
+  font-size: 16px;
+  width: fit-content;
+  color: #ffe9ab;
+}
+.demo button,
+.demo input {
+  padding: 9px 15px;
+  border-radius: 21px;
+  color: var(--dark);
+  background: #ffcc63;
+  min-height: 41px;
+  font: inherit;
+  text-shadow: none;
+}
+.demo input {
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+  background: #fff8e8;
+  min-width: 0;
+  max-width: 65vw;
+}
+.demo button:hover {
+  background: #ffdf96;
+}
+.mobile .swap {
+  line-height: 1.05;
+}
+@media (max-width: 640px) {
+  .caption {
+    padding: 60px 14px calc(72px + env(safe-area-inset-bottom));
+  }
+  .caption p {
+    font-size: 15px;
+  }
+  .demo {
+    margin-top: 8px;
+    gap: 6px;
+    font-size: 15px;
+  }
+  .demo input {
+    font-size: 16px;
+  }
+  .demo span {
+    width: 100%;
+  }
+  .mobile .swap {
+    font-size: 13px;
+  }
+}
+@media (max-height: 520px) {
+  .caption {
+    padding: 22px 10px 48px;
+  }
+  .caption p,
+  .caption small {
+    display: none;
+  }
+  .demo {
+    margin-top: 4px;
+  }
+  .demo button,
+  .demo input {
+    padding: 5px 12px;
+    min-height: 34px;
+  }
+}
+.overview {
+  display: block;
+  margin: 0 auto 10px;
+  width: 100%;
+  max-width: 470px;
+}
+.shortLine {
+  display: none;
+}
+@media (max-width: 700px) and (min-width: 370px) {
+  .top:not(.railMenu) .trainButton {
+    width: auto;
+    padding: 0 11px;
+  }
+  .top:not(.railMenu) .trainButton svg {
+    display: none;
+  }
+  .shortLine {
+    display: inline;
+    font-size: 14px;
+  }
+}
+@media (max-width: 820px), (pointer: coarse) {
+  .world:has(.visit) .honk.snare {
+    display: grid;
+    bottom: calc(var(--above-controls) + 58px);
+    padding: 12px 20px;
+  }
+}

@@ -1,6 +1,6 @@
 import * as T from "three";
 
-import { cues } from "./anaheim";
+import type { Demo } from "./demos";
 import { explorer } from "./explorer";
 import { exhibits } from "./exhibits";
 import { forest } from "./forest";
@@ -39,6 +39,8 @@ export type Status = {
   z: number;
   yaw: number;
   train?: { index: number; canStand: boolean; cab: boolean };
+  far?: boolean;
+  demo?: Demo;
   exhibit?: string;
   vendor?: string;
   caption?: { title: string; sub: string; dates: string; detail: string };
@@ -282,7 +284,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       park.id === 2
         ? clamp((2 * Math.atan(0.704 / camera.aspect) * 180) / Math.PI, 64, 135)
         : park.aboard
-        ? clamp(88 / camera.aspect, 67, 96)
+        ? clamp(88 / camera.aspect, 67, 96) + (park.id === 1 ? 6 * T.MathUtils.smoothstep(park.speed, 5, 14) : 0)
         : atDesk()
         ? clamp((2 * Math.atan(0.881 / camera.aspect) * 180) / Math.PI, 71, 134) * railZoom
         : walking
@@ -425,6 +427,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     }
     car.occupant.visible = !walking && !park.aboard;
     car.body.visible = contact.visible = !gallery.title;
+    player.pin.visible = tickets === 8;
     player.body.visible = walking && !park.aboard && !park.platform && !gallery.title;
     if (player.body.visible) {
       player.follow(walker, camera, time, dt, zoom, footObstacles);
@@ -441,10 +444,14 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     sky.update(time, camera, dusk);
     plants(camera, time);
     boats(time, park.movie, park.mail);
-    if (park.id === 1 && park.active) sound.flight(park.travel, cues.release, cues.reentry);
-    else if (park.record) sound.jukebox(time);
+    if (park.id === 1 && park.active) sound.flight(park.travel);
+    else if (park.record && park.nearby(active) === 4) sound.jukebox(time);
     effects.update(time, dt, car.body.position, trip);
-    sound.update(park.waiting ? 0 : park.aboard ? park.speed : Math.abs(speed), park.aboard && park.id !== 1);
+    sound.update(
+      park.waiting ? 0 : park.aboard ? park.speed : Math.abs(speed),
+      park.aboard && park.id !== 1,
+      park.id === 1
+    );
     if (park.id === 2 && park.guest && !park.passenger) amusement.rearview(renderer, scene, time);
     renderer.render(park.id === 1 ? amusement.interior : scene, camera);
     if (
@@ -455,6 +462,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       notify({
         tickets,
         exhibit: gallery.title,
+        demo: gallery.controls,
+        far: walking && Math.hypot(walker.x - trip.car.x, walker.z - trip.car.z) > 4.5,
         caption: gallery.caption,
         vendor: gallery.vendor(active),
         park: park.status(active, walking, walker.concourse),
@@ -654,8 +663,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         look = park.passenger ? -0.58 : 0;
         lookUp = park.id === 2 && !park.passenger ? -0.364 : -0.129;
       }
-      if (park.id === 1 || park.id === 0) sound.stamp();
-      else if (park.active) sound.horn(true);
+      if (park.id === 1) {
+        if (park.active) sound.dispatch();
+      } else if (park.id === 0) sound.doors(true);
+      else if (park.nearby(walking ? walker : trip.car) === 4) {
+        if (park.record) sound.snare();
+      } else if (park.active) sound.horn(true);
       else if (park.restraint) sound.doors(false);
       else sound.stamp();
       resetInput();
@@ -666,6 +679,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       lookUp = park.id === 2 && park.guest && !park.passenger ? -0.364 : -0.129;
       updated = -1;
     },
+    perform(choice: number | string) {
+      gallery.perform(choice, time);
+      updated = -1;
+      if (typeof choice === "number") sound.stamp();
+    },
     inspect(place: number) {
       trip.speed = 0;
       gallery.next(place, walking ? walker : trip.car);
@@ -674,6 +692,15 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     returnToRoad() {
       gallery.clear();
       updated = -1;
+    },
+    diner() {
+      park.leave(trip);
+      riding = false;
+      walking = true;
+      walker.coast({ x: 226.29, z: 35.86 }, 0.472);
+      walker.pitch = -0.086;
+      zoom = 0.78;
+      resetInput();
     },
     market() {
       park.leave(trip);
@@ -714,7 +741,17 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       updated = -1;
     },
     horn() {
+      if (park.record && park.nearby(walking ? walker : trip.car) === 4) {
+        park.drumAt = park.elapsed;
+        sound.snare();
+        return;
+      }
       gallery.honk(time, walking ? walker : trip.car);
+      if (walking) {
+        player.wave(time);
+        sound.whistle();
+        return;
+      }
       effects.honk(time, car.body.position);
       sound.horn(riding);
     },
@@ -754,6 +791,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
           if (!walker.dismount(trip.car, [...obstacles, ...trip.coaches])) return;
           trip.speed = trip.steering = 0;
         } else {
+          if (Math.hypot(walker.x - trip.car.x, walker.z - trip.car.z) > 4.5)
+            canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 330 });
           yaw = trip.car.yaw;
           tilt = 0.3;
           first = false;

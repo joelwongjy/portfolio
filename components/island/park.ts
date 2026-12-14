@@ -1,4 +1,5 @@
-import { autopia, cues, east, flight, monorail, mover, south } from "./anaheim";
+import { autopia, east, flight, monorail, mover, south } from "./anaheim";
+import { flightSpeed } from "./flight";
 import { clamp, Controls, distance, places, Point, Trip } from "./map";
 
 export const carPitch = 6.692;
@@ -30,12 +31,12 @@ export function onShopWalk(x: number, z: number) {
 export const discoveries = [
   { x: east(1608), z: south(640), label: "Board PeopleMover", radius: 9 },
   { x: 475, z: 23, label: "Board Space Mountain", radius: 11 },
-  { x: 334, z: 36, label: "Board monorail", radius: 10 },
+  { x: 334, z: 36, label: "Board park line", radius: 10 },
   { x: east(1773), z: south(598), label: "Drive Autopia", radius: 8 },
   { x: 228, z: 33, label: "Play a record", radius: 8 },
   { x: 109, z: 9, label: "Start projector", radius: 8 },
   { x: places[4].x - 3.18, z: places[4].z - 6.5, label: "Send a postcard", radius: 6 },
-  { x: east(1670), z: south(531), label: "Board monorail", radius: 9 },
+  { x: east(1670), z: south(531), label: "Board park line", radius: 9 },
 ];
 export const secondStation = monorail
   .getSpacedPoints(1800)
@@ -91,11 +92,27 @@ export const moverPitch = 3.86;
 export const moverScale = 0.94;
 export const rocketPitch = 4.42;
 export const moverLength = mover.getLength();
-export function moverDistance(phase: number, car: number) {
-  return (
-    (phase + (Math.floor(car / 4) * moverLength) / moverTrains - (car % 4) * moverPitch + moverLength) % moverLength
-  );
+function moverPhase(raw: number) {
+  const centered = raw - Math.round(raw / moverLength) * moverLength;
+  return raw - 8 * (Math.tanh(centered / 10) - (centered * 2) / moverLength);
 }
+export function moverDistance(phase: number, car: number) {
+  // Compress the time spent at cruise and stretch it beside the turntable.
+  // Apply easing to the lead car only so the drawbars retain their pitch.
+  const raw = phase + (Math.floor(car / 4) * moverLength) / moverTrains;
+  return (moverPhase(raw) - (car % 4) * moverPitch + moverLength) % moverLength;
+}
+// The lead enters the boarding zone two metres before the station centre.
+const boardingPhase = (() => {
+  let low = 0,
+    high = 12;
+  for (let i = 0; i < 20; i++) {
+    const mid = (low + high) / 2;
+    if (moverPhase(mid) < 2) low = mid;
+    else high = mid;
+  }
+  return high;
+})();
 export type ParkStatus = {
   platform: boolean;
   waiting: boolean;
@@ -107,6 +124,10 @@ export type ParkStatus = {
   guest: boolean;
   passenger: boolean;
   locked: boolean;
+  power: boolean;
+  closing: boolean;
+  diner: boolean;
+  destination?: string;
 };
 export class Park {
   platform?: PlatformWalk;
@@ -164,6 +185,7 @@ export class Park {
     if (this.id !== 2 || !this.restraint) return;
     this.handle = clamp(Math.round(n), -4, 4);
   }
+  launchTime = 0;
   restraint = 0;
   steering = 0;
   offset = 0;
@@ -175,6 +197,7 @@ export class Park {
   elapsed = 0;
   movie = false;
   record = false;
+  drumAt = -10;
   mail = false;
   result = "";
   get waiting() {
@@ -204,7 +227,7 @@ export class Park {
     if (this.aboard)
       action = this.active
         ? "End ride"
-        : this.restraint < 1
+        : this.restraint < 1 && this.id !== 1
         ? this.id === 2
           ? "Close doors"
           : "Lock gates"
@@ -219,10 +242,21 @@ export class Park {
       ride: rides[this.id]?.name,
       onboard: this.aboard,
       dispatch: this.active,
-      result: this.waiting ? "Next train in " + Math.ceil((-this.travel - 2) / this.speed) + "s" : this.result,
+      result: this.waiting
+        ? "Next train in " +
+          Math.max(
+            1,
+            Math.ceil((((moverLength - this.belt) % (moverLength / moverTrains)) - boardingPhase) / rides[0].speed)
+          ) +
+          "s"
+        : this.result,
       guest: this.guest,
       passenger: this.passenger,
       locked: this.locked,
+      power: this.handle > 0,
+      closing: !!this.restraint && this.doorOpen > 0,
+      diner: i === 4 && this.record && !this.aboard,
+      destination: this.id === 2 || this.platform ? (this.dock ? "Downtown" : "Tomorrowland") : undefined,
     };
   }
   leave(trip: Trip) {
@@ -269,12 +303,14 @@ export class Park {
       return;
     }
     if (this.aboard) {
-      if (this.restraint < 1) {
+      if (this.restraint < 1 && this.id !== 1) {
         this.restraint = 1;
         this.result = "Gates locked";
         return;
       }
+      this.restraint = 1;
       this.active = true;
+      this.launchTime = 0;
       this.result = "";
       return;
     }
@@ -292,7 +328,10 @@ export class Park {
       }
       this.restraint = 0;
       this.travel = this.speed = 0;
-      if (i === 1) this.restraint = 1;
+      if (i === 1) {
+        this.doorOpen = 1;
+        this.launchTime = 0;
+      }
       if (i === 0) {
         // Pick the next train approaching the loading platform. Keep the
         // moving fleet in phase when changing camera or leaving mid-loop.
@@ -300,7 +339,8 @@ export class Park {
         const d = moverDistance(this.belt, this.boarded * 4);
         this.travel = d === 0 ? 0 : d - moverLength;
         this.active = true;
-        this.speed = rides[0].speed;
+        const raw = this.belt + (this.boarded * moverLength) / moverTrains;
+        this.speed = (rides[0].speed * (moverPhase(raw + 0.01) - moverPhase(raw))) / 0.01;
         this.doorOpen = 0;
         this.restraint = 1;
       }
@@ -313,11 +353,15 @@ export class Park {
   }
   step(dt: number, input: Controls) {
     this.elapsed += dt;
-    this.belt = (this.belt + dt * rides[0].speed) % moverLength;
+    const phase = this.belt + (this.boarded * moverLength) / moverTrains;
+    const advance = dt * rides[0].speed;
+    this.belt = (this.belt + advance) % moverLength;
     this.finishExpress(dt);
     if (this.id === 0) {
-      this.travel += dt * this.speed;
-      if (this.travel >= moverLength) {
+      const delta = moverPhase(phase + advance) - moverPhase(phase);
+      if (dt > 0) this.speed = delta / dt;
+      this.travel += delta;
+      if (this.travel >= moverLength - 1e-8) {
         this.id = -1;
         this.active = false;
         this.speed = this.travel = this.restraint = 0;
@@ -342,11 +386,10 @@ export class Park {
         this.offset = clamp(this.offset + this.steering * this.speed * dt * 0.53, -0.736, 0.736);
       }
       if (this.id === 1) {
-        const coasting = this.travel >= cues.release && this.travel < cues.brakes;
-        const grade = flight.getTangentAt(this.travel / length).y;
-        const target = Math.min(this.travel < cues.brakes ? 4.35 : 3.66, Math.sqrt(5 * left));
-        const acceleration = coasting ? -9.81 * grade - 0.085 : clamp((target - this.speed) * 2, -3.3, 2.8);
-        this.speed = clamp(this.speed + dt * acceleration, coasting ? 5.4 : 0, ride.speed);
+        this.launchTime += dt;
+        if (this.launchTime < 2.25) return;
+        const probe = this.travel + Math.max(0.5 * this.speed * dt, 0.5 * dt * dt);
+        this.speed = flightSpeed(probe);
       } else if (this.id === 2) {
         const power = this.handle > 0 ? this.handle * 0.782 : this.handle * 1.126 - 0.245;
         const ahead = ride.path.getTangentAt((this.dock + (this.travel + 6) / length) % 1);
@@ -359,12 +402,13 @@ export class Park {
         this.speed = clamp(this.speed + (input.brake ? -12 : acceleration) * dt, 0, ride.speed * 1.35);
       }
       this.travel += dt * this.speed;
-      if (left < 0.12 || this.remaining <= 0) {
+      if (left < (this.id === 1 ? 0.001 : 0.12) || this.remaining <= 0) {
         if (this.id === 2) {
           this.dock = this.dock === 0 ? secondStation : 0;
           this.handle = 0;
         }
-        this.restraint = this.id === 1 ? 1 : 0;
+        this.restraint = 0;
+        this.launchTime = 0;
         this.travel = this.speed = 0;
         this.active = false;
         this.result = this.id === 2 ? (this.dock ? "Tomorrowland" : "Downtown") : "Back at the station";

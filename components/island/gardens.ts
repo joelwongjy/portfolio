@@ -4,6 +4,8 @@ import { autopia, east, monorail, mover, south } from "./anaheim";
 import { closest, Obstacle, randomSequence } from "./map";
 import { onShopWalk } from "./park";
 import { Scenery } from "./scenery";
+import { passage } from "./lagoon";
+import { visitor } from "./visitors";
 import { Batch, wood } from "./shapes";
 
 const tau = Math.PI * 2;
@@ -173,9 +175,11 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
       void main(){
         float shallows=smoothstep(3.,13.,length(p)+sin(p.x*1.5)+cos(p.y*1.7));
         vec3 c=mix(vec3(.012,.236,.358),vec3(.12,.76,.61),shallows);
-        float ripple=sin(p.y*11.+sin(p.x*3.+time)+time*1.7);
-        float glint=ripple+sin(p.x*4.-time+p.y*7.+ripple);
-        c+=.026*glint+.38*smoothstep(1.87,2.,glint);
+        vec2 q=p+.19*vec2(sin(p.y*2.8+time),cos(p.x*3.3-time));
+        float chop=sin(dot(q,vec2(3.,8.))+time*1.7)+sin(dot(q,vec2(-7.,4.))-time*.84);
+        float rings=sin(length(p+vec2(10.,0.))*10.-time*3.6);
+        float glint=chop+.38*rings+.41*cos(q.x*11.-time);
+        c+=vec3(.012,.047,.06)*glint+.4*smoothstep(2.26,2.69,glint);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -191,7 +195,17 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
       z = cz + r * Math.cos(a);
     if (x > 514 && x < 531 && z > -60) continue;
     const h = a > 3.97 && a < 5.59 ? 2.81 + rand() * 2.2 : 0.493 + rand() * 0.687;
-    b.add(k.rock, j % 2 ? "#97715c" : "#bf9167", x, h * 0.314, z, 1.718, h * 1.39, 1.86, a);
+    b.add(
+      k.rock,
+      j % 2 ? "#97715c" : "#bf9167",
+      x,
+      h * 0.314,
+      z,
+      1.42 + rand() * 0.81,
+      h * 1.39,
+      1.29 + rand() * 1.09,
+      a
+    );
     if (j % 2) b.add(k.rock, "#568e38", x + Math.sin(a), h * 0.697, z + Math.cos(a), 1.623, 1.323, 1.745, j);
   }
   for (let j = 0; j < 14; j++) {
@@ -201,28 +215,62 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
     b.box(j % 3 ? "#6fddd4" : "#c1f6ec", x, h * 0.5, z, 0.193, h, 0.283, 0, 0, 0.21);
     b.ball("#c0ede6", x + 0.374, 0.26, z, 0.863, 0.487, 0.56);
   }
-  const boats = Array.from({ length: 3 }, () => {
+  // The loading apron meets the promenade on the south bank.
+  for (let i = -18; i <= 18; i++)
+    b.box(i % 3 ? "#ae704b" : "#bd8359", cx + i * 0.276, 0.297, cz + 10.77, 0.265, 0.269, 4.54);
+  for (const side of [-1, 1]) {
+    for (let n = 0; n < 3; n++) {
+      b.cylinder("#364354", cx + side * 4.86, 0.606, cz + 8.66 + 2 * n, 0.234, 1.166);
+      b.cylinder("#fff2c7", cx + side * 4.86, 1.15, cz + 8.66 + 2 * n, 0.248, 0.186);
+    }
+    b.box("#f1e5be", cx + side * 4.86, 1.01, cz + 10.66, 0.109, 0.087, 4.054);
+    b.cylinder("#135975", cx + side * 2.49, 0.532, cz + 8.82, 0.19, 0.36);
+    b.cylinder("#135975", cx + side * 2.49, 0.726, cz + 8.82, 0.31, 0.08);
+  }
+  visitor(b, cx - 1.55, 0.432, cz + 9.24, 2.83, 3, false, true);
+  visitor(b, cx + 1.31, 0.432, cz + 10.1, -2.48, 5);
+  visitor(b, cx + 0.55, 0.432, cz + 10.34, -2.79, 4);
+  const boats = ["EXPLORER", "NAUTILUS", "VOYAGER"].map((name, index) => {
     const fallback = new Batch(k);
     fallback.round("#ffdb27", 0, 0.14, 0, 7.6, 0.77, 1.51, 0.38);
     fallback.round("#ffdb27", 0, 0.81, 0, 1.66, 1, 0.88, 0.21);
     const sub = models.site("tomorrowland", "SurveySub", fallback.finish());
+    const details = new Batch(k, false);
+    for (const side of [-1, 1]) {
+      details.sign(
+        name,
+        0.198,
+        1.171,
+        0.466 * side,
+        1.018,
+        0.277,
+        ["#a52123", "#134572", "#096a64"][index],
+        "#ffe577",
+        side > 0 ? 0 : Math.PI
+      );
+    }
+    const shadow = new T.Mesh(k.plane, k.shade);
+    shadow.scale.set(11.2, 3.57, 1);
+    shadow.rotation.x = -Math.PI / 2;
+    sub.add(details.finish(), shadow);
     const foam = new Batch(k, false);
     for (let i = 0; i < 42; i++) {
       const t = rand(),
         side = i % 2 ? 1 : -1;
       foam.ball(
         i % 3 ? "#b2f8e8" : "#ffffff",
-        3.87 + t * 1.51,
+        4.03 + t * 1.994,
         0,
-        side * (0.24 + t * 0.43 + rand() * 0.28) + t * 0.5,
+        side * (0.24 + t * 0.71 + rand() * 0.28) - t * 0.63,
         0.12 + rand() * 0.27,
         0.057,
         rand() * 0.12 + 0.045
       );
     }
-    sub.add(foam.finish());
+    const wake = foam.finish();
+    sub.add(wake);
     b.group.add(sub);
-    return sub;
+    return { sub, wake, shadow };
   });
   for (let j = -5; j <= 5; j++)
     obstacles.push({ x: cx, z: cz + j * 2.235, w: Math.sqrt(12.545 ** 2 - (j * 2.235) ** 2), d: 1.168 });
@@ -244,10 +292,15 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
   obstacles.push({ x: mx, z: mz, w: 7.713, d: 7.711 });
   return (seconds: number) => {
     time.value = seconds;
-    boats.forEach((boat, j) => {
-      const a = seconds * 0.142 + (j * tau) / boats.length;
+    boats.forEach(({ sub: boat, wake, shadow }, j) => {
+      const { angle: a, speed } = passage(seconds, j);
+      wake.visible = speed > 0.01;
+      wake.scale.set(1, speed, Math.sqrt(speed));
+      wake.position.set(0.127 * Math.sin(seconds * 6), -0.018, 0.061 * Math.sin(seconds * 4));
       boat.position.set(cx - 7.42 * Math.sin(a), 0.15 + 0.014 * Math.sin(3 * seconds + j), cz + 7.42 * Math.cos(a));
       boat.rotation.y = -a;
+      shadow.position.y = 0.14 - boat.position.y;
+      wake.position.y = 0.14 - boat.position.y;
     });
   };
 }

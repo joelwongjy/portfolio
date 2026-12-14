@@ -48,6 +48,22 @@ export default function Home() {
     train = state.train,
     inSpace = state.park?.ride === "Space Mountain",
     near = state.near;
+  const editor = useRef<HTMLInputElement>(null);
+  const [cleanView, setCleanView] = useState(false);
+  const clean = !!state.exhibit && cleanView;
+  useEffect(() => {
+    setCleanView(false);
+  }, [state.exhibit]);
+  const atDiner = state.park?.diner;
+  const walkLabel = state.park?.platform
+    ? "Exit station"
+    : train
+    ? "Take controls"
+    : state.walk
+    ? state.far
+      ? "Return to car"
+      : "Drive"
+    : "Walk";
   const exhibitProject = projects.find((p) => p.title === state.exhibit);
   const latest = useRef(state);
   latest.current = state;
@@ -135,8 +151,13 @@ export default function Home() {
         if (ctrl) g.input.release(e.code);
         return;
       }
+      if (e.target instanceof HTMLInputElement) {
+        if (e.code === "Escape" || e.code === "Enter") e.target.blur();
+        return;
+      }
       if (document.hidden || panel !== null || e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.code === "Space" && !rail && e.target instanceof HTMLButtonElement) return;
+      if (latest.current.exhibit && e.code === "KeyV") setCleanView((v) => !v);
       if (ctrl || e.code === "Space") e.preventDefault();
       if (e.repeat) return;
       g.pause(false);
@@ -238,7 +259,7 @@ export default function Home() {
           <Link href="/classic">Open plain portfolio</Link>
         </div>
       )}
-      {!train && !state.park?.onboard && (
+      {!state.exhibit && !train && !state.park?.onboard && (
         <h1 className={s.wordmark}>
           <svg viewBox="0 0 42 42" aria-hidden="true">
             <circle cx="21" cy="21" r="20" fill="#fff6dd" />
@@ -252,29 +273,50 @@ export default function Home() {
           </span>
         </h1>
       )}
-      <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu">
+      {!state.exhibit && (
+        <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu">
+          <button
+            aria-label={audio ? "Mute" : "Enable audio"}
+            onClick={() => {
+              game.current?.sound.toggle();
+              setAudio(!!game.current?.sound.on);
+            }}
+          >
+            {audio ? <SpeakerWaveIcon /> : <SpeakerXMarkIcon />}
+          </button>
+          {!state.park?.onboard && (
+            <>
+              <button
+                className={s.trainButton}
+                onClick={() => game.current?.switchVehicle()}
+                title={train ? "Return to car (T)" : "Drive the Shōnan Monorail (T)"}
+              >
+                {!train && <TrainIcon />}
+                <span>{train ? "Drive car" : "Shōnan Monorail"}</span>
+                {!train && (
+                  <b className={s.shortLine} aria-hidden="true">
+                    Shōnan
+                  </b>
+                )}
+              </button>
+              <button className={s.primary} onClick={() => show("portfolio")}>
+                <Bars3Icon />
+                <span>Portfolio</span>
+              </button>
+            </>
+          )}
+        </nav>
+      )}
+      {state.exhibit && (
         <button
-          aria-label={audio ? "Mute" : "Enable audio"}
-          onClick={() => {
-            game.current?.sound.toggle();
-            setAudio(!!game.current?.sound.on);
-          }}
+          className={s.clean}
+          aria-pressed={clean}
+          title="Toggle controls (V)"
+          onClick={() => setCleanView(!clean)}
         >
-          {audio ? <SpeakerWaveIcon /> : <SpeakerXMarkIcon />}
+          {clean ? "Show controls" : "Hide controls"}
         </button>
-        {!inSpace && (
-          <>
-            <button className={s.trainButton} onClick={() => game.current?.switchVehicle()} title="Switch vehicle (T)">
-              {!train && <TrainIcon />}
-              <span>{train ? "Drive car" : "Monorail"}</span>
-            </button>
-            <button className={s.primary} onClick={() => show("portfolio")}>
-              <Bars3Icon />
-              <span>Portfolio</span>
-            </button>
-          </>
-        )}
-      </nav>
+      )}
       {state.park?.onboard && (
         <div className={s.ride}>
           <button onClick={() => game.current?.walk()}>Exit</button>
@@ -296,7 +338,20 @@ export default function Home() {
               <span>
                 {state.park.dispatch ? "Pull back to brake" : state.park.locked ? "Push stick forward" : "Tap DOORS"}
               </span>
-            ) : null
+            ) : (
+              <>
+                {!state.park.dispatch && !state.park.locked && (
+                  <button disabled={state.park.closing} onClick={() => game.current?.discover()}>
+                    {state.park.closing ? "Closing…" : "Close doors"}
+                  </button>
+                )}
+                {state.park.locked && (
+                  <button onClick={() => game.current?.pilot(state.park?.power ? -8 : 8)}>
+                    {state.park.power ? "Brake" : "Depart"}
+                  </button>
+                )}
+              </>
+            )
           ) : (
             <>
               {state.park.ride === "Autopia" && (
@@ -305,6 +360,7 @@ export default function Home() {
                   <button {...control("right")}>→</button>
                 </>
               )}
+              {state.park.ride === "Space Mountain" && state.park.closing && <span>Gates closing</span>}
               {state.park.ride === "Space Mountain" && !state.park.dispatch && (
                 <button onClick={() => game.current?.discover()}>Dispatch</button>
               )}
@@ -319,6 +375,10 @@ export default function Home() {
           )}
         </div>
       )}
+      {state.park?.destination && !state.park.result && (
+        <div className={s.result}>Park line → {state.park.destination}</div>
+      )}
+      {atDiner && <div className={s.result}>{audio ? "Hip-hop · Play the snare" : "Enable audio to play drums"}</div>}
       {state.park?.result && <div className={s.result}>{state.park.result}</div>}
       {state.park?.action && !state.park.onboard && (
         <button
@@ -330,6 +390,7 @@ export default function Home() {
         </button>
       )}
       {status &&
+        !state.exhibit &&
         !state.park?.onboard &&
         (!train || state.walk ? (
           <>
@@ -360,12 +421,11 @@ export default function Home() {
                 <span>Drag to look</span>
               ) : (
                 <button onClick={() => game.current?.horn()}>
-                  <kbd>H</kbd> Honk
+                  <kbd>H</kbd> {atDiner ? "Snare" : state.walk ? "Wave" : "Honk"}
                 </button>
               )}
               <button onClick={() => game.current?.walk()}>
-                <kbd>{train ? "E" : "F"}</kbd>{" "}
-                {state.park?.platform ? "Exit station" : train ? "Take controls" : state.walk ? "Drive" : "Walk"}
+                <kbd>{train ? "E" : "F"}</kbd> {walkLabel}
               </button>
             </div>
             <div className={s.mobile}>
@@ -376,7 +436,7 @@ export default function Home() {
                 <ChevronRightIcon />
               </button>
               <button className={s.swap} onClick={() => game.current?.walk()}>
-                {state.park?.platform ? "Exit" : train ? "Cab" : state.walk ? "Drive" : "Walk"}
+                {state.park?.platform ? "Exit" : train ? "Cab" : walkLabel}
               </button>
               <button {...control("brake")} aria-label={state.walk ? "Back" : "Brake or reverse"}>
                 <ArrowDownIcon />
@@ -386,8 +446,12 @@ export default function Home() {
               </button>
             </div>
             {!train && (
-              <button className={s.honk} aria-label="Honk" onClick={() => game.current?.horn()}>
-                <MusicalNoteIcon />
+              <button
+                className={s.honk + (atDiner ? " " + s.snare : "")}
+                aria-label={atDiner ? "Snare" : state.walk ? "Wave" : "Honk"}
+                onClick={() => game.current?.horn()}
+              >
+                {atDiner ? "Snare" : <MusicalNoteIcon />}
               </button>
             )}
             {!state.walk && <Dial speed={state.speed} />}
@@ -411,30 +475,74 @@ export default function Home() {
         ) : (
           <RailHud game={game.current!} status={state} open={() => show("rail")} />
         ))}
-      {state.caption && (
+      {state.caption && !clean && (
         <div className={s.caption} aria-live="polite">
           <strong>
             {state.caption.title} <span>{state.caption.sub}</span>
           </strong>
           <small>{state.caption.dates}</small>
           <p>{state.caption.detail}</p>
+          {state.demo && (
+            <div className={s.demo}>
+              {state.demo.message && <span>{state.demo.message}</span>}
+              {state.demo.input === "text" && (
+                <input
+                  key={state.exhibit}
+                  ref={editor}
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Type on both screens…"
+                  aria-label="Shared editor"
+                  maxLength={48}
+                  defaultValue={state.demo.value}
+                  onChange={(e) => game.current?.perform(e.currentTarget.value)}
+                />
+              )}
+              {state.demo.input === "date" && (
+                <label>
+                  ORD date{" "}
+                  <input
+                    type="date"
+                    min={state.demo.today}
+                    max="9999-12-31"
+                    defaultValue={state.demo.value}
+                    onChange={(e) => {
+                      if (e.currentTarget.validity.valid) game.current?.perform(e.currentTarget.value);
+                    }}
+                    onBlur={(e) => {
+                      if (!e.currentTarget.value || !e.currentTarget.validity.valid)
+                        e.currentTarget.value = state.demo?.value ?? "";
+                    }}
+                  />
+                </label>
+              )}
+              {state.demo.buttons.map((label, i) => (
+                <button
+                  key={label}
+                  onClick={() => {
+                    if (editor.current) editor.current.value = "";
+                    game.current?.perform(i);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      {near >= 0 && !train && (
+      {near >= 0 && !train && !clean && (
         <div className={s.trail}>
           {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
-          {state.exhibit && near === 0 && (
-            <button onClick={() => game.current?.horn()}>
-              <kbd>H</kbd>Honk
-            </button>
-          )}
+
           <button onClick={visit}>
             <kbd>E</kbd>
             {near === 0
               ? state.exhibit
                 ? "Next stall →"
                 : state.tickets
-                ? (state.vendor ?? "Market") + " · " + state.tickets + "/" + careerSites.length
+                ? (state.vendor ?? "Market") + " · " + state.tickets + "/" + careerSites.length + " tickets"
                 : state.vendor
                 ? "Visit " + state.vendor
                 : "Explore market"
