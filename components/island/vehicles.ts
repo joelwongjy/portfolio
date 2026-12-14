@@ -4,7 +4,7 @@ import { Batch, glass, ink, ivory, metal, Palette } from "./shapes";
 
 const half = Math.PI / 2,
   tyre = "#202632",
-  rubber = "#56352b";
+  leather = "#9a5936";
 export function convertible(k: Palette) {
   const b = new Batch(k),
     red = k.enamel,
@@ -31,19 +31,34 @@ export function convertible(k: Palette) {
   b.add(new T.TorusGeometry(0.262, 0.028, 8, 29), ivory, -0.488, 1.38, -0.667, 1, 1, 1, 0, 0.514);
   // Driver in shades, and the co-pilot with floppy ears.
   b.ball("#23877c", -0.49, 1.413, -0.064, 0.696, 0.581, 0.497);
-  b.ball("#c17a4b", -0.49, 1.746, -0.125, 0.461, 0.519, 0.447);
-  b.ball("#352927", -0.486, 1.851, -0.087, 0.519, 0.428, 0.499);
-  b.ball("#402d25", -0.485, 1.957, -0.173, 0.562, 0.294, 0.481);
-  b.round(ink, -0.486, 1.759, -0.326, 0.525, 0.111, 0.145, 0.055);
-  b.ball("#df8e37", 0.527, 1.432, -0.051, 0.528, 0.652, 0.561);
-  b.cylinder("#1b7d78", 0.525, 1.561, -0.05, 0.52, 0.083);
-  b.ball("#ffb44b", 0.526, 1.716, -0.07, 0.566, 0.51, 0.591);
-  b.ball(ivory, 0.526, 1.632, -0.308, 0.37, 0.232, 0.302);
-  b.ball(ink, 0.526, 1.689, -0.443, 0.131);
+  const driver = new Batch(k);
+  driver.ball("#cd8454", 0, 0, 0, 0.48, 0.529, 0.458);
+  driver.ball("#352927", 0, 0.119, 0.047, 0.548, 0.403, 0.515);
+  driver.ball("#422e27", 0, 0.222, -0.057, 0.554, 0.287, 0.497);
+  driver.ball("#ce8452", 0, -0.038, -0.217, 0.086, 0.093, 0.1);
+  driver.box(ink, 0, 0.029, -0.243, 0.21, 0.026, 0.03);
+  driver.round("#653829", 0, -0.118, -0.214, 0.109, 0.021, 0.022, 0.01);
+  b.ball("#e99b45", 0.527, 1.44, -0.051, 0.528, 0.652, 0.561);
+  b.cylinder("#c7432f", 0.525, 1.568, -0.05, 0.54, 0.122);
+  b.ball("#ffda79", 0.525, 1.51, 0.22, 0.101);
+  const puppy = new Batch(k);
+  puppy.ball("#ffb44b", 0, 0, 0, 0.59, 0.54, 0.59);
+  puppy.ball(ivory, 0, -0.079, -0.24, 0.376, 0.235, 0.302);
+  puppy.ball(ink, 0, -0.022, -0.385, 0.123, 0.097, 0.093);
+  puppy.ball("#ec7773", 0, -0.186, -0.329, 0.1, 0.139, 0.055);
+  const lamps = new T.MeshPhongMaterial({ color: "#bb1e16", emissive: "#ff3219", emissiveIntensity: 0.08 });
   for (const s of [-1, 1]) {
+    driver.ball("#cd8454", s * 0.232, -0.018, 0.004, 0.089, 0.147, 0.103);
+    driver.round(ink, s * 0.126, 0.018, -0.219, 0.219, 0.148, 0.082, 0.039, -s * 0.26);
+    driver.box(ink, s * 0.232, 0.046, -0.09, 0.032, 0.036, 0.22);
+    driver.ball("#668899", s * 0.134, 0.05, -0.26, 0.082, 0.018, 0.014);
+    driver.ball("#392822", s * 0.166, 0.174, -0.133, 0.238, 0.22, 0.219);
     b.beam("#bf7245", [-0.49 + s * 0.217, 1.421, -0.104], [-0.49 + s * 0.213, 1.44, -0.611], 0.131);
-    b.ball("#9e501f", 0.525 + s * 0.237, 1.703, -0.045, 0.174, 0.387, 0.32);
-    b.ball(ink, 0.525 + s * 0.114, 1.774, -0.319, 0.064);
+    b.ball("#cd8454", -0.49 + s * 0.213, 1.455, -0.605, 0.164);
+    puppy.ball("#9e501f", s * 0.256, -0.034, 0.031, 0.194, 0.416, 0.311);
+    puppy.ball(ink, s * 0.121, 0.063, -0.259, 0.077);
+    puppy.ball(ivory, s * 0.116, 0.077, -0.292, 0.024);
+    b.round(leather, s * 0.487, 1.279, 0.4, 0.109, 0.043, 0.099, 0.018);
     b.round(red, s * 1.012, 0.823, 0, 0.326, 0.939, 5.185, 0.16);
     b.round(chrome, s * 0.972, 1.541, -0.97, 0.089, 0.798, 0.079, 0.039, 0, 0.398);
     b.round(chrome, s * 1.031, 1.296, -0.008, 0.193, 0.071, 2.293, 0.035);
@@ -59,15 +74,21 @@ export function convertible(k: Palette) {
     b.round(chrome, s * 1.189, 1.008, 0.249, 0.038, 0.046, 4.62, 0.017, 0, 0.057);
     b.round(chrome, s * 1.189, 1.223, 1.628, 0.042, 0.046, 1.931, 0.02, 0, -0.134);
     b.round(chrome, s * 1.019, 1.144, 2.599, 0.356, 0.87, 0.174, 0.085, 0, 0.088);
-    b.round("#931115", s * 1.019, 1.169, 2.69, 0.248, 0.637, 0.12, 0.056, 0, 0.088);
+    b.round(lamps, s * 1.019, 1.169, 2.69, 0.248, 0.637, 0.12, 0.056, 0, 0.088);
     b.cylinder(chrome, s * 1.013, 0.904, 2.711, 0.298, 0.169, half);
-    b.cylinder("#ff4521", s * 1.013, 0.904, 2.805, 0.221, 0.107, half);
+    b.cylinder(lamps, s * 1.013, 0.904, 2.805, 0.221, 0.107, half);
     b.cylinder(chrome, s * 0.912, 1.022, -2.554, 0.513, 0.198, half);
     b.cylinder("#fff7ce", s * 0.912, 1.022, -2.663, 0.391, 0.047, half);
     b.round(chrome, 0, 0.466, s * 2.553, 2.431, 0.239, 0.382, 0.119);
     b.round(ink, 0, 0.461, s * 2.746, 1.807, 0.073, 0.027, 0.013);
     b.round(chrome, s * 0.652, 0.513, 2.704, 0.133, 0.392, 0.174, 0.065);
-    b.cylinder(ink, s * 0.811, 0.281, 2.61, 0.149, 0.372, half);
+    b.cylinder(chrome, s * 0.811, 0.306, 2.6, 0.146, 0.311, half);
+    b.cylinder(ink, s * 0.811, 0.306, 2.76, 0.112, 0.01, half);
+    b.beam(chrome, [0, 1.32, -2.54], [s * 0.35, 1.34, -2.35], 0.036);
+    b.cylinder(chrome, s * 0.706, 0.666, -2.667, 0.19, 0.089, half);
+    b.cylinder("#ffba4b", s * 0.706, 0.666, -2.718, 0.143, 0.039, half);
+    for (const x of [-0.49, 0.49]) b.beam(chrome, [x, 1.282, 1.84 + s * 0.37], [x, 1.368, 1.84 + s * 0.37], 0.048);
+    b.box(chrome, 0, 1.375, 1.84 + s * 0.37, 1.44, 0.046, 0.054);
     b.beam("#ffbd37", [0, 0.927, 2.646], [s * 0.578, 1.111, 2.645], 0.045);
     for (const t of [-1, 1]) {
       const z = t * 1.639;
@@ -87,11 +108,36 @@ export function convertible(k: Palette) {
       wheels.push(group);
     }
   }
+  // Carry a leather weekender on the chrome luggage rack.
+  for (let j = -3; j <= 3; j++) b.box(chrome, j * 0.2, 1.378, 1.84, 0.039, 0.043, 0.77);
+  b.round(leather, 0, 1.596, 1.84, 1.204, 0.402, 0.693, 0.085);
+  b.round("#653c30", 0, 1.582, 1.84, 1.217, 0.04, 0.706, 0.016);
+  for (const s of [-1, 1]) {
+    b.round("#e3af6c", s * 0.399, 1.596, 1.84, 0.079, 0.418, 0.715, 0.033);
+    b.box("#ffd788", s * 0.399, 1.623, 2.204, 0.106, 0.087, 0.029);
+  }
+  b.round("#532f27", 0, 1.645, 2.211, 0.273, 0.051, 0.067, 0.023);
+  const head = driver.finish(),
+    dog = puppy.finish();
+  head.position.set(-0.49, 1.754, -0.125);
+  dog.position.set(0.526, 1.772, -0.07);
+  b.group.add(head, dog);
   b.round(ink, 0, 0.803, -2.605, 1.416, 0.373, 0.117, 0.054);
   for (let i = -7; i <= 7; i++) b.box(chrome, i * 0.084, 0.795, -2.67, 0.028, 0.281, 0.031);
   b.sign("JOEL  •  57", 0, 0.675, 2.681, 0.686, 0.246, "#ffdf8a", ink);
   b.cylinder(chrome, 0, 1.066, 2.637, 0.158, 0.062, half);
-  return { body: b.finish(), wheels };
+  return {
+    body: b.finish(),
+    wheels,
+    animate(time: number, speed: number, steering: number, braking: boolean) {
+      head.rotation.y = -steering * 0.39;
+      head.rotation.z = steering * speed * 0.004;
+      dog.rotation.y =
+        -steering * 0.26 + Math.sin(time * 0.85) * 0.23 + 1.15 * Math.pow(Math.max(0, Math.sin(time * 0.56)), 6);
+      dog.rotation.z = 0.094 * Math.sin(time * 1.8);
+      lamps.emissiveIntensity = braking ? 1.65 : 0.08;
+    },
+  };
 }
 export function carriage(k: Palette, lead: boolean) {
   const b = new Batch(k),

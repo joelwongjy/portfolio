@@ -20,6 +20,7 @@ import portrait from "@/public/hero.jpg";
 import type { Game, Status } from "./game";
 import s from "./Island.module.css";
 import { circuit, coast, pierRoad, places, promenade, rail, roads } from "./map";
+import { homes } from "./neighborhoods";
 import { stations } from "./rail";
 
 const points = (p: { x: number; z: number }[]) => p.map((a) => a.x.toFixed(1) + "," + a.z.toFixed(1)).join(" ");
@@ -79,6 +80,20 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
       <path d="M94 42H160" stroke="#fff2d1" strokeWidth="8" />
       {routes.map((line, i) => (
         <polyline key={i} fill="none" stroke="#fff2d1" strokeWidth="5" strokeLinejoin="round" points={line} />
+      ))}
+      {homes.map(({ x, z, yaw, road, metres }) => (
+        <rect
+          key={road + "-" + metres}
+          x="-3.5"
+          y="-2.9"
+          width="7"
+          height="5.8"
+          rx="0.6"
+          fill="#bb724c"
+          stroke="#fff0cb"
+          strokeWidth="0.85"
+          transform={`translate(${x} ${z}) rotate(${(-yaw * 180) / Math.PI})`}
+        />
       ))}
       <polyline fill="none" stroke="#527769" strokeWidth="3" points={tracks} />
       <polyline fill="none" stroke="#f8edda" strokeWidth="1.6" strokeDasharray="2 3" points={tracks} />

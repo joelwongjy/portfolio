@@ -1,6 +1,7 @@
 import * as T from "three";
 
-import { closest, coast, height, land, rail, railLength, randomSequence, roads } from "./map";
+import { closest, coast, curve, height, land, rail, railLength, randomSequence, roadHalfWidth, roads } from "./map";
+import { sidewalks } from "./neighborhoods";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 
 // One reusable tile of fine grit and sun-bleached patches on the dirt roads.
@@ -158,7 +159,7 @@ export function landscape(scene: T.Scene, k: Palette) {
   const grit = roadSurface();
   for (const [i, c] of Array.from(roads.entries())) {
     const y = 0.025 + i * 0.008;
-    const w = i === 0 ? 4.54 : 3.61;
+    const w = roadHalfWidth(i);
     ribbon(scene, c, w, y, "#e9a16a", 0, 0.406, grit);
     for (const s of [-1, 1]) ribbon(scene, c, 0.436, y + 0.004, "#f0b47a", s * 1.16, 0.224, grit);
     for (let j = 0; j < c.getLength() * 8; j++) {
@@ -183,6 +184,26 @@ export function landscape(scene: T.Scene, k: Palette) {
       );
     }
   }
+  for (const path of sidewalks) {
+    ribbon(scene, path, 0.57, 0.079, "#e7c99b", 0, 0, grit);
+  }
+  ribbon(
+    scene,
+    curve([
+      [15, 28],
+      [21, 29],
+      [28, 29],
+      [28, 40],
+      [27, 44],
+      [27, 53],
+    ]),
+    0.81,
+    0.068,
+    "#deb272",
+    0,
+    0.14,
+    grit
+  );
   scene.add(details.finish());
   railway(scene, k);
   return depth;

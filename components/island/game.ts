@@ -303,6 +303,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     const { speed, steering, car: p } = trip;
     const v = speed;
     car.body.visible = !trip.racing;
+    car.animate(time, v, steering, v >= 0 ? controls.brake : controls.gas);
     place(car.body, p, 0.065 + 0.012 * Math.sin(time * 2), steering * v * 0.005);
     lean += (Number(controls.gas) - Number(controls.brake) - lean) * (1 - Math.exp(-dt * 5));
     car.body.rotation.x += lean * 0.028;

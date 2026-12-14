@@ -1,4 +1,4 @@
-import { Controls, land, Obstacle, Point } from "./map";
+import { Controls, insideObstacle, land, Obstacle, Point } from "./map";
 import { stations } from "./rail";
 
 export const span = 13.75;
@@ -41,8 +41,7 @@ export class Walker {
     this.pitch = -0.096;
   }
   canMove(x: number, z: number, obstacles: Obstacle[]) {
-    if (!this.side)
-      return land(x, z) && !obstacles.some((o) => Math.abs(o.x - x) < o.w + 0.2 && Math.abs(o.z - z) < o.d + 0.2);
+    if (!this.side) return land(x, z) && !obstacles.some((o) => insideObstacle(x, z, o, 0.2));
     const across = x * this.side;
     if (across >= 1.63) return across < 3.85 && Math.abs(z) < 24.32;
     if (Math.abs(z) > 18.124) return false;

@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import { closest, coast, height, land, Obstacle, places, randomSequence, roadPoints, trackPoints } from "./map";
+import { inYard, sidewalks } from "./neighborhoods";
 import { Batch, Palette, wood } from "./shapes";
 
 function foliage(pine: boolean) {
@@ -55,6 +56,7 @@ function foliage(pine: boolean) {
 
 export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   const rand = randomSequence(923);
+  const paving = sidewalks.flatMap((path) => path.getSpacedPoints(Math.ceil(path.getLength())));
   // Keep cosmetic variation independent of the seed that places collision volumes.
   const detail = randomSequence(274);
   const crown = new T.IcosahedronGeometry(0.5, 1);
@@ -139,7 +141,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     [2, -10, 9],
     [6, -14, 13],
   ])
-    pine(x, z, h);
+    if (!inYard(x, z, h * 0.2)) pine(x, z, h);
   // Leave room for the chase camera behind each landmark arrival.
   const viewpoints = places.map(({ arrive: [x, z, yaw] }) => ({
     x: x - 10.5 * Math.sin(yaw),
@@ -161,6 +163,8 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     const tree = rand() < 0.22 ? oak : pine;
     const size = 4 + rand() * (tree === oak ? 5 : 11);
     if (
+      closest(p, paving) < size * 0.24 + 0.8 ||
+      inYard(x, z, size * (tree === oak ? 0.54 : 0.24)) ||
       closest(p, viewpoints) < 5 ||
       (x > 89 && Math.abs(z - 42) < 8) ||
       (Math.abs(x - 54) < 7 && Math.abs(z - 74) < 6)
@@ -176,6 +180,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
       const x = p.x + rand() * 4 - 2,
         z = p.z + rand() * 4 - 2,
         s = rand() * 2.4 + 0.87;
+      if (inYard(x, z, s)) continue;
       trees.add(
         k.rock,
         pick(["#b48f69", "#8a7765", "#89827c", "#cd9863"]),
@@ -201,6 +206,8 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
       !land(x, z) ||
       closest(p, roadPoints) < 4.58 ||
       closest(p, trackPoints) < 2.06 ||
+      inYard(x, z, 1.2) ||
+      closest(p, paving) < 1.82 ||
       closest(p, places.slice()) < 4.5
     )
       continue;
@@ -216,6 +223,8 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     }
     if (rand() < 0.057) {
       const s = rand() * 1.53 + 0.672;
+      // Reserve the full crown and the spread of the three shrubs.
+      if (closest(p, trackPoints) < 2.1 + s * 0.6 + 0.85 || closest(p, roadPoints) < 4.75 + s * 0.6 + 0.85) continue;
       for (let j = 0; j < 3; j++)
         small.add(
           crown,

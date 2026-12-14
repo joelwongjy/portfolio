@@ -2,7 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { DriveInput } from "../components/island/input";
-import { clear, land, nearPlace, places, spawn, Trip } from "../components/island/map";
+import {
+  clear,
+  distance,
+  land,
+  nearPlace,
+  Obstacle,
+  pierRoad,
+  places,
+  rail,
+  roadHalfWidth,
+  roads,
+  spawn,
+  trainAt,
+  Trip,
+} from "../components/island/map";
+import { atLot, camps, gardenEdges, homes, shops, sidewalks } from "../components/island/neighborhoods";
 import { length, pose, Service, stations } from "../components/island/rail";
 
 function advance(s: Service, seconds: number) {
@@ -252,4 +267,75 @@ test("Sliding across buttons releases the previous direction and cannot revive a
   input.clear();
   input.slide(4, "gas");
   assert.deepEqual(input.controls, released);
+});
+
+test("Buildings, porches and camps clear the entire road and railway width", () => {
+  // Measure from the centreline to the nearest edge of each rotated footprint.
+  // The small extra margin covers half the sampling interval and road edge jitter.
+  const lots: Obstacle[] = [
+    ...homes.flatMap(gardenEdges),
+    ...homes.map((h) => ({ ...h, w: 4, d: 3.85 })),
+    ...shops.map((s) => ({ ...s, w: 5.7, d: 5.5 })),
+    ...camps.map((p) => ({ ...p, z: p.z + 1.5, w: 2.7, d: 4.2 })),
+    { x: places[1].x, z: places[1].z, w: 2.4, d: 2.4 },
+    { x: places[3].x, z: places[3].z, w: 0.5, d: 8.4 },
+  ];
+  const corridors = [
+    ...roads.map((path, i) => ({ path, width: roadHalfWidth(i) + 0.203 })),
+    { path: pierRoad, width: 5.344 },
+    { path: rail, width: 2.1 },
+  ];
+  for (const { path, width } of corridors) {
+    const points = path.getSpacedPoints(Math.ceil(path.getLength() * 5));
+    for (const lot of lots) {
+      const c = Math.cos(lot.yaw ?? 0),
+        s = Math.sin(lot.yaw ?? 0);
+      for (const p of points) {
+        const x = p.x - lot.x,
+          z = p.z - lot.z;
+        const dx = Math.max(0, Math.abs(x * c - z * s) - lot.w);
+        const dz = Math.max(0, Math.abs(x * s + z * c) - lot.d);
+        if (Math.hypot(dx, dz) < width + 0.11)
+          assert.fail(`Building at ${lot.x},${lot.z} obstructs route near ${p.x},${p.z}`);
+      }
+    }
+  }
+});
+
+test("Homes face their street, have a walkable front path and stand on separate plots", () => {
+  const walker = new Walker();
+  const obstacles = [...homes, ...homes.flatMap(gardenEdges)];
+  const paving = sidewalks.flatMap((path) => path.getSpacedPoints(Math.ceil(path.getLength() * 5)));
+  for (const h of homes) {
+    const street = roads[h.road];
+    const front = atLot(h, 0, h.setback);
+    assert.ok(distance(front, street.getPointAt(h.metres / street.getLength())) < 0.001);
+    assert.ok(paving.some((p) => distance(p, atLot(h, 0, 5.72)) < 0.2));
+    for (const x of [-4, 4])
+      for (const z of [-3.85, 3.85]) {
+        const corner = atLot(h, x, z);
+        assert.ok(land(corner.x, corner.z));
+      }
+    for (const other of homes) if (other !== h) assert.ok(distance(h, other) > 9);
+    for (let f = 3.3; f < h.setback; f += 0.25) {
+      const p = atLot(h, 0, f);
+      assert.ok(walker.canMove(p.x, p.z, obstacles));
+    }
+    const wall = atLot(h, 3.4, 2.8);
+    assert.ok(!walker.canMove(wall.x, wall.z, homes));
+    assert.ok(!clear(wall, homes));
+  }
+  for (const {
+    arrive: [x, z],
+  } of places)
+    assert.ok(clear({ x, z }, obstacles));
+});
+
+test("Fast travel keeps the station visible and the postcard action within reach", () => {
+  const trip = new Trip([]);
+  trip.jump(0);
+  for (const offset of [0, 12.183]) assert.ok(distance(trainAt(trip.trainDistance - offset), places[0]) > 22);
+  trip.jump(4);
+  const park = new Park();
+  assert.equal(park.status(trip.car, trip).action, "Send a postcard");
 });

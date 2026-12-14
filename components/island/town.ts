@@ -173,7 +173,10 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
     const slope = p.pitch + Math.atan(street ? 0.0345 * Math.cos(d * 0.023) : -0.02356 * Math.sin(d * 0.019));
     part(0, y - 1.496, 139, 2.042, "#93ac42", 8.62, 0, slope);
     for (const s of [-1, 1]) part(s * 12.11, y - 0.458, 14.07, 0.838, "#aabc48", 6.25, 0, slope);
-    const cross = j === 8 && street && !station;
+    // The side street is 6.73 m wide. Reserve its neighboring five-metre
+    // cells as well, or a building centered one cell away overhangs the road.
+    const crossCell = 8;
+    const cross = j === crossCell && street && !station;
     if (street) {
       part(0, y - 0.33, 9.02, 0.69, "#676676", 5.46, 0, slope);
       part(0, y + 0.046, 0.133, 0.032, "#ffae4c", 4.28, 0, slope);
@@ -205,7 +208,7 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
         const v = point(s * 27, y, 0);
         b.add(k.rock, "#58914b", v[0], v[1], v[2], 27, 29, 21);
         if (!street) part(s * 3.754, y + 0.552, 0.167, 1.286, "#9f9d90");
-      } else if (j % 3 === 0) {
+      } else if (j % 3 === 0 && (!street || Math.abs(j - crossCell) > 1)) {
         const x = s * (12.85 + rand() * 2.2),
           front = x - s * 4.486;
         const h = urban ? 8.68 + rand() * 4.314 : 5.871 + rand() * 2.257;

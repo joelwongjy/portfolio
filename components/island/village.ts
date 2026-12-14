@@ -1,6 +1,8 @@
 import * as T from "three";
 
+import { residences } from "./houses";
 import { height, Obstacle, places, randomSequence } from "./map";
+import { camps, shops } from "./neighborhoods";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 import { marquee, projector, shopfront } from "./shopfronts";
 
@@ -147,17 +149,27 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     g.position.set(x, height(x, z), z);
     g.rotation.y = yaw;
     scene.add(g);
-    obstacles.push({ x, z, w, d });
+    obstacles.push({ x, z, w, d, yaw });
   }
-  building(cabin(k, "七里ヶ浜", "#f4b545", teal), 17, 20, -half, 3, 5);
+  for (const { label, x, z, yaw, wall, roof } of shops) {
+    building(cabin(k, label, wall, roof), x, z, yaw, 5, 3);
+    if (label === "WORKSHOP" || label === "POST OFFICE") {
+      const dir = Math.cos(yaw);
+      for (let i = 0; i < 5; i++) {
+        const f = z + dir * (5.44 + i * 0.49);
+        b.box(i % 2 ? "#c69e79" : "#dfb993", x, height(x, f) - 0.076, f, 2.86, 0.26, 0.48);
+      }
+    }
+  }
   const tower = beacon(k);
   tower.scale.setScalar(0.81);
-  building(tower, -31, -23, 1.122, 2.6, 2.6);
-  building(cabin(k, "WORKSHOP", "#62afb1", red), 59, -80, 0, 5, 3);
-  building(cabin(k, "POST OFFICE", "#e65732", teal), 57, 92, Math.PI, 5, 3);
-  building(cabin(k, "BOX OFFICE", ivory, red), 116, 22, -half, 3, 5);
-  // Include the workbench, rack, parcel stacks and post box in the shop footprints.
-  obstacles.push({ x: 59, z: -76.27, w: 4.84, d: 0.86 }, { x: 57, z: 88.21, w: 4.84, d: 0.94 });
+  building(tower, places[1].x, places[1].z, 1.122, 2.6, 2.6);
+  const workshop = places[2],
+    mailBox = places[4];
+  obstacles.push(
+    { x: workshop.x, z: workshop.z + 3.73, w: 4.84, d: 0.86 },
+    { x: mailBox.x, z: mailBox.z - 3.79, w: 4.84, d: 0.94 }
+  );
   const cinema = places[3],
     cy = height(cinema.x, cinema.z);
   b.box(wood, 115, cy + 5.113, 9, 0.548, 8.521, 16.7);
@@ -172,9 +184,9 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   for (const s of [-1, 1]) b.box(wood, 115, cy + 2.091, 9 + 6.6 * s, 0.47, 6, 0.49);
   obstacles.push({ x: 115, z: 9, w: 0.45, d: 8.36 });
   // Station platform, benches, enamel platform sign and clock.
-  b.box("#be9972", 12.84, 0.089, 20, 4.235, 0.792, 26.22);
-  b.box(gold, 11, 0.502, 20, 0.196, 0.03, 26.209);
-  for (const z of [10, 29]) {
+  b.box("#be9972", 12.84, 0.089, 22.25, 4.235, 0.792, 21.72);
+  b.box(gold, 11, 0.502, 22.25, 0.196, 0.03, 21.709);
+  for (const z of [13.5, 29]) {
     b.box(wood, 12.6, 1.005, z, 0.717, 0.12, 3.764);
     b.box(wood, 12.967, 1.374, z, 0.134, 0.654, 3.764);
     for (const s of [-1, 1]) b.box(ink, 12.6, 0.73, z + 1.45 * s, 0.565, 0.527, 0.147);
@@ -200,64 +212,24 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     obstacles.push({ x, z, w: 0.116, d: i === 12 ? 0.112 : 1.46 });
   }
   for (const [x, z, yaw] of [
-    [4.52, 14, -0.26],
-    [-9, -12, 0.643],
-    [45, -68, Math.PI],
-    [95, 12, 1.032],
-    [48, 77, 0],
+    [5.34, 14, -0.26],
+    [-11, -9, 0.643],
+    [48, -66, Math.PI],
+    [96, 9, 1.032],
+    [47, 76, 0],
   ]) {
     const sign = new Batch(k);
     sign.box(wood, 0, 1.343, -0.115, 0.153, 2.74, 0.194);
     sign.box(wood, 0, 2.155, 0, 2.974, 0.806, 0.17);
-    sign.sign(x === 4.52 ? "STATION  →" : "SEASIDE", 0, 2.155, 0.092, 2.849, 0.698, teal);
+    sign.sign(x === 5.34 ? "STATION  →" : "SEASIDE", 0, 2.155, 0.092, 2.849, 0.698, teal);
     const g = sign.finish();
     g.position.set(x, height(x, z), z);
     g.rotation.y = yaw;
     scene.add(g);
   }
-  for (const [x, z] of [
-    [-17, -29],
-    [31, -39],
-    [27, -24],
-    [80, -61],
-    [68, 25],
-    [83, 13],
-    [29, 93],
-    [104, 63],
-    [78, 94],
-    [22, 49],
-    [35, 45],
-    [113, -11],
-  ]) {
-    const home = new Batch(k);
-    const h = rand() * 3 + 3;
-    home.box(rand() > 0.5 ? "#ffda8b" : "#f7e0b3", 0, h * 0.5 - 0.46, 0, 7, h + 1, 6);
-    for (const s of [-1, 1]) {
-      home.box(red, 0, h + 0.768, s * 1.766, 7.6, 0.286, 4.025, 0, s * 0.46);
-      home.box(wood, s * 1.818, h * 0.54 - 0.859, 3.118, 1.707, 0.107, 0.374);
-      home.box("#588379", s * 1.818, h * 0.54 + 0.941, 3.147, 1.902, 0.133, 0.687, 0, 0.244);
-      home.box(ivory, s * 1.818, h * 0.54, 3.108, 1.41, 0.078, 0.061);
-      home.box(wood, s * 3.516, h * 0.5, 0, 0.036, h, 1.462);
-      home.box(k.window, s * 1.818, h * 0.54, 3, 1.41, 1.61, 0.195);
-      home.box(ivory, s * 1.818, h * 0.54, 3.114, 0.081, 1.64, 0.085);
-      home.box(k.window, s * 1.818, h * 0.54, -3, 1.41, 1.61, 0.195);
-      for (let i = 0; i < 8; i++) home.box("#ffd48c", s * 3.469, h + i * 0.185, 0, 0.094, 0.223, 6 - i * 0.734);
-    }
-    home.box(teal, 0, 1.256, 3.045, 1.284, 2.566, 0.177);
-    home.box(k.window, 0, 1.824, 3.163, 0.961, 0.943, 0.071);
-    home.ball(gold, 0.411, 1.121, 3.18, 0.137);
-    home.box("#bf7536", 0, 0.069, 3.391, 1.993, 0.236, 0.752);
-    home.box(wood, 2.048, h + 0.732, -1.214, 0.779, 2.164, 0.736);
-    home.box("#753732", 2.048, h + 1.813, -1.214, 0.939, 0.226, 0.931);
-    building(home.finish(), x, z, 0, 3.52, 3);
-  }
-  // A campsite along the ridge.
-  for (const [x, z] of [
-    [67, 37],
-    [74, -26],
-    [43, 23],
-    [23, 58],
-  ]) {
+  residences(scene, k, obstacles);
+  // A sheltered campground between the garden street and the local line.
+  for (const { x, z } of camps) {
     const y = height(x, z);
     b.add(k.cone, "#ea7626", x, y + 1.652, z, 5.231, 3.827, 5.231);
     b.add(k.cone, ivory, x, y + 3.34, z, 1.556, 1.251, 1.556);
@@ -273,7 +245,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     b.add(k.rock, "#463335", x, y + 0.464, z + 1.804, 1.396, 2.302, 0.571);
     b.shadow(x, y + 0.016, z, 5.44, 5.44);
     for (const s of [-1, 1]) b.box(wood, x + s * 1.382, y + 0.024, z + 4, 0.351, 0.681, 1.553);
-    obstacles.push({ x, z, w: 1.934, d: 1.934 });
+    obstacles.push({ x, z, w: 1.934, d: 1.934 }, { x, z: z + 4, w: 1.8, d: 1.42 });
   }
   scene.add(b.finish());
   const boats = [
@@ -288,7 +260,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   ].map(([x, z], i) => {
     const g = sailingBoat(k, i);
     g.position.set(x, -1.066, z);
-    g.rotation.y = 0.7 + rand() * 1.63;
+    g.rotation.y = i === 0 ? 1.23 : 0.7 + rand() * 1.63;
     if (i === 0) g.scale.setScalar(0.8);
     scene.add(g);
     return g;
@@ -296,7 +268,11 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   return (t: number, movie: boolean, mail: boolean) => {
     project(t, movie);
     post.visible = mail;
-    post.position.set(53.82, height(57, 92) + 2.861 + 0.24 * Math.sin(t * 3), 87.678);
+    post.position.set(
+      mailBox.x - 3.18,
+      height(mailBox.x, mailBox.z) + 2.861 + 0.24 * Math.sin(t * 3),
+      mailBox.z - 4.322
+    );
     post.rotation.y = Math.PI + t;
     boats.forEach((g, i) => {
       g.rotation.x = Math.sin(t * 1.46 + i) * 0.048;

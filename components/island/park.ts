@@ -1,5 +1,5 @@
 import { autopia, east, monorail, mover, rocketRoute, south } from "./anaheim";
-import { circuit, clamp, Controls, distance, Point, Trip } from "./map";
+import { circuit, clamp, Controls, distance, places, Point, Trip } from "./map";
 
 export const carPitch = 6.692;
 export const rides = [
@@ -15,7 +15,7 @@ export const discoveries = [
   { x: 185, z: 16, label: "Take the wheel", radius: 7 },
   { x: 228, z: 33, label: "Play a record", radius: 8 },
   { x: 109, z: 9, label: "Start projector", radius: 8 },
-  { x: 57, z: 87, label: "Send a postcard", radius: 6 },
+  { x: places[4].x - 3.18, z: places[4].z - 6.5, label: "Send a postcard", radius: 6 },
   { x: east(1670), z: south(531), label: "Board monorail", radius: 9 },
   { x: east(1773), z: south(598), label: "Drive Autopia", radius: 8 },
 ];

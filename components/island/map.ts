@@ -42,6 +42,7 @@ export const coast = curve(
   ],
   true
 ).getSpacedPoints(240);
+export const roadHalfWidth = (index: number) => (index === 0 ? 4.54 : 3.61);
 export const roads = [
   curve(
     [
@@ -58,6 +59,7 @@ export const roads = [
       [95, 44],
       [96, 75],
       [75, 86],
+      [54, 82],
       [37, 83],
       [8, 89],
       [0, 68],
@@ -67,7 +69,7 @@ export const roads = [
   curve([
     [-4, -10],
     [-13, -17],
-    [-28, -21],
+    [-24, -20],
   ]),
   curve([
     [0, 6],
@@ -117,11 +119,11 @@ export function trainAt(d: number) {
 }
 
 export const places = [
-  { name: "Seaside Station", section: "Experience", x: 17, z: 20, arrive: [1, 20, 1.57], color: "#d75131" },
+  { name: "Seaside Station", section: "Experience", x: 18, z: 20, arrive: [1, 20, 1.57], color: "#d75131" },
   { name: "Beacon Point", section: "About me", x: -31, z: -23, arrive: [-21, -18, -1.1], color: "#14857d" },
-  { name: "Pine Workshop", section: "Projects", x: 59, z: -80, arrive: [55, -73, 0.45], color: "#c47516" },
+  { name: "Pine Workshop", section: "Projects", x: 56, z: -85, arrive: [55, -73, 0.09], color: "#c47516" },
   { name: "Hilltop Cinema", section: "YouTube", x: 115, z: 9, arrive: [105, 11, 1.4], color: "#a34c79" },
-  { name: "Bay Post Office", section: "Links", x: 57, z: 92, arrive: [54, 83, 2.85], color: "#387eae" },
+  { name: "Bay Post Office", section: "Links", x: 54, z: 94, arrive: [53, 83, 3.05], color: "#387eae" },
 ] as const;
 export const spawn = { x: 0, z: 42, yaw: -0.22 };
 export const nearPlace = (p: Point) => places.findIndex((q) => distance(p, q) < 19);
@@ -203,13 +205,20 @@ export function closest(p: Point, points: Point[]) {
   return Math.sqrt(d);
 }
 
-export type Obstacle = Point & { w: number; d: number };
+export type Obstacle = Point & { w: number; d: number; yaw?: number };
+
+// Rotate the query into the building's local frame. A world-aligned box would
+// block the verge at bends and leave the rear corners passable.
+export function insideObstacle(x: number, z: number, o: Obstacle, margin: number) {
+  const dx = x - o.x,
+    dz = z - o.z;
+  if (!o.yaw) return Math.abs(dx) < o.w + margin && Math.abs(dz) < o.d + margin;
+  const c = Math.cos(o.yaw),
+    s = Math.sin(o.yaw);
+  return Math.abs(dx * c - dz * s) < o.w + margin && Math.abs(dx * s + dz * c) < o.d + margin;
+}
 export function clear(p: Point, obstacles: Obstacle[]) {
-  return (
-    land(p.x, p.z) &&
-    !ramp(p.x, p.z) &&
-    !obstacles.some((o) => Math.abs(p.x - o.x) < o.w + 1.05 && Math.abs(p.z - o.z) < o.d + 1.05)
-  );
+  return land(p.x, p.z) && !ramp(p.x, p.z) && !obstacles.some((o) => insideObstacle(p.x, p.z, o, 1.05));
 }
 
 export type Controls = { gas: boolean; brake: boolean; left: boolean; right: boolean };
@@ -231,6 +240,8 @@ export class Trip {
     } else {
       const [x, z, yaw] = places[id].arrive;
       this.car = { x, z, yaw };
+      // On fast travel, let the rear carriage clear the station entrance.
+      if (id === 0 && distance(trainAt(this.trainDistance), places[0]) < 32) this.trainDistance = 31;
     }
     this.speed = this.steering = 0;
   }
