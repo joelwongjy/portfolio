@@ -17,7 +17,7 @@ import { GITHUB, jobs, orgName, projects } from "@/data/portfolio";
 import { teachingExperience } from "@/data/teachingExperience";
 import portrait from "@/public/hero.jpg";
 
-import { district } from "./discovery";
+import { district, stopBits } from "./discovery";
 import type { Game, Status } from "./game";
 import s from "./Island.module.css";
 import { coast, pierRoad, places, promenade, rail, roads } from "./map";
@@ -48,12 +48,17 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
     [135, -7, "Cinema"],
     [53, 116, "Post office"],
     [-39, 43, "Market"],
-    [220, 10, "After Hours"],
-    [240, 70, "Supper Lane →"],
-    [391, 74, "Supper Lane"],
+    [162, -12, "Pier"],
   ];
+  if (seen & district.tutorial) labels.push([174, 13, "NUS"]);
+  if (seen & district.van) labels.push([227, 71, "Film van"]);
+  if (seen & district.studio) labels.push([229, 6, "After Hours"]);
+  if (seen & district.supper) labels.push([391, 74, "Supper Lane"]);
+  if (seen & district.openJio) labels.push([396, 4, "OpenJio"]);
   if (station) labels.push([301, -9, "Ōfuna"]);
-  if (park) labels.push([467, -94, "Tomorrowland"], [475, -5, "Mountain"], [484, -58, "Lagoon"]);
+  if (park) labels.push([467, -105, "Tomorrowland"]);
+  if (seen & district.mountain) labels.push([470, -5, "Space Mtn"]);
+  if (seen & district.lagoon) labels.push([476, -66, "Lagoon"]);
   return (
     <svg viewBox={big ? left + " -135 390 268" : x - 70 + " " + (z - 70) + " 140 140"} aria-hidden="true">
       <rect x="-200" y="-200" width="950" height="500" fill="#63bec9" />
@@ -78,14 +83,16 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
           doors.map((x) => <rect key={x + "-" + z} x={x - 6.78} y={z - 4.455} width={13.56} height={8.91} rx="0.6" />)
         )}
       </g>
-      {park && (
+      {!!(seen & district.mover) && (
         <>
           <polyline points={moverLine} stroke="#126383" strokeWidth="1.9" fill="none" />
           <circle cx="515" cy="-42" r="4.4" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
-          <circle cx="475" cy="-7" r="28" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
-          <circle cx="522" cy="-69" r="13" fill="#5dbccb" />
         </>
       )}
+      {!!(seen & district.mountain) && (
+        <circle cx="475" cy="-7" r="28" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
+      )}
+      {!!(seen & district.lagoon) && <circle cx="522" cy="-69" r="13" fill="#5dbccb" />}
       {station && (
         <>
           <path d="M320.5 -159V25" stroke="#107a73" strokeWidth="2.6" />
@@ -93,7 +100,7 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
           <circle cx="320.5" cy="0" r="4.4" fill="#107a73" stroke="#fff7e3" strokeWidth="2" />
         </>
       )}
-      {park && (
+      {!!(seen & district.depot) && (
         <>
           <polyline points={beamLine} fill="none" stroke="#ac4435" strokeWidth="1.78" />
           {[
@@ -210,11 +217,10 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
 }
 
 function CoastNote({ seen }: { seen: number }) {
-  if (seen & district.park)
-    return <p>I brought back the PeopleMover. The red monorail runs a 1 km loop to Downtown and back.</p>;
-  if (seen & district.supper) return <p>The red train turns just past the clock.</p>;
-  if (seen & district.pier) return <p>OpenJio is on the left after the footbridge, by the clock.</p>;
-  return <p>The bridge by the cinema goes to the pier. My drums are over there.</p>;
+  if (seen & district.park) return null;
+  if (seen & district.supper) return <p>Follow the red train past the clock.</p>;
+  if (seen & district.pier) return <p>There’s a row of supper stalls past the station.</p>;
+  return <p>The bridge by the cinema goes to the pier.</p>;
 }
 
 export function Dial({ speed }: { speed: number }) {
@@ -426,7 +432,7 @@ export function Journal({
                 <ChevronRightIcon />
               </button>
             ))}
-            {panel === "map" && (
+            {panel === "map" && !!(seen & district.studio) && (
               <button
                 className={s.row}
                 onClick={() => {
@@ -440,7 +446,7 @@ export function Journal({
                 <ChevronRightIcon />
               </button>
             )}
-            {panel === "map" && (
+            {panel === "map" && !!(seen & district.openJio) && (
               <button
                 className={s.row}
                 onClick={() => {
@@ -457,20 +463,23 @@ export function Journal({
             {panel === "map" && !!(seen & district.station) && interchange}
             {panel === "map" &&
               !!(seen & district.park) &&
-              parkStops.map((stop, i) => (
-                <button
-                  key={stop.name}
-                  className={s.row}
-                  onClick={() => {
-                    game?.visitPark(i);
-                    show(null);
-                  }}
-                >
-                  <MapIcon />
-                  <strong className={s.future}>{stop.name}</strong>
-                  <ChevronRightIcon />
-                </button>
-              ))}
+              parkStops.map(
+                (stop, i) =>
+                  !!(seen & stopBits[i]) && (
+                    <button
+                      key={stop.name}
+                      className={s.row}
+                      onClick={() => {
+                        game?.visitPark(i);
+                        show(null);
+                      }}
+                    >
+                      <MapIcon />
+                      <strong className={s.future}>{stop.name}</strong>
+                      <ChevronRightIcon />
+                    </button>
+                  )
+              )}
             {panel === "map" && (
               <button
                 className={s.row}
@@ -492,9 +501,11 @@ export function Journal({
             )}
             {panel === "map" && (
               <>
-                <small>
-                  {stamps.length}/5 visits · {status.tickets ?? 0}/8 market tickets
-                </small>
+                {!!status.tickets && (
+                  <small>
+                    Market tickets · {status.tickets} of {careerSites.length}
+                  </small>
+                )}
                 <small>
                   Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
                   OpenFreeMap
@@ -522,7 +533,7 @@ export function Journal({
         {panel === "rail" && (
           <>
             {interchange}
-            <p>At Ōfuna, cross the footbridge to change trains. The red one goes to the park.</p>
+            <p>Change at Ōfuna for the red line. The platform is across the footbridge.</p>
             <p>Walk in with WASD. Press E to take the controls and E again to close the doors.</p>
             <p>Pull the lever towards you for power or push it away to brake. W and S move it one step at a time.</p>
             <p>Stop within 2.5 m of the marker. Keep the brake on and press E to open the doors.</p>

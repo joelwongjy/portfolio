@@ -77,7 +77,7 @@ export const experience: {
       organisationLink: "https://shopee.sg/",
       description: "Southeast Asia's largest e-commerce platform",
       points: [
-        "On the Orders team, I worked on the product page you see when you open a listing on the web.",
+        "I worked on Shopee’s product pages for the web as part of the Orders team.",
         "I also helped split the web app into micro-frontends.",
       ],
       stacks: [

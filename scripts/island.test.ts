@@ -173,8 +173,10 @@ test("Approach, board, reach the driving compartment and walk back through the g
 
 import { height, ramp } from "../components/island/map";
 import {
+  autopiaPosts,
   discoveries,
   moverDistance,
+  moverDoor,
   moverLength,
   moverPitch,
   moverScale,
@@ -200,7 +202,7 @@ test("The causeway and Ōfuna pedestrian connection meet the island at continuou
 
 test("Both platforms allow walking to a carriage or taking the pilot seat", () => {
   const trip = new Trip([]);
-  for (const index of [2, 7]) {
+  for (const index of [2, 6]) {
     const p = discoveries[index];
     for (const pilot of [true, false]) {
       const park = new Park();
@@ -253,6 +255,12 @@ test("Both monorail legs require closed doors and a power command, then stop at 
   }
 });
 
+test("Autopia canopy posts clear both lanes through the loading bay", () => {
+  for (const p of rides[3].path.getSpacedPoints(1000)) {
+    for (const post of autopiaPosts) assert.ok(distance(p, post) > 2.05);
+  }
+});
+
 test("Rides complete a circuit after dispatch and Autopia steering stays inside the rails", () => {
   const trip = new Trip([]);
   for (const index of [1, 3]) {
@@ -260,11 +268,8 @@ test("Rides complete a circuit after dispatch and Autopia steering stays inside 
       p = discoveries[index];
     park.interact(p, trip);
     assert.equal(park.id, index);
-    park.interact(p, trip);
-    if (index === 3) {
-      assert.equal(park.active, false);
-      park.interact(p, trip);
-    }
+    if (index === 1) park.interact(p, trip);
+    else assert.ok(park.active && park.locked);
     for (let j = 0; j < 150; j++) park.step(0.01, released);
     if (index === 3) assert.equal(park.travel, 0);
     for (let j = 0; j < 200; j++) park.step(0.01, { ...released, gas: true, left: true });
@@ -384,7 +389,7 @@ test("Park shortcuts reach their boarding zones and the lagoon is a free lookout
   const park = new Park();
   assert.deepEqual(
     parkStops.map((p) => park.nearby(p)),
-    [0, 1, 7, -1]
+    [0, 1, 6, -1]
   );
   assert.equal(park.nearby({ x: 185, z: 16 }), -1);
 });
@@ -392,18 +397,24 @@ test("PeopleMover cars stay on the same moving belt before, during and after a l
   const park = new Park(),
     trip = new Trip([]);
   park.step(1, released);
-  assert.equal(park.belt, 6);
+  assert.equal(park.belt, rides[0].speed);
   park.interact(discoveries[0], trip);
   assert.equal(park.id, 0);
   assert.ok(park.active && park.waiting);
-  for (let frame = 0; frame < 80 && park.waiting; frame++) park.step(0.1, released);
+  park.cycleView();
+  assert.ok(park.guest);
+  for (let frame = 0; frame < 160 && park.waiting; frame++) park.step(0.1, released);
   assert.ok(park.travel >= -2 && park.travel < 0 && !park.waiting);
-  for (let j = 0; j < 800 && park.aboard; j++) {
+  park.cycleView();
+  assert.ok(!park.guest);
+  for (let j = 0; j < 1300 && park.aboard; j++) {
+    assert.ok(park.speed > 0 && park.speed <= 7 * 0.44704);
     const lead = moverDistance(park.belt, park.boarded * 4);
     assert.ok(Math.abs(lead - ((park.travel + moverLength) % moverLength)) < 1e-7);
     park.step(0.1, released);
   }
   assert.ok(!park.aboard);
+  assert.ok(park.guest);
   const before = park.belt;
   park.step(0.1, released);
   assert.ok(park.belt > before);
@@ -549,13 +560,14 @@ test("Leaving the rehearsal room stops the backing track and restores daylight",
   park.updateVenue({ x: 388, z: 38 });
   assert.ok(!park.record && !park.dusk);
 });
-test("Fast travel keeps the station visible and the postcard action within reach", () => {
+test("Fast travel keeps the station visible and the post office has one prompt", () => {
   const trip = new Trip([]);
   trip.jump(0);
   for (const offset of [0, coachSpacing]) assert.ok(distance(trainAt(trip.trainDistance - offset), places[0]) > 22);
   trip.jump(4);
   const park = new Park();
-  assert.equal(park.status(trip.car).action, "Send a postcard");
+  assert.equal(nearPlace(trip.car), 4);
+  assert.equal(park.status(trip.car).action, "");
 });
 
 function readPack(pack: string) {
@@ -979,7 +991,7 @@ test("The map learns the two lines separately and keeps past discoveries", () =>
   const bridge = explore(0, { x: 167, z: 42 });
   const station = explore(bridge, { x: 331, z: 35 });
   const dinner = explore(station, { x: 394, z: 32 });
-  assert.equal(dinner, district.pier | district.supper | district.station);
+  assert.equal(dinner, district.pier | district.supper | district.station | district.openJio);
   assert.equal(explore(dinner, { x: 441, z: 36 }), dinner);
   const all = explore(dinner, { x: 443, z: 36 });
   assert.equal(explore(all, spawn), dinner | district.park);
@@ -1101,7 +1113,7 @@ test("Supper Lane has a passing express, but never takes an occupied train", () 
     if (p.expressDistance > 138 && p.expressDistance < 140) gateway = true;
   }
   assert.ok(gateway && !p.inService && p.parkedDock === secondStation);
-  p.interact(discoveries[7], trip, true);
+  p.interact(discoveries[6], trip, true);
   for (let i = 0; i < 3000; i++) {
     p.updateVenue(street);
     p.step(0.01, released);
@@ -1127,4 +1139,21 @@ test("Entering the departure platform mid-service never teleports the express", 
   }
   assert.equal(p.parkedDock, 0);
   assert.equal(p.status(discoveries[2]).action, "Take controls");
+});
+
+test("The PeopleMover opens each car only at the platform", () => {
+  for (const d of [-2, 0, 2, moverLength - 1]) assert.equal(moverDoor(d), 1);
+  for (const d of [4.5, 19, 89, moverLength - 5]) assert.equal(moverDoor(d), 0);
+  assert.ok(moverDoor(moverPitch) < 1);
+});
+test("The map records individual stops without spoiling the next one", () => {
+  const gate = explore(0, { x: 445, z: 36 });
+  assert.equal(gate, district.pier | district.park);
+  const mountain = explore(gate, parkStops[1]);
+  assert.equal(mountain, gate | district.mountain);
+  assert.equal(explore(mountain, { ...parkStops[0], park: { onboard: true } }), mountain);
+  const platform = explore(mountain, parkStops[0]);
+  assert.equal(platform, mountain | district.mover);
+  assert.equal(explore(platform, spawn), platform);
+  assert.equal(explore(0, { x: 228, z: 42 }), district.pier | district.studio | district.van);
 });

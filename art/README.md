@@ -37,6 +37,6 @@ Keep the suspended car centred on its floor. The driving end faces positive Z an
 
 Use the Monorail interchange entry on either map to walk between the platforms. Follow the gold tickets through the farmers’ market or visit Joel’s room and OpenJio to try the projects. Keep the delivery load, fan, barrier and gulls separate for animation. Market logos use the original files in `public` and are applied in `market.ts`.
 
-The lagoon canopy follows the curved platform one bay at a time. OrbitJets rotates around the central mast. Keep its origin on the axis. PeopleMover cars have a common origin on the guideway, facing negative Z in the game.
+The lagoon canopy follows the curved platform one bay at a time. OrbitJets rotates around the central mast. Keep its origin on the axis. The Lemon, Sky, Poppy and Mint PeopleMover bodies share an origin on the guideway and face negative Z in the game. Keep both facing benches and the four canopy posts in the asset. The game adds the moving doors and passengers separately.
 
 SurveySub faces negative X in the game. Keep the waterline at the blue band. The three hulls share one model and follow a circular path clear of the station supports. ResearchVessel hangs above the departure track. The game builds the station, guideways and light projections along the splines. Check both mobile and landscape boarding views after editing any vehicle or sign.

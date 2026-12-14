@@ -2,6 +2,8 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   Bars3Icon,
+  EyeIcon,
+  EyeSlashIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   MusicalNoteIcon,
@@ -17,7 +19,7 @@ import type { Game, Status } from "@/components/island/game";
 import { Chart, Dial, Journal, Panel } from "@/components/island/Hud";
 import { capturePointer } from "@/components/island/input";
 import s from "@/components/island/Island.module.css";
-import { atlasKey, explore } from "@/components/island/discovery";
+import { atlasKey, explore, knownDistricts } from "@/components/island/discovery";
 import { atSupper, Controls, places, spawn } from "@/components/island/map";
 import { careerSites } from "@/components/island/trail";
 import { projects } from "@/data/portfolio";
@@ -65,10 +67,11 @@ export default function Home() {
   const editor = useRef<HTMLInputElement>(null);
   const audioChosen = useRef(false);
   const [cleanView, setCleanView] = useState(false);
-  const clean = !!state.exhibit && cleanView;
+  const touring = state.park?.ride === "PeopleMover" && !state.park.waiting;
+  const clean = (!!state.exhibit || touring) && cleanView;
   useEffect(() => {
     setCleanView(false);
-  }, [state.exhibit]);
+  }, [state.exhibit, touring]);
   const rehearsing = state.park?.rehearsing;
   const [vlog, setVlog] = useState(false);
   useEffect(() => {
@@ -151,7 +154,7 @@ export default function Home() {
   useEffect(() => {
     let live = true;
     try {
-      setSeen(Number(localStorage.getItem(atlasKey)) & 15);
+      setSeen(Number(localStorage.getItem(atlasKey)) & knownDistricts);
       const ids = JSON.parse(localStorage.getItem("coast-stamps") || "[]");
       if (Array.isArray(ids)) setStamps(places.map((_, i) => i).filter((i) => ids.includes(i)));
     } catch {}
@@ -200,7 +203,12 @@ export default function Home() {
         return;
       }
       if (e.code === "Space" && !rail && e.target instanceof HTMLButtonElement) return;
-      if (latest.current.exhibit && e.code === "KeyV") setCleanView((v) => !v);
+      if (
+        e.code === "KeyV" &&
+        !e.repeat &&
+        (latest.current.exhibit || (latest.current.park?.ride === "PeopleMover" && !latest.current.park.waiting))
+      )
+        setCleanView((v) => !v);
       if (ctrl || e.code === "Space") e.preventDefault();
       if (e.repeat) return;
       g.pause(false);
@@ -216,7 +224,7 @@ export default function Home() {
         if (e.code === "Space") g.pilot(-8);
       }
       if (latest.current.park?.onboard && e.code === "KeyC") g.viewRide();
-      if (e.code === "KeyQ" && latest.current.park?.action) {
+      if (e.code === "KeyQ" && !latest.current.park?.onboard && latest.current.park?.action) {
         if (latest.current.near === 3 || latest.current.park.atStudio) visit();
         else g.discover();
       }
@@ -331,6 +339,16 @@ export default function Home() {
           >
             {audio ? <SpeakerWaveIcon /> : <SpeakerXMarkIcon />}
           </button>
+          {touring && (
+            <button
+              className={s.rideView}
+              aria-label={clean ? "Show controls" : "Hide controls"}
+              title="Toggle controls (V)"
+              onClick={() => setCleanView((v) => !v)}
+            >
+              {clean ? <EyeIcon /> : <EyeSlashIcon />}
+            </button>
+          )}
           {!state.park?.onboard && (
             <>
               {train && (
@@ -360,7 +378,7 @@ export default function Home() {
           {clean ? "Show controls" : "Hide controls"}
         </button>
       )}
-      {state.park?.onboard && (
+      {state.park?.onboard && !clean && (
         <div className={s.ride}>
           <button onClick={() => game.current?.walk()}>Exit</button>
           {!inSpace && !state.park.waiting && (
@@ -405,13 +423,13 @@ export default function Home() {
               )}
               {state.park.ride === "Space Mountain" && state.park.closing && <span>Gates closing</span>}
               {state.park.ride === "Space Mountain" && !state.park.dispatch && (
-                <button onClick={() => game.current?.discover()}>Dispatch</button>
+                <button onClick={() => game.current?.discover()}>Start ride</button>
               )}
               {state.park.ride === "Autopia" && (
                 <>
                   <button {...control("brake")}>Brake</button>
-                  <button {...control("gas")}>Power</button>
-                  <button onClick={() => game.current?.discover()}>{state.park.action}</button>
+                  <button {...control("gas")}>Gas</button>
+                  {!state.park.dispatch && <button onClick={() => game.current?.discover()}>Drive again</button>}
                 </>
               )}
             </>
@@ -597,7 +615,7 @@ export default function Home() {
         <div className={s.trail + (movie ? " " + s.screening : "")}>
           <button onClick={visit}>
             <kbd>{movie ? "Esc" : "E"}</kbd>
-            {movie ? "Back" : state.replay ? "Replay your drive" : "Watch the island"}
+            {movie ? "Back" : state.replay ? "Replay your drive" : "Watch film"}
           </button>
           {movie && <button onClick={() => setVlog(!vlog)}>{vlog ? "Back to film" : "NUS vlog"}</button>}
           {movie && vlog ? (
@@ -626,7 +644,7 @@ export default function Home() {
                   ? "Next stall →"
                   : state.vendor
                   ? "Visit " + state.vendor
-                  : "Explore market"
+                  : "Browse stalls"
                 : near === 2
                 ? supper
                   ? "Order supper"
@@ -635,7 +653,9 @@ export default function Home() {
                   : state.exhibit
                   ? "Try Wadio →"
                   : "Look at my desk"
-                : places[near].section + " ↗"}
+                : near === 4
+                ? "GitHub & résumé"
+                : places[near].section}
             </button>
           )}
           {exhibitProject && (

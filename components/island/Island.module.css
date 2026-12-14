@@ -1051,3 +1051,8 @@
     font-size: 13px;
   }
 }
+
+.world .top .rideView {
+  padding: 0;
+  aspect-ratio: 1;
+}

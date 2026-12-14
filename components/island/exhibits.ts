@@ -16,20 +16,20 @@ import { careerSites, ticketRadius, ticketX } from "./trail";
 
 // The eight stations and market stalls tell the same story.
 const roles = [
+  ["gdsc", "Software Engineer", "Six of us built a survey tool for CampusImpact teachers.", "#235b97", "Orchard"],
+  ["bantu", "", "It took me a month to redesign and rebuild bantu.life.", "#117961", "Volunteer"],
   [
     "gdsc",
-    "Software Engineer",
-    "Six of us spent a year building a survey tool for teachers at CampusImpact.",
-    "#235b97",
-    "Orchard",
+    "Lead (President)",
+    "Our club at NUS had 74 members. We built apps for local charities.",
+    "#31569a",
+    "Florist",
   ],
-  ["bantu", "", "I spent a month redesigning and coding the volunteer site bantu.life.", "#117961", "Volunteer"],
-  ["gdsc", "Lead (President)", "One flower for each of the 74 people in our club at NUS.", "#31569a", "Florist"],
-  ["nus", "", "I taught Java at NUS. I put a CS2030S classroom on the pier.", "#315276", "Java"],
-  ["shopee", "", "I worked on the product page you see when you open a Shopee listing.", "#be4121", "Parcel"],
+  ["nus", "", "I taught Java tutorials for CS2030S and CS2030.", "#315276", "Java"],
+  ["shopee", "", "I worked on Shopee’s product pages on the web.", "#be4121", "Parcel"],
   ["propel", "", "At Propel I moved screens from React to Salesforce Lightning.", "#155c79", "Assembly"],
   ["kisi", "", "My code let other apps unlock doors through Kisi.", "#254f9a", "Lock"],
-  ["tiktok", "", "I work on TikTok Shop. Here you can order a fish and follow the parcel.", "#1c3441", "ShopBag"],
+  ["tiktok", "", "I work on the frontend of TikTok Shop in Singapore.", "#1c3441", "ShopBag"],
 ]
   .map(([org, role, detail, color, model]) => {
     const job = [...jobs, teachingExperience].find((j) => j.organisation === org && (!role || j.title === role));
@@ -78,9 +78,9 @@ export function stationChapter(b: Batch, index: number, side: number) {
 }
 
 const builds = [
-  ["PeerPrep", "Pair", "CS3219", "We paired students up to practise interviews in a shared editor.", "#235d7c"],
-  ["Wadio", "Calendar", "My first app", "Four months of coding to answer “How many days till ORD?”", "#b8442c"],
-  ["OpenJio", "Supper", "NUS Orbital", "I made OpenJio at NUS so friends could join a supper order.", "#117662"],
+  ["PeerPrep", "Pair", "CS3219", "Two students share an editor for a mock interview.", "#235d7c"],
+  ["Wadio", "Calendar", "My first app", "I learnt to code by making this ORD countdown.", "#b8442c"],
+  ["OpenJio", "Supper", "NUS Orbital", "I built this for late-night group orders at NUS.", "#117662"],
 ].map(([title, model, sub, detail, color]) => ({
   title,
   model,

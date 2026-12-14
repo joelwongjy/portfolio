@@ -40,26 +40,26 @@ export class Demos {
     switch (model) {
       case "ShopBag":
         if (this.live) return { buttons: ["Order tuna", "Order salmon"], message: "Taking orders" };
-        if (this.packed) return { buttons: ["Find my parcel →"], message: this.product + " packed for pickup" };
+        if (this.packed) return { buttons: ["Track parcel"], message: this.product + " packed for pickup" };
         return {
-          buttons: ["Start live sale"],
+          buttons: ["Go live"],
           message: this.sale === "delivered" ? "Delivered" : undefined,
         };
       case "Parcel":
         return this.packed
           ? { buttons: ["Send parcel"], message: this.product + " aboard" }
           : {
-              buttons: ["Visit fish market →"],
+              buttons: ["Fish stall"],
               message: this.sale === "delivered" ? this.product + " delivered" : "No orders yet",
             };
       case "Lock":
         return {
           buttons: [this.unlocked ? "Lock gate" : "Tap badge"],
-          message: this.unlocked ? "Gate open" : "No gulls allowed",
+          message: this.unlocked ? "Gate open" : "Gate locked",
         };
       case "Java":
         return {
-          buttons: [this.coffee ? "Clear cups" : "Brew Java"],
+          buttons: [this.coffee ? "Clear cups" : "Brew coffee"],
           message: this.coffee ? "Two cups ready" : undefined,
         };
       case "Orchard":
@@ -73,7 +73,7 @@ export class Demos {
         return { buttons: [this.flowers === 74 ? "New bouquet" : "Add stems"], message: this.flowers + " / 74 stems" };
       case "Assembly":
         return {
-          buttons: [this.spinning ? "Stop fan" : "Test flight"],
+          buttons: [this.spinning ? "Stop fan" : "Start fan"],
           message: this.spinning ? "Fan running" : undefined,
         };
       case "Pair":

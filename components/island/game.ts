@@ -202,6 +202,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const footObstacles = [...obstacles, ...trip.trainObstacles, parked];
   const car = convertible(k);
   car.body.scale.z = 1.104;
+  const passenger = car.occupant.clone();
+  passenger.name = "Ride passenger";
+  amusement.rider.add(passenger);
   const train = [carriage(k, true), carriage(k, false)];
   const trucks = train.map(() =>
     [-1, 1].map(() => {
@@ -334,6 +337,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     const fov =
       park.id === 2
         ? clamp((2 * Math.atan(0.704 / camera.aspect) * 180) / Math.PI, 64, 135)
+        : park.id === 0 && park.guest
+        ? clamp(66 / Math.pow(camera.aspect, 0.32), 52, 80)
         : park.aboard
         ? clamp(88 / camera.aspect, 67, 96) + (park.id === 1 ? 6 * T.MathUtils.smoothstep(park.speed, 5, 14) : 0)
         : atDesk()
@@ -361,7 +366,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       }
       placeTrain();
       amusement.update(park, camera, look, lookUp);
-      boats(time, park.mail);
+      boats(time);
 
       const walkerOnTrain = walking ? walker : undefined;
       if (walking) for (let i = 0; i < steps; i++) walker.step(dt / steps, controls, []);
@@ -441,7 +446,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     park.updateVenue(active);
     // Stage the screen before placing the live vehicles. The replay never
     // writes to the physics state or changes the parked car.
-    boats(time, park.mail);
+    boats(time);
     cinema.project(renderer, time, park.movie, (lens, shot) => {
       light(0.24);
       sky.update(time, lens, 0.24);
@@ -504,7 +509,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       updated = -1;
     }
     car.occupant.visible = !walking && !park.aboard;
-    car.body.visible = contact.visible = !gallery.title;
+    // The roadster loading bay is also reachable by car. Keep the
+    // convertible out of the ride camera until the player returns.
+    car.body.visible = contact.visible = !gallery.title && park.id !== 3;
     player.pin.visible = tickets === 8;
     player.body.visible = walking && !park.aboard && !park.platform && !gallery.title;
     if (player.body.visible) {

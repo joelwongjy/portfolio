@@ -20,7 +20,7 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 - Drive straight through the Farmers’ Market to collect eight dated tickets. Press E near a stall to meet its vendor, then H to startle the gull. Keep driving to return to the road.
 - At the outdoor cinema, press E to replay your recent drive or see a short film of the island. The replay uses positions held in memory during this visit. Choose NUS vlog to load [Joel’s film](https://www.youtube.com/watch?v=-n52B9jeIyI) from YouTube. Press Escape or drive away to leave.
 - In Joel’s room, press E to set Wadio’s ORD date, then E again to type in the two PeerPrep editors.
-- Choose OpenJio on the map and order supper. Invite friends to share the table. This stop and the desk share the projects stamp.
+- Find OpenJio on Supper Lane and order supper. Invite friends to share the table. This stop and the desk share the projects stamp.
 - At After Hours, start rehearsal and play the kick, snare and hi-hat with J, K and L or tap the pads. Press Escape or Done to leave.
 - Escape opens the portfolio. The Portfolio menu includes a plain version, projects, employers, résumé and external profiles.
 
@@ -28,13 +28,13 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 
 - Go east over the bridge near the cinema. Pass After Hours to reach Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
 - In the Mark VII cab, tap the yellow DOORS switch. Wait for green, then push the right joystick away from you for power and pull it back to brake. W and S step through notches. Space applies full braking. The game assists with curves and station stops. C cycles through the cab, cabin and exterior. F exits.
-- M starts with the island stops, After Hours and OpenJio. The map remembers the interchange and Tomorrowland as you reach them, using local storage when available. You can reach the park by road past the supper stalls or aboard the park line. After arrival the map also offers PeopleMover, Space Mountain, Tomorrowland Monorail and Submarine Lagoon.
+- M opens a map with five island stops. Visiting the studio, supper stall or a park attraction adds its shortcut to the map. The classroom and film van appear as landmarks. These discoveries persist in local storage when available. Follow the road past the clock or take the park line to reach Tomorrowland.
 - The NUS classroom and the photo trailer along the pier are open to view without a prompt. With audio on, music from the rehearsal carries to the road. The Supper Lane clock shows Singapore time and the Shōnan platform clocks show Japan time.
 - The express runs while you explore Supper Lane. If it is already moving, you can enter the platform to wait for its arrival.
 - The town cycles through daylight and dusk every six minutes of play. Watch the sky over the lagoon during the fourth and fifth minutes. The show respects reduced motion.
-- Press E by the PeopleMover tower to catch the next four-car train for one loop. C switches views once on board. The camera moves inside for the projection tunnel.
+- Press E by the PeopleMover tower to catch the next four-car train for one loop. The loop takes about two minutes. Drag to look around from the rear bench, press C to switch views and V to hide or restore controls.
 - Press E to board Space Mountain and E again to dispatch. The train runs automatically for about 99 seconds. Tap the speaker for the original score. Use F or Exit to leave a ride.
-- At Autopia press E to board, lock the gates and dispatch. Hold W to drive and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
+- At Autopia press E to get in the roadster. Hold W to drive and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
 
 ## Ride the Shōnan Monorail
 

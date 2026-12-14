@@ -69,7 +69,7 @@ export const project: {
         title: "OpenJio",
         tagline: "Open invites for supper orders",
         description:
-          "“Anyone ordering supper?” was the idea behind my NUS Orbital project. One person opens an order and friends add what they want.",
+          "I built OpenJio for NUS Orbital. Whoever’s ordering supper opens a group order and everyone else adds their food.",
         skills: [
           Skills.REACT,
           Skills.NODE_JS,
@@ -88,7 +88,7 @@ export const project: {
         title: "YouTube Channel",
         tagline: "Vlogs about NUS and after",
         description:
-          "More than 5,100 people subscribed to my vlogs. If you’re curious about NUS, start with “Day in the Life of the Laziest Students in NUS”.",
+          "I filmed student life at NUS, including “Day in the Life of the Laziest Students in NUS”. The channel has over 5,100 subscribers.",
         skills: [Skills.FINALCUTPRO],
         primaryMessage: "Watch on YouTube",
         primaryLink: "https://youtube.com/joelwongjy",

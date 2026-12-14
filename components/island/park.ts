@@ -4,7 +4,7 @@ import { clamp, Controls, distance, places, Point, Trip } from "./map";
 
 export const carPitch = 6.692;
 export const rides = [
-  { name: "PeopleMover", speed: 6, path: mover },
+  { name: "PeopleMover", speed: 2.96, path: mover },
   { name: "Space Mountain", speed: 14.3, path: flight },
   { name: "Monorail", speed: 18, path: monorail },
   { name: "Autopia", speed: 7, path: autopia },
@@ -51,14 +51,22 @@ export const discoveries = [
   { x: east(1773), z: south(598), label: "Drive Autopia", radius: 8 },
   { x: 228, z: 33, label: "Start rehearsal", radius: 8 },
   { x: places[3].x, z: places[3].z, label: "Watch film", radius: 19 },
-  { x: places[4].x - 3.18, z: places[4].z - 6.5, label: "Send a postcard", radius: 6 },
   { x: east(1670), z: south(531), label: "Board park line", radius: 9 },
 ];
+// The return lane curves through the northwest corner of the canopy.
+// Its support sits between the inbound and outbound lanes.
+export const autopiaPosts = [
+  [-1.2, -2.91],
+  [4.2, -2.91],
+  [-4.2, 2.91],
+  [4.2, 2.91],
+].map(([dx, dz]) => ({ x: discoveries[3].x + dx, z: discoveries[3].z + dz }));
+
 export const secondStation = monorail
   .getSpacedPoints(1800)
   .reduce(
     (best, p, i) =>
-      distance(p, discoveries[7]) < distance(monorail.getPointAt(best), discoveries[7]) ? i / 1800 : best,
+      distance(p, discoveries[6]) < distance(monorail.getPointAt(best), discoveries[6]) ? i / 1800 : best,
     0
   );
 // A platform uses beam-relative coordinates so walking follows the same
@@ -102,12 +110,20 @@ export const parkStops = [
   { name: "Submarine Lagoon", x: 515.7, z: -56.5, yaw: 0.515 },
 ] as const;
 export const moverColors = ["Lemon", "Sky", "Poppy", "Mint"] as const;
+export const moverPaint = ["#f8c72e", "#2879ba", "#db3a32", "#5cbb9e"] as const;
 export const moverTrains = 8;
 // Longitudinal spacing includes the inside overhang of the roofs on bends.
 export const moverPitch = 3.86;
 export const moverScale = 0.94;
 export const rocketPitch = 4.42;
 export const moverLength = mover.getLength();
+// The platform is on the left of the moving train. Slide the leaves apart
+// for each car as it reaches the platform, not for the whole train at once.
+export function moverDoor(distance: number) {
+  const gap = Math.abs(distance - Math.round(distance / moverLength) * moverLength);
+  const t = clamp((4.4 - gap) / 1.65, 0, 1);
+  return t * t * (3 - 2 * t);
+}
 function moverPhase(raw: number) {
   const centered = raw - Math.round(raw / moverLength) * moverLength;
   return raw - 8 * (Math.tanh(centered / 10) - (centered * 2) / moverLength);
@@ -225,7 +241,6 @@ export class Park {
   record = false;
   instrument: "kick" | "snare" | "hat" = "snare";
   drumAt = -10;
-  mail = false;
   result = "";
   get waiting() {
     return this.id === 0 && this.travel < -2;
@@ -266,22 +281,21 @@ export class Park {
   status(p: Point, onFoot = false, transferring = false): ParkStatus {
     const i = this.nearby(p);
     let action = discoveries[i]?.label ?? "";
-    if ((i === 2 || i === 7) && onFoot) action = "Enter platform";
+    if ((i === 2 || i === 6) && onFoot) action = "Enter platform";
     if (transferring) action = "";
     if (i === 4 && this.record) action = "End rehearsal";
     if (i === 5 && this.movie) action = "Leave drive-in";
-    if (i === 6 && this.mail) action = "Check mailbox";
     if (this.aboard)
       action = this.active
         ? "End ride"
-        : this.restraint < 1 && this.id !== 1
-        ? this.id === 2
-          ? "Close doors"
-          : "Lock gates"
+        : this.id === 2 && this.restraint < 1
+        ? "Close doors"
+        : this.id === 3
+        ? "Drive again"
         : "Dispatch";
     if (this.platform) action = this.platform.pilot ? "Take controls" : "Board cabin";
     let arrival = "";
-    if (this.running && (this.platform || (!this.aboard && (i === 2 || i === 7))) && !transferring) {
+    if (this.running && (this.platform || (!this.aboard && (i === 2 || i === 6))) && !transferring) {
       const seconds = Math.ceil((this.running.stop - this.running.d) / 16 + (16 - this.running.speed) ** 2 / 64 + 2.5);
       action = this.platform ? "" : "Enter platform";
       if (this.platform) {
@@ -369,12 +383,8 @@ export class Park {
       return;
     }
     if (this.aboard) {
-      if (this.restraint < 1 && this.id !== 1) {
-        this.restraint = 1;
-        this.result = "Gates locked";
-        return;
-      }
       this.restraint = 1;
+      if (this.id === 3) this.doorOpen = 0;
       this.active = true;
       this.launchTime = 0;
       this.result = "";
@@ -383,10 +393,11 @@ export class Park {
     const i = this.nearby(p);
     if (i < 0) return;
     trip.speed = 0;
-    if (i <= 3 || i === 7) {
-      this.id = i === 7 ? 2 : i;
+    if (i <= 3 || i === 6) {
+      this.guest = true;
+      this.id = i === 6 ? 2 : i;
       this.steering = this.offset = 0;
-      this.dock = i === 7 ? secondStation : 0;
+      this.dock = i === 6 ? secondStation : 0;
       this.boardingDock = this.dock;
       if (this.id === 2 && (onFoot || this.running)) {
         this.id = -1;
@@ -394,6 +405,11 @@ export class Park {
       }
       this.restraint = 0;
       this.travel = this.speed = 0;
+      if (i === 3) {
+        this.active = true;
+        this.restraint = 1;
+        this.doorOpen = 0;
+      }
       if (i === 1) {
         this.doorOpen = 1;
         this.launchTime = 0;
@@ -415,7 +431,6 @@ export class Park {
     }
     if (i === 4) this.record = !this.record;
     else if (i === 5) this.movie = true;
-    else if (i === 6) this.mail = !this.mail;
   }
   step(dt: number, input: Controls) {
     this.elapsed += dt;
@@ -430,6 +445,7 @@ export class Park {
       this.travel += delta;
       if (this.travel >= moverLength - 1e-8) {
         this.id = -1;
+        this.guest = true;
         this.active = false;
         this.speed = this.travel = this.restraint = 0;
         this.doorOpen = 1;

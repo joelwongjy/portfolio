@@ -198,11 +198,6 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   crown.rotation.y = -half;
   scene.add(crown);
   marquee(b, cy);
-  const letter = new Batch(k);
-  letter.box(ivory, 0, 0, 0, 1.296, 0.865, 0.049);
-  for (const a of [-1, 1]) letter.beam(red, [a * 0.618, 0.397, 0.044], [0, -0.174, 0.044], 0.054);
-  const post = letter.finish();
-  scene.add(post);
   for (const s of [-1, 1]) b.box(wood, 115, cy + 2.091, 9 + 6.6 * s, 0.47, 6, 0.49);
   obstacles.push({ x: 115, z: 9, w: 0.45, d: 8.36 });
   // Station platform, benches, enamel platform sign and clock.
@@ -314,14 +309,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     scene.add(g);
     return g;
   });
-  return (t: number, mail: boolean) => {
-    post.visible = mail;
-    post.position.set(
-      mailBox.x - 3.18,
-      height(mailBox.x, mailBox.z) + 2.861 + 0.24 * Math.sin(t * 3),
-      mailBox.z - 4.322
-    );
-    post.rotation.y = Math.PI + t;
+  return (t: number) => {
     boats.forEach((g, i) => {
       g.rotation.x = Math.sin(t * 1.46 + i) * 0.048;
       g.position.y = -1.084 + 0.083 * Math.sin(t * 1.268 + i);
