@@ -164,10 +164,10 @@ export const places = [
   { name: "Hilltop Cinema", section: "YouTube", x: 115, z: 9, arrive: [105, 11, 1.4], color: "#a34c79" },
   { name: "Bay Post Office", section: "Links", x: 54, z: 94, arrive: [53, 83, 3.05], color: "#387eae" },
 ] as const;
-export const spawn = { x: 0, z: 42, yaw: -0.044 };
-// The career trail runs down the opposite side of the station road.
+export const spawn = { x: -0.6, z: 65, yaw: -0.005 };
+// The market lines both sides of the station road.
 export const nearPlace = (p: Point) =>
-  p.x >= -10 && p.x <= 6 && p.z > 5 && p.z < 39 ? 0 : places.findIndex((q) => distance(p, q) < 19);
+  p.x >= -11 && p.x <= 7 && p.z > 5 && p.z < 60 ? 0 : places.findIndex((q) => distance(p, q) < 19);
 
 export const pierRoad = curve([
   [96, 42],
@@ -176,26 +176,6 @@ export const pierRoad = curve([
   [200, 42],
   [271, 42],
 ]);
-export const circuit = curve(
-  [
-    [177, 13],
-    [177, -39],
-    [189, -56],
-    [226, -56],
-    [260, -61],
-    [286, -54],
-    [296, -30],
-    [291, 4],
-    [299, 34],
-    [287, 62],
-    [243, 70],
-    [209, 66],
-    [185, 55],
-    [177, 34],
-  ],
-  true
-);
-export const racingLine = circuit.getSpacedPoints(360);
 export const promenade = curve([
   [208, 64],
   [208, 27],
@@ -302,11 +282,9 @@ export class Trip {
     Object.assign(this.coaches[1], rear);
   }
 
-  racing = false;
   departed = false;
   constructor(public obstacles: Obstacle[]) {}
   jump(id: number) {
-    this.racing = false;
     if (id < 0) {
       this.car = { ...spawn };
       this.positionTrain(0);
@@ -326,18 +304,14 @@ export class Trip {
     if (throttle) this.departed = true;
     this.moveTrain(dt);
     const v = this.car;
-    const lane =
-      v.x > 110
-        ? Math.abs(v.z - 42) < 5 || closest(v, racingLine) < 5.8 || Math.abs(v.x - 208) < 6
-        : closest(v, roadPoints) < 4.6;
-    this.speed += throttle * (braking ? (this.racing ? 26 : 14) : this.racing ? 15 : 9) * dt;
-    this.speed *= Math.exp(-dt * (throttle ? (lane ? (this.racing ? 0.415 : 0.49) : 0.88) : 1.55));
+    const lane = v.x > 110 ? Math.abs(v.z - 42) < 5 || Math.abs(v.x - 208) < 6 : closest(v, roadPoints) < 4.6;
+    this.speed += throttle * (braking ? 14 : 9) * dt;
+    this.speed *= Math.exp(-dt * (throttle ? (lane ? 0.49 : 0.88) : 1.55));
     this.speed = Math.max(-6, this.speed);
     if (!throttle && Math.abs(this.speed) < 0.07) this.speed = 0;
-    this.steering +=
-      (Number(input.right) - Number(input.left) - this.steering) * (1 - Math.exp(-dt * (this.racing ? 14 : 10)));
+    this.steering += (Number(input.right) - Number(input.left) - this.steering) * (1 - Math.exp(-dt * 10));
     const prevYaw = v.yaw;
-    v.yaw += this.steering * clamp(this.speed * 0.31, -1.78, this.racing ? 2.05 : 1.78) * dt;
+    v.yaw += this.steering * clamp(this.speed * 0.31, -1.78, 1.78) * dt;
     const x = v.x + Math.sin(v.yaw) * this.speed * dt,
       z = v.z - Math.cos(v.yaw) * this.speed * dt;
     if (this.coaches.some((coach) => touchesCoach({ x, z, yaw: v.yaw }, coach))) {

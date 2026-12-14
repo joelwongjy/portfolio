@@ -19,17 +19,21 @@ import portrait from "@/public/hero.jpg";
 
 import type { Game, Status } from "./game";
 import s from "./Island.module.css";
-import { circuit, coast, pierRoad, places, promenade, rail, roads } from "./map";
+import { coast, pierRoad, places, promenade, rail, roads } from "./map";
 import { homes } from "./neighborhoods";
+import { parkStops } from "./park";
+import { mover } from "./anaheim";
+import { careerSites } from "./trail";
 import { stations } from "./rail";
 
 const points = (p: { x: number; z: number }[]) => p.map((a) => a.x.toFixed(1) + "," + a.z.toFixed(1)).join(" ");
 import beam from "./beam.json";
 const beamLine = beam.map(([u, v]) => [334 + (u - 604) * 0.18, 36 + (v - 1074) * 0.18].join(",")).join(" ");
+const moverLine = points(mover.getSpacedPoints(360));
 const outline = points(coast),
   routes = roads.map((c) => points(c.getSpacedPoints(170))),
   tracks = points(rail.getSpacedPoints(128)),
-  parkRoads = [circuit, pierRoad, promenade].map((c) => points(c.getSpacedPoints(180)));
+  parkRoads = [pierRoad, promenade].map((c) => points(c.getSpacedPoints(180)));
 
 export function Chart({ status, big = false }: { status: Status; big?: boolean }) {
   const { x, z, yaw } = status;
@@ -52,8 +56,10 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
       <rect x="312" y="-122" width="262" height="207" fill="#97c17b" />
       <path d="M317 77V28H332V36M264 42L343 36H475L554 30V-42H346V36" fill="none" stroke="#fff3cb" strokeWidth="8" />
       {parkRoads.map((line, i) => (
-        <polyline key={i} fill="none" points={line} stroke={i ? "#fff2d1" : "#525764"} strokeWidth={i ? 8 : 10} />
+        <polyline key={i} fill="none" points={line} stroke="#fff2d1" strokeWidth="8" />
       ))}
+      <polyline points={moverLine} stroke="#126383" strokeWidth="1.9" fill="none" />
+      <circle cx="515" cy="-42" r="4.4" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
       <circle cx="475" cy="-7" r="28" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
       <circle cx="522" cy="-69" r="13" fill="#5dbccb" />
       <path d="M320.5 -159V25" stroke="#107a73" strokeWidth="2.6" />
@@ -97,6 +103,9 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
           strokeWidth="0.85"
           transform={`translate(${x} ${z}) rotate(${(-yaw * 180) / Math.PI})`}
         />
+      ))}
+      {careerSites.map(({ x, z }, i) => (
+        <rect key={z} x={x - 1.65} y={z - 2} width="3.3" height="4" fill={i % 2 ? "#ec6b3b" : "#167968"} />
       ))}
       <polyline fill="none" stroke="#527769" strokeWidth="3" points={tracks} />
       <polyline fill="none" stroke="#f8edda" strokeWidth="1.6" strokeDasharray="2 3" points={tracks} />
@@ -303,8 +312,8 @@ export function Journal({
               <Chart status={status} big />
             </div>
             <p>
-              Drive through the five gold tickets along the shore to follow my career. Explore all five stops to unlock
-              cherry-red paint. The two monorails meet above the pier.
+              Collect the eight gold tickets at the farmers’ market. Honk to surprise the vendors. Explore all five
+              stops to unlock cherry-red paint. The two monorails meet above the pier.
             </p>
             <small>
               Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
@@ -319,7 +328,36 @@ export function Journal({
         )}
         {(panel === "portfolio" || panel === "map") && (
           <>
+            {panel === "map" && (
+              <button
+                className={s.row}
+                onClick={() => {
+                  game?.market();
+                  show(null);
+                }}
+              >
+                <MapIcon />
+                <strong>Farmers’ Market</strong>
+                <span>Experience</span>
+                <ChevronRightIcon />
+              </button>
+            )}
             {panel === "map" && interchange}
+            {panel === "map" &&
+              parkStops.map((stop, i) => (
+                <button
+                  key={stop.name}
+                  className={s.row}
+                  onClick={() => {
+                    game?.visitPark(i);
+                    show(null);
+                  }}
+                >
+                  <MapIcon />
+                  <strong className={s.future}>{stop.name}</strong>
+                  <ChevronRightIcon />
+                </button>
+              ))}
             {places.map((p, i) => (
               <button
                 className={s.row}
@@ -362,12 +400,13 @@ export function Journal({
             <button
               className={s.row}
               onClick={() => {
-                game?.jump(panel);
+                if (panel === 0) game?.market();
+                else game?.jump(panel);
                 show(null);
               }}
             >
               <MapIcon />
-              Visit {place?.name}
+              Visit {panel === 0 ? "Farmers’ Market" : place?.name}
             </button>
           </>
         )}

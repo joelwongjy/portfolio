@@ -18,6 +18,7 @@ import { Chart, Dial, Journal, Panel, TrainIcon } from "@/components/island/Hud"
 import { capturePointer } from "@/components/island/input";
 import s from "@/components/island/Island.module.css";
 import { Controls, places, spawn } from "@/components/island/map";
+import { careerSites } from "@/components/island/trail";
 import { projects } from "@/data/portfolio";
 import { hero } from "@/data/hero";
 
@@ -45,6 +46,7 @@ export default function Home() {
     [alternate, setAlternate] = useState(false);
   const state = status ?? initial,
     train = state.train,
+    inSpace = state.park?.ride === "Space Mountain",
     near = state.near;
   const exhibitProject = projects.find((p) => p.title === state.exhibit);
   const latest = useRef(state);
@@ -65,7 +67,7 @@ export default function Home() {
     [stamps]
   );
   useEffect(() => {
-    if (state.tickets === 5) stamp(0);
+    if (state.tickets === careerSites.length) stamp(0);
   }, [state.tickets, stamp]);
   const visit = useCallback(() => {
     const { near, train } = latest.current;
@@ -105,7 +107,11 @@ export default function Home() {
       const ids = JSON.parse(localStorage.getItem("coast-stamps") || "[]");
       if (Array.isArray(ids)) setStamps(places.map((_, i) => i).filter((i) => ids.includes(i)));
     } catch {}
-    Promise.all([import("@/components/island/game"), document.fonts.load("700 24px Barlow")])
+    Promise.all([
+      import("@/components/island/game"),
+      document.fonts.load("700 24px Outfit").catch(() => []),
+      document.fonts.load("400 24px Audiowide").catch(() => []),
+    ])
       .then(([m]) => {
         if (live && canvas.current) game.current = m.start(canvas.current, setStatus);
       })
@@ -232,7 +238,7 @@ export default function Home() {
           <Link href="/classic">Open plain portfolio</Link>
         </div>
       )}
-      {!train && (
+      {!train && !state.park?.onboard && (
         <h1 className={s.wordmark}>
           <svg viewBox="0 0 42 42" aria-hidden="true">
             <circle cx="21" cy="21" r="20" fill="#fff6dd" />
@@ -256,19 +262,23 @@ export default function Home() {
         >
           {audio ? <SpeakerWaveIcon /> : <SpeakerXMarkIcon />}
         </button>
-        <button className={s.trainButton} onClick={() => game.current?.switchVehicle()} title="Switch vehicle (T)">
-          {!train && <TrainIcon />}
-          <span>{train ? "Drive car" : "Monorail"}</span>
-        </button>
-        <button className={s.primary} onClick={() => show("portfolio")}>
-          <Bars3Icon />
-          <span>Portfolio</span>
-        </button>
+        {!inSpace && (
+          <>
+            <button className={s.trainButton} onClick={() => game.current?.switchVehicle()} title="Switch vehicle (T)">
+              {!train && <TrainIcon />}
+              <span>{train ? "Drive car" : "Monorail"}</span>
+            </button>
+            <button className={s.primary} onClick={() => show("portfolio")}>
+              <Bars3Icon />
+              <span>Portfolio</span>
+            </button>
+          </>
+        )}
       </nav>
       {state.park?.onboard && (
         <div className={s.ride}>
           <button onClick={() => game.current?.walk()}>Exit</button>
-          {state.park.ride !== "Space Mountain" && (
+          {!inSpace && !state.park.waiting && (
             <button onClick={() => game.current?.viewRide()}>
               {state.park.ride === "Monorail"
                 ? state.park.passenger
@@ -295,16 +305,26 @@ export default function Home() {
                   <button {...control("right")}>→</button>
                 </>
               )}
-              <button {...control("brake")}>Brake</button>
-              <button {...control("gas")}>Power</button>
-              <button onClick={() => game.current?.discover()}>{state.park.action}</button>
+              {state.park.ride === "Space Mountain" && !state.park.dispatch && (
+                <button onClick={() => game.current?.discover()}>Dispatch</button>
+              )}
+              {state.park.ride === "Autopia" && (
+                <>
+                  <button {...control("brake")}>Brake</button>
+                  <button {...control("gas")}>Power</button>
+                  <button onClick={() => game.current?.discover()}>{state.park.action}</button>
+                </>
+              )}
             </>
           )}
         </div>
       )}
       {state.park?.result && <div className={s.result}>{state.park.result}</div>}
       {state.park?.action && !state.park.onboard && (
-        <button className={s.visit + " " + (near >= 0 ? s.extra : "")} onClick={() => game.current?.discover()}>
+        <button
+          className={s.visit + (state.x > 310 ? " " + s.future : "") + " " + (near >= 0 ? s.extra : "")}
+          onClick={() => game.current?.discover()}
+        >
           <kbd>{near >= 0 ? "Q" : "E"}</kbd>
           {state.park.action}
         </button>
@@ -391,17 +411,33 @@ export default function Home() {
         ) : (
           <RailHud game={game.current!} status={state} open={() => show("rail")} />
         ))}
+      {state.caption && (
+        <div className={s.caption} aria-live="polite">
+          <strong>
+            {state.caption.title} <span>{state.caption.sub}</span>
+          </strong>
+          <small>{state.caption.dates}</small>
+          <p>{state.caption.detail}</p>
+        </div>
+      )}
       {near >= 0 && !train && (
         <div className={s.trail}>
           {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
+          {state.exhibit && near === 0 && (
+            <button onClick={() => game.current?.horn()}>
+              <kbd>H</kbd>Honk
+            </button>
+          )}
           <button onClick={visit}>
             <kbd>E</kbd>
             {near === 0
               ? state.exhibit
-                ? "Next job →"
+                ? "Next stall →"
                 : state.tickets
-                ? "Career trail · " + state.tickets + "/5"
-                : "Career trail"
+                ? (state.vendor ?? "Market") + " · " + state.tickets + "/" + careerSites.length
+                : state.vendor
+                ? "Visit " + state.vendor
+                : "Explore market"
               : near === 2
               ? state.exhibit
                 ? "Next build →"

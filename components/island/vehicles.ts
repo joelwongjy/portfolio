@@ -30,7 +30,8 @@ export function convertible(k: Palette) {
   b.round(ink, 0, 1.789, -0.808, 0.332, 0.12, 0.061, 0.026);
   b.add(new T.TorusGeometry(0.262, 0.028, 8, 29), ivory, -0.488, 1.38, -0.667, 1, 1, 1, 0, 0.514);
   // Driver in shades, and the co-pilot with floppy ears.
-  b.ball("#23877c", -0.49, 1.413, -0.064, 0.696, 0.581, 0.497);
+  const seated = new Batch(k);
+  seated.ball("#23877c", -0.49, 1.413, -0.064, 0.696, 0.581, 0.497);
   const driver = new Batch(k);
   driver.ball("#cd8454", 0, 0, 0, 0.48, 0.529, 0.458);
   driver.ball("#352927", 0, 0.119, 0.047, 0.548, 0.403, 0.515);
@@ -53,8 +54,8 @@ export function convertible(k: Palette) {
     driver.box(ink, s * 0.232, 0.046, -0.09, 0.032, 0.036, 0.22);
     driver.ball("#668899", s * 0.134, 0.05, -0.26, 0.082, 0.018, 0.014);
     driver.ball("#392822", s * 0.166, 0.174, -0.133, 0.238, 0.22, 0.219);
-    b.beam("#bf7245", [-0.49 + s * 0.217, 1.421, -0.104], [-0.49 + s * 0.213, 1.44, -0.611], 0.131);
-    b.ball("#cd8454", -0.49 + s * 0.213, 1.455, -0.605, 0.164);
+    seated.beam("#bf7245", [-0.49 + s * 0.217, 1.421, -0.104], [-0.49 + s * 0.213, 1.44, -0.611], 0.131);
+    seated.ball("#cd8454", -0.49 + s * 0.213, 1.455, -0.605, 0.164);
     puppy.ball("#9e501f", s * 0.256, -0.034, 0.031, 0.194, 0.416, 0.311);
     puppy.ball(ink, s * 0.121, 0.063, -0.259, 0.077);
     puppy.ball(ivory, s * 0.116, 0.077, -0.292, 0.024);
@@ -121,13 +122,19 @@ export function convertible(k: Palette) {
     dog = puppy.finish();
   head.position.set(-0.49, 1.754, -0.125);
   dog.position.set(0.526, 1.772, -0.07);
-  b.group.add(head, dog);
+  seated.group.add(head);
+  const occupant = seated.finish();
+  occupant.name = "Driver";
+  dog.name = "Co-pilot";
+  b.group.add(occupant, dog);
   b.round(ink, 0, 0.803, -2.605, 1.416, 0.373, 0.117, 0.054);
   for (let i = -7; i <= 7; i++) b.box(chrome, i * 0.084, 0.795, -2.67, 0.028, 0.281, 0.031);
   b.sign("JOEL  •  57", 0, 0.675, 2.681, 0.686, 0.246, "#ffdf8a", ink);
   b.cylinder(chrome, 0, 1.066, 2.637, 0.158, 0.062, half);
   return {
     body: b.finish(),
+    occupant,
+    head,
     wheels,
     animate(time: number, speed: number, steering: number, braking: boolean) {
       head.rotation.y = -steering * 0.39;

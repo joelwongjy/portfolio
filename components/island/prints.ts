@@ -28,7 +28,7 @@ function polygon(c: Pen, color: string, ...pts: number[]) {
 function text(c: Pen, value: string, x: number, y: number, px: number, color: string, width: number) {
   c.fillStyle = color;
   c.textAlign = "center";
-  c.font = "700 " + px + "px Barlow, sans-serif";
+  c.font = "700 " + px + "px Outfit, sans-serif";
   c.fillText(value, x, y, width);
 }
 

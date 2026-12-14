@@ -1,4 +1,4 @@
-import { closest, Obstacle, racingLine, randomSequence } from "./map";
+import { Obstacle, randomSequence } from "./map";
 import { shopRows } from "./park";
 import { Scenery } from "./scenery";
 import { Batch, ivory, wood } from "./shapes";
@@ -29,7 +29,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
     const x = 161 + j * 7.5;
     b.box(ivory, x, 0.108, 42, 3.629, 0.018, 0.127);
     for (const a of [-1, 1]) {
-      if (Math.abs(x - 208) < 9 || closest({ x, z: 42 }, racingLine) < 11) continue;
+      if (Math.abs(x - 208) < 9) continue;
       b.box("#f7ddba", x, 0.084, 42 + a * 5.373, 7.504, 0.151, 0.433);
       b.box(gold, x, 0.107, 42 + a * 4.693, 7.504, 0.019, 0.116);
     }
@@ -38,6 +38,11 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
   for (let j = 0; j < 31; j++) b.box("#ab9382", 159 + j * 5, 0.001, 0, 0.032, 0.011, 169.982);
   for (let j = -16; j <= 16; j++) b.box("#ab9382", 234.5, 0.002, j * 5, 154.893, 0.011, 0.034);
   for (const [x, z, w, d] of [
+    [179, -11, 26, 67],
+    [180, 63, 32, 20],
+    [273, 70, 66, 17],
+    [297, -12, 19, 61],
+    [235, -65, 48, 23],
     [196, -19, 12, 45],
     [229, -14, 17, 45],
     [252, 54, 42, 7],
@@ -50,7 +55,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
     for (let j = 0; j < 24; j++) {
       const xx = x + (rand() - 0.5) * w,
         zz = z + (rand() - 0.5) * d;
-      if (closest({ x: xx, z: zz }, racingLine) < 7 || Math.abs(xx - 220) < 5) continue;
+      if (Math.abs(xx - 220) < 5) continue;
       b.add(k.rock, j % 2 ? "#388153" : "#619e38", xx, 0.329, zz, 1.441, 0.948, 1.357);
       b.ball([pink, gold, ivory][j % 3], xx, 0.837, zz, 0.319);
       if (j % 5 || x === 274) continue;
@@ -82,8 +87,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
     for (const x of doors) {
       // One tiled apron per storefront, tucked under the edge of the promenade.
       b.box("#eac79e", x, 0, center, 14, 0.036, depth);
-      for (const offset of [-7, -3.5, 0, 3.5])
-        b.box("#be9577", x + offset, 0.019, center, 0.041, 0.004, depth);
+      for (const offset of [-7, -3.5, 0, 3.5]) b.box("#be9577", x + offset, 0.019, center, 0.041, 0.004, depth);
       const h = 4 + rand() * 11,
         tint = [ivory, "#ed8c5d", "#f6bd58", "#57adab", "#d06245"][j % 5];
       shops.box(tint, x, h * 0.5, z, 10, h, 9);
@@ -94,7 +98,8 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
           shops.box(k.window, x, 1.882 + r * 3, z + 4.51 * a, 8.721, 1.728, 0.093);
           shops.box(k.window, x + 5.05 * a, 1.882 + r * 3, z, 0.114, 1.728, 7.745);
           shops.box(ivory, x, 1.022 + r * 3, z + 4.555 * a, 8.855, 0.083, 0.289);
-          for (const n of [-1, 0, 1]) shops.box(ivory, x + n * 2.285, 1.882 + r * 3, z + 4.584 * a, 0.122, 1.724, 0.093);
+          for (const n of [-1, 0, 1])
+            shops.box(ivory, x + n * 2.285, 1.882 + r * 3, z + 4.584 * a, 0.122, 1.724, 0.093);
         }
         shops.box(j % 2 ? pink : teal, x, 3.18, z + a * 4.918, 9.226, 0.194, 1.273, 0, a * 0.311);
       }

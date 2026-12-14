@@ -179,14 +179,16 @@ export class Batch {
     this.add(this.kit.plane, this.kit.shade, x, y, z, w, d, 1, 0, -Math.PI / 2);
   }
   sign(text: string, x: number, y: number, z: number, w: number, h: number, bg = ink, fg = ivory, yaw = 0) {
-    const map = texture(512, 128, (c) => {
+    const futuristic = /MONORAIL|TOMORROWLAND|DOWNTOWN|AUTOPIA|PARK LINE|PEOPLEMOVER|SPACE MOUNTAIN/.test(text);
+    const map = texture(1024, 256, (c) => {
+      c.scale(2, 2);
       c.fillStyle = bg;
       c.fillRect(0, 0, 512, 128);
       c.lineWidth = 4;
       c.strokeStyle = fg;
       c.strokeRect(8, 8, 496, 112);
       c.fillStyle = fg;
-      c.font = "700 86px Barlow, sans-serif";
+      c.font = futuristic ? "400 74px Audiowide,sans-serif" : "700 80px Outfit, sans-serif";
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.fillText(text, 256, 68, 462);

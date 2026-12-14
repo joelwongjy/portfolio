@@ -16,14 +16,18 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 ## Explore the coast
 
 - Use WASD, arrow keys or touch buttons. Drag to look around and scroll or pinch to zoom. H honks and R resets the car.
-- Press F or tap Walk to leave the car. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. Visiting all five stops unlocks a second car color.
+- Press F or tap Walk for a third-person stroll. Press F again to return to the parked car. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. Visiting all five stops unlocks a second car color.
+- Drive straight through the Seaside Farmers’ Market to collect eight dated tickets. Press E near a stall to meet its vendor, then H to startle the gull. Keep driving to return to the road.
 - Escape opens the portfolio. The Portfolio menu includes a plain version, projects, employers, résumé and external profiles.
 
 ## Explore Tomorrow Pier
 
-- Go east over the bridge near the cinema. Pass the circuit and diner to reach Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
+- Go east over the bridge near the cinema. Pass the diner to reach Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
 - In the Mark VII cab, tap the yellow DOORS switch. Wait for green, then push the right joystick away from you for power and pull it back to brake. W and S step through notches. Space applies full braking. The game assists with curves and station stops. C cycles through the cab, cabin and exterior. F exits.
-- E boards the other rides, locks the gates and dispatches. Hold W to drive Autopia and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
+- M offers walking shortcuts to the Farmers’ Market, PeopleMover, Space Mountain, Tomorrowland Monorail and Submarine Lagoon. The lagoon is a waterside lookout.
+- Press E by the PeopleMover tower to catch the next four-car train for one loop. C switches views once on board. The camera moves inside for the projection tunnel.
+- Press E to board Space Mountain and E again to dispatch. The train runs automatically for about 99 seconds. Tap the speaker for the original score. Use F or Exit to leave a ride.
+- At Autopia press E to board, lock the gates and dispatch. Hold W to drive and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
 
 ## Ride the Shōnan Monorail
 
@@ -43,4 +47,7 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 
 - `components/island/beam.json` contains the adapted Anaheim passenger loop, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), sourced via [OpenFreeMap](https://openfreemap.org/). The coordinates use a local frame over Anaheim. The route is compressed, with the service spur removed and some parallel clearances and elevations adjusted for the game.
 - The Monorail Society’s Mark VII photo essay by James Horecka and Kim Pedersen informed the [pilot station](https://www.monorails.org/tMspages/MarkVII2.html), [seating and windows](https://www.monorails.org/tMspages/MarkVII4.html), [Downtown canopy](https://www.monorails.org/tMspages/MarkVII5.html) and [Tomorrowland approach](https://www.monorails.org/tMspages/MarkVII1.html). The game uses its own geometry, switch assignments, display artwork and operating logic. The stations mix details from different years.
-- The PeopleMover route is inferred from historic imagery. Space Mountain combines the [Florida building silhouette](https://en.wikipedia.org/wiki/Space_Mountain_(Magic_Kingdom)) with an original compact twin-track coaster. The ride layouts and timings are illustrative.
+- The park combines the [historical PeopleMover and Rocket Jets](https://www.yesterland.com/peoplemover.html) with the [lagoon monorail station](https://disneyland.disney.go.com/en-ca/attractions/disneyland-monorail/). The Space Mountain exterior draws on Anaheim’s white ribs and clustered spires. Ride layouts and timing are illustrative.
+- The interface uses [Outfit](https://fonts.google.com/specimen/Outfit). [Audiowide](https://fonts.google.com/specimen/Audiowide) appears on the Tomorrowland signs and controls. The web fonts and their SIL Open Font Licenses are in `public/fonts`.
+
+- Tomorrow Pier mixes eras. The [historic PeopleMover](https://www.yesterland.com/peoplemover.html) and its [tire drive](https://www.waltdisney.org/blog/walt-disneys-peoplemover) inform the sightseeing loop. The ride uses eight four-car trains and a shortened path. The [Space Mountain](https://disneyland.disney.go.com/attractions/disneyland/space-mountain/) interior follows the [Anaheim sequence](https://en.wikipedia.org/wiki/Space_Mountain_(Disneyland)#Ride_experience) at a separate scale. The track, timing, artwork and score are original approximations.

@@ -1,8 +1,18 @@
 @font-face {
-  font-family: Barlow;
-  src: url(/fonts/barlow.woff2);
-  font-weight: 700;
+  font-family: Outfit;
+  src: url(/fonts/outfit.woff2) format("woff2");
+  font-weight: 100 900;
   font-display: swap;
+}
+@font-face {
+  font-family: Audiowide;
+  src: url(/fonts/audiowide.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+.future {
+  font: 400 clamp(13px, 1.31vw, 17px) / 1.2 Audiowide, sans-serif;
+  letter-spacing: 0.01em;
 }
 .world {
   --cream: #fff5d9;
@@ -17,7 +27,7 @@
   isolation: isolate;
   background: #91d6ed;
   color: var(--dark);
-  font: 700 19px/1.15 Barlow, sans-serif;
+  font: 650 17px/1.15 Outfit, sans-serif;
   -webkit-user-select: none;
   user-select: none;
   touch-action: none;
@@ -68,7 +78,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 800 clamp(20px, 1.8vw, 32px) / 1 var(--font-sans), sans-serif;
+  font: 800 clamp(20px, 1.8vw, 32px) / 1 Outfit, sans-serif;
   color: #143d47;
   background: #fff7e6f5;
   padding: 6px 19px 7px 7px;
@@ -79,7 +89,7 @@
 }
 .wordmark small {
   display: block;
-  font: 700 13px/1.1 Barlow, sans-serif;
+  font: 600 12px/1.1 Outfit, sans-serif;
   letter-spacing: 0.025em;
   margin-top: 3px;
   color: #326069;
@@ -250,7 +260,7 @@
   border-radius: 5px;
   background: var(--cream);
   color: var(--dark);
-  font: 700 15px/1 Barlow, sans-serif;
+  font: 700 15px/1 Outfit, sans-serif;
   box-shadow: 0 2px 0 #ac9c79;
   cursor: pointer;
 }
@@ -512,7 +522,7 @@
     padding: 5px 12px 5px 5px;
   }
   .wordmark small {
-    font-size: 11px;
+    font-size: 10px;
     margin-top: 2px;
     letter-spacing: 0;
   }
@@ -762,5 +772,131 @@
   }
   .trail kbd {
     display: none;
+  }
+}
+
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 100px 12px calc(var(--pad) + 65px);
+  background: linear-gradient(transparent, rgba(9, 27, 35, 0.86) 56%, #091b23f5);
+  color: #fff6de;
+  text-align: center;
+  text-shadow: 0 2px 3px #071d26;
+  pointer-events: none;
+}
+.caption strong {
+  font-size: clamp(21px, 2.3vw, 33px);
+}
+.caption strong span {
+  font-weight: 500;
+  font-size: 0.76em;
+}
+.caption strong span:before {
+  content: " · ";
+}
+.caption small {
+  display: block;
+  margin: 5px auto;
+  font-size: 16px;
+  color: #ffcf6d;
+}
+.caption p {
+  margin: 0;
+  font: 450 clamp(16px, 1.4vw, 20px) / 1.38 Outfit, sans-serif;
+  color: white;
+}
+.world:has(.caption) :is(.mobile, .tips, .dial, .map, .honk, .wordmark) {
+  display: none;
+}
+.world:has(.caption) .trail {
+  bottom: var(--pad);
+}
+@media (max-width: 640px) {
+  .caption {
+    padding: 76px 16px calc(80px + env(safe-area-inset-bottom));
+  }
+  .caption strong span:before {
+    content: "";
+  }
+  .caption strong span {
+    display: block;
+    font-size: 17px;
+  }
+  .caption small {
+    font-size: 14px;
+  }
+  .world:has(.caption) .trail {
+    bottom: calc(19px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 520px) {
+  .caption {
+    padding: 36px 12px 55px;
+  }
+  .caption small {
+    display: inline;
+    margin-left: 8px;
+  }
+  .caption strong,
+  .caption p {
+    font-size: 15px;
+  }
+  .world:has(.caption) .trail {
+    bottom: 8px;
+  }
+  .world:has(.caption) .trail button,
+  .world:has(.caption) .trail a {
+    height: 35px;
+  }
+}
+
+@media (max-width: 450px) {
+  .wordmark small {
+    display: none;
+  }
+  .wordmark {
+    padding-right: 12px;
+  }
+  .mobile button:nth-child(3) {
+    font-size: 14px;
+    width: 48px;
+    height: 48px;
+  }
+  .world:has(.visit, .trail) :is(.map, .dial) {
+    width: 62px;
+    bottom: calc(var(--above-controls) + 46px);
+  }
+  .world:has(.visit, .trail) .dial {
+    font-size: 24px;
+  }
+  .world:has(.visit, .trail) .map b {
+    font-size: 9px;
+  }
+  .world:has(.visit, .trail) .map span {
+    font-size: 10px;
+  }
+  .world:has(.visit) .visit {
+    font-size: 14px;
+  }
+  .row {
+    font-size: 16px;
+  }
+  .row span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .mobile {
+    gap: 5px;
+  }
+  .world {
+    --touch-size: 46px;
+  }
+  .wordmark {
+    height: 39px;
+  }
+  .top .primary {
+    font-size: 14px;
   }
 }

@@ -59,6 +59,27 @@ export class Sound {
     notes.forEach((f, i) => this.note(f, i * 0.211, 0.58, 0.074));
     this.note(103, opening ? 1.9 : 2.417, 0.14, 0.163);
   }
+  private lastPulse = -1;
+  // Original arpeggio. The chain lift, countdown and coast are cued by
+  // distance so pausing the game or dropping frames cannot desync the score.
+  flight(d: number, release: number, reentry: number) {
+    if (!this.on || !this.context) return;
+    const left = release - d;
+    const pulse =
+      left > 13.05 ? Math.floor(d / 1.68) : left > 0 ? 200 - Math.ceil(left / 4.35) : 300 + Math.floor(-left / 2.41);
+    if (pulse === this.lastPulse) return;
+    this.lastPulse = pulse;
+    if (pulse >= 197 && pulse < 200) {
+      this.note(752, 0, 0.23, 0.082);
+      return;
+    }
+    const root = [146.83, 116.54, 174.61, 130.81][Math.floor(pulse / 16) % 4];
+    const chord = [0, 7, 12, 15, 19, 15, 12, 7];
+    const base = d > reentry ? 196 : root;
+    this.note(base * Math.pow(2, chord[pulse % 8] / 12), 0, 0.48, 0.037);
+    if (pulse % 4 === 0) this.note(base / 2, 0, 0.73, 0.067);
+    if (left > 0) this.note(88, 0, 0.123, 0.055);
+  }
   private nextRecord = 0;
   jukebox(time: number) {
     if (!this.on || time < this.nextRecord) return;

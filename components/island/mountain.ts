@@ -1,14 +1,16 @@
 import * as T from "three";
 
-import { mountainCenter, rocketRoute } from "./anaheim";
+import { cues, flight, mountainCenter } from "./anaheim";
 import { Obstacle, randomSequence } from "./map";
-import { Batch, ink, ivory, metal, Palette, texture } from "./shapes";
+import { Park, rocketPitch } from "./park";
+import { Scenery } from "./scenery";
+import { Batch, ink, metal, Palette, texture } from "./shapes";
 
 const half = Math.PI / 2,
   tau = Math.PI * 2;
-export function rocket(k: Palette, color: string) {
+function rocket(k: Palette, models: Scenery) {
   const b = new Batch(k, false),
-    glow = new T.MeshBasicMaterial({ color });
+    glow = new T.MeshBasicMaterial({ color: "#33e9ff" });
   b.round("#c6d8ee", 0, 0.401, 0, 1.219, 0.628, 3.487, 0.218);
   b.round(ink, 0, 0.718, 0, 1.054, 0.364, 2.823, 0.168);
   b.ball("#d2e4f3", 0, 0.654, -1.478, 1.196, 0.882, 1.576);
@@ -21,358 +23,325 @@ export function rocket(k: Palette, color: string) {
   for (let j = -1; j <= 1; j++) b.round("#243348", 0, 1.088, j * 0.883 + 0.421, 0.798, 0.781, 0.159, 0.074);
   b.beam(ink, [-0.461, 1.033, -1.166], [0.461, 1.033, -1.166], 0.078);
   b.box(glow, 0, 1.078, -1.527, 0.45, 0.021, 0.037);
-  return b.finish();
+  const car = models.site("tomorrowland", "Orbiter", b.finish());
+  return car;
 }
 
-export function mountain(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
-  const { x, z } = mountainCenter,
-    b = new Batch(k);
-  const white = "#fffaf0",
-    blue = new T.MeshBasicMaterial({ color: "#64dfff" }),
-    red = new T.MeshBasicMaterial({ color: "#ff642d" });
-  // Florida's two roof stages are fluted with projecting blade-shaped ribs.
-  const exterior = new Batch(k);
-  const frost = "#fffdf7",
-    pearl = "#f0f4f9",
-    slate = "#486373";
-  exterior.cylinder("#7999a7", x, 2.56, z, 54.32, 5.127);
-  for (const y of [0.47, 3.81, 4.986]) exterior.cylinder(frost, x, y, z, 55.284, 0.416);
-  const cone = (r1: number, r2: number, h1: number, h2: number, paint: string) => {
-    exterior.add(new T.CylinderGeometry(r2, r1, h2 - h1, 96), paint, x, (h1 + h2) * 0.5, z);
-  };
-  // Recessed panels under the projecting ribs. The occlusion at each seam
-  // remains visible even outside the moving shadow camera.
-  const roofPaint = new T.MeshLambertMaterial({ vertexColors: true });
-  function roof(bottom: number, top: number, base: number, rise: number) {
-    const g = new T.CylinderGeometry(top, bottom, rise, 72 * 6, 4, true);
-    const uv = g.getAttribute("uv"),
-      colors: number[] = [];
-    for (let j = 0; j < uv.count; j++) {
-      const across = Math.sin(Math.PI * 72 * uv.getX(j)) ** 2;
-      const shade = (0.68 + 0.32 * across ** 0.28) * (1 - 0.32 * uv.getY(j) ** 7);
-      colors.push(shade * 0.94, shade * 0.97, shade);
-    }
-    g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    exterior.add(g, roofPaint, x, base + rise / 2, z);
-  }
-  roof(27.24, 10.23, 5.02, 12.03);
-  cone(10.755, 11.42, 16.92, 17.53, "#c4d3df");
-  cone(11.42, 11.48, 17.53, 17.7, frost);
-  roof(10.23, 7.02, 17.64, 2.36);
-  cone(6.973, 7.542, 19.94, 20.431, "#d0dae0");
-  cone(7.542, 7.561, 20.431, 20.611, frost);
-  cone(7.02, 4.89, 20.606, 20.948, pearl);
-  const blade = (points: number[][], width: number) => {
-    const shape = new T.Shape(points.map(([u, v]) => new T.Vector2(u, v)));
-    const geo = new T.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
-    geo.translate(0, 0, -width * 0.5);
-    return geo;
-  };
-  const rib = blade(
-    [
-      [27, 4.962],
-      [28.418, 4.962],
-      [27.91, 6.013],
-      [10.996, 17.39],
-      [9.92, 16.949],
-    ],
-    0.307
-  );
-  const fin = blade(
-    [
-      [12.931, 15.88],
-      [12.655, 16.861],
-      [12.073, 17.461],
-      [11.636, 21.946],
-      [11.491, 21.698],
-      [11.104, 17.412],
-      [10.329, 16.94],
-    ],
-    0.207
-  );
-  const upper = blade(
-    [
-      [10.28, 17.61],
-      [10.887, 17.61],
-      [7.394, 20.219],
-      [6.795, 19.93],
-    ],
-    0.162
-  );
-  const footing = blade(
-    [
-      [28, 0],
-      [28.45, 0],
-      [28.646, 4.816],
-      [28.12, 5.677],
-      [27, 5.09],
-    ],
-    0.313
-  );
-  for (let j = 0; j < 72; j++) {
-    const a = (j * tau) / 72;
-    exterior.add(rib, frost, x, 0, z, 1, 1, 1, a);
-    exterior.add(upper, frost, x, 0, z, 1, 1, 1, a);
-    exterior.box("#abc2cf", x + 27.226 * Math.cos(a), 2.268, z - 27.226 * Math.sin(a), 0.186, 3.232, 0.067, a);
-    if (j % 12 < 3) exterior.add(fin, frost, x, 0, z, 1, 1, 1, a);
-    if (j % 6 === 0) exterior.add(footing, white, x, 0, z, 1, 1, 1, a);
-  }
-  const fork = blade(
-    [
-      [0.53, 20.66],
-      [1.907, 20.66],
-      [1.283, 22.11],
-      [0.876, 27.389],
-      [0.633, 27.389],
-    ],
-    0.193
-  );
-  for (let j = 0; j < 4; j++) {
-    const a = j * half,
-      dx = Math.sin(a),
-      dz = Math.cos(a);
-    exterior.add(fork, frost, x, 0, z, 1, 1, 1, a);
-    exterior.beam(metal, [x + dx * 1.271, 21.29, z + dz * 1.271], [x + dx * 1.271, 28.549, z + dz * 1.271], 0.082);
-    for (const y of [22.86, 25.59, 27.21])
-      exterior.beam(frost, [x, y - 0.434, z], [x + dx * 1.34, y, z + dz * 1.34], 0.164);
-  }
-  exterior.cylinder(frost, x, 24.319, z, 0.512, 7.3);
-  exterior.cylinder(metal, x, 29.239, z, 0.14, 3.767);
-  exterior.ball(red, x, 31.124, z, 0.159);
-  // The separate, low entry pavilion, central antenna and illuminated marquee.
-  exterior.round(slate, x, 1.854, z + 26.181, 23.692, 3.761, 6.446, 0.481);
-  exterior.round(white, x, 4.406, z + 26.844, 24.463, 1.464, 7.892, 0.687);
-  exterior.round("#5e8389", x, 3.831, z + 27.291, 25.415, 0.411, 8.161, 0.174);
-  exterior.round(ivory, x, 4.063, z + 27.317, 25.436, 0.139, 8.337, 0.066);
-  for (const a of [-1, 1]) {
-    exterior.box("#151f33", x + 3.82 * a, 1.847, z + 29.429, 5.644, 3.583, 0.118);
-    for (const t of [-1, 1]) {
-      exterior.beam(
-        metal,
-        [x + (3.82 * a + t * 2.251), 0.091, z + 31],
-        [x + 3.82 * a + t * 2.777, 3.821, z + 31],
-        0.183
-      );
-      for (let j = 0; j < 4; j++)
-        exterior.add(k.pole, metal, x + 3.82 * a + t * 1.743, 0.549, z + 30.1 + j * 1.37, 0.081, 1.082, 0.081);
-      exterior.beam(
-        ink,
-        [x + 3.82 * a + t * 1.743, 0.937, z + 30.102],
-        [x + 3.82 * a + t * 1.743, 0.937, z + 34.21],
-        0.043
-      );
-    }
-    exterior.sign(
-      a > 0 ? "OMEGA   ›" : "‹   ALPHA",
-      x + 3.82 * a,
-      3.193,
-      z + 29.535,
-      2.59,
-      0.406,
-      "#0d2c42",
-      "#b3fafa"
-    );
-    for (let j = 0; j < 6; j++)
-      exterior.box(j === 2 ? blue : metal, x + 9.438 * a, 0.748 + j * 0.457, z + 29.46, 5.208, 0.113, 0.187);
-    exterior.beam(metal, [x + a * 1.391, 0.093, z + 31.48], [x + a * 0.639, 10.711, z + 31.48], 0.176);
-    for (let j = 0; j < 4; j++) exterior.box(metal, x + a * 2.448, 4.52 + j * 0.227, z + 31.687, 1.112, 0.132, 0.432);
-    exterior.box("#25405b", x + 8.107 * a, 2.321, z + 31.377, 1.424, 2.581, 0.237);
-    exterior.add(k.plane, a > 0 ? blue : red, x + 8.107 * a, 2.951, z + 31.5, 1.139, 0.216);
-    for (let j = 0; j < 6; j++) exterior.box(ivory, x + 8.107 * a, 1.531 + j * 0.176, z + 31.514, 0.913, 0.04, 0.027);
-  }
-  exterior.cylinder(metal, x, 8.763, z + 31.486, 0.134, 11.122);
-  const marquee = texture(1024, 384, (c) => {
-    c.fillStyle = "#163342";
-    c.fillRect(0, 0, 1024, 384);
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    for (const [txt, y, w] of [
-      ["SPACE", 95, 589],
-      ["MOUNTAIN", 269, 933],
-    ] as const) {
-      c.font = "700 196px Barlow, sans-serif";
-      c.fillStyle = "#73aec1";
-      c.fillText(txt, 518, y + 7, w);
-      c.fillStyle = "#fffde7";
-      c.fillText(txt, 512, y, w);
-    }
-    for (const x of [0, 820])
-      for (let j = 0; j < 4; j++) {
-        c.fillStyle = "#82c5ce";
-        c.fillRect(x, 38 + j * 32, 204, 12);
-      }
-  });
-  exterior.box(metal, x, 4.985, z + 31.665, 5.179, 2.061, 0.39);
-  exterior.add(k.plane, new T.MeshBasicMaterial({ map: marquee }), x, 4.984, z + 31.891, 5.044, 1.941);
-  for (const a of [-1, 1]) {
-    exterior.cylinder(metal, x + a * 0.638, 11.52, z + 31.48, 0.059, 2.687);
-    for (let j = 0; j < 3; j++) {
-      exterior.beam(
-        metal,
-        [x, 7.71 + j * 1.391, z + 31.48],
-        [x + a * (0.879 - 0.082 * j), 8.08 + j * 1.391, z + 31.48],
-        0.097
-      );
-    }
-    for (let j = 0; j < 7; j++) {
-      exterior.box("#21334a", x + a * (1.294 + j * 0.856), 1.295, z + 29.51, 0.067, 2.51, 0.162);
-      exterior.box(blue, x + a * (1.294 + j * 0.856), 2.784, z + 29.553, 0.505, 0.05, 0.06);
-    }
-    for (const s of [-1, 1]) {
-      const xx = x + 3.82 * a + s * 1.743;
-      for (let j = 0; j < 4; j++) {
-        exterior.cylinder(metal, xx, 0.128, z + 30.1 + j * 1.37, 0.31, 0.087);
-        exterior.ball(metal, xx, 1.086, z + 30.1 + j * 1.37, 0.117);
-      }
-    }
-  }
-  // Landscaping wraps the foot of the freestanding entrance mast.
-  exterior.cylinder("#a48366", x, 0.427, z + 32.18, 3.283, 0.813);
-  exterior.cylinder(ivory, x, 0.824, z + 32.18, 3.392, 0.126);
-  for (let i = 0; i < 35; i++) {
-    const a = i * 2.4,
-      r = 1.353 * Math.sqrt(i / 35);
-    const xx = x + r * Math.cos(a),
-      zz = z + 32.18 + r * Math.sin(a),
-      h = 1.18 + (1.4 - r) * 0.66;
-    exterior.add(k.rock, i % 3 ? "#357246" : "#769e3e", xx, h - 0.194, zz, 0.773, h - 0.474, 0.618, i);
-    exterior.ball(i % 2 ? "#ff7045" : "#ffbb3c", xx, h + 0.168, zz, 0.167);
-  }
-  // Arched concourse and exposed escapement beside the marquee.
-  const ax = x - 15.94,
-    az = z + 29.1;
-  const arch = (r: number, width: number, paint: string) => {
-    exterior.add(new T.TorusGeometry(r, width, 8, 56, Math.PI), paint, ax, 3.89, az);
-    for (const s of [-1, 1]) exterior.cylinder(paint, ax + s * r, 1.973, az, width * 2, 3.95);
-  };
-  exterior.box(slate, ax, 1.963, az - 0.513, 11.559, 3.92, 0.922);
-  exterior.add(new T.CircleGeometry(5.76, 56, 0, Math.PI), slate, ax, 3.86, az - 0.067);
-  arch(5.796, 0.421, white);
-  arch(5.29, 0.115, metal);
-  for (let j = -4; j <= 4; j++) {
-    const h = 3.88 + Math.sqrt(27.37 - (j * 1.15) ** 2);
-    exterior.box(metal, ax + 1.15 * j, h * 0.5, az, 0.09, h, 0.141);
-    exterior.box(k.window, ax + 1.15 * j, 1.994, az, 1.01, 3.258, 0.118);
-  }
-  exterior.box(white, ax, 3.891, az + 0.292, 12.27, 0.47, 1.314);
-  for (const [dx, y, r] of [
-    [-1.31, 7.499, 1.286],
-    [1.293, 7.019, 1.074],
-    [0, 5.316, 1.21],
-  ]) {
-    exterior.cylinder(ink, ax + dx, y, az + 0.35, r * 1.96, 0.328, half);
-    exterior.cylinder(metal, ax + dx, y, az + 0.573, r * 1.71, 0.137, half);
-    for (let j = 0; j < 24; j++) {
-      const a = (tau * j) / 24;
-      exterior.box(ink, ax + dx + r * Math.cos(a), y + r * Math.sin(a), az + 0.42, 0.216, 0.139, 0.156, 0, 0, a);
-    }
-    exterior.cylinder(dx === 0 ? ivory : ink, ax + dx, y, az + 0.68, r * 1.31, 0.132, half);
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = (i * tau) / 12;
-    exterior.box(
-      slate,
-      ax + 0.693 * Math.sin(a),
-      5.316 + 0.693 * Math.cos(a),
-      az + 0.759,
-      0.044,
-      0.132,
-      0.048,
-      0,
-      0,
-      -a
-    );
-  }
-  obstacles.push({ x: ax, z: az - 0.47, w: 6.05, d: 1.126 });
-  const hands = [0.418, 0.659].map((h) => {
-    const hand = new T.Mesh(
-      new T.BoxGeometry(0.064, h, 0.036).translate(0, h * 0.5, 0),
-      new T.MeshBasicMaterial({ color: ink })
-    );
-    hand.position.set(ax, 5.316, az + 0.81);
-    scene.add(hand);
-    return hand;
-  });
-  const rnd = randomSequence(71);
-  for (const a of [-1, 1])
-    for (let j = 0; j < 31; j++) {
-      const dx = (11.21 + j * 0.584) * a,
-        dz = 25.575 - (j / 30) ** 2 * 19.88;
-      const h = 1 + rnd() * 3.64;
-      exterior.add(k.rock, j % 2 ? "#477b43" : "#287557", x + dx, h * 0.421, z + dz, 3.377, h, 3.05, j);
-      exterior.add(k.rock, j % 3 ? "#659e39" : "#195c52", x + dx, h * 0.31, z + dz + 1.44, 2.274, h * 0.883, 2.316, j);
-    }
-  const shell = exterior.finish();
+export function mountain(scene: T.Scene, k: Palette, obstacles: Obstacle[], models: Scenery) {
+  const { x, z } = mountainCenter;
+  // A lightweight silhouette remains visible until the baked shell loads.
+  const outline = new Batch(k);
+  outline.cylinder("#a7b7c8", 0, 2.36, 0, 54, 4.78);
+  outline.add(new T.CylinderGeometry(8, 27, 14, 48), "#f1f7ff", 0, 11.68, 0);
+  outline.sign("SPACE MOUNTAIN", 0, 3, 27.18, 11.3, 1.7);
+  const shell = models.site("tomorrowland", "Spaceport", outline.finish());
+  shell.position.set(x, 0, z);
   scene.add(shell);
-  obstacles.push({ x, z: z + 27.746, w: 12.473, d: 3.817 });
+  obstacles.push({ x, z: z + 26.2, w: 12, d: 3.13 });
+  for (const dx of [-5, -2, 2, 5]) obstacles.push({ x: x + dx, z: z + 32.3, w: 0.07, d: 2.04 });
   for (let i = -6; i <= 6; i++) {
     const w = Math.sqrt(27.9 ** 2 - (i * 4) ** 2);
     obstacles.push({ x, z: z + i * 4, w, d: 2.131 });
   }
-  // Only the inward-facing enclosure renders during the dark ride.
-  const night = new T.Mesh(
-    new T.CylinderGeometry(27.43, 27.43, 55, 64),
-    new T.MeshBasicMaterial({ color: "#060720", side: T.BackSide, fog: false })
-  );
-  night.position.set(x, 13, z);
-  scene.add(night);
-  const floor = new T.MeshBasicMaterial({ color: "#05051a", fog: false });
-  b.cylinder(floor, x, 0.26, z, 55.04, 0.13);
-  const rand = randomSequence(156);
-  for (let j = 0; j < 350; j++) {
-    const a = rand() * tau,
-      r = rand() * 26,
-      size = 0.029 + rand() * 0.081;
-    for (const y of [0.342, 25.66]) b.add(k.rock, blue, x + Math.sin(a) * r, y, z + Math.cos(a) * r, size, size, size);
+}
+
+const length = flight.getLength();
+function sample(distance: number) {
+  return flight.getPointAt((distance / length + 1) % 1);
+}
+
+// Use the same chord and bank for both bogies, the ties and the rider's eye.
+function frame(d: number) {
+  const ahead = sample(d + 1.42),
+    behind = sample(d - 1.42);
+  const pose = new T.Object3D();
+  pose.position.copy(sample(d));
+  pose.lookAt(behind.sub(ahead).add(pose.position));
+  if (d > cues.release && d < cues.brakes) {
+    const from = sample(d)
+        .sub(sample(d - 5))
+        .normalize(),
+      to = sample(d + 5)
+        .sub(sample(d))
+        .normalize();
+    const weight =
+      T.MathUtils.smoothstep(d, cues.release, cues.release + 10) *
+      (1 - T.MathUtils.smoothstep(d, cues.reentry, cues.brakes));
+    pose.rotateZ(weight * T.MathUtils.clamp((from.x * to.z - from.z * to.x) * 1.23, -0.61, 0.61));
   }
-  for (let j = 0; j < 730; j++) {
-    const a = rand() * tau,
-      r = 22.67 + rand() * 4.551,
-      size = 0.034 + rand() ** 5 * 0.19;
-    b.add(k.rock, j % 4 ? blue : red, x + Math.sin(a) * r, rand() * 26, z + Math.cos(a) * r, size, size, size);
-  }
-  for (let j = 0; j < 9; j++) {
-    const a = (j * tau) / 9;
-    b.ball(j % 2 ? "#9550be" : "#bb5135", x + Math.cos(a) * 22, 12 + (j % 3) * 4, z + 22 * Math.sin(a), 3.13);
-  }
-  b.add(new T.TorusGeometry(2.52, 0.136, 6, 48), blue, x + 22, 12, z, 1, 1, 1, 0, 1.24);
-  const ring = new T.TorusGeometry(1.561, 0.031, 5, 44);
-  const omega = rocketRoute(-1),
-    alpha = rocketRoute(1);
-  const samples = [...omega.getSpacedPoints(300), ...alpha.getSpacedPoints(300)];
-  for (const side of [-1, 1]) {
-    const path = side > 0 ? alpha : omega;
-    const len = path.getLength(),
-      n = Math.ceil(len / 0.769);
-    for (let j = 0; j < n; j++) {
-      const p = path.getPointAt(j / n),
-        q = path.getPointAt((j + 1) / n);
-      const yaw = Math.atan2(q.x - p.x, q.z - p.z),
-        pitch = -Math.asin((q.y - p.y) / q.distanceTo(p));
-      const rail = (a: number) => [p.x + a * Math.cos(yaw), p.y - 0.13, p.z - a * Math.sin(yaw)];
-      for (const a of [-0.456, 0.456])
-        b.beam("#485484", rail(a), [q.x + a * Math.cos(yaw), q.y - 0.13, q.z - a * Math.sin(yaw)], 0.101);
-      b.box("#31325a", p.x, p.y - 0.211, p.z, 1.16, 0.126, 0.161, yaw, pitch);
-      if (j % 8 === 0 && samples.every((o) => o.y > p.y - 1.3 || Math.hypot(o.x - p.x, o.z - p.z) > 1.31))
-        b.box("#252743", p.x, (p.y - 0.25) * 0.5, p.z, 0.148, p.y - 0.25, 0.148);
-      if (j % 2 === 0 && ((j > 3 && j < 22) || (j > n - 23 && j < n - 3)))
-        b.add(ring, j < 22 ? blue : red, p.x, p.y + 1.179, p.z, 1, 1, 1, yaw, pitch);
-      if (j % 11 === 0) b.ball(blue, p.x + 0.594 * Math.cos(yaw), p.y + 0.033, p.z - 0.594 * Math.sin(yaw), 0.131);
+  return pose;
+}
+const lit = (color: string) => new T.MeshBasicMaterial({ color });
+function hangar(k: Palette, models: Scenery) {
+  const b = new Batch(k, false);
+  const ice = lit("#a5e7ff"),
+    amber = lit("#ff6935"),
+    blue = lit("#397cff");
+  const vessel = models.site("tomorrowland", "ResearchVessel");
+  vessel.position.set(0, 5.61, -9.93);
+  vessel.rotation.x = 0.19;
+  b.group.add(vessel);
+  const light = new T.PointLight("#ff5a19", 7, 5);
+  light.position.set(0.4, 5.1, -7.06);
+  b.group.add(light);
+  b.box("#182345", 0, 9, 0, 19, 0.31, 30);
+  b.box("#1c293b", 0, -1, 0, 19, 0.3, 30);
+  for (const s of [-1, 1]) {
+    b.box("#384371", s * 9, 4, 0, 0.2, 10, 30);
+    b.box("#6a7598", s * 5, -0.24, 0, 8.28, 0.82, 30);
+    b.box("#222e54", s * 6.7, 4, 0, 4.39, 0.26, 30, 0, 0, 0);
+    b.box(blue, s * 1.03, 0.16, 0, 0.066, 0.02, 30);
+    b.box(ice, s * 0.925, 0.02, 0, 0.02, 0.056, 30);
+    for (let j = -7; j <= 7; j++) {
+      const z = j * 1.91;
+      b.box("#243452", s * 1.56, 0.82, z, 0.274, 1.33, 0.298);
+      b.box("#8b9bbc", s * 1.55, 1.438, z, 0.32, 0.132, 0.32);
+      b.box(amber, s * 1.407, 1.096, z, 0.036, 0.45, 0.081);
+      b.box("#97afd7", s * 1.56, 1.233, z + 0.946, 0.084, 0.102, 1.77);
+      for (let n = 1; n < 9; n++) b.box("#637399", s * 1.56, 0.736, z + n * 0.21, 0.042, 0.916, 0.035);
+      for (let n = 0; n < 7; n++) b.box(amber, s * 1.22, 0.181, z + n * 0.26, 0.104, 0.014, 0.166);
+      b.box("#141639", s * 7.43, 2.19, z, 0.48, 2.05, 1.81);
+      b.box(blue, s * 7.12, 2.85, z, 0.105, 0.056, 1.487);
+      if (j % 2 === 0) {
+        b.box("#46517b", s * 7, 4.536, z, 0.47, 8.79, 0.46);
+        b.beam("#7882a1", [s * 7, 5.5, z], [s * 4.18, 8.69, z], 0.3);
+        b.box(ice, s * 5.31, 7.982, z, 2.43, 0.107, 0.218);
+        b.box(blue, s * 3.91, 3.776, z, 3.72, 0.13, 0.31);
+        b.box(ice, s * 4.14, 3.69, z, 2.22, 0.086, 0.16);
+        b.box("#243153", s * 5, 6.45, z, 2.58, 0.31, 0.54);
+        b.box(amber, s * 5, 6.444, z + 0.296, 1.59, 0.071, 0.06);
+      }
     }
+    if (s === 1)
+      for (let j = -4; j < 5; j++) {
+        const z = j * 3.3;
+        b.box("#586086", 0, 8.52, z, 18, 0.452, 0.291);
+        b.box(blue, 0, 8.273, z, 5.11, 0.052, 0.115);
+      }
+    for (const end of [-1, 1]) {
+      b.box("#313455", s * 5.72, 4.07, end * 14.85, 6.53, 9.91, 0.33);
+      if (s === 1) b.box("#283858", 0, 6.72, end * 14.85, 5.2, 4.59, 0.36);
+      b.box(amber, s * 2.341, 1.932, end * 14.75, 0.133, 4.44, 0.22);
+      b.box(ice, s * 2.124, 1.932, end * 14.75, 0.037, 4.44, 0.22);
+    }
+    b.beam("#b4c9f8", [s * 3.83, 6.12, -10], [s * 3.83, 9, -10], 0.066);
   }
-  const details = b.finish(),
-    other = rocket(k, "#fe6633");
-  scene.add(details, other);
-  return (on: boolean, time: number) => {
-    const minutes = Date.now() / 60000 - 420;
-    hands[0].rotation.z = -tau * ((minutes / 720) % 1);
-    hands[1].rotation.z = -tau * ((minutes / 60) % 1);
-    shell.visible = !on;
-    night.visible = details.visible = other.visible = on;
-    if (!on) return;
-    const t = ((time * 8) / omega.getLength()) % 1;
-    other.position.copy(omega.getPointAt(t));
-    other.lookAt(omega.getPointAt((t + 0.007) % 1));
-    other.rotateY(Math.PI);
+  b.sign("SPACE MOUNTAIN", 0, 3.526, -11.92, 4.38, 0.631, "#152865", "#b8efff");
+  return b.finish();
+}
+
+// A moving field of illumination on the inner skin follows the actual rails.
+// UNorm texture coordinates run once around the circumference and once per lap.
+function corridor(scene: T.Scene, clock: { value: number }, along: { value: number }) {
+  const tube = new T.TubeGeometry(flight, 1450, 2.59, 32, true);
+  const position = tube.getAttribute("position");
+  for (let i = 0; i < position.count; i++) position.setY(i, position.getY(i) + 1.236);
+  const shell = new T.ShaderMaterial({
+    uniforms: {
+      clock,
+      along,
+      lengthM: { value: length },
+      outbound: { value: new T.Vector4(cues.depart, cues.lift, cues.transfer, cues.climb) },
+      inbound: { value: new T.Vector3(cues.crest, cues.reentry, cues.dock) },
+    },
+    side: T.BackSide,
+    vertexShader: `varying vec2 st;
+      void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 st;
+      uniform float clock,lengthM,along;
+      uniform vec4 outbound;
+      uniform vec3 inbound;
+      float beam(float p,float width){return 1.-smoothstep(0.,width+fwidth(p),abs(fract(p+.5)-.5));}
+      void main(){
+        float d=st.x*lengthM, a=st.y;
+        if(d<outbound.x || d>inbound.z || (d>inbound.x && d<inbound.y)) discard;
+        float gap=abs(along-d);
+        if(min(gap,lengthM-gap)>56.) discard;
+        vec3 c=vec3(.002,.003,.012);
+        float rib=beam(d*.61,.039);
+        float rail=beam(a*12.,.013);
+        c+=vec3(.013,.012,.023)*(rib+rail);
+        if(d<outbound.z){
+          float lights=beam(a*8.+.5,.22)*beam(d*.63,.108);
+          float wave=.58+.42*sin(d*.93-clock*3.);
+          c+=vec3(1.,.066,.006)*(lights+beam(a*8.+.5,.46)*beam(d*.63,.37)*.24)*wave;
+          c+=vec3(.04,.117,.23)*rail;
+        }else if(d<outbound.w){
+          float sweep=a*4.+d*.164-clock*.82;
+          float flow=beam(sweep,.066)+.34*beam(sweep,.37);
+          c+=vec3(.03,.34,1.)*(flow+.55*rib)+vec3(.25,.79,1.)*beam(sweep,.018);
+        }else if(d<inbound.x){
+          float line=a*6.-clock*.562+d*.044;
+          c+=vec3(.11,.112,.76)*(.26*rib+.08*rail+.21*beam(line+.5,.49));
+          c+=vec3(1.,.023,.08)*(beam(line,.017)+.34*beam(line,.096))+.12*beam(line,.012);
+        }else{
+          float lane=floor(a*104.);
+          float seed=fract(sin(lane*123.)*435.24);
+          vec3 tint=.58+.42*cos(seed*13.+vec3(0.,2.,4.));
+          float streak=beam(d*.105+seed+clock*.69,.177)*beam(a*104.+.5,.31);
+          c+=tint*streak+vec3(.183,.063,.116)*rib;
+          c*=1.-smoothstep(inbound.z-34.,inbound.z-12.,d);
+        }
+        gl_FragColor=vec4(c*(1.-smoothstep(25.,54.,min(gap,lengthM-gap))),1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  scene.add(new T.Mesh(tube, shell));
+}
+
+// A seeded spiral of dust, hot stars and a soft core for the lift projection.
+function galaxy() {
+  const rand = randomSequence(144);
+  const map = texture(1024, 1024, (c) => {
+    c.translate(512, 512);
+    c.globalCompositeOperation = "lighter";
+    for (const [r, col] of [
+      [488, "#35188790"],
+      [252, "#3a65cdd6"],
+      [97, "#fc9c61"],
+      [42, "#fffbe0"],
+    ] as const) {
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, col);
+      g.addColorStop(1, "transparent");
+      c.fillStyle = g;
+      c.fillRect(-r, -r, r * 2, r * 2);
+    }
+    for (let j = 0; j < 23000; j++) {
+      const r = rand() ** 1.5 * 472;
+      const a = ((j % 3) * tau) / 3 + r * 0.012 + (rand() - 0.5) * (rand() * 2 + 0.35);
+      const size = rand() ** 5 * 3 + 0.75;
+      c.fillStyle = j % 3 ? "#5585ff73" : "#ffbb9664";
+      c.fillRect(Math.cos(a) * r, Math.sin(a) * r, size, size);
+    }
+  });
+  return new T.Sprite(new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+}
+function sky(scene: T.Scene) {
+  const rand = randomSequence(146);
+  const positions: number[] = [],
+    colors: number[] = [];
+  for (let i = 0; i < 15062; i++) {
+    const az = rand() * tau,
+      h = rand() * 2 - 1,
+      w = Math.sqrt(1 - h * h),
+      r = 85 + rand() * 84;
+    positions.push(64 + r * w * Math.sin(az), 15 + r * h, r * w * Math.cos(az));
+    const c = new T.Color(["#abc8ff", "#ffc5ae", "#eeecff", "#829cff"][i % 4]).multiplyScalar(0.12 + rand() ** 3);
+    colors.push(c.r, c.g, c.b);
+  }
+  function stars(size: number) {
+    const dust = new T.BufferGeometry();
+    dust.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    dust.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    scene.add(new T.Points(dust, new T.PointsMaterial({ size, vertexColors: true, fog: false })));
+    positions.length = colors.length = 0;
+  }
+  stars(0.438);
+  // Close particles have parallax even when the stars on the dome appear still.
+  for (let j = 0; j < 1750; j++) {
+    positions.push(rand() * 134, rand() * 54 - 14, rand() * 105 - 48);
+    const v = 0.34 + 0.66 * rand();
+    colors.push(v * 0.43, v * 0.67, v);
+  }
+  stars(0.073);
+  const spiral = galaxy();
+  const nebula = spiral.clone();
+  nebula.material = spiral.material.clone();
+  nebula.material.opacity = 0.67;
+  nebula.position.set(-47, 32, -45);
+  nebula.scale.set(84, 46, 1);
+  nebula.material.rotation = -0.46;
+  const sun = spiral.clone();
+  sun.material = spiral.material.clone();
+  sun.position.set(149, 12, 115);
+  sun.scale.set(90, 70, 1);
+  sun.material.color.set("#f24b46");
+  const planet = new T.Mesh(
+    new T.SphereGeometry(27, 64, 40),
+    new T.ShaderMaterial({
+      vertexShader: `varying vec3 n;
+      void main(){n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec3 n;
+      void main(){
+        vec3 N=normalize(n);
+        float lit=max(0.,dot(N,normalize(vec3(-1.,.6,.57))));
+        float cloud=.52+.19*sin(31.*N.y+sin(N.x*6.))+.25*sin(123.*N.y+sin(13.*N.z));
+        vec3 c=mix(vec3(.015,.031,.18),vec3(.184,.35,.75),cloud)*lit;
+        c+=vec3(.13,.53,.82)*pow(1.-abs(dot(N,normalize(cameraPosition-vec3(179.,35.,-56.)))),4.)*lit;
+        gl_FragColor=vec4(c+vec3(.003,.004,.016),1.);
+        #include <colorspace_fragment>
+      }`,
+    })
+  );
+  planet.position.set(179, 35, -56);
+  scene.add(planet, spiral, nebula, sun);
+  return spiral;
+}
+
+export function darkRide(scene: T.Scene, k: Palette, models: Scenery) {
+  scene.name = "Space Station 77";
+  scene.background = new T.Color("#020311");
+  scene.fog = new T.FogExp2("#030416", 0.064);
+  const clock = { value: 0 };
+  const spiral = sky(scene);
+  const bay = hangar(k, models);
+  const light = new T.HemisphereLight("#b4caff", "#50588f", 1.66);
+  const fill = new T.DirectionalLight("#83b4ff", 1.92);
+  fill.position.set(-4, 4, 6);
+  scene.add(light, fill, bay);
+  const along = { value: 0 };
+  corridor(scene, clock, along);
+  const b = new Batch(k, false);
+  const railPaint = lit("#4c6291");
+  const n = Math.ceil(length / 0.77);
+  let previous = frame(0);
+  for (let j = 1; j <= n; j++) {
+    const d = (length * j) / n;
+    const current = frame(d);
+    for (const side of [-1, 1]) {
+      const rail = (pose: T.Object3D) =>
+        new T.Vector3(side * 0.47, -0.092, 0).applyQuaternion(pose.quaternion).add(pose.position);
+      b.beam(railPaint, rail(previous).toArray(), rail(current).toArray(), 0.091);
+    }
+    const p = current.position;
+    b.add(k.cube, "#344468", p.x, p.y - 0.19, p.z, 1.236, 0.131, 0.135, 0, 0, 0, current.quaternion);
+    if (d < cues.crest || d > cues.brakes)
+      b.add(k.cube, "#40537e", p.x, p.y - 0.123, p.z, 0.145, 0.151, 0.754, 0, 0, 0, current.quaternion);
+    previous = current;
+  }
+  scene.add(b.finish());
+  const train = [rocket(k, models), rocket(k, models)];
+  scene.add(...train);
+  return (state: Park, camera: T.PerspectiveCamera, orbit: number, tilt: number) => {
+    const d = state.travel;
+    clock.value = state.elapsed;
+    along.value = d;
+    const inBay = Math.min(d, length - d);
+    const inFlight =
+      T.MathUtils.smoothstep(d, cues.crest - 7, cues.crest + 8) *
+      (1 - T.MathUtils.smoothstep(d, cues.reentry - 6, cues.reentry + 8));
+    const bright = 1 - T.MathUtils.smoothstep(inBay, 10, 21);
+    bay.visible = inBay < 32;
+    light.intensity = 1.343 + bright * 1.68 - inFlight * 1.129;
+    fill.intensity = 0.86 + bright * 1.42 - inFlight * 0.78;
+    spiral.visible = d > cues.climb - 4 && d < cues.crest - 2;
+    spiral.material.opacity =
+      T.MathUtils.smoothstep(d, cues.climb - 4, cues.climb + 7) *
+      (1 - T.MathUtils.smoothstep(d, cues.crest - 10, cues.crest - 2));
+    spiral.position.copy(sample(Math.min(cues.crest - 1, d + 9.2)));
+    spiral.position.y += 1.31;
+    const size = Math.min(5.03, (cues.crest - d) * 0.59);
+    spiral.scale.set(size, size, 1);
+    spiral.material.rotation = state.elapsed * 0.59;
+    train.forEach((car, i) => {
+      const pose = frame(d - i * rocketPitch);
+      car.position.copy(pose.position);
+      car.quaternion.copy(pose.quaternion);
+    });
+    camera.position.set(0, 1.561, -0.852).applyQuaternion(train[0].quaternion).add(train[0].position);
+    camera.quaternion.copy(train[0].quaternion);
+    camera.rotateY(orbit);
+    camera.rotateX(tilt + 0.083 + bright * 0.124);
   };
 }

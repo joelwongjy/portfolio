@@ -1,13 +1,14 @@
 import * as T from "three";
 
-import { monorail, mover } from "./anaheim";
+import { east, monorail, mover, south } from "./anaheim";
 import { closest, Obstacle } from "./map";
 import { secondStation } from "./park";
+import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette } from "./shapes";
 
 // Fit the platform edge to the beam itself. The train overhangs both sides of
 // the beam, with the boarding floor just above the running surface.
-export function depot(k: Palette, park: boolean, obstacles: Obstacle[]) {
+export function depot(k: Palette, park: boolean, obstacles: Obstacle[], models: Scenery) {
   const b = new Batch(k),
     side = park ? 1 : -1,
     stop = park ? secondStation : 0;
@@ -41,18 +42,33 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[]) {
     block(metal, 5.418, 1.069, 0.095, 0.087, 1.19);
     for (let i = 0; i < 4; i++) block(metal, 5.358, 0.28 + i * 0.173, 0.046, 0.032, 1.18);
     if (j % 3 === 0) {
-      block(steel, 5.19, 1.446, 0.153, 2.853, 0.153);
+      if (!park) block(steel, 5.19, 1.446, 0.153, 2.853, 0.153);
 
       const [x, y, z] = pos(3.468, -0.486);
-      if (park ? closest({ x, z }, lower) > 2.18 : Math.abs(z - 38) > 8.4) {
+      if (
+        park
+          ? j !== -12 &&
+            j !== -9 &&
+            closest({ x, z }, lower) > 2.18 &&
+            Math.hypot(x - east(1648), z - south(489)) > 11.7
+          : Math.abs(z - 38) > 8.4
+      ) {
         b.box(white, x, y * 0.5, z, 0.441, y, 0.48, a);
         obstacles.push({ x, z, w: 0.244, d: 0.244 });
       }
     }
     if (park) {
-      // The low, segmented shade canopy is set back behind the exposed beam.
-      block(roof, 3.446, 2.737, 4.828, 0.211, 1.337, 0.046);
-      block(white, 1.056, 2.617, 0.116, 0.232, 1.183);
+      // Ten short folded roof bays follow the curved lagoon platform.
+      if ((j + 32) % 4 === 0) {
+        const bay = at(j + 1.86);
+        const fallback = new Batch(k);
+        fallback.box(roof, 0, 2.96, 0, 4.9, 0.19, 4.22);
+        const shade = models.site("tomorrowland", "LagoonCanopy", fallback.finish());
+        shade.position.set(...bay.pos(3.38, 0));
+        shade.rotation.y = bay.a;
+        shade.scale.z = 1.19;
+        b.group.add(shade);
+      }
       block(lamps, 2.302, 2.575, 0.111, 0.041, 0.83);
       block("#306fab", -1.267, -0.917, 0.294, 0.283, 1.116);
       block("#dae0de", -0.603, -0.829, 1.722, 0.146, 1.115);
@@ -107,7 +123,6 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[]) {
     for (const y of [0.282, 0.542, 0.828, 1.136]) b.box(metal, ...pos(3.405, y), 3.761, 0.044, 0.05, a);
     for (let n = 0; n < 5; n++) b.box(steel, ...pos(1.513 + n * 0.953, 0.655), 0.066, 1.016, 0.068, a);
   }
-  const { pos } = at(0);
   if (!park) {
     for (let j = 0; j < 2; j++) {
       const [x, , z] = at(8).pos(2.17 + j * 2.01, 0);
@@ -128,39 +143,13 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[]) {
       for (let n = 0; n < 8; n++) b.box(steel, 331.493 + s * 2.711, 1.429, 30.161 + n * 0.098, 0.173, 2.658, 0.046);
     }
   } else {
-    const [x, , z] = pos(7.712, 0);
-    b.cylinder("#b22524", x, 2.492, z, 0.191, 4.899);
-    b.ball("#edb632", x, 5.067, z, 0.886);
-    for (let j = 0; j < 12; j++) {
-      const r = (j * Math.PI) / 6;
-      b.add(
-        k.cone,
-        "#fbb833",
-        x + Math.cos(r) * 0.539,
-        5.067 + Math.sin(r) * 0.539,
-        z,
-        0.162,
-        0.394,
-        0.159,
-        0,
-        0,
-        r - Math.PI / 2
-      );
-    }
-    b.box("#b92331", x, 4.016, z, 3.598, 0.713, 0.166);
-    b.sign("MONORAIL", x, 4.016, z + 0.091, 3.519, 0.67, "#a22329", "#ffdf90");
-    for (let j = -2; j <= 2; j++) {
-      b.add(k.rock, "#49863a", x + j * 0.379, 0.741, z, 1.284, 1.834, 1.356, j);
-      b.ball("#ff9954", x + j * 0.375, 1.585, z, 0.133);
-    }
-    obstacles.push({ x, z, w: 1.24, d: 0.664 });
-    for (let j = -25; j <= 0; j += 5) {
-      const { pos: q } = at(j);
-      const [xx, , zz] = q(5.183, 0);
-      b.cylinder(metal, xx, 1.704, zz, 0.072, 3.397);
-      b.add(k.cone, roof, xx, 3.266, zz, 3.966, 1.015, 3.966);
-      b.cylinder("#e6ba59", xx, 2.784, zz, 3.977, 0.083);
-    }
+    const fallback = new Batch(k);
+    fallback.sign("MONORAIL", 0, 4.5, 0, 7.3, 1.24, roof);
+    const entrance = models.site("tomorrowland", "LagoonPylon", fallback.finish());
+    entrance.position.set(527.15, 0, -55.76);
+    entrance.scale.set(0.89, 0.795, 1);
+    b.group.add(entrance);
+    for (const x of [524.89, 529.41]) obstacles.push({ x, z: -55.76, w: 0.26, d: 0.2 });
   }
   // Two-aspect departure signal in the pilot's sightline.
   const signal = at(9);

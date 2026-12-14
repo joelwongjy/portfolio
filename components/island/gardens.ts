@@ -3,10 +3,11 @@ import * as T from "three";
 import { autopia, east, monorail, mover, south } from "./anaheim";
 import { closest, Obstacle, randomSequence } from "./map";
 import { onShopWalk } from "./park";
-import { Batch, ink, ivory, metal, wood } from "./shapes";
+import { Scenery } from "./scenery";
+import { Batch, wood } from "./shapes";
 
 const tau = Math.PI * 2;
-export function gardens(b: Batch, obstacles: Obstacle[]) {
+export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
   const k = b.kit,
     rand = randomSequence(5917);
   const rail = monorail.getSpacedPoints(1070),
@@ -85,6 +86,7 @@ export function gardens(b: Batch, obstacles: Obstacle[]) {
       x = p.x + s * v.z,
       z = p.z - s * v.x;
     if (
+      (x > 489 && x < 550 && z > -65 && z < -22) ||
       x < 327 ||
       (x < 338 && z > 13 && z < 33) ||
       onShopWalk(x, z) ||
@@ -151,30 +153,46 @@ export function gardens(b: Batch, obstacles: Obstacle[]) {
     b.cylinder("#ffda94", x, 11.26, 73, 0.658, 0.288);
   }
   for (const s of [-1, 1]) obstacles.push({ x: 401, z: 73 + s * 6.23, w: 16.342, d: 2.01 });
-  lagoon(b, obstacles);
+  return lagoon(b, obstacles, models);
 }
 
-function lagoon(b: Batch, obstacles: Obstacle[]) {
+function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
   const k = b.kit,
     rand = randomSequence(73),
     cx = east(1648),
     cz = south(489);
-  const ring = new T.TorusGeometry(1, 0.023, 4, 24);
-  b.cylinder("#269fb7", cx, 0.052, cz, 25.617, 0.121);
-  b.cylinder("#3bbec2", cx, 0.093, cz, 21.47, 0.061);
+  const time = { value: 0 };
+  const water = new T.Mesh(
+    new T.CircleGeometry(12.8, 72),
+    new T.ShaderMaterial({
+      uniforms: { time },
+      vertexShader: `varying vec2 p;
+      void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 p;
+      uniform float time;
+      void main(){
+        float shallows=smoothstep(3.,13.,length(p)+sin(p.x*1.5)+cos(p.y*1.7));
+        vec3 c=mix(vec3(.012,.236,.358),vec3(.12,.76,.61),shallows);
+        float ripple=sin(p.y*11.+sin(p.x*3.+time)+time*1.7);
+        float glint=ripple+sin(p.x*4.-time+p.y*7.+ripple);
+        c+=.026*glint+.38*smoothstep(1.87,2.,glint);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`,
+    })
+  );
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(cx, 0.132, cz);
+  b.group.add(water);
   for (let j = 0; j < 90; j++) {
     const a = (j * tau) / 90,
       r = 12.469 + rand() * 0.624,
       x = cx + r * Math.sin(a),
       z = cz + r * Math.cos(a);
+    if (x > 514 && x < 531 && z > -60) continue;
     const h = a > 3.97 && a < 5.59 ? 2.81 + rand() * 2.2 : 0.493 + rand() * 0.687;
     b.add(k.rock, j % 2 ? "#97715c" : "#bf9167", x, h * 0.314, z, 1.718, h * 1.39, 1.86, a);
     if (j % 2) b.add(k.rock, "#568e38", x + Math.sin(a), h * 0.697, z + Math.cos(a), 1.623, 1.323, 1.745, j);
-  }
-  for (let j = 0; j < 123; j++) {
-    const a = rand() * tau,
-      r = rand() * 11.7;
-    b.box("#9ce2db", cx + Math.sin(a) * r, 0.143, cz + Math.cos(a) * r, 0.27 + rand() * 0.674, 0.012, 0.049, a * 0.22);
   }
   for (let j = 0; j < 14; j++) {
     const x = cx - 10.836 + rand() * 0.569,
@@ -183,22 +201,29 @@ function lagoon(b: Batch, obstacles: Obstacle[]) {
     b.box(j % 3 ? "#6fddd4" : "#c1f6ec", x, h * 0.5, z, 0.193, h, 0.283, 0, 0, 0.21);
     b.ball("#c0ede6", x + 0.374, 0.26, z, 0.863, 0.487, 0.56);
   }
-  for (let j = 0; j < 3; j++) {
-    const x = cx - 5.6 + j * 5.644,
-      z = cz + (j % 2 ? 2.96 : -1.32);
-    b.ball("#ffbf2d", x, 0.323, z, 5.092, 1.276, 1.498);
-    b.round("#f9b52e", x - 0.45, 1.015, z, 1.394, 0.623, 0.721, 0.158);
-    b.cylinder(ink, x - 0.78, 1.441, z, 0.112, 0.462);
-    b.cylinder("#ffcc49", x - 0.656, 1.696, z, 0.122, 0.364, 0, Math.PI / 2);
-    for (const s of [-1, 1])
-      for (let n = -3; n <= 3; n++) {
-        const xx = x + n * 0.514,
-          zz = z + s * (0.704 - 0.022 * n * n);
-        b.cylinder(metal, xx, 0.568, zz, 0.285, 0.086, Math.PI / 2);
-        b.cylinder(ink, xx, 0.568, zz + s * 0.063, 0.207, 0.049, Math.PI / 2);
-      }
-    b.add(ring, "#e6fff4", x, 0.154, z, 2.721, 0.876, 0.638, 0, Math.PI / 2);
-  }
+  const boats = Array.from({ length: 3 }, () => {
+    const fallback = new Batch(k);
+    fallback.round("#ffdb27", 0, 0.14, 0, 7.6, 0.77, 1.51, 0.38);
+    fallback.round("#ffdb27", 0, 0.81, 0, 1.66, 1, 0.88, 0.21);
+    const sub = models.site("tomorrowland", "SurveySub", fallback.finish());
+    const foam = new Batch(k, false);
+    for (let i = 0; i < 42; i++) {
+      const t = rand(),
+        side = i % 2 ? 1 : -1;
+      foam.ball(
+        i % 3 ? "#b2f8e8" : "#ffffff",
+        3.87 + t * 1.51,
+        0,
+        side * (0.24 + t * 0.43 + rand() * 0.28) + t * 0.5,
+        0.12 + rand() * 0.27,
+        0.057,
+        rand() * 0.12 + 0.045
+      );
+    }
+    sub.add(foam.finish());
+    b.group.add(sub);
+    return sub;
+  });
   for (let j = -5; j <= 5; j++)
     obstacles.push({ x: cx, z: cz + j * 2.235, w: Math.sqrt(12.545 ** 2 - (j * 2.235) ** 2), d: 1.168 });
   // Craggy alpine silhouette with a broken snow line. Keep the foot of the
@@ -217,4 +242,12 @@ function lagoon(b: Batch, obstacles: Obstacle[]) {
     if (j > 24) b.add(k.cone, "#315640", x + Math.sin(a) * 1.156, 2.776, z + Math.cos(a) * 1.156, 2.64, 6.316, 2.614);
   }
   obstacles.push({ x: mx, z: mz, w: 7.713, d: 7.711 });
+  return (seconds: number) => {
+    time.value = seconds;
+    boats.forEach((boat, j) => {
+      const a = seconds * 0.142 + (j * tau) / boats.length;
+      boat.position.set(cx - 7.42 * Math.sin(a), 0.15 + 0.014 * Math.sin(3 * seconds + j), cz + 7.42 * Math.cos(a));
+      boat.rotation.y = -a;
+    });
+  };
 }

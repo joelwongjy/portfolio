@@ -153,8 +153,14 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     obstacles.push({ x, z, w, d, yaw });
   }
   for (const { label, x, z, yaw, wall, roof, model } of shops) {
-    const y = model === "Seaside" ? 0.49 : model === "PineWorks" ? height(x, z + 4) + 0.21
-      : model === "PostOffice" ? height(x, z - 4.3) + 0.24 : height(x - 3, z) + 0.28;
+    const y =
+      model === "Seaside"
+        ? 0.49
+        : model === "PineWorks"
+        ? height(x, z + 4) + 0.21
+        : model === "PostOffice"
+        ? height(x, z - 4.3) + 0.24
+        : height(x - 3, z) + 0.28;
     const old = cabin(k, label, wall, roof);
     old.position.y = height(x, z) - y;
     building(scenery.site(model === "PostOffice" ? "bay" : "coast", model, old), x, z, yaw, 5, 3, y);
@@ -208,9 +214,9 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   b.sign("01", 12.608, 2.638, 32.117, 1.124, 0.671, teal);
   // Painted timber fencing, with gaps at the paths down to the water.
   for (let i = 0; i < 19; i++) {
-    const z = 56 - i * 3.125,
+    const z = 84 - i * 3.125,
       x = -6.38 + Math.sin(z * 0.093) * 0.64;
-    if (z < 38) break;
+    if (z < 65) break;
     b.box("#a76232", x, 0.589, z, 0.234, 1.233, 0.218);
     b.box(ivory, x, 1.163, z, 0.235, 0.135, 0.221);
     if (i !== 0)
@@ -249,16 +255,16 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     b.ball("#ffdf8b", x, y + 3.37, z - 0.73, 0.44, 0.49, 0.44);
   }
   const { x: bx, z: bz } = bayRail;
-  for (let j = 0; j < 16; j++)
-    b.box(j % 3 ? "#b4754d" : "#c88b62", bx, -0.061, bz - j * 0.237, 5.18, 0.476, 0.228);
+  for (let j = 0; j < 16; j++) b.box(j % 3 ? "#b4754d" : "#c88b62", bx, -0.061, bz - j * 0.237, 5.18, 0.476, 0.228);
   for (let j = -2; j <= 2; j++) {
     const x = bx + j * 1.2;
     b.cylinder(wood, x, 0.64, bz, 0.23, 1.38);
     b.cylinder(ivory, x, 1.31, bz, 0.24, 0.13);
-    if (j < 2) for (const y of [0.69, 1.14]) {
-      b.beam(ivory, [x, y, bz], [x + 0.6, y - 0.126, bz], 0.053);
-      b.beam(ivory, [x + 0.6, y - 0.126, bz], [x + 1.2, y, bz], 0.053);
-    }
+    if (j < 2)
+      for (const y of [0.69, 1.14]) {
+        b.beam(ivory, [x, y, bz], [x + 0.6, y - 0.126, bz], 0.053);
+        b.beam(ivory, [x + 0.6, y - 0.126, bz], [x + 1.2, y, bz], 0.053);
+      }
   }
   obstacles.push(...bayLamps, bayRail);
   // A sheltered campground between the garden street and the local line.

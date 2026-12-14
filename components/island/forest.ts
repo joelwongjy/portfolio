@@ -1,8 +1,20 @@
 import * as T from "three";
 
-import { closest, coast, height, land, Obstacle, places, randomSequence, roadPoints, trackPoints } from "./map";
+import {
+  closest,
+  coast,
+  height,
+  insideObstacle,
+  land,
+  Obstacle,
+  places,
+  randomSequence,
+  roadPoints,
+  trackPoints,
+} from "./map";
 import { inYard, sidewalks } from "./neighborhoods";
 import { Scenery } from "./scenery";
+import { careerSites } from "./trail";
 import { Batch, Palette, wood } from "./shapes";
 
 function foliage(pine: boolean) {
@@ -110,18 +122,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
     const tint = pick(["#1c6452", "#36805a", "#427735", "#255b4a"]);
     const yaw = rand() * 6;
     place(tint === "#427735" || tint === "#36805a" ? "Spruce" : "Cedar", x, y, z, width / 10, h / 10, width / 10, yaw);
-    trees.add(
-      fir,
-      tint,
-      x,
-      y,
-      z,
-      width,
-      h,
-      width,
-      yaw,
-      (detail() - 0.5) * 0.15
-    );
+    trees.add(fir, tint, x, y, z, width, h, width, yaw, (detail() - 0.5) * 0.15);
     shadows.shadow(x, y + 0.051, z, h * 0.35);
     obstacles.push({ x, z, w: h * 0.024, d: h * 0.024 });
   }
@@ -146,7 +147,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
     obstacles.push({ x, z, w: h * 0.054, d: h * 0.054 });
   }
   for (const [x, z, h] of [
-    [-9.6, 40, 3.2],
+    [-10.23, 46.1, 3.2],
     [-8.9, 9, 5],
     [19, 37, 13],
     [23, 31, 10],
@@ -200,19 +201,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       const tint = pick(["#b48f69", "#8a7765", "#89827c", "#cd9863"]);
       const yaw = rand() * 7;
       place(["Shale", "Ochre", "Basalt"][(i + j) % 3], x, height(x, z) - 1.11, z, s * 1.9, s, s * 1.61, yaw);
-      trees.add(
-        k.rock,
-        tint,
-        x,
-        height(x, z) - 1.11,
-        z,
-        s * 1.9,
-        s,
-        s * 1.61,
-        yaw,
-        0.14,
-        0.21
-      );
+      trees.add(k.rock, tint, x, height(x, z) - 1.11, z, s * 1.9, s, s * 1.61, yaw, 0.14, 0.21);
     }
   }
   // Grass patches are split spatially to keep the high-detail verge local.
@@ -223,6 +212,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       p = { x, z };
     if (
       !land(x, z) ||
+      (z > 6 && z < 62 && Math.abs(x) < 11 && careerSites.some((o) => insideObstacle(x, z, o, 0.52))) ||
       closest(p, roadPoints) < 4.58 ||
       closest(p, trackPoints) < 2.06 ||
       inYard(x, z, 1.2) ||
@@ -272,6 +262,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
   for (let i = 0; i < 42; i++) {
     const z = 13 + detail() * 32;
     const x = i % 3 ? -5.55 + Math.sin(z * 0.093) * 0.64 : 5.4;
+    if (careerSites.some((o) => insideObstacle(x, z, o, 0.24))) continue;
     const color = ["#fff6d4", "#ff8749", "#ffce44", "#fff7df", "#d2adff"][i % 5];
     for (let j = 0; j < 11; j++) {
       const xx = x + detail() * 1.06 - 0.53,

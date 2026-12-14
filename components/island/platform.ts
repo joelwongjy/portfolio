@@ -113,16 +113,16 @@ export function platform(k: Palette, i: number, m: ReturnType<typeof cabinMateri
       c.font = "bold 70px sans-serif";
       c.textAlign = "center";
       c.fillText(st.local, 384, 91);
-      c.font = "700 43px Barlow";
+      c.font = "700 43px Outfit";
       c.fillText(st.name.toUpperCase(), 384, 145);
       c.fillStyle = "#dc4027";
       c.beginPath();
       c.arc(86, 86, 54, 0, 7);
       c.fill();
       c.fillStyle = "#fff";
-      c.font = "700 50px Barlow";
+      c.font = "700 50px Outfit";
       c.fillText("0" + (i + 1), 86, 103);
-      c.font = "700 33px Barlow";
+      c.font = "700 33px Outfit";
       c.fillText(stations[i + 1]?.name ?? "Terminus", 536, 213);
       c.fillText(stations[i - 1]?.name ?? "Terminus", 168, 213);
     }),

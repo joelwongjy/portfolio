@@ -179,21 +179,21 @@ export function pilot(k: Palette) {
       ctx.fillRect(0, 0, 768, 92);
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffffff";
-      ctx.font = "700 60px Barlow";
+      ctx.font = "400 60px Audiowide";
       ctx.fillText(p.dock ? "DOWNTOWN" : "TOMORROWLAND", 382, 67);
       for (let j = 0; j < 5; j++) {
         ctx.fillStyle = p.locked ? "#478556" : "#b94f3f";
         ctx.fillRect(16, 113 + j * 44, 128, 36);
         ctx.fillStyle = "#ecf7de";
-        ctx.font = "700 29px Barlow";
+        ctx.font = "700 29px Outfit";
         ctx.fillText("CAR 0" + (j + 1), 80, 142 + j * 44);
       }
       ctx.fillStyle = "#132533";
-      ctx.font = "700 175px Barlow";
+      ctx.font = "700 175px Outfit";
       ctx.fillText(String(speed), 336, 263);
-      ctx.font = "700 42px Barlow";
+      ctx.font = "700 42px Outfit";
       ctx.fillText("KM/H", 336, 318);
-      ctx.font = "700 64px Barlow";
+      ctx.font = "700 64px Outfit";
       ctx.fillText(distance + " m", 594, 293);
       ctx.fillStyle = "#1a2831";
       ctx.fillRect(488, 124, 209, 82);
@@ -205,7 +205,7 @@ export function pilot(k: Palette) {
       }
       ctx.fillStyle = "#162735";
       ctx.fillRect(0, 352, 768, 104);
-      ctx.font = "700 66px Barlow";
+      ctx.font = "700 66px Outfit";
       ctx.fillStyle = p.locked ? "#8df6cf" : "#ffcf78";
       ctx.fillText(status, 384, 429);
       screen.needsUpdate = true;

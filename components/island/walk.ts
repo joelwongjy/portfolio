@@ -1,4 +1,4 @@
-import { Controls, insideObstacle, land, Obstacle, onConcourse, Point, ramp } from "./map";
+import { clamp, Controls, insideObstacle, land, Obstacle, onConcourse, Point, ramp } from "./map";
 import { stations } from "./rail";
 
 export const span = 13.75;
@@ -11,6 +11,8 @@ export class Walker {
   yaw = 0;
   pitch = -0.07;
   stride = 0;
+  pace = 0;
+  facing = 0;
   side = 0;
   boarding = false;
   concourse = false;
@@ -41,7 +43,29 @@ export class Walker {
     this.x = p.x;
     this.z = p.z;
     this.yaw = yaw;
-    this.pitch = -0.096;
+    this.pitch = -0.31;
+    this.pace = 0;
+    this.facing = yaw;
+  }
+  // Prefer the driver's door, then the passenger side and the bumpers.
+  dismount(car: Point & { yaw: number }, obstacles: Obstacle[]) {
+    const s = Math.sin(car.yaw),
+      c = Math.cos(car.yaw);
+    for (const [side, along] of [
+      [-2.16, 0],
+      [2.16, 0],
+      [-2, 1.8],
+      [2, 1.8],
+      [0, 3.86],
+      [0, -3.86],
+    ]) {
+      const x = car.x + c * side - s * along,
+        z = car.z + s * side + c * along;
+      if (!land(x, z) || ramp(x, z) || obstacles.some((o) => insideObstacle(x, z, o, 0.38))) continue;
+      this.coast({ x, z }, car.yaw);
+      return true;
+    }
+    return false;
   }
   canMove(x: number, z: number, obstacles: Obstacle[]) {
     if (this.concourse) return onConcourse(x, z) || ramp(x, z);
@@ -73,6 +97,8 @@ export class Walker {
         this.x = 0;
       }
     }
+    const beforeX = this.x,
+      beforeZ = this.z;
     const x = this.x + scale * (Math.sin(this.yaw) * forward + Math.cos(this.yaw) * strafe);
     const z = this.z + scale * (-Math.cos(this.yaw) * forward + Math.sin(this.yaw) * strafe);
     if (this.canMove(x, this.z, obstacles)) this.x = x;
@@ -81,6 +107,14 @@ export class Walker {
       if (this.concourse && this.z > 47) this.concourse = false;
       else if (ramp(this.x, this.z) && this.z < 47.08) this.concourse = true;
     }
-    if (forward || strafe) this.stride += dt * 10;
+    const dx = this.x - beforeX,
+      dz = this.z - beforeZ;
+    const travel = Math.hypot(dx, dz);
+    this.pace += (clamp(travel / (dt * 4 || 1), 0, 1) - this.pace) * (1 - Math.exp(-dt * 16));
+    if (travel > 0) {
+      this.stride += travel * (this.side ? 4.27 : 2.49);
+      const turn = Math.atan2(dx, -dz) - this.facing;
+      this.facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 16));
+    }
   }
 }

@@ -1,12 +1,25 @@
 import * as T from "three";
 
+import { cues } from "./anaheim";
+import { explorer } from "./explorer";
 import { exhibits } from "./exhibits";
 import { forest } from "./forest";
 import { capturePointer, DriveInput } from "./input";
 import { atmosphere, landscape } from "./land";
-import { clamp, deckHeight, height, nearPlace, Obstacle, places, randomSequence, Trip } from "./map";
+import {
+  clamp,
+  deckHeight,
+  height,
+  insideObstacle,
+  nearPlace,
+  Obstacle,
+  places,
+  randomSequence,
+  spawn,
+  Trip,
+} from "./map";
 import { railwayWorld } from "./monorail";
-import { Park, ParkStatus, PlatformWalk } from "./park";
+import { Park, ParkStatus, parkStops, PlatformWalk } from "./park";
 import { pier } from "./pier";
 import { Service, stations } from "./rail";
 import { Scenery } from "./scenery";
@@ -27,6 +40,8 @@ export type Status = {
   yaw: number;
   train?: { index: number; canStand: boolean; cab: boolean };
   exhibit?: string;
+  vendor?: string;
+  caption?: { title: string; sub: string; dates: string; detail: string };
   tickets?: number;
   near: number;
 };
@@ -154,7 +169,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     look = 0,
     lookUp = -0.129;
   const trip = new Trip(obstacles);
-  const footObstacles = [...obstacles, ...trip.coaches];
+  const parked = { ...spawn, w: 1.31, d: 3.16 };
+  const footObstacles = [...obstacles, ...trip.coaches, parked];
   const car = convertible(k);
   car.body.scale.z = 1.104;
   const train = [carriage(k, true), carriage(k, false)];
@@ -190,6 +206,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const controls = input.controls;
   const sim = new Service();
   const walker = new Walker();
+  const player = explorer(k, car.head);
+  scene.add(player.body);
   let walking = false,
     stationWalk = true;
   const resetInput = () => {
@@ -231,8 +249,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     last = 0,
     updated = -1,
     frame = 0;
-  // Aim across the bay on narrow displays so the beacon stays in frame.
-  const openingYaw = () => T.MathUtils.lerp(-0.308, 0.048, clamp((camera.aspect - 0.46) / 0.95, 0, 1));
+  // Centre the market arch on narrow displays.
+  const openingYaw = () => T.MathUtils.lerp(-0.017, 0.005, clamp((camera.aspect - 0.46) / 0.95, 0, 1));
   let yaw = 0,
     tilt = 0.26,
     zoom = 1,
@@ -242,7 +260,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.48 : 2, Math.sqrt(3200000 / (w * h))));
+    renderer.setPixelRatio(
+      Math.min(Math.max(1.25, devicePixelRatio), mobile ? 2 : 2.25, Math.sqrt((mobile ? 2300000 : 5800000) / (w * h)))
+    );
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -277,13 +297,16 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     scenery.update(camera.position.x, camera.position.z, riding);
     const steps = Math.ceil(dt * 100);
     if (riding) {
+      car.occupant.visible = false;
+      player.body.visible = false;
+      car.body.visible = contact.visible = true;
       for (let i = 0; i < steps; i++) {
         sim.step(dt / steps);
         trip.moveTrain(dt / steps);
-        park.step(dt / steps, controls, trip);
+        park.step(dt / steps, controls);
       }
       placeTrain();
-      amusement.update(park, trip, camera, look, lookUp);
+      amusement.update(park, camera, look, lookUp);
       boats(time, park.movie, park.mail);
 
       const walkerOnTrain = walking ? walker : undefined;
@@ -317,10 +340,13 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       }
       return;
     }
+    parked.x = trip.car.x;
+    parked.z = trip.car.z;
+    parked.yaw = -trip.car.yaw;
     for (let i = 0; i < steps; i++) sim.unattended(dt / steps);
     railView.render(sim, camera, false, 0, 0, undefined, true);
     for (let i = 0; i < steps; i++) {
-      park.step(dt / steps, controls, trip);
+      park.step(dt / steps, controls);
       if (walking || park.aboard) trip.moveTrain(dt / steps, walking && !park.aboard ? walker : undefined);
       if (park.aboard) continue;
       if (park.platform) {
@@ -357,10 +383,10 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     }
     const { speed, steering, car: p } = trip;
     const v = speed;
-    car.body.visible = !trip.racing;
     car.animate(time, v, steering, v >= 0 ? controls.brake : controls.gas);
     place(car.body, p, 0.065 + 0.012 * Math.sin(time * 2), steering * v * 0.005);
-    lean += (Number(controls.gas) - Number(controls.brake) - lean) * (1 - Math.exp(-dt * 5));
+    lean +=
+      ((walking || park.aboard ? 0 : Number(controls.gas) - Number(controls.brake)) - lean) * (1 - Math.exp(-dt * 5));
     car.body.rotation.x += lean * 0.028;
     place(contact, p, 0.083);
     car.wheels.forEach((g, i) => {
@@ -388,14 +414,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       .add(focus);
     camera.position.y = Math.max(camera.position.y, height(camera.position.x, camera.position.z) + 1.237);
     camera.lookAt(focus.x, focus.y + d * 0.13, focus.z);
-    if (walking) {
-      camera.position.set(
-        walker.x,
-        (walker.concourse ? deckHeight : park.platform?.point.y ?? height(walker.x, walker.z)) +
-          1.644 +
-          0.038 * Math.sin(walker.stride),
-        walker.z
-      );
+    if (walking && park.platform) {
+      camera.position.set(walker.x, park.platform.point.y + 1.644 + 0.038 * Math.sin(walker.stride), walker.z);
       camera.rotation.set(walker.pitch, -walker.yaw, 0, "YXZ");
       focus.copy(camera.position);
     }
@@ -403,9 +423,16 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       gallery.clear();
       updated = -1;
     }
+    car.occupant.visible = !walking && !park.aboard;
+    car.body.visible = contact.visible = !gallery.title;
+    player.body.visible = walking && !park.aboard && !park.platform && !gallery.title;
+    if (player.body.visible) {
+      player.follow(walker, camera, time, dt, zoom, footObstacles);
+      focus.copy(player.body.position);
+    }
     gallery.update(time, dt, active, camera);
-    amusement.update(park, trip, camera, look, lookUp);
-    if (park.aboard) focus.copy(camera.position);
+    amusement.update(park, camera, look, lookUp);
+    if (park.aboard || gallery.title) focus.copy(camera.position);
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(new T.Vector3(-48, 34, -65));
     dusk += ((park.dusk ? 1 : 0) - dusk) * (1 - Math.exp(-dt * 1.54));
@@ -414,32 +441,29 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     sky.update(time, camera, dusk);
     plants(camera, time);
     boats(time, park.movie, park.mail);
-    if (park.record) sound.jukebox(time);
+    if (park.id === 1 && park.active) sound.flight(park.travel, cues.release, cues.reentry);
+    else if (park.record) sound.jukebox(time);
     effects.update(time, dt, car.body.position, trip);
-    sound.update(park.aboard ? park.speed : Math.abs(speed), park.aboard);
+    sound.update(park.waiting ? 0 : park.aboard ? park.speed : Math.abs(speed), park.aboard && park.id !== 1);
     if (park.id === 2 && park.guest && !park.passenger) amusement.rearview(renderer, scene, time);
-    renderer.render(scene, camera);
+    renderer.render(park.id === 1 ? amusement.interior : scene, camera);
     if (
       time - updated > 0.065 &&
-      (park.aboard ||
-        trip.racing ||
-        walking ||
-        speed !== 0 ||
-        lastSpeed !== speed ||
-        updated < 0 ||
-        park.nearby(active) >= 0)
+      (park.aboard || walking || speed !== 0 || lastSpeed !== speed || updated < 0 || park.nearby(active) >= 0)
     ) {
       lastSpeed = speed;
       notify({
         tickets,
         exhibit: gallery.title,
-        park: park.status(active, trip, walking, walker.concourse),
+        caption: gallery.caption,
+        vendor: gallery.vendor(active),
+        park: park.status(active, walking, walker.concourse),
         x: park.aboard ? park.position.x : active.x,
         z: park.aboard ? park.position.z : active.z,
         yaw: active.yaw,
         walk: walking ? "coast" : undefined,
         speed: Math.round(speed * 3.6),
-        near: park.aboard || trip.racing ? -1 : nearPlace(active),
+        near: park.aboard ? -1 : nearPlace(active),
       });
       updated = time;
     }
@@ -539,7 +563,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     if (walking) {
       walker.boarding = false;
       walker.yaw += (e.clientX - px) * 0.006;
-      walker.pitch = clamp(walker.pitch - (e.clientY - py) * 0.005, -1.32, 1.32);
+      const enclosed = riding || !!park.platform;
+      walker.pitch = clamp(walker.pitch - (e.clientY - py) * 0.005, -1.32, enclosed ? 1.32 : 0.33);
       px = e.clientX;
       py = e.clientY;
       return;
@@ -585,8 +610,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   };
   function offRide() {
     if (park.platform || (park.id === 2 && (park.dock !== park.boardingDock || walking))) {
-      const arrival = park.dock ? { x: 525, z: -52.8 } : { x: 331.5, z: 41 };
-      walker.coast(arrival, park.dock ? Math.PI : Math.PI / 2);
+      const arrival = park.dock ? parkStops[2] : { x: 331.5, z: 41 };
+      walker.coast(arrival, park.dock ? -2.46 : Math.PI / 2);
       walking = true;
     }
     park.leave(trip);
@@ -620,23 +645,17 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         return;
       }
       const was = park.aboard;
-      const previous = trip.racing;
       park.interact(walking ? walker : trip.car, trip, walking);
       if (park.platform) {
         const p = park.platform.point;
         walker.coast(p, p.yaw + Math.PI + (park.dock ? 0.72 : -0.72));
       }
-      if (trip.racing || previous) {
-        walking = false;
-        yaw = trip.car.yaw;
-        tilt = 0.31;
-        returning = true;
-      }
       if (!was && park.aboard) {
         look = park.passenger ? -0.58 : 0;
         lookUp = park.id === 2 && !park.passenger ? -0.364 : -0.129;
       }
-      if (park.active) sound.horn(true);
+      if (park.id === 1 || park.id === 0) sound.stamp();
+      else if (park.active) sound.horn(true);
       else if (park.restraint) sound.doors(false);
       else sound.stamp();
       resetInput();
@@ -655,6 +674,26 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     returnToRoad() {
       gallery.clear();
       updated = -1;
+    },
+    market() {
+      park.leave(trip);
+      riding = false;
+      walking = true;
+      trip.jump(-1);
+      walker.coast({ x: -2.18, z: 55.94 }, -1.24);
+      walker.pitch = -0.156;
+      zoom = 1;
+      resetInput();
+    },
+    visitPark(index: number) {
+      park.leave(trip);
+      riding = false;
+      walking = true;
+      const stop = parkStops[index];
+      walker.coast(stop, stop.yaw);
+      walker.pitch = index === 3 ? -0.195 : index === 2 ? 0.074 : index === 1 ? 0.126 : 0.183;
+      zoom = index === 2 ? (camera.aspect < 0.75 ? 1.062 : 0.91) : index === 3 ? 0.82 : index === 0 ? 1.29 : 1.21;
+      resetInput();
     },
     interchange() {
       park.leave(trip);
@@ -675,6 +714,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       updated = -1;
     },
     horn() {
+      gallery.honk(time, walking ? walker : trip.car);
       effects.honk(time, car.body.position);
       sound.horn(riding);
     },
@@ -697,7 +737,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       resetInput();
     },
     walk() {
-      if (park.platform || park.aboard || trip.racing) {
+      if (park.platform || park.aboard) {
         offRide();
         return;
       }
@@ -711,15 +751,15 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         }
       } else {
         if (!walking) {
-          walker.coast(trip.car, trip.car.yaw);
-          trip.speed = 0;
-          const p = trip.car;
-          const side = [-1, 1].find((s) =>
-            walker.canMove(p.x + s * 2.2 * Math.cos(p.yaw), p.z + s * 2.2 * Math.sin(p.yaw), footObstacles)
-          );
-          if (side === undefined) return;
-          walker.coast({ x: p.x + side * 2.2 * Math.cos(p.yaw), z: p.z + side * 2.2 * Math.sin(p.yaw) }, p.yaw);
+          if (!walker.dismount(trip.car, [...obstacles, ...trip.coaches])) return;
+          trip.speed = trip.steering = 0;
+        } else {
+          yaw = trip.car.yaw;
+          tilt = 0.3;
+          first = false;
+          returning = true;
         }
+        zoom = 1;
         walking = !walking;
       }
       resetInput();
@@ -735,6 +775,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       }
       const [x, z, heading] = places[stations[sim.index].place].arrive;
       walker.coast({ x, z }, heading);
+      const car = trip.car;
+      if (insideObstacle(x, z, { ...car, yaw: -car.yaw, w: 1.31, d: 3.16 }, 0.35))
+        walker.dismount(car, [...obstacles, ...trip.coaches]);
       resetInput();
     },
     change(n: number) {
@@ -758,9 +801,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       for (const event of releases) window.removeEventListener(event, releasePointer, true);
       canvas.onpointerdown = canvas.onpointermove = canvas.onwheel = null;
       const resources = new Set<{ dispose(): void }>();
-      for (const world of [scene, ...scenery.dispose()])
+      for (const world of [scene, amusement.interior, ...scenery.dispose()])
         world.traverse((o) => {
-          if (o instanceof T.Mesh) {
+          if (o instanceof T.Mesh || o instanceof T.Points || o instanceof T.Sprite) {
             if (o instanceof T.InstancedMesh) resources.add(o);
             resources.add(o.geometry);
             resources.add(o.material);

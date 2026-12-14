@@ -11,7 +11,8 @@ Open a scene in Blender 4.5 LTS to edit its models.
 | Transit | Six building styles for the monorail route |
 | Grove | Four trees and three shoreline rocks |
 | RollingStock | Shōnan suspension and cab, park express cab and coach |
-| Exhibits | Five career miniatures, a separate lock shackle and three workshop builds |
+| Exhibits | Eight market stalls, vendors, moving props, produce, gate and workshop builds |
+| Tomorrowland | Spaceport, coaster car, suspended research vessel, yellow submarine, lagoon station canopy and pylon, JetTower, rotating jets and PeopleMover cars |
 
 Each collection holds one model. Keep the named empty as its placement anchor and edit the mesh children. One unit is one metre. The front faces negative Y and Z is up. You can move the anchors around the Blender scene for editing. The game positions each model independently.
 
@@ -34,4 +35,8 @@ Use M in the game to jump to a landmark. Follow the roads for the street frontag
 
 Keep the suspended car centred on its floor. The driving end faces positive Z and is turned around for the opposite cab. Park express cars face negative Z. The game supplies glazing, the working doors, seats and controls. Keep both cabs hollow and check sightlines in pilot and passenger views after exporting.
 
-Use the Monorail interchange entry on either map to walk between the platforms. Follow the gold tickets from the starting point to see the career trail, or visit Pine Workshop to inspect the project models. The shackle is a separate mesh so it can lift as the player approaches.
+Use the Monorail interchange entry on either map to walk between the platforms. Follow the gold tickets through the farmers’ market or visit Pine Workshop to inspect the projects. Keep the delivery load, fan, barrier and gulls separate for animation. Market logos use the original files in `public` and are applied in `market.ts`.
+
+The lagoon canopy follows the curved platform one bay at a time. OrbitJets rotates around the central mast. Keep its origin on the axis. PeopleMover cars have a common origin on the guideway, facing negative Z in the game.
+
+SurveySub faces negative X in the game. Keep the waterline at the blue band. The three hulls share one model and follow a circular path clear of the station supports. ResearchVessel hangs above the departure track. The game builds the station, guideways and light projections along the splines. Check both mobile and landscape boarding views after editing any vehicle or sign.

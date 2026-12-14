@@ -3,9 +3,8 @@ import * as T from "three";
 import { attractions } from "./attractions";
 import { boulevard } from "./boulevard";
 import { ribbon } from "./land";
-import { circuit, curve, deckHeight, height, Obstacle, pierRoad, promenade, Trip } from "./map";
+import { deckHeight, height, Obstacle, pierRoad, promenade } from "./map";
 import { mountain } from "./mountain";
-import { gates, Park } from "./park";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 
@@ -77,29 +76,6 @@ function diner(k: Palette) {
 }
 const orangeGlow = (n: number) => (n % 2 ? "#fa9262" : "#ffcd6b");
 
-function racer(k: Palette) {
-  const b = new Batch(k);
-  b.round(ink, 0, 0.292, 0, 1.787, 0.217, 3.871, 0.099);
-  b.round(red, 0, 0.504, -0.47, 0.641, 0.486, 3.819, 0.201);
-  b.round(red, 0, 0.729, 0.817, 1.586, 0.648, 1.874, 0.262);
-  b.round(red, 0, 1.029, 1.103, 0.581, 0.686, 1.608, 0.214);
-  b.ball(ink, 0, 0.827, -0.118, 0.813, 0.533, 1.387);
-  b.ball(gold, 0, 1.116, -0.158, 0.56, 0.558, 0.573);
-  b.box(ink, 0, 0.358, -2.285, 2.079, 0.122, 0.508);
-  b.box(red, 0, 1.172, 2.019, 1.86, 0.156, 0.504);
-  for (const a of [-1, 1]) {
-    b.box(ink, a * 0.437, 0.722, 2.003, 0.05, 1.011, 0.167);
-    b.box(ink, a * 0.929, 1.139, 2.043, 0.119, 0.573, 0.588);
-    for (const z of [-1.365, 1.416]) {
-      b.cylinder("#20232e", a * 0.918, 0.433, z, 0.865, 0.449, 0, half);
-      b.cylinder(red, a * 1.152, 0.433, z, 0.637, 0.026, 0, half);
-      b.cylinder(ink, a * 1.166, 0.433, z, 0.514, 0.03, 0, half);
-      b.beam(ink, [0, 0.583, z - 0.25], [a * 0.933, 0.43, z], 0.091);
-    }
-  }
-  return b.finish();
-}
-
 export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
   const b = new Batch(k);
   const lamp = new T.MeshBasicMaterial({ color: "#fff3af" });
@@ -113,9 +89,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   b.box("#e6b775", 346, 0.004, 0.5, 14, 0.045, 75);
   ribbon(scene, pierRoad, 5.344, 0.09, "#df9f63");
   ribbon(scene, promenade, 5.013, 0.066, "#e2bc85");
-  ribbon(scene, circuit, 5.832, 0.128, "#525464");
   for (const a of [-1, 1]) {
-    ribbon(scene, circuit, 0.142, 0.146, ivory, a * 5.39);
     for (let j = 0; j <= 13; j++) {
       const x = 118 + j * 3,
         z = 42 + a * 5.314,
@@ -129,49 +103,6 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   b.box("#da9256", 295, 0.012, 39, 55, 0.053, 10);
   b.box(teal, 117, height(117, 36) + 2.221, 36, 0.261, 4.466, 0.242);
   b.sign("PIER  →", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
-  for (let i = 0; i < 360; i++) {
-    const p = circuit.getPointAt(i / 360),
-      v = circuit.getTangentAt(i / 360);
-    if (i % 3 === 0) continue;
-    for (const s of [-1, 1])
-      b.box(
-        i % 2 ? ivory : red,
-        p.x + v.z * s * 5.719,
-        0.154,
-        p.z - v.x * s * 5.719,
-        0.598,
-        0.055,
-        1.436,
-        Math.atan2(v.x, v.z)
-      );
-  }
-  gates.forEach((p, j) => {
-    const v = circuit.getTangentAt(j / gates.length),
-      yaw = Math.atan2(v.x, v.z);
-    for (const a of [-1, 1]) {
-      const x = p.x + v.z * a * 6.41,
-        z = p.z - v.x * a * 6.41;
-      b.box(ink, x, 2.871, z, 0.328, 5.723, 0.333);
-      b.box(red, x, 3.201, z, 0.581, 2.856, 0.585);
-      obstacles.push({ x, z, w: 0.28, d: 0.28 });
-    }
-    b.box(blue, p.x, 5.714, p.z, 13.268, 1.137, 0.367, yaw);
-    for (let n = -10; n <= 10; n++)
-      b.box(
-        j === 0 ? (n % 2 ? ink : ivory) : n % 2 ? red : ivory,
-        p.x + v.z * n * 0.592,
-        5.787,
-        p.z - v.x * n * 0.592,
-        0.59,
-        0.526,
-        0.38,
-        yaw
-      );
-    if (j === 0)
-      for (let q = -9; q <= 9; q++)
-        for (let a = 0; a < 2; a++)
-          b.box((q + a) % 2 ? ink : ivory, p.x + q * 0.592, 0.152, p.z + a * 0.548, 0.595, 0.021, 0.551);
-  });
   const original = diner(k);
   const dinerSite = scenery.site("pier", "OrbitDiner", original);
   dinerSite.position.copy(original.position);
@@ -184,7 +115,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   );
   for (const side of [-1, 1])
     for (let j = 0; j < 3; j++) obstacles.push({ x: 228 + side * (3.62 + j * 2.74), z: 31.61, w: 1.134, d: 1.068 });
-  const space = mountain(scene, k, obstacles);
+  mountain(scene, k, obstacles, scenery);
   boulevard(b, obstacles, scenery);
   const palms = [
     [165, 52],
@@ -227,21 +158,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   });
   trunks.finish();
   scene.add(b.finish());
-  const cars = racer(k);
-  scene.add(cars);
-  const run = attractions(scene, k, obstacles, scenery);
-  return {
-    pick: run.pick,
-    dispose: run.dispose,
-    rearview: run.rearview,
-    update: (park: Park, trip: Trip, camera: T.PerspectiveCamera, orbit: number, tilt: number) => {
-      const p = trip.racing ? trip.car : { x: 185, z: 16, yaw: 0 };
-      cars.position.set(p.x, height(p.x, p.z) + 0.144, p.z);
-      cars.rotation.y = -p.yaw;
-      space(park.id === 1, performance.now() / 1000);
-      run.update(park, camera, orbit, tilt);
-    },
-  };
+  return attractions(scene, k, obstacles, scenery);
 }
 const teal = "#107979";
 

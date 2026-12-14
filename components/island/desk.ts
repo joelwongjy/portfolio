@@ -26,7 +26,7 @@ function dial(i: number) {
     shade.addColorStop(1, "#b6bbaa");
     c.fillStyle = shade;
     c.fillRect(-160, -160, 320, 320);
-    c.font = "700 26px Barlow";
+    c.font = "700 26px Outfit";
     c.textAlign = "center";
     c.textBaseline = "middle";
     const n = i === 1 ? 60 : 50;
@@ -40,9 +40,9 @@ function dial(i: number) {
       if (j % 10 === 0) c.fillText(String((j * max) / n), Math.sin(a) * 105, -Math.cos(a) * 105);
     }
     c.fillStyle = casework;
-    c.font = "700 27px Barlow";
+    c.font = "700 27px Outfit";
     c.fillText(unit, 0, 64);
-    c.font = "700 11px Barlow";
+    c.font = "700 11px Outfit";
     c.fillText("SMR", 0, 100);
   });
 }
@@ -60,22 +60,22 @@ function timetable(c: CanvasRenderingContext2D, s: Service) {
   c.font = "bold 33px sans-serif";
   c.fillText("湘 南 モ ノ レ ー ル", 192, 45);
   c.fillRect(12, 60, 360, 4);
-  c.font = "700 40px Barlow";
+  c.font = "700 40px Outfit";
   c.fillText("SM0" + (s.index + 1) + "   " + st.name, 192, 115, 352);
-  c.font = "700 54px Barlow";
+  c.font = "700 54px Outfit";
   c.fillText(
     s.locked ? (Math.abs(distance) < 15 ? distance.toFixed(1) : Math.round(distance)) + " m" : "AT PLATFORM",
     192,
     185,
     343
   );
-  c.font = "700 38px Barlow";
+  c.font = "700 38px Outfit";
   c.fillStyle = speed > limit ? "#cb301b" : casework;
   c.fillText(speed.toFixed(1) + " km/h     |     " + limit, 192, 241);
   c.fillStyle = "#325e55";
   c.fillRect(15, 265, 354, 77);
   c.fillStyle = ivory;
-  c.font = "700 41px Barlow";
+  c.font = "700 41px Outfit";
   const cue = s.locked
     ? distance < -2.5
       ? "RETRY STOP"
@@ -95,7 +95,7 @@ function timetable(c: CanvasRenderingContext2D, s: Service) {
     : "CLOSING";
   c.fillText(notchName(s.notch) + "   " + cue, 192, 319, 333);
   c.fillStyle = casework;
-  c.font = "700 36px Barlow";
+  c.font = "700 36px Outfit";
   c.fillText(
     s.locked
       ? "B7   Stop in " + Math.ceil(stop) + " m"
@@ -135,7 +135,7 @@ export function desk(k: Palette) {
         c.fillStyle = rubber;
         c.fillRect(0, 0, 224, 58);
         c.fillStyle = ivory;
-        c.font = "700 51px Barlow";
+        c.font = "700 51px Outfit";
         c.textAlign = "center";
         c.fillText(title, 112, 47, 207);
       }),
@@ -309,7 +309,7 @@ export function desk(k: Palette) {
         c.fillStyle = rubber;
         c.fillRect(0, 0, 192, 80);
         c.fillStyle = "#cff4ce";
-        c.font = "700 61px Barlow";
+        c.font = "700 61px Outfit";
         c.textAlign = "center";
         c.fillText(tokyo.format(new Date()), 96, 63);
         clock.needsUpdate = true;

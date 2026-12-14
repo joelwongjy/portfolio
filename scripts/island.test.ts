@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { flight, cues, mover } from "../components/island/anaheim";
+import { careerSites, ticketRadius, ticketX } from "../components/island/trail";
 import { DriveInput } from "../components/island/input";
 import {
   clear,
@@ -155,7 +157,20 @@ test("Approach, board, reach the driving compartment and walk back through the g
 });
 
 import { height, ramp } from "../components/island/map";
-import { discoveries, gates, Park, platformPoint, rides, secondStation, shopRows } from "../components/island/park";
+import {
+  discoveries,
+  moverDistance,
+  moverLength,
+  moverPitch,
+  moverScale,
+  rocketPitch,
+  Park,
+  parkStops,
+  platformPoint,
+  rides,
+  secondStation,
+  shopRows,
+} from "../components/island/park";
 
 const released = { gas: false, brake: false, left: false, right: false };
 test("The causeway and Ōfuna pedestrian connection meet the island at continuous heights", () => {
@@ -199,62 +214,132 @@ test("Both monorail legs require closed doors and a power command, then stop at 
     park.setHandle(4);
     assert.equal(park.handle, 0);
     park.interact(p, trip);
-    for (let j = 0; j < 30; j++) park.step(0.01, released, trip);
+    for (let j = 0; j < 30; j++) park.step(0.01, released);
     assert.ok(park.doorOpen > 0 && !park.locked);
-    for (let j = 0; j < 130; j++) park.step(0.01, { ...released, gas: true }, trip);
+    for (let j = 0; j < 130; j++) park.step(0.01, { ...released, gas: true });
     assert.equal(park.speed, 0);
     assert.ok(park.locked);
     park.setHandle(4);
-    for (let j = 0; j < 300; j++) park.step(0.01, released, trip);
+    for (let j = 0; j < 300; j++) park.step(0.01, released);
     const speed = park.speed;
     assert.ok(speed > 0);
     park.interact(p, trip);
     assert.ok(park.locked);
     park.setHandle(-4);
-    for (let j = 0; j < 100; j++) park.step(0.01, released, trip);
+    for (let j = 0; j < 100; j++) park.step(0.01, released);
     assert.ok(park.speed < speed);
     park.setHandle(4);
-    for (let j = 0; j < 14000 && park.active; j++) park.step(0.01, released, trip);
+    for (let j = 0; j < 14000 && park.active; j++) park.step(0.01, released);
     assert.equal(park.dock, dock);
     assert.ok(!park.active && park.speed === 0 && !park.locked);
-    for (let j = 0; j < 100; j++) park.step(0.01, released, trip);
+    for (let j = 0; j < 100; j++) park.step(0.01, released);
     assert.equal(park.doorOpen, 1);
   }
 });
 
 test("Rides complete a circuit after dispatch and Autopia steering stays inside the rails", () => {
   const trip = new Trip([]);
-  for (const index of [0, 1, 8]) {
+  for (const index of [1, 3]) {
     const park = new Park(),
       p = discoveries[index];
     park.interact(p, trip);
-    assert.equal(park.id, index === 8 ? 3 : index);
+    assert.equal(park.id, index);
     park.interact(p, trip);
-    assert.equal(park.active, false);
-    park.interact(p, trip);
-    for (let j = 0; j < 150; j++) park.step(0.01, released, trip);
-    if (index === 8) assert.equal(park.travel, 0);
-    for (let j = 0; j < 200; j++) park.step(0.01, { ...released, gas: true, left: true }, trip);
-    if (index === 8) assert.ok(park.offset < 0 && park.offset >= -0.736);
+    if (index === 3) {
+      assert.equal(park.active, false);
+      park.interact(p, trip);
+    }
+    for (let j = 0; j < 150; j++) park.step(0.01, released);
+    if (index === 3) assert.equal(park.travel, 0);
+    for (let j = 0; j < 200; j++) park.step(0.01, { ...released, gas: true, left: true });
+    if (index === 3) assert.ok(park.offset < 0 && park.offset >= -0.736);
     assert.ok(park.travel > 0);
-    for (let j = 0; j < 12000 && park.active; j++) park.step(0.01, { ...released, gas: true }, trip);
+    for (let j = 0; j < 12000 && park.active; j++) park.step(0.01, { ...released, gas: true });
     assert.equal(park.active, false, rides[park.id].name);
     assert.equal(park.result, "Back at the station");
   }
 });
-test("The motor circuit counts gates in order and restores the convertible", () => {
-  const trip = new Trip([]),
-    p = new Park(),
-    original = trip.car;
-  p.interact(discoveries[3], trip);
-  for (const g of [gates[0], gates[3], ...gates.slice(1), gates[0]]) {
-    trip.car.x = g.x;
-    trip.car.z = g.z;
-    p.step(0.01, released, trip);
+test("Space Mountain clears itself at crossings and coasts without driver input", () => {
+  const points = flight.getSpacedPoints(1200);
+  for (let i = 0; i < 1200; i++) {
+    for (let j = i + 20; j < Math.min(1200, i + 1180); j++) {
+      assert.ok(points[i].distanceToSquared(points[j]) > 4.5 ** 2, "Track overlap at " + i + " and " + j);
+    }
   }
-  assert.ok(p.best > 0 && p.finish === p.best);
-  p.leave(trip);
-  assert.equal(trip.car, original);
+  const park = new Park(),
+    trip = new Trip([]);
+  park.interact(parkStops[1], trip, true);
+  assert.equal(park.status(parkStops[1]).action, "Dispatch");
+  park.interact(parkStops[1], trip, true);
+  let top = 0,
+    seconds = 0;
+  while (park.active && seconds < 120) {
+    park.step(0.01, { ...released, brake: true });
+    if (park.travel < cues.release) assert.ok(park.speed < 4.4);
+    if (park.travel > cues.release && park.travel < cues.reentry) top = Math.max(top, park.speed);
+    seconds += 0.01;
+  }
+  assert.ok(top > 13 && top <= 14.3);
+  assert.ok(seconds > 90 && seconds < 115);
+  assert.equal(park.travel, 0);
+  assert.equal(park.result, "Back at the station");
+  park.interact(parkStops[1], trip, true);
+  assert.ok(park.active);
+});
+
+test("Adjacent PeopleMover roofs and rocket cars clear the tightest turns", () => {
+  for (const [path, pitch, width, depth, chord] of [
+    [mover, moverPitch, 1.02, 1.483 * moverScale, 1.04],
+    [flight, rocketPitch, 0.65, 2.03, 1.42],
+  ] as const) {
+    const length = path.getLength();
+    const at = (d: number) => path.getPointAt((1 + d / length) % 1);
+    const axes = (d: number) => {
+      const forward = at(d + chord)
+        .sub(at(d - chord))
+        .normalize();
+      const right = forward.clone().set(-forward.z, 0, forward.x).normalize();
+      return { forward, right };
+    };
+    for (let d = 0; d < length; d += 0.1) {
+      const gap = at(d).sub(at(d - pitch));
+      const a = axes(d),
+        b = axes(d - pitch);
+      const projected =
+        depth * (1 + Math.abs(a.forward.dot(b.forward))) +
+        width * Math.max(Math.abs(a.forward.dot(b.right)), Math.abs(b.forward.dot(a.right)));
+      assert.ok(Math.max(Math.abs(gap.dot(a.forward)), Math.abs(gap.dot(b.forward))) > projected, "Overlap at " + d);
+    }
+  }
+});
+
+test("Park shortcuts reach their boarding zones and the lagoon is a free lookout", () => {
+  const park = new Park();
+  assert.deepEqual(
+    parkStops.map((p) => park.nearby(p)),
+    [0, 1, 7, -1]
+  );
+  assert.equal(park.nearby({ x: 185, z: 16 }), -1);
+});
+test("PeopleMover cars stay on the same moving belt before, during and after a lap", () => {
+  const park = new Park(),
+    trip = new Trip([]);
+  park.step(1, released);
+  assert.equal(park.belt, 6);
+  park.interact(discoveries[0], trip);
+  assert.equal(park.id, 0);
+  assert.ok(park.active && park.waiting);
+  for (let frame = 0; frame < 80 && park.waiting; frame++) park.step(0.1, released);
+  assert.ok(park.travel >= -2 && park.travel < 0 && !park.waiting);
+  for (let j = 0; j < 800 && park.aboard; j++) {
+    const lead = moverDistance(park.belt, park.boarded * 4);
+    assert.ok(Math.abs(lead - ((park.travel + moverLength) % moverLength)) < 1e-7);
+    park.step(0.1, released);
+  }
+  assert.ok(!park.aboard);
+  const before = park.belt;
+  park.step(0.1, released);
+  assert.ok(park.belt > before);
 });
 
 test("Releasing one thumb leaves the other pedal and keyboard controls alone", () => {
@@ -359,7 +444,7 @@ test("Fast travel keeps the station visible and the postcard action within reach
   for (const offset of [0, coachSpacing]) assert.ok(distance(trainAt(trip.trainDistance - offset), places[0]) > 22);
   trip.jump(4);
   const park = new Park();
-  assert.equal(park.status(trip.car, trip).action, "Send a postcard");
+  assert.equal(park.status(trip.car).action, "Send a postcard");
 });
 
 function readPack(pack: string) {
@@ -407,7 +492,45 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
   for (const [pack, names] of Object.entries({
     coast: ["Cutter"],
     rollingstock: ["Suspended", "DrivingEnd", "ExpressCab", "ExpressCoach"],
-    exhibits: ["Volunteer", "Parcel", "Assembly", "Lock", "Shackle", "ShopBag", "Pair", "Calendar", "Supper"],
+    tomorrowland: [
+      "Spaceport",
+      "JetTower",
+      "OrbitJets",
+      "Lemon",
+      "Sky",
+      "Poppy",
+      "Mint",
+      "LagoonCanopy",
+      "LagoonPylon",
+      "Orbiter",
+      "ResearchVessel",
+      "SurveySub",
+    ],
+    exhibits: [
+      "MarketGate",
+      "Tomatoes",
+      "Pears",
+      "Lemons",
+      "Orchard",
+      "Java",
+      "Florist",
+      "Volunteer",
+      "Parcel",
+      "Assembly",
+      "Lock",
+      "Barrier",
+      "Cargo",
+      "Fan",
+      "Rescue",
+      "Courier",
+      "PilotBird",
+      "Guard",
+      "Chef",
+      "ShopBag",
+      "Pair",
+      "Calendar",
+      "Supper",
+    ],
     grove: ["Cedar", "Spruce", "Maple", "CloudPine", "Basalt", "Ochre", "Shale"],
     pier: ["OrbitDiner", "TideGate", "Soda", "Arcade", "Sundae", "Palm"],
     transit: ["Books", "Bakery", "Radio", "TeaHouse", "Villa", "Studio"],
@@ -441,12 +564,55 @@ test("The bay promenade has a clear walk from the post office to the lookout", (
   assert.ok(!walker.canMove(bayRail.x, bayRail.z, obstacles));
 });
 
-test("A straight drive from spawn collects the five career tickets inside the station district", () => {
-  const trip = new Trip([]);
-  for (let z = 35; z >= 11; z -= 6) {
-    for (let i = 0; i < 200 && trip.car.z > z; i++) trip.step(0.01, { ...released, gas: true });
-    assert.ok(distance(trip.car, { x: -0.84, z }) < 2.65);
+test("Every market ticket is reachable without steering or hitting a stall", () => {
+  const trip = new Trip(careerSites);
+  assert.equal(careerSites.length, 8);
+  for (const { z } of careerSites) {
+    for (let i = 0; i < 240 && trip.car.z > z; i++) trip.step(0.01, { ...released, gas: true });
+    assert.ok(distance(trip.car, { x: ticketX, z }) < ticketRadius);
     assert.equal(nearPlace(trip.car), 0);
+  }
+});
+test("Stalls leave both the station road and tram clear", () => {
+  const path = roads[0].getSpacedPoints(3000);
+  const track = rail.getSpacedPoints(2000);
+  for (const stand of careerSites) {
+    // Measure to the nearest edge or corner, preserving the round swept
+    // radius of the road on the approach to an angled stall.
+    const { x, z, yaw, w, d } = stand;
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    const clearance = (p: { x: number; z: number }) => {
+      const dx = p.x - x,
+        dz = p.z - z;
+      return Math.hypot(Math.max(0, Math.abs(c * dx - s * dz) - w), Math.max(0, Math.abs(s * dx + c * dz) - d));
+    };
+    for (const side of [-1, 1])
+      for (const end of [-1, 1])
+        assert.ok(land(x + side * w * c + end * d * s, z - side * w * s + end * d * c), JSON.stringify(stand));
+    for (const p of path) assert.ok(clearance(p) > roadHalfWidth(0), JSON.stringify(stand));
+    for (const p of track) assert.ok(clearance(p) > 1.66, JSON.stringify(stand));
+  }
+});
+test("Dismount finds an open door and does not let the driver walk through the car", () => {
+  const w = new Walker();
+  const car = { x: 0, z: 42, yaw: 0 };
+  const solid = { ...car, w: 1.31, d: 3.16 };
+  const wall = { x: -2.1, z: 42, w: 0.77, d: 3.3 };
+  assert.ok(w.dismount(car, []));
+  assert.ok(w.x < 0);
+  assert.ok(w.dismount(car, [wall]));
+  assert.ok(w.x > 0);
+  for (let j = 0; j < 100; j++) w.step(0.01, { ...released, left: true }, [solid]);
+  assert.ok(w.x >= 1.51);
+  const last = { x: w.x, z: w.z };
+  assert.ok(!w.dismount(car, [{ x: 0, z: 42, w: 5, d: 5 }]));
+  assert.deepEqual({ x: w.x, z: w.z }, last);
+});
+test("The sightseeing loop leaves vertical clearance at monorail crossings", () => {
+  const beam = rides[2].path.getSpacedPoints(2100);
+  for (const p of rides[0].path.getSpacedPoints(950)) {
+    for (const q of beam) if (distance(p, q) < 1.6) assert.ok(Math.abs(p.y - q.y) > 3.12);
   }
 });
 
@@ -542,14 +708,14 @@ test("Switching away from a moving monorail lets it complete its leg", () => {
     trip = new Trip([]);
   park.interact(discoveries[2], trip);
   park.interact(discoveries[2], trip);
-  for (let i = 0; i < 100; i++) park.step(0.01, released, trip);
+  for (let i = 0; i < 100; i++) park.step(0.01, released);
   park.setHandle(4);
-  for (let i = 0; i < 450; i++) park.step(0.01, released, trip);
+  for (let i = 0; i < 450; i++) park.step(0.01, released);
   const progress = park.travel;
   park.leave(trip);
   assert.equal(park.expressDistance, progress);
   assert.ok(progress > 0);
-  for (let i = 0; i < 14000 && park.inService; i++) park.step(0.01, released, trip);
+  for (let i = 0; i < 14000 && park.inService; i++) park.step(0.01, released);
   assert.ok(!park.inService);
   assert.equal(park.parkedDock, secondStation);
 });

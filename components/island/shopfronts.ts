@@ -169,12 +169,12 @@ export function marquee(b: Batch, cy: number) {
     c.lineTo(14, 489);
     c.fill();
     c.fillStyle = ivory;
-    c.font = "700 47px Barlow";
+    c.font = "700 47px Outfit";
     c.fillText("NOW SHOWING", 75, 112);
-    c.font = "700 122px Barlow";
+    c.font = "700 122px Outfit";
     c.fillText("NUS & beyond", 68, 244, 677);
     c.fillStyle = "#ffde8c";
-    c.font = "700 41px Barlow";
+    c.font = "700 41px Outfit";
     c.fillText("JOEL WONG   /   5,100+ ON YOUTUBE", 76, 308, 702);
     for (let j = 0; j < 19; j++) {
       c.fillStyle = j % 3 ? "#57a6b3" : "#fabb69";
@@ -272,7 +272,7 @@ export function projector(b: Batch, cy: number) {
     c.fillRect(0, 355, 896, 65);
     for (let j = 0; j < 96; j++) ellipse(j * 10, 359, 6, 9 + Math.sin(j * 8) * 8, 0.35);
     c.fillStyle = ivory;
-    c.font = "700 19px Barlow";
+    c.font = "700 19px Outfit";
     c.fillText("LOST ORBIT    /    35 MM", 27, 393);
     c.fillStyle = "#ffffff0c";
     for (let j = 0; j < 420; j += 4) c.fillRect(0, j, 896, 1);
