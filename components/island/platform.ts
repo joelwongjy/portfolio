@@ -92,7 +92,10 @@ export function platform(k: Palette, i: number, m: ReturnType<typeof cabinMateri
     b.box(ivory, s * 5.316, 1.433, j, 0.194, 0.113, 3.02);
     b.box("#6f837b", s * 2.893, 3.322, j, 0.246, 0.104, 2.408);
     b.box(m.light, s * 2.893, 3.253, j, 0.176, 0.062, 2.353);
+    b.add(k.plane, m.spill, s * 3.04, 0.222, j, 3.08, 4.8, 1, 0, -half);
+    b.add(k.plane, m.spill, s * 2.893, 3.47, j, 2.74, 4.25, 1, 0, half);
     if (j % 6 !== 0) continue;
+    b.shadow(s * 4.941, 0.223, j, 1.46, 1.4);
     b.box("#86a3a6", s * 4.941, 1.86, j, 0.235, 3.373, 0.277);
     b.box(tint, s * 4.941, 0.51, j, 0.313, 0.579, 0.358);
     b.box(accent, s * 4.941, 0.849, j, 0.321, 0.109, 0.362);
@@ -144,6 +147,7 @@ export function platform(k: Palette, i: number, m: ReturnType<typeof cabinMateri
   for (const n of [-1, 1]) {
     const at = n * (i % 2 ? 14.25 : 9.13);
     vending(b, s, at, tint, m.light);
+    b.add(k.plane, m.spill, s * 4.12, 0.223, at, 1.98, 2.93, 1, 0, -half);
     const board = n * (i % 2 ? 9.13 : 14.25);
     b.box(ink, s * 5.224, 1.725, board, 0.11, 1.578, 2.41);
     for (let j = -1; j <= 1; j++) {

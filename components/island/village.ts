@@ -62,7 +62,7 @@ function beacon(k: Palette) {
     );
   b.cylinder(slate, 0, 16, 0, 5.67, 0.461);
   b.cylinder(ink, 0, 16.331, 0, 3.621, 0.487);
-  b.cylinder("#ffdc6a", 0, 17.772, 0, 3.442, 2.624);
+  b.cylinder(new T.MeshBasicMaterial({ color: "#ffeda2" }), 0, 17.772, 0, 3.442, 2.624);
   b.cylinder(slate, 0, 19.092, 0, 4.644, 0.286);
   b.add(k.cone, red, 0, 20.041, 0, 4.673, 1.969, 4.673);
   b.beam(ink, [0, 20, 0], [0, 22.273, 0], 0.119);
@@ -128,6 +128,14 @@ function sailingBoat(k: Palette, index: number) {
     );
     f.computeVertexNormals();
     b.add(f, new T.MeshLambertMaterial({ color: s > 0 ? ivory : tint, side: T.DoubleSide }), 0, 0, 0);
+  }
+  b.beam(ink, [0, 4.21, 0], [0, 1.7, -3.51], 0.03);
+  b.box(tint, 0, 9.22, -0.74, 0.056, 0.48, 1.48);
+  // A broken waterline moves with the vessel.
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 6; j++) {
+      b.ball("#bceadc", side * (1.33 + 0.09 * Math.sin(j)), 0.035, j - 2.5, 0.25, 0.068, 0.92);
+    }
   }
   return b.finish();
 }
@@ -199,7 +207,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     [48, 77, 0],
   ]) {
     const sign = new Batch(k);
-    sign.box(wood, 0, 1.343, 0, 0.153, 2.74, 0.194);
+    sign.box(wood, 0, 1.343, -0.115, 0.153, 2.74, 0.194);
     sign.box(wood, 0, 2.155, 0, 2.974, 0.806, 0.17);
     sign.sign(x === 4.52 ? "STATION  →" : "SEASIDE", 0, 2.155, 0.092, 2.849, 0.698, teal);
     const g = sign.finish();
@@ -269,10 +277,10 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   }
   scene.add(b.finish());
   const boats = [
-    [-31, 26],
+    [-26.3, 5],
     [-46, -2],
     [-60, 32],
-    [-58, -38],
+    [-71, -32],
     [56, 127],
     [86, 118],
     [150, 29],
@@ -281,6 +289,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     const g = sailingBoat(k, i);
     g.position.set(x, -1.066, z);
     g.rotation.y = 0.7 + rand() * 1.63;
+    if (i === 0) g.scale.setScalar(0.8);
     scene.add(g);
     return g;
   });

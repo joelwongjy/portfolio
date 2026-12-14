@@ -55,13 +55,30 @@ function foliage(pine: boolean) {
 
 export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   const rand = randomSequence(923);
+  // Keep cosmetic variation independent of the seed that places collision volumes.
+  const detail = randomSequence(274);
+  const crown = new T.IcosahedronGeometry(0.5, 1);
+  const vertices = crown.getAttribute("position");
+  const colors = [];
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i),
+      y = vertices.getY(i),
+      z = vertices.getZ(i);
+    const radius = 1 + 0.12 * Math.sin(14 * x + 6 * y) * Math.cos(17 * z);
+    vertices.setXYZ(i, x * radius, y * radius, z * radius);
+    // Sky-facing leaves catch warm light, while overlapping lower branches stay cool.
+    const light = 0.86 + y * 1.06;
+    colors.push(light * (1 + y * 0.45), light, light + 0.11);
+  }
+  crown.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  crown.computeVertexNormals();
   const trees = new Batch(k),
     small = new Batch(k, false);
   const fir = foliage(true),
     grass = foliage(false);
-  const greens = ["#8aae23", "#b8c232", "#a1ad25", "#c6b637", "#e8c843"];
+  const greens = ["#76a547", "#acc74b", "#9eb445", "#d7bd56", "#e8ce6a"];
   const blossoms = ["#fff7d2", "#ffe235", "#ff7034", "#e684b2", "#bc8bef"];
-  const leaves = ["#28734a", "#28744b", "#539329", "#5b9836", "#8eab27", "#eb9928"];
+  const leaves = ["#1c6553", "#3d8150", "#53914c", "#779e3e", "#a4b840", "#ef9e33"];
   const pick = (array: string[]) => array[Math.floor(rand() * array.length)];
   function pine(x: number, z: number, h: number) {
     const y = height(x, z);
@@ -75,7 +92,19 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
         h * 0.019
       );
     }
-    trees.add(fir, pick(["#246948", "#398446", "#377a3a", "#2d6945"]), x, y, z, h, h, h, rand() * 6);
+    const width = h * (0.84 + detail() * 0.66);
+    trees.add(
+      fir,
+      pick(["#1c6452", "#36805a", "#427735", "#255b4a"]),
+      x,
+      y,
+      z,
+      width,
+      h,
+      width,
+      rand() * 6,
+      (detail() - 0.5) * 0.15
+    );
     trees.shadow(x, y + 0.051, z, h * 0.35);
     obstacles.push({ x, z, w: h * 0.024, d: h * 0.024 });
   }
@@ -84,19 +113,22 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     const tint = pick(leaves.slice(2));
     trees.add(k.pole, wood, x, y + h * 0.265, z, h * 0.106, h * 0.56, h * 0.106);
     for (let i = 0; i < 8; i++) {
-      const a = i * 2.41,
+      const a = i * 2.41 + detail() * 0.55,
         r = h * (i < 5 ? 0.273 : 0.128);
       const xx = x + r * Math.sin(a),
         zz = z + r * Math.cos(a),
-        yy = y + h * (0.612 + i * 0.04);
+        yy = y + h * (0.54 + i * 0.048 + detail() * 0.09);
       trees.beam(wood, [x, y + h * 0.31, z], [xx, yy, zz], h * 0.051);
-      trees.ball(i % 3 ? tint : pick(leaves.slice(2, 5)), xx, yy, zz, h * 0.598, h * 0.566, h * 0.56);
+      const shade = i % 3 ? tint : pick(leaves.slice(2, 5));
+      const size = h * (0.36 + detail() * 0.24);
+      trees.add(crown, shade, xx, yy, zz, size, size * 0.82, size, a);
+      trees.add(crown, shade, xx + size * 0.35, yy + size * 0.14, zz, size * 0.63, size * 0.6, size * 0.72, a);
     }
     trees.shadow(x, y + 0.072, z, h * 0.791);
     obstacles.push({ x, z, w: h * 0.054, d: h * 0.054 });
   }
   for (const [x, z, h] of [
-    [-9.6, 40, 8],
+    [-9.6, 40, 3.2],
     [-8.9, 9, 5],
     [19, 37, 13],
     [23, 31, 10],
@@ -186,7 +218,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
       const s = rand() * 1.53 + 0.672;
       for (let j = 0; j < 3; j++)
         small.add(
-          k.rock,
+          crown,
           pick(leaves.slice(0, 5)),
           x + j * 0.381,
           y + 0.243,
@@ -208,6 +240,22 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
       }
     }
   }
+  // Flower drifts along the timber fence and rail verge.
+  for (let i = 0; i < 42; i++) {
+    const z = 13 + detail() * 32;
+    const x = i % 3 ? -5.55 + Math.sin(z * 0.093) * 0.64 : 5.4;
+    const color = ["#fff6d4", "#ff8749", "#ffce44", "#fff7df", "#d2adff"][i % 5];
+    for (let j = 0; j < 11; j++) {
+      const xx = x + detail() * 1.06 - 0.53,
+        zz = z + detail() * 2.6 - 1.3;
+      const y = height(xx, zz),
+        h = 0.23 + detail() * 0.46;
+      small.add(grass, greens[j % greens.length], xx, y, zz, 0.67, h * 0.92, 0.61, detail() * 6);
+      small.add(k.pole, "#608636", xx, y + h / 2, zz, 0.016, h, 0.016);
+      small.add(k.rock, color, xx, y + h, zz, 0.16, 0.094, 0.15, i, detail() * 0.85);
+      small.add(k.rock, "#ffb228", xx, y + h + 0.039, zz, 0.065, 0.055, 0.065);
+    }
+  }
   const groups = Array.from(patches.values(), (p) => {
     const g = p.finish();
     const center = new T.Box3().setFromObject(g).getCenter(new T.Vector3());
@@ -215,7 +263,25 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     return { g, center };
   });
   scene.add(trees.finish(), small.finish());
-  return (camera: T.Camera) => {
+  // Bend tips in world space, keeping the stems rooted even on rotated instances.
+  const wind = { value: 0 };
+  k.foliage.onBeforeCompile = (shader) => {
+    shader.uniforms.wind = wind;
+    shader.vertexShader =
+      "uniform float wind;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `vec3 root = instanceMatrix[3].xyz;
+       float phase = dot(root.xz, vec2(.72,.34));
+       float sway = .038 * sin(phase + wind * 1.9) + .019 * sin(phase * .31 + wind * 3.1);
+       vec4 mvPosition = instanceMatrix * vec4(transformed, 1.);
+       mvPosition.x += sway * max(position.y, 0.);
+       mvPosition = modelViewMatrix * mvPosition;
+       gl_Position = projectionMatrix * mvPosition;`
+      );
+  };
+  return (camera: T.Camera, time: number) => {
+    wind.value = time;
     for (const { g, center } of groups) g.visible = center.distanceToSquared(camera.position) < 2304;
   };
 }

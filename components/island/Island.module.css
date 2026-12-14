@@ -36,6 +36,15 @@
   cursor: grab;
   z-index: -2;
 }
+/* Keep the vignette off the controls and the non-WebGL fallback. */
+.world:has(.worldCanvas[data-ready="true"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at 49% 42%, transparent 45%, #20203a12 75%, #24173336 110%);
+}
 .worldCanvas:active {
   cursor: grabbing;
 }
@@ -61,9 +70,19 @@
   gap: 10px;
   font: 800 clamp(20px, 1.8vw, 32px) / 1 var(--font-sans), sans-serif;
   color: #143d47;
-  text-shadow: 0 0 5px #fff4ca, 0 0 12px #fff4ca;
+  background: #fff7e6f5;
+  padding: 6px 19px 7px 7px;
+  border-radius: 32px;
+  box-shadow: 0 2px 0 #173e44, 0 6px 16px #39240d29;
   letter-spacing: -0.055em;
   pointer-events: none;
+}
+.wordmark small {
+  display: block;
+  font: 700 13px/1.1 Barlow, sans-serif;
+  letter-spacing: 0.025em;
+  margin-top: 3px;
+  color: #326069;
 }
 .wordmark svg {
   width: 44px;
@@ -487,29 +506,42 @@
 @media (max-width: 700px) {
   .wordmark {
     font-size: 17px;
-    top: 18px;
-    gap: 7px;
+    top: var(--pad);
+    gap: 6px;
+    padding: 5px 12px 5px 5px;
+  }
+  .wordmark small {
+    font-size: 11px;
+    margin-top: 2px;
+    letter-spacing: 0;
   }
   .wordmark svg {
-    width: 33px;
+    width: 32px;
   }
   .top .primary {
+    padding: 0 13px;
+  }
+  .top .primary svg {
+    display: none;
+  }
+  .top:not(.railMenu) .trainButton,
+  .railMenu .primary {
     width: 40px;
     padding: 0;
   }
-  .top .primary span {
+  .top:not(.railMenu) .trainButton span,
+  .railMenu .primary span {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .top button.trainButton {
-    font-size: 15px;
-    padding: 0 10px;
+  .railMenu .primary svg {
+    display: block;
   }
-  .top .trainButton svg {
-    display: none;
+  .railMenu .trainButton {
+    padding: 0 9px;
   }
   .journal > div {
     padding: 0 18px 15px;
@@ -593,7 +625,30 @@
     bottom: var(--above-controls);
   }
 }
-@media (max-width: 370px) {
+@media (max-width: 350px) {
+  .wordmark svg {
+    display: none;
+  }
+  .world .wordmark {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 385px) {
+  .world {
+    --pad: 10px;
+  }
+  .top {
+    gap: 4px;
+  }
+  .top:not(.railMenu) .primary {
+    padding: 0 9px;
+  }
+  .wordmark {
+    padding-right: 8px;
+  }
+  .wordmark small {
+    font-size: 10px;
+  }
   .board button {
     font-size: 14px;
     padding: 0 7px;

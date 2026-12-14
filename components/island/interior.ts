@@ -1,7 +1,7 @@
 import * as T from "three";
 
 import { cabFittings, ceiling, finishes, gangway } from "./fittings";
-import { Batch, ink, ivory, metal, Palette } from "./shapes";
+import { Batch, ink, ivory, metal, Palette, texture } from "./shapes";
 import { doorway, span } from "./walk";
 
 const half = Math.PI / 2;
@@ -15,6 +15,20 @@ export function cabinMaterials() {
       shininess: 28,
     }),
     light: new T.MeshBasicMaterial({ color: "#fffbe0" }),
+    // Shared soft spill for the fluorescent strips, with no per-fixture lights.
+    spill: new T.MeshBasicMaterial({
+      map: texture(64, 64, (ctx) => {
+        const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, "#ffedc467");
+        g.addColorStop(0.6, "#ffe2ad25");
+        g.addColorStop(1, "#ffe2ad00");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+      }),
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
     white: new T.MeshLambertMaterial({ color: "#fcf4de", emissive: "#695e54" }),
     ...finishes(),
   };

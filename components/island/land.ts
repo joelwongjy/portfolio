@@ -3,27 +3,56 @@ import * as T from "three";
 import { closest, coast, height, land, rail, railLength, randomSequence, roads } from "./map";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 
-const tau = Math.PI * 2;
+// One reusable tile of fine grit and sun-bleached patches on the dirt roads.
+function roadSurface() {
+  const rand = randomSequence(344);
+  const pixels = new Uint8Array(512 * 512 * 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const x = (i / 4) % 512,
+      y = Math.floor(i / 2048);
+    const patch = Math.sin((x * Math.PI) / 64) * Math.cos((y * Math.PI) / 128) + Math.sin(((x + y) * Math.PI) / 32);
+    const grey = 222 + patch * 7 + (rand() - 0.5) * 43 - (rand() < 0.032 ? 61 : 0);
+    pixels.fill(Math.min(255, grey), i, i + 3);
+    pixels[i + 3] = 255;
+  }
+  const map = new T.DataTexture(pixels, 512, 512);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.magFilter = T.LinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
+}
+
 function ground(scene: T.Scene) {
   const g = new T.PlaneGeometry(194, 218, 194, 218).rotateX(-Math.PI / 2).translate(46, 0, 8);
   const points = g.getAttribute("position");
   const colors: number[] = [];
+  // Reuse the terrain samples for water depth. Each texel is one metre.
+  const depths = new Uint8Array(points.count);
   const rand = randomSequence(80);
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i),
       z = points.getZ(i);
     const edge = land(x, z) ? 0 : closest({ x, z }, coast);
     const wave = Math.sin(x * 0.15 + z * 0.23) + 0.6 * Math.sin(z * 0.47 - x * 0.12) + 0.42 * Math.sin(z * 0.811 + x);
-    const c = new T.Color("#8ca637").lerp(new T.Color("#dfc348"), 0.47 + wave * 0.21 + rand() * 0.085);
+    const c = new T.Color("#5f963c").lerp(new T.Color("#cbce5a"), 0.47 + wave * 0.21 + rand() * 0.085);
     if (edge) c.lerp(new T.Color("#f1c67c"), Math.min(1, edge * 0.48));
     colors.push(c.r, c.g, c.b);
-    points.setY(i, height(x, z) - edge * 0.61);
+    const elevation = height(x, z) - edge * 0.61;
+    points.setY(i, elevation);
+    depths[i] = Math.round(T.MathUtils.clamp((-1.09 - elevation) / 8, 0, 1) * 255);
   }
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.computeVertexNormals();
   const turf = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true }));
   turf.receiveShadow = true;
   scene.add(turf);
+  const depth = new T.DataTexture(depths, 195, 219, T.RedFormat);
+  depth.minFilter = depth.magFilter = T.LinearFilter;
+  depth.needsUpdate = true;
+  return depth;
 }
 
 export function ribbon(
@@ -33,8 +62,10 @@ export function ribbon(
   y: number,
   tint: string,
   offset = 0,
-  rough = 0
+  rough = 0,
+  map: T.Texture | null = null
 ) {
+  const uvs: number[] = [];
   const verts: number[] = [],
     idx: number[] = [],
     colors: number[] = [];
@@ -50,6 +81,7 @@ export function ribbon(
       const x = point.x + dir.z * s,
         z = point.z - dir.x * s;
       const color = new T.Color(tint).multiplyScalar(0.98 + rand() * 0.04);
+      if (map) uvs.push(x / 9, z / 9);
       verts.push(x, height(x, z) + y, z);
       colors.push(color.r, color.g, color.b);
       const j = i * (count + 1) + lane;
@@ -59,9 +91,10 @@ export function ribbon(
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  if (map) g.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mesh = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+  const mesh = new T.Mesh(g, new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
@@ -120,13 +153,14 @@ function railway(scene: T.Scene, k: Palette) {
 
 export function landscape(scene: T.Scene, k: Palette) {
   const rand = randomSequence(91);
-  ground(scene);
+  const depth = ground(scene);
   const details = new Batch(k, false);
+  const grit = roadSurface();
   for (const [i, c] of Array.from(roads.entries())) {
     const y = 0.025 + i * 0.008;
     const w = i === 0 ? 4.54 : 3.61;
-    ribbon(scene, c, w, y, "#de9048", 0, 0.406);
-    for (const s of [-1, 1]) ribbon(scene, c, 0.436, y + 0.004, "#e2a15b", s * 1.16, 0.224);
+    ribbon(scene, c, w, y, "#e9a16a", 0, 0.406, grit);
+    for (const s of [-1, 1]) ribbon(scene, c, 0.436, y + 0.004, "#f0b47a", s * 1.16, 0.224, grit);
     for (let j = 0; j < c.getLength() * 8; j++) {
       const t = rand(),
         p = c.getPointAt(t),
@@ -151,94 +185,132 @@ export function landscape(scene: T.Scene, k: Palette) {
   }
   scene.add(details.finish());
   railway(scene, k);
+  return depth;
 }
 
-// The water is one surface. Small moving bands and a sun trail break up the horizon.
-export function atmosphere(scene: T.Scene, k: Palette) {
+// Tileable, filtered value noise shared by the sky and sea.
+function noiseMap() {
+  const rand = randomSequence(418);
+  const data = Uint8Array.from({ length: 256 * 256 }, () => rand() * 256);
+  const noise = new T.DataTexture(data, 256, 256, T.RedFormat);
+  noise.wrapS = noise.wrapT = T.RepeatWrapping;
+  noise.generateMipmaps = true;
+  noise.minFilter = T.LinearMipmapLinearFilter;
+  noise.magFilter = T.LinearFilter;
+  noise.needsUpdate = true;
+  return noise;
+}
+
+export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
+  const noise = noiseMap();
+  const uniforms = { time: { value: 0 }, dusk: { value: 0 }, grain: { value: noise } };
   const sky = new T.Mesh(
     new T.SphereGeometry(475, 40, 32),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 v;
-    void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      uniforms: { dusk: { value: 0 } },
-      fragmentShader: `varying vec3 v;uniform float dusk;
-    void main(){
-      vec3 d=normalize(v);
-      float h=max(0.,d.y);
-      vec3 col=mix(vec3(1.,.86,.64),vec3(.34,.79,.94),smoothstep(-.055,.19,h));
-      col=mix(col,vec3(.025,.46,.79),smoothstep(.1,.64,h));
-      float sun=max(0.,dot(d,normalize(vec3(-.8,.41,-.49))));
-      col+=vec3(1.,.72,.38)*(.52*pow(sun,12.)+.7*pow(sun,110.));
-      vec3 evening=mix(vec3(.94,.32,.19),vec3(.066,.037,.18),smoothstep(-.03,.25,h));
-      vec2 star=floor(d.xz/(.1+h)*480.);
-      evening+=step(.9988,fract(sin(dot(star,vec2(19.21,41.74)))*21354.))*smoothstep(.14,.44,h);
-      gl_FragColor=vec4(mix(col,evening,dusk),1.);
-    }`,
+        void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      uniforms,
+      fragmentShader: `
+      varying vec3 v;
+      uniform float time, dusk;
+      uniform sampler2D grain;
+      float noiseAt(vec2 p){ return texture2D(grain,p/256.).r; }
+      void main(){
+        vec3 d=normalize(v);
+        float h=max(0.,d.y);
+        vec3 col=mix(vec3(1.,.80,.59),vec3(.28,.67,.88),smoothstep(-.035,.32,h));
+        col=mix(col,vec3(.085,.41,.68),smoothstep(.22,.82,h));
+        float sun=max(0.,dot(d,normalize(vec3(-.55,.158,-1.))));
+        col+=vec3(1.,.49,.18)*(.18*pow(sun,9.)+.22*pow(sun,74.));
+        vec2 uv=d.xz/(h+.09)*2.85+vec2(11.+time*.038,23.);
+        float n=.55*noiseAt(uv)+.27*noiseAt(uv*2.23)+.13*noiseAt(uv*5.1)+.05*noiseAt(uv*12.);
+        float clouds=smoothstep(.54,.59,n)*smoothstep(.015,.2,h);
+        vec3 cloud=mix(vec3(1.,.955,.84),vec3(.96,.84,.81),smoothstep(.61,.78,n));
+        col=mix(col,cloud,clouds*.82);
+        col+=vec3(1.,.79,.49)*(.29*pow(sun,270.)+smoothstep(.99954,.99965,sun));
+        vec3 evening=mix(vec3(.94,.32,.19),vec3(.066,.037,.18),smoothstep(-.03,.25,h));
+        vec2 star=floor(d.xz/(.1+h)*480.);
+        evening+=step(.9988,fract(sin(dot(star,vec2(19.21,41.74)))*21354.))*smoothstep(.14,.44,h);
+        gl_FragColor=vec4(mix(col,evening,dusk),1.);
+      }`,
     })
   );
   scene.add(sky);
   const sea = new T.Mesh(
     new T.PlaneGeometry(780, 780).rotateX(-Math.PI / 2),
     new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
+      uniforms: { ...uniforms, bathymetry: { value: depth } },
       vertexShader: `varying vec3 p;
-    void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 p; uniform float time;
-    float hash(vec2 f){return fract(sin(dot(f,vec2(117.1,313.2)))*4325.46);}
-    void main(){
-      float t=time*.39;
-      vec2 u=p.xz*vec2(.38,2.1);
-      u.x+=sin(u.y*.31+t)*.75;
-      float a=hash(floor(u));
-      float dist=distance(cameraPosition.xz,p.xz);
-      vec3 water=mix(vec3(.14,.79,.78),vec3(.035,.52,.76),smoothstep(4.,86.,dist));
-      water+=.061*cos(a*6.+t)+.027*sin(u.y*.51+t);
-      float shine=smoothstep(.9,1.,sin(a*41.+t*2.))*smoothstep(.6,.94,a);
-      water+=shine*.68*(1.-smoothstep(28.,155.,dist));
-      gl_FragColor=vec4(mix(water,vec3(.99,.89,.72),smoothstep(65.,260.,dist)),1.);
-    }`,
+      void main(){
+        p=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+      fragmentShader: `
+      varying vec3 p;
+      uniform float time, dusk;
+      uniform sampler2D grain, bathymetry;
+      void main(){
+        vec2 uv=(p.xz+vec2(51.5,101.5))/vec2(195.,219.);
+        vec2 edge=min(uv,1.-uv);
+        float depth=mix(8.,texture2D(bathymetry,uv).r*8.,smoothstep(0.,.024,min(edge.x,edge.y)));
+        vec2 q=p.xz*vec2(.004,.014);
+        float chop=texture2D(grain,q+vec2(time*.001,-time*.002)).r;
+        float wave=texture2D(grain,q*2.3+vec2(-time*.002,chop*.006)).r;
+        float ripple=chop*.55+wave*.45;
+        vec3 view=normalize(p-cameraPosition);
+        float dist=distance(cameraPosition,p);
+        vec3 water=mix(vec3(.27,.84,.72),vec3(.065,.49,.63),smoothstep(.05,7.,depth+ripple));
+        float reflection=pow(max(dot(view.xz,normalize(vec2(-.55,-1.))),0.),10.);
+        water+=vec3(.12,.19,.17)*(ripple-.38);
+        water=mix(water,vec3(.99,.83,.62),reflection*.3+smoothstep(24.,165.,dist)*.43);
+        float glints=smoothstep(.79,.89,ripple+.11*reflection);
+        float tide=depth+.21*sin(time*1.45+p.x*.5)+ripple*.64;
+        float foam=1.-smoothstep(.49,.94,tide);
+        foam+=.54*(1.-smoothstep(.015,.11,abs(tide-1.18)))*smoothstep(.34,.71,wave);
+        water=mix(water,vec3(.96,1.,.88),clamp(glints+foam,0.,1.));
+        water=mix(water,vec3(.99,.85,.68),smoothstep(93.,260.,dist));
+        gl_FragColor=vec4(mix(water,water*vec3(.32,.24,.39),dusk),1.);
+      }`,
     })
   );
   sea.position.y = -1.09;
   scene.add(sea);
+  // Distant ridges stay beyond the playable coast. A low-contrast base fades
+  // into the sea haze, with progressively paler layers towards the horizon.
   const rand = randomSequence(77);
-  const clouds = new Batch(k, false),
-    mountains = new Batch(k, false);
-  for (let i = 0; i < 39; i++) {
-    const a = i * 2.4;
-    const x = Math.cos(a) * 181 + 40,
-      z = Math.sin(a) * 181;
-    const y = 24 + rand() * 62;
-    for (let j = 0; j < 9; j++) {
-      const s = rand() * 13 + 5;
-      clouds.ball("#fffae3", x + rand() * 38, y + s * 0.13, z + rand() * 19, s * 1.5, s * 0.65, s * 1.26);
+  for (let layer = 0; layer < 3; layer++) {
+    const ridge = new T.PlaneGeometry(1, 1, 220, 1);
+    const pos = ridge.getAttribute("position");
+    const colors = [];
+    const base = new T.Color("#ecd5bc");
+    const peak = new T.Color(["#7199a1", "#a1adba", "#cebfc3"][layer]);
+    for (let i = 0; i <= 220; i++) {
+      const a = 1.34 + (i / 220) * 3.65;
+      const r = 191 + layer * 52;
+      const x = Math.cos(a) * r + 36,
+        z = Math.sin(a) * r;
+      const h = 13 + layer * 8 + 5 * Math.sin(13 * a + layer) + 2 * Math.sin(28 * a) + rand() * 1.6;
+      pos.setXYZ(i, x, h, z);
+      pos.setXYZ(i + 221, x, -4, z);
+      const tint = base.clone().lerp(peak, (h + 4) / (26 + layer * 8));
+      colors.push(tint.r, tint.g, tint.b);
     }
-    const r = (Math.cos(a) > 0.25 ? 680 : 213) + rand() * 81;
-    const h = 14 + rand() ** 1.4 * 39;
-    mountains.add(
-      k.rock,
-      i % 2 ? "#427689" : "#508884",
-      Math.cos(a) * r + 40,
-      -7,
-      Math.sin(a) * r,
-      71 + rand() * 67,
-      h * 1.64,
-      75 + rand() * 58,
-      a,
-      0.07,
-      0.12
-    );
+    for (let i = 0; i <= 220; i++) colors.push(base.r, base.g, base.b);
+    ridge.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    scene.add(new T.Mesh(ridge, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
   }
-  const bank = clouds.finish();
-  scene.add(bank, mountains.finish());
-  return (time: number, camera: T.Camera, dusk = 0) => {
-    sky.material.uniforms.dusk.value = dusk;
-    bank.visible = dusk < 0.62;
-    sea.material.uniforms.time.value = time;
-    sea.position.x = Math.max(0, camera.position.x - 40);
-    bank.position.x = Math.sin(time * 0.014) * 14;
-    sky.position.copy(camera.position);
+  return {
+    update(time: number, camera: T.Camera, dusk = 0) {
+      uniforms.dusk.value = dusk;
+      uniforms.time.value = time;
+      sea.position.x = Math.max(0, camera.position.x - 40);
+      sky.position.copy(camera.position);
+    },
+    dispose() {
+      noise.dispose();
+      depth.dispose();
+    },
   };
 }

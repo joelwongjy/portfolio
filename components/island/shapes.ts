@@ -30,6 +30,7 @@ export class Palette {
   leaf = new T.ConeGeometry(0.5, 1, 4);
   plane = new T.PlaneGeometry();
   paint = new T.MeshLambertMaterial();
+  foliage = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   shade = new T.MeshBasicMaterial({
     map: texture(64, 64, (c) => {
       const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -55,8 +56,49 @@ export class Palette {
     }),
     shininess: 30,
   });
-  enamel = new T.MeshPhongMaterial({ color: "#12b7af", specular: 0xb28b79, shininess: 19 });
-  chrome = new T.MeshPhongMaterial({ color: "#a1c7ce", specular: 0xffffff, shininess: 8 });
+  // A static coastal panorama gives curved trim a moving horizon highlight without
+  // rendering six extra views of the world every frame.
+  horizon = (() => {
+    const map = texture(512, 256, (ctx) => {
+      const sky = ctx.createLinearGradient(0, 0, 0, 256);
+      for (const [at, color] of [
+        [0, "#256499"],
+        [0.38, "#96d6f4"],
+        [0.48, "#fff7d9"],
+        [0.5, "#ffe7be"],
+        [0.51, "#344a53"],
+        [0.58, "#5c544b"],
+        [0.72, "#cf926e"],
+        [1, "#493732"],
+      ] as const)
+        sky.addColorStop(at, color);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillStyle = "#34505a";
+      for (let i = 0; i < 64; i++) {
+        const h = 6 + 4 * Math.sin(i * 2.7) + 3 * Math.cos(i * 0.43);
+        ctx.fillRect(i * 8, 132 - h, 8, h);
+      }
+    });
+    map.mapping = T.EquirectangularReflectionMapping;
+    return map;
+  })();
+  enamel = new T.MeshPhongMaterial({
+    color: "#12b7af",
+    specular: "#ffe3ba",
+    shininess: 66,
+    envMap: this.horizon,
+    combine: T.AddOperation,
+    reflectivity: 0.16,
+  });
+  chrome = new T.MeshPhongMaterial({
+    color: "#9bbec2",
+    specular: 0xffffff,
+    shininess: 64,
+    envMap: this.horizon,
+    combine: T.MixOperation,
+    reflectivity: 0.76,
+  });
   rounds = new Map<string, T.BufferGeometry>();
   rounded(w: number, h: number, d: number, r: number) {
     const key = [w, h, d, r].join("/");
@@ -88,7 +130,8 @@ export class Batch {
     rz = 0,
     rotation?: T.Quaternion
   ) {
-    const material = typeof paint === "string" ? this.kit.paint : paint;
+    const material =
+      typeof paint === "string" ? (shape.hasAttribute("color") ? this.kit.foliage : this.kit.paint) : paint;
     const cast = this.casts && shape !== this.kit.plane;
     const key = shape.id + "-" + material.id + "-" + cast;
     if (!this.parts.has(key)) this.parts.set(key, { shape, material, matrices: [], colors: [], cast });

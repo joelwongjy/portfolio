@@ -18,6 +18,7 @@ import { Chart, Dial, Journal, Panel, TrainIcon } from "@/components/island/Hud"
 import { capturePointer } from "@/components/island/input";
 import s from "@/components/island/Island.module.css";
 import { Controls, places, spawn } from "@/components/island/map";
+import { hero } from "@/data/hero";
 
 const keys: Record<string, keyof Controls> = {
   KeyW: "gas",
@@ -224,10 +225,12 @@ export default function Home() {
             <path d="M5 21q4-4 8 0t8 0 8 0 8 0a16 16 0 0 1-32 0" fill="#097f81" />
             <path d="M7 27q3-3 7 0t8 0 8 0 5 0" fill="none" stroke="#fff3d4" strokeWidth="2.5" />
           </svg>
-          Joel Wong
+          <span>
+            Joel Wong<small>{hero.body}</small>
+          </span>
         </h1>
       )}
-      <nav className={s.top} aria-label="Game menu">
+      <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu">
         <button
           aria-label={audio ? "Mute" : "Enable audio"}
           onClick={() => {
@@ -239,7 +242,7 @@ export default function Home() {
         </button>
         <button className={s.trainButton} onClick={() => game.current?.switchVehicle()} title="Switch vehicle (T)">
           {!train && <TrainIcon />}
-          {train ? "Drive car" : "Monorail"}
+          <span>{train ? "Drive car" : "Monorail"}</span>
         </button>
         <button className={s.primary} onClick={() => show("portfolio")}>
           <Bars3Icon />

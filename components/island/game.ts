@@ -120,8 +120,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(46, 1, 0.15, 510);
-  scene.fog = new T.FogExp2("#b0dcdf", 0.00548);
-  const sun = new T.DirectionalLight("#ffebc3", 2.62);
+  scene.fog = new T.FogExp2("#e8d8c7", 0.0071);
+  const sun = new T.DirectionalLight("#ffdda5", 4.15);
   const size = mobile ? 36 : 49;
   Object.assign(sun.shadow.camera, { top: size, left: -size, right: size, bottom: -size, near: 1, far: 224 });
   sun.shadow.camera.updateProjectionMatrix();
@@ -129,12 +129,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   sun.shadow.normalBias = 0.031;
   sun.shadow.bias = -0.00017;
-  sun.shadow.radius = 2.88;
-  scene.add(sun, sun.target, new T.HemisphereLight("#d5ebff", "#ffe1ca", 1.49));
+  sun.shadow.radius = 1.85;
+  scene.add(sun, sun.target, new T.HemisphereLight("#c8dfff", "#ffcbab", 1.44));
   const k = new Palette(),
     obstacles: Obstacle[] = [];
-  const sky = atmosphere(scene, k);
-  landscape(scene, k);
+  const depths = landscape(scene, k);
+  const sky = atmosphere(scene, depths);
   const boats = village(scene, k, obstacles);
   const plants = forest(scene, k, obstacles);
   const park = new Park();
@@ -147,8 +147,10 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   car.body.scale.z = 1.104;
   const train = [carriage(k, true), carriage(k, false)];
   const shadow = new Batch(k, false);
-  shadow.shadow(0, 0, 0, 3.84, 6.79);
-  shadow.shadow(0, 0.003, 0, 3.33, 6.134);
+  shadow.shadow(0, 0, 0, 4.42, 7.82);
+  shadow.shadow(0, 0.003, 0, 3.79, 7.12);
+  for (const wheel of car.wheels)
+    shadow.shadow(wheel.position.x, 0.006, wheel.position.z * car.body.scale.z, 0.9, 1.32);
   const contact = shadow.finish();
   scene.add(car.body, contact, ...train);
   const effects = motion(scene, k);
@@ -191,7 +193,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     last = 0,
     updated = -1,
     frame = 0;
-  let yaw = 0.142,
+  // Aim across the bay on narrow displays so the beacon stays in frame.
+  const openingYaw = () => T.MathUtils.lerp(-0.308, 0.048, clamp((camera.aspect - 0.46) / 0.95, 0, 1));
+  let yaw = 0,
     tilt = 0.26,
     zoom = 1,
     held = false,
@@ -204,7 +208,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (first) yaw = camera.aspect < 0.85 ? 0.115 : 0.142;
+    if (first) yaw = openingYaw();
   }
   resize();
   const observer = new ResizeObserver(resize);
@@ -246,7 +250,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         riding = false;
         resetInput();
       }
-      sky(time, camera, dusk);
+      sky.update(time, camera, dusk);
+      sun.intensity = 2.85;
+      sun.color.set("#fff0d0");
       sun.target.position.set(p.x, p.y, p.z);
       sun.position.copy(sun.target.position).add(new T.Vector3(23, 74, -49));
       sound.update(sim.speed, true);
@@ -338,12 +344,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     amusement.update(park, trip, camera, look, lookUp);
     if (park.aboard) focus.copy(camera.position);
     sun.target.position.copy(focus);
-    sun.position.copy(focus).add(new T.Vector3(-55, 54, 36));
+    sun.position.copy(focus).add(new T.Vector3(-48, 34, -65));
     dusk += ((park.dusk ? 1 : 0) - dusk) * (1 - Math.exp(-dt * 1.54));
-    sun.intensity = 2.62 - dusk * 2;
-    sun.color.set("#ffebc3").lerp(new T.Color("#ff8693"), dusk);
-    sky(time, camera, dusk);
-    plants(camera);
+    sun.intensity = 4.15 - dusk * 3.53;
+    sun.color.set("#ffdda5").lerp(new T.Color("#ff8693"), dusk);
+    sky.update(time, camera, dusk);
+    plants(camera, time);
     boats(time, park.movie, park.mail);
     if (park.record) sound.jukebox(time);
     effects.update(time, dt, car.body.position, trip);
@@ -576,7 +582,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       resetInput();
       trip.jump(id);
       first = id < 0;
-      yaw = first ? (camera.aspect < 0.85 ? 0.115 : 0.142) : trip.car.yaw;
+      yaw = first ? openingYaw() : trip.car.yaw;
       tilt = 0.26;
       zoom = 1;
       returning = false;
@@ -669,6 +675,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
           }
         });
       resources.forEach((r) => r.dispose());
+      k.horizon.dispose();
+      sky.dispose();
 
       amusement.dispose();
       sun.shadow.dispose();
