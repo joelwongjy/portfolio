@@ -5,7 +5,7 @@ import { height, Obstacle, places, randomSequence } from "./map";
 import { bayLamps, bayRail, camps, shops } from "./neighborhoods";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
-import { marquee, projector, shopfront } from "./shopfronts";
+import { marquee, shopfront } from "./shopfronts";
 
 const red = "#dd4226",
   teal = "#1b7774",
@@ -110,7 +110,6 @@ function beacon(k: Palette) {
     const t = j * half;
     b.ball(ivory, -1.659 + 0.413 * Math.cos(t), 2.007 + 0.485 * Math.sin(t), 2.363 + 0.258 * Math.cos(t), 0.24);
   }
-  b.sign("BEACON POINT", 0, 3.965, 2.744, 2.818, 0.627, teal);
   return b.finish();
 }
 
@@ -190,7 +189,6 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   crown.rotation.y = -half;
   scene.add(crown);
   marquee(b, cy);
-  const project = projector(b, cy);
   const letter = new Batch(k);
   letter.box(ivory, 0, 0, 0, 1.296, 0.865, 0.049);
   for (const a of [-1, 1]) letter.beam(red, [a * 0.618, 0.397, 0.044], [0, -0.174, 0.044], 0.054);
@@ -236,7 +234,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     const sign = new Batch(k);
     sign.box(wood, 0, 1.343, -0.115, 0.153, 2.74, 0.194);
     sign.box(wood, 0, 2.155, 0, 2.974, 0.806, 0.17);
-    sign.sign(x === 5.34 ? "STATION  →" : "SEASIDE", 0, 2.155, 0.092, 2.849, 0.698, teal);
+    sign.sign(x === 5.34 ? "STATION  →" : "MARKET", 0, 2.155, 0.092, 2.849, 0.698, teal);
     const g = sign.finish();
     g.position.set(x, height(x, z), z);
     g.rotation.y = yaw;
@@ -307,8 +305,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     scene.add(g);
     return g;
   });
-  return (t: number, movie: boolean, mail: boolean) => {
-    project(t, movie);
+  return (t: number, mail: boolean) => {
     post.visible = mail;
     post.position.set(
       mailBox.x - 3.18,

@@ -154,7 +154,7 @@ export function marquee(b: Batch, cy: number) {
     c.fillRect(14, 14, 1124, 457);
     c.fillStyle = "#ffd47e";
     c.beginPath();
-    c.arc(917, 282, 160, 0, 7);
+    c.arc(400, 258, 164, 0, 7);
     c.fill();
     for (let j = 0; j < 44; j++) {
       c.fillStyle = ivory;
@@ -169,13 +169,28 @@ export function marquee(b: Batch, cy: number) {
     c.lineTo(14, 489);
     c.fill();
     c.fillStyle = ivory;
-    c.font = "700 47px Outfit";
-    c.fillText("NOW SHOWING", 75, 112);
-    c.font = "700 122px Outfit";
-    c.fillText("NUS & beyond", 68, 244, 677);
-    c.fillStyle = "#ffde8c";
-    c.font = "700 41px Outfit";
-    c.fillText("JOEL WONG   /   5,100+ ON YOUTUBE", 76, 308, 702);
+    // A sail on the last stretch of sunlit water.
+    c.fillStyle = "#ffcf83";
+    for (let j = 0; j < 7; j++) c.fillRect(368 + j * 8, 401 + j * 9, 156 - j * 18, 3);
+    c.fillStyle = "#0d2535";
+    c.beginPath();
+    c.moveTo(357, 402);
+    c.lineTo(506, 402);
+    c.lineTo(487, 420);
+    c.lineTo(378, 420);
+    c.fill();
+    c.fillRect(430, 246, 4, 155);
+    c.fillStyle = ivory;
+    c.beginPath();
+    c.moveTo(424, 251);
+    c.quadraticCurveTo(368, 324, 363, 389);
+    c.lineTo(424, 389);
+    c.fill();
+    c.beginPath();
+    c.moveTo(442, 271);
+    c.lineTo(498, 388);
+    c.lineTo(442, 388);
+    c.fill();
     for (let j = 0; j < 19; j++) {
       c.fillStyle = j % 3 ? "#57a6b3" : "#fabb69";
       c.fillRect(59 + ((j * 203) % 1036), 399 + ((j * 29) % 75), 16 + ((j * 28) % 90), 4);
@@ -200,135 +215,11 @@ export function marquee(b: Batch, cy: number) {
   b.add(k.plane, art, 114.544, cy + 5.115, 9, 15.88, 7.529, 1, -half);
   const lamp = new T.MeshBasicMaterial({ color: "#ffefaf" });
   for (const a of [-1, 1]) {
-    b.box(red, 114.501, cy + 5.113 + a * 3.941, 9, 0.289, 0.427, 16.578);
-    b.box(red, 114.501, cy + 5.113, 9 + a * 8.101, 0.292, 7.722, 0.409);
+    b.box("#174839", 114.501, cy + 5.113 + a * 3.941, 9, 0.289, 0.427, 16.578);
+    b.box("#174839", 114.501, cy + 5.113, 9 + a * 8.101, 0.292, 7.722, 0.409);
+    b.box("#cb973e", 114.343, cy + 5.113 + a * 4.13, 9, 0.058, 0.064, 16.655);
+    b.box("#cb973e", 114.343, cy + 5.113, 9 + a * 8.291, 0.058, 8.269, 0.065);
     for (let j = -16; j <= 16; j++) b.ball(lamp, 114.307, cy + 5.113 + a * 3.948, 9 + j * 0.489, 0.164);
     for (let j = -7; j <= 7; j++) b.ball(lamp, 114.307, cy + 5.113 + j * 0.476, 9 + a * 8.101, 0.164);
   }
-}
-
-// A looping, original drive-in short drawn on the screen at film cadence.
-export function projector(b: Batch, cy: number) {
-  const film = print(896, 420, () => {});
-  const screen = new T.Mesh(b.kit.plane, film);
-  screen.position.set(114.498, cy + 5.115, 9);
-  screen.scale.set(15.86, 7.509, 1);
-  screen.rotation.y = -half;
-  screen.visible = false;
-  b.group.add(screen);
-  const c = (film.map!.image as HTMLCanvasElement).getContext("2d")!;
-  // The campus thumbnail and channel masthead are from Joel's project
-  // artwork. The little animated short plays after the personal reel.
-  let start = -1;
-  const slides = [
-    ["projects/youtube.jpg", "NUS Open House", "A bouncy castle at CAPT", 486, 250, 273, 154],
-    ["projects/openjio.jpg", "OpenJio", "Supper with friends at NUS", 0, 0, 0, 0],
-    ["projects/wadio.jpg", "Wadio", "My first iOS app", 0, 0, 0, 0],
-    ["projects/youtube.jpg", "Joel Wong", "Vlogs about NUS and after", 487, 42, 136, 74],
-  ] as const;
-  const images = slides.map(([file]) => {
-    const pic = new Image();
-    pic.src = "/" + file;
-    return pic;
-  });
-  let frame = -1;
-  const ellipse = (x: number, y: number, w: number, h: number, r = 0) => {
-    c.beginPath();
-    c.ellipse(x, y, w, h, r, 0, Math.PI * 2);
-    c.fill();
-  };
-  const limb = (x: number, y: number, x2: number, y2: number, w: number) => {
-    c.lineWidth = w;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x2, y2);
-    c.stroke();
-  };
-  return (t: number, on: boolean) => {
-    screen.visible = on;
-    if (!on) {
-      start = -1;
-      return;
-    }
-    if (start < 0) start = t;
-    t = (t - start) % 36;
-    if (Math.floor(t * 20) === frame) return;
-    frame = Math.floor(t * 20);
-    if (t < 20) {
-      const i = Math.floor(t / 5),
-        age = t % 5,
-        pic = images[i];
-      const [, title, subtitle, sx, sy, sw, sh] = slides[i];
-      c.save();
-      c.fillStyle = "#102635";
-      c.fillRect(0, 0, 896, 420);
-      c.globalAlpha = Math.min(1, age * 4, (5 - age) * 4);
-      const lift = 10 * Math.sin(0.62 * age);
-      c.fillStyle = "#ffce6c";
-      c.fillRect(38, 57, 92, 8);
-      c.font = "700 24px Outfit";
-      c.fillText("JOEL WONG    /    0" + (i + 1), 38, 110);
-      c.fillStyle = ivory;
-      c.font = "700 58px Outfit";
-      c.fillText(title, 38, 203, 332);
-      c.font = "500 26px Outfit";
-      c.fillText(subtitle, 38, 253, 317);
-      c.font = "700 22px Outfit";
-      c.fillStyle = "#75d5c7";
-      c.fillText("SINGAPORE", 38, 359);
-      c.translate(629, 210 - lift);
-      c.rotate(0.034 - age * 0.009);
-      c.fillStyle = ivory;
-      c.fillRect(-233, -142, 466, 294);
-      if (pic.naturalWidth)
-        c.drawImage(pic, sx, sy, sw || pic.naturalWidth, sh || pic.naturalHeight, -223, -132, 446, 251);
-      c.restore();
-      film.map!.needsUpdate = true;
-      return;
-    }
-    t -= 20;
-    const g = c.createLinearGradient(0, 0, 0, 398);
-    g.addColorStop(0, "#171635");
-    g.addColorStop(0.6, "#8d4680");
-    g.addColorStop(1, "#ff8a5f");
-    c.fillStyle = g;
-    c.fillRect(0, 0, 896, 420);
-    c.fillStyle = "#ffdf91";
-    ellipse(656, 163, 111, 111);
-    for (let j = 0; j < 100; j++) c.fillRect((j * 137) % 896, (j * j * 137) % 196, 2, 2);
-    c.fillStyle = "#493861";
-    for (let j = 0; j < 16; j++) ellipse(j * 67, 385, 103, 132 + 55 * Math.sin(j));
-    const u = t % 16;
-    c.fillStyle = "#ffc68c";
-    ellipse(884 - u * 54, 79 + 15 * Math.sin(t), 32, 11);
-    c.fillStyle = "#61eadd";
-    ellipse(884 - u * 54, 74 + 15 * Math.sin(t), 16, 11);
-    for (let j = 0; j < 3; j++) {
-      const x = 970 + 244 * j - u * 105,
-        y = 301 + Math.sin(t * 4 + j) * 4;
-      c.fillStyle = c.strokeStyle = j === 0 ? "#292542" : "#171a31";
-      ellipse(x, y, 77, 38);
-      limb(x - 49, y - 1, x - 101, y - 52, 37);
-      limb(x - 101, y - 52, x - 127, y - 137, 28);
-      ellipse(x - 141, y - 136, 28, 15);
-      limb(x + 38, y, x + 144, y + 18, 17);
-      limb(x + 144, y + 18, x + 187, y + 8, 7);
-      for (let i = 0; i < 4; i++) {
-        const a = x + (i % 2 ? 41 : -41) + i * 3;
-        limb(a, y + 11, a + Math.sin(t * 6 + i * 3) * 16, y + 62, 18);
-      }
-      c.fillStyle = "#ffed99";
-      ellipse(x - 144, y - 141, 3, 3);
-    }
-    c.fillStyle = "#12172a";
-    c.fillRect(0, 355, 896, 65);
-    for (let j = 0; j < 96; j++) ellipse(j * 10, 359, 6, 9 + Math.sin(j * 8) * 8, 0.35);
-    c.fillStyle = ivory;
-    c.font = "700 19px Outfit";
-    c.fillText("LOST ORBIT    /    35 MM", 27, 393);
-    c.fillStyle = "#ffffff0c";
-    for (let j = 0; j < 420; j += 4) c.fillRect(0, j, 896, 1);
-    film.map!.needsUpdate = true;
-  };
 }

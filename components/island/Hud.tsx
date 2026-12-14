@@ -21,7 +21,7 @@ import type { Game, Status } from "./game";
 import s from "./Island.module.css";
 import { coast, pierRoad, places, promenade, rail, roads } from "./map";
 import { homes } from "./neighborhoods";
-import { parkStops } from "./park";
+import { parkStops, shopRows } from "./park";
 import { mover } from "./anaheim";
 import { careerSites } from "./trail";
 import { stations } from "./rail";
@@ -58,6 +58,12 @@ export function Chart({ status, big = false }: { status: Status; big?: boolean }
       {parkRoads.map((line, i) => (
         <polyline key={i} fill="none" points={line} stroke="#fff2d1" strokeWidth="8" />
       ))}
+      <g fill="#ad5a3b" stroke="#fff0cb" strokeWidth="0.9">
+        <rect x={218} y={18.8} width={20} height={10.4} rx="1" />
+        {shopRows.map(({ z, doors }) =>
+          doors.map((x) => <rect key={x + "-" + z} x={x - 6.78} y={z - 4.455} width={13.56} height={8.91} rx="0.6" />)
+        )}
+      </g>
       <polyline points={moverLine} stroke="#126383" strokeWidth="1.9" fill="none" />
       <circle cx="515" cy="-42" r="4.4" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
       <circle cx="475" cy="-7" r="28" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
@@ -139,7 +145,7 @@ function Overview({ status }: { status: Status }) {
       viewBox="0 0 370 126"
       className={s.overview}
       role="img"
-      aria-label="From the island cross Tomorrow Pier to Downtown. Walk to Ōfuna for the Shōnan line or board the park line for Tomorrowland."
+      aria-label="From the island cross the pier to Downtown. Walk to Ōfuna for the Shōnan line or board the park line for Tomorrowland."
     >
       <g strokeWidth="6" strokeLinecap="round" fill="none">
         <path d="M34 88H205" stroke="#b89266" />
@@ -409,13 +415,27 @@ export function Journal({
               <button
                 className={s.row}
                 onClick={() => {
-                  game?.diner();
+                  game?.musicHall();
                   show(null);
                 }}
               >
                 <MapIcon />
-                <strong>Orbit Diner</strong>
+                <strong>Music Hall</strong>
                 <span>Drums & hip-hop</span>
+                <ChevronRightIcon />
+              </button>
+            )}
+            {panel === "map" && (
+              <button
+                className={s.row}
+                onClick={() => {
+                  game?.mainStreet();
+                  show(null);
+                }}
+              >
+                <MapIcon />
+                <strong>Main Street</strong>
+                <span>Shops</span>
                 <ChevronRightIcon />
               </button>
             )}

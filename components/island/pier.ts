@@ -18,8 +18,8 @@ const pink = "#fd5363",
 function diner(k: Palette) {
   const b = new Batch(k),
     light = new T.MeshBasicMaterial({ color: "#fff895" }),
-    neon = new T.MeshBasicMaterial({ color: "#40fbee" });
-  b.round(ivory, 0, 2.98, 0, 20, 6, 10, 1.133);
+    neon = new T.MeshBasicMaterial({ color: "#ffcd80" });
+  b.box("#a84c35", 0, 4.146, 0, 19.81, 8.29, 10.2);
   b.round(blue, 0, 3.269, 0, 20.176, 3.507, 10.127, 1.249);
   b.round(pink, 0, 5.65, 0, 22.247, 0.768, 12.832, 0.375);
   b.round(neon, 0, 5.678, 0, 22.341, 0.144, 12.924, 0.07);
@@ -50,20 +50,7 @@ function diner(k: Palette) {
     }
   }
   b.box(blue, 0, 7.91, 4.3, 10.9, 2.87, 0.583);
-  b.sign("Orbit   Drive-In", 0, 7.934, 4.605, 10.656, 2.64, "#c63847", "#fff8c2");
-  b.cylinder(blue, -12, 5.65, 3, 0.58, 11.3);
-  b.cylinder(neon, -12, 10.58, 3, 5.211, 0.562, half);
-  b.cylinder(pink, -12, 10.58, 3.316, 4.766, 0.184, half);
-  b.sign("OPEN", -12, 10.563, 3.446, 4.195, 1.535, "#bc3046", ivory);
-  for (let j = 0; j < 12; j++) {
-    const a = (j * Math.PI) / 6;
-    b.beam(
-      gold,
-      [-12 + Math.cos(a) * 2.46, 10.58 + Math.sin(a) * 2.46, 3],
-      [-12 + Math.cos(a) * (j % 2 ? 3.177 : 4.261), 10.58 + Math.sin(a) * (j % 2 ? 3.177 : 4.261), 3],
-      0.113
-    );
-  }
+  b.sign("MUSIC HALL", 0, 7.934, 4.605, 10.656, 2.64, "#c63847", "#fff8c2");
   // Curved jukebox shell, illuminated song selector and chrome speaker grille.
   b.round(pink, 0, 1.439, 7.32, 1.92, 2.878, 1.161, 0.48);
   b.cylinder(neon, 0, 2.359, 7.32, 1.901, 1.069, half);
@@ -103,7 +90,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   interchange(b, obstacles);
   b.box("#da9256", 295, 0.012, 39, 55, 0.053, 10);
   b.box(teal, 117, height(117, 36) + 2.221, 36, 0.261, 4.466, 0.242);
-  b.sign("PIER  →", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
+  b.sign("MAIN ST.  →", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
   const original = diner(k);
   const dinerSite = scenery.site("pier", "OrbitDiner", original);
   dinerSite.position.copy(original.position);
@@ -128,11 +115,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     return stick.group;
   });
   obstacles.push({ x: 230.28, z: 31.93, w: 1, d: 0.72 });
-  obstacles.push(
-    { x: 228, z: 24, w: 10, d: 5.32 },
-    { x: 228, z: 31.32, w: 0.966, d: 0.8 },
-    { x: 216.1, z: 26.7, w: 0.3, d: 0.3 }
-  );
+  obstacles.push({ x: 228, z: 24, w: 10, d: 5.32 }, { x: 228, z: 31.32, w: 0.966, d: 0.8 });
   for (const side of [-1, 1])
     for (let j = 0; j < 3; j++) obstacles.push({ x: 228 + side * (3.62 + j * 2.74), z: 31.61, w: 1.134, d: 1.068 });
   mountain(scene, k, obstacles, scenery);
@@ -149,7 +132,6 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     [321, 46],
     [307, 23],
   ];
-  for (let i = 0; i < 11; i++) for (const a of [-1, 1]) palms.push([345 + i * 10, 36 + a * 8]);
   const trunks = new Batch(k);
   palms.forEach(([x, z], i) => {
     const h = 6.389 + Math.sin(i) * 1.163;

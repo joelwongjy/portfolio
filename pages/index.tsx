@@ -32,6 +32,7 @@ const keys: Record<string, keyof Controls> = {
   KeyS: "brake",
   ArrowDown: "brake",
 };
+const channel = projects.find((p) => p.title === "YouTube Channel")?.primaryLink;
 const initial: Status = { ...spawn, speed: 0, near: -1 };
 
 export default function Home() {
@@ -47,6 +48,7 @@ export default function Home() {
   const state = status ?? initial,
     train = state.train,
     inSpace = state.park?.ride === "Space Mountain",
+    movie = state.park?.movie,
     near = state.near;
   const editor = useRef<HTMLInputElement>(null);
   const [cleanView, setCleanView] = useState(false);
@@ -94,9 +96,10 @@ export default function Home() {
     if (near < 0) return;
     if (!train && !stamps.includes(near)) {
       stamp(near);
-      game.current?.sound.stamp();
+      if (near !== 3) game.current?.sound.stamp();
     }
-    if (near === 0 || near === 2) game.current?.inspect(near);
+    if (near === 3) game.current?.discover();
+    else if (near === 0 || near === 2) game.current?.inspect(near);
     else show(near);
   }, [stamps, stamp]);
   useEffect(() => {
@@ -156,6 +159,10 @@ export default function Home() {
         return;
       }
       if (document.hidden || panel !== null || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (latest.current.park?.movie && ["Escape", "KeyQ", "KeyE"].includes(e.code)) {
+        if (!e.repeat) visit();
+        return;
+      }
       if (e.code === "Space" && !rail && e.target instanceof HTMLButtonElement) return;
       if (latest.current.exhibit && e.code === "KeyV") setCleanView((v) => !v);
       if (ctrl || e.code === "Space") e.preventDefault();
@@ -173,7 +180,10 @@ export default function Home() {
         if (e.code === "Space") g.pilot(-8);
       }
       if (latest.current.park?.onboard && e.code === "KeyC") g.viewRide();
-      if (e.code === "KeyQ" && latest.current.park?.action) g.discover();
+      if (e.code === "KeyQ" && latest.current.park?.action) {
+        if (latest.current.near === 3) visit();
+        else g.discover();
+      }
       if (e.code === "KeyT") g.switchVehicle();
       if (e.code === "KeyF") g.walk();
       if (e.code === "KeyH") g.horn();
@@ -259,7 +269,7 @@ export default function Home() {
           <Link href="/classic">Open plain portfolio</Link>
         </div>
       )}
-      {!state.exhibit && !train && !state.park?.onboard && (
+      {!movie && !state.exhibit && !train && !state.park?.onboard && (
         <h1 className={s.wordmark}>
           <svg viewBox="0 0 42 42" aria-hidden="true">
             <circle cx="21" cy="21" r="20" fill="#fff6dd" />
@@ -273,7 +283,7 @@ export default function Home() {
           </span>
         </h1>
       )}
-      {!state.exhibit && (
+      {!movie && !state.exhibit && (
         <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu">
           <button
             aria-label={audio ? "Mute" : "Enable audio"}
@@ -380,7 +390,7 @@ export default function Home() {
       )}
       {atDiner && <div className={s.result}>{audio ? "Hip-hop · Play the snare" : "Enable audio to play drums"}</div>}
       {state.park?.result && <div className={s.result}>{state.park.result}</div>}
-      {state.park?.action && !state.park.onboard && (
+      {near !== 3 && state.park?.action && !state.park.onboard && (
         <button
           className={s.visit + (state.x > 310 ? " " + s.future : "") + " " + (near >= 0 ? s.extra : "")}
           onClick={() => game.current?.discover()}
@@ -390,6 +400,7 @@ export default function Home() {
         </button>
       )}
       {status &&
+        !movie &&
         !state.exhibit &&
         !state.park?.onboard &&
         (!train || state.walk ? (
@@ -532,7 +543,20 @@ export default function Home() {
           )}
         </div>
       )}
-      {near >= 0 && !train && !clean && (
+      {near === 3 && !train && (
+        <div className={s.trail + (movie ? " " + s.screening : "")}>
+          <button onClick={visit}>
+            <kbd>{movie ? "Esc" : "E"}</kbd>
+            {movie ? "Back" : state.replay ? "Replay your drive" : "Watch the island"}
+          </button>
+          {movie && channel && (
+            <a href={channel} target="_blank" rel="noreferrer">
+              Joel’s YouTube ↗
+            </a>
+          )}
+        </div>
+      )}
+      {near >= 0 && near !== 3 && !train && !clean && (
         <div className={s.trail}>
           {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 

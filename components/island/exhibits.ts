@@ -93,7 +93,7 @@ function fare(k: Palette, year: string, index: number) {
     c.strokeRect(12, 12, 488, 232);
     c.font = "700 34px Outfit";
     c.textAlign = "center";
-    c.fillText("SEASIDE   /   ONE WAY", 204, 66);
+    c.fillText("RAILWAY   /   ONE WAY", 204, 66);
     c.font = "700 152px Outfit";
     c.fillText(year, 204, 207);
     for (let j = 0; j < 8; j++) c.fillRect(389, 22 + j * 28, 5, 15);

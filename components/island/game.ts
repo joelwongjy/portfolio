@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import type { Demo } from "./demos";
+import { driveIn } from "./driveIn";
 import { explorer } from "./explorer";
 import { exhibits } from "./exhibits";
 import { forest } from "./forest";
@@ -17,6 +18,8 @@ import {
   randomSequence,
   spawn,
   Trip,
+  trainAt,
+  coachSpacing,
 } from "./map";
 import { railwayWorld } from "./monorail";
 import { Park, ParkStatus, parkStops, PlatformWalk } from "./park";
@@ -44,6 +47,7 @@ export type Status = {
   exhibit?: string;
   vendor?: string;
   caption?: { title: string; sub: string; dates: string; detail: string };
+  replay?: boolean;
   tickets?: number;
   near: number;
 };
@@ -158,6 +162,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const sky = atmosphere(scene, depths);
   const scenery = new Scenery();
   const boats = village(scene, k, obstacles, scenery);
+  const cinema = driveIn(scene, k, mobile);
   const sound = new Sound();
   let tickets = 0;
   const gallery = exhibits(scene, k, scenery, obstacles, () => {
@@ -184,9 +189,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   scene.add(joint);
   const a = new T.Vector3(),
     b = new T.Vector3();
-  function placeTrain() {
+  function placeTrain(replayDistance?: number) {
     train.forEach((g, i) => {
-      const p = trip.coaches[i];
+      const p = replayDistance === undefined ? trip.coaches[i] : trainAt(replayDistance - i * coachSpacing);
       g.position.set(p.x, p.y, p.z);
       g.rotation.set(p.pitch, p.yaw, 0, "YXZ");
     });
@@ -309,7 +314,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       }
       placeTrain();
       amusement.update(park, camera, look, lookUp);
-      boats(time, park.movie, park.mail);
+      boats(time, park.mail);
 
       const walkerOnTrain = walking ? walker : undefined;
       if (walking) for (let i = 0; i < steps; i++) walker.step(dt / steps, controls, []);
@@ -384,6 +389,25 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       walker.concourse = false;
     }
     const { speed, steering, car: p } = trip;
+    const active = walking ? walker : trip.car;
+    park.updateVenue(active);
+    // Stage the screen before placing the live vehicles. The replay never
+    // writes to the physics state or changes the parked car.
+    boats(time, park.mail);
+    cinema.project(renderer, time, park.movie, (lens, shot) => {
+      sky.update(time, lens, 0.24);
+      plants(lens, time);
+      sun.intensity = 3.4;
+      sun.color.set("#ffd699");
+      player.body.visible = false;
+      car.body.visible = contact.visible = !!shot;
+      if (shot) {
+        place(car.body, shot, 0.065);
+        place(contact, shot, 0.083);
+        car.occupant.visible = true;
+      }
+      placeTrain(shot?.rail);
+    });
     const v = speed;
     car.animate(time, v, steering, v >= 0 ? controls.brake : controls.gas);
     place(car.body, p, 0.065 + 0.012 * Math.sin(time * 2), steering * v * 0.005);
@@ -397,7 +421,6 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       g.rotation.x -= (v * dt) / 0.441;
     });
     placeTrain();
-    const active = walking ? walker : trip.car;
     if (Math.abs(speed) > 0.5 && !held) {
       returning = true;
       first = false;
@@ -435,6 +458,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     }
     gallery.update(time, dt, active, camera);
     amusement.update(park, camera, look, lookUp);
+    if (park.movie) cinema.view(camera);
+    else if (!walking && !park.aboard && !gallery.title && Math.abs(speed) > 1)
+      cinema.reel.record(time, p, trip.trainDistance, camera.position);
     if (park.aboard || gallery.title) focus.copy(camera.position);
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(new T.Vector3(-48, 34, -65));
@@ -443,7 +469,6 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     sun.color.set("#ffdda5").lerp(new T.Color("#ff8693"), dusk);
     sky.update(time, camera, dusk);
     plants(camera, time);
-    boats(time, park.movie, park.mail);
     if (park.id === 1 && park.active) sound.flight(park.travel);
     else if (park.record && park.nearby(active) === 4) sound.jukebox(time);
     effects.update(time, dt, car.body.position, trip);
@@ -460,6 +485,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     ) {
       lastSpeed = speed;
       notify({
+        replay: cinema.reel.ready,
         tickets,
         exhibit: gallery.title,
         demo: gallery.controls,
@@ -665,7 +691,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       }
       if (park.id === 1) {
         if (park.active) sound.dispatch();
-      } else if (park.id === 0) sound.doors(true);
+      } else if (park.nearby(walking ? walker : trip.car) === 5) sound.projector(park.movie);
+      else if (park.id === 0) sound.doors(true);
       else if (park.nearby(walking ? walker : trip.car) === 4) {
         if (park.record) sound.snare();
       } else if (park.active) sound.horn(true);
@@ -693,13 +720,22 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       gallery.clear();
       updated = -1;
     },
-    diner() {
+    mainStreet() {
       park.leave(trip);
       riding = false;
       walking = true;
-      walker.coast({ x: 226.29, z: 35.86 }, 0.472);
-      walker.pitch = -0.086;
-      zoom = 0.78;
+      walker.coast({ x: 388.15, z: 38.2 }, camera.aspect < 0.75 ? 0.886 : 1.04);
+      walker.pitch = 0.156;
+      zoom = camera.aspect < 0.75 ? 1.15 : 1.08;
+      resetInput();
+    },
+    musicHall() {
+      park.leave(trip);
+      riding = false;
+      walking = true;
+      walker.coast({ x: 224.83, z: 39.24 }, 0.203);
+      walker.pitch = 0.172;
+      zoom = camera.aspect < 0.75 ? 1.32 : 1.1;
       resetInput();
     },
     market() {
@@ -774,6 +810,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       resetInput();
     },
     walk() {
+      park.movie = false;
       if (park.platform || park.aboard) {
         offRide();
         return;
@@ -853,6 +890,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       k.horizon.dispose();
       sky.dispose();
 
+      cinema.dispose();
       amusement.dispose();
       sun.shadow.dispose();
       renderer.dispose();

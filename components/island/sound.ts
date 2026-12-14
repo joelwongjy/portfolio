@@ -118,6 +118,11 @@ export class Sound {
       this.note(73, 0.052, 0.097, 0.046);
     }
   }
+  projector(on: boolean) {
+    this.burst(560, 0.11, 2.8);
+    this.note(on ? 88 : 58, 0, 0.18, 0.045);
+    if (on) this.note(133, 0.106, 0.21, 0.026);
+  }
   snare() {
     this.burst(875, 0.27, 9);
     this.note(181, 0, 0.162, 0.116);

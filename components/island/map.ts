@@ -158,11 +158,11 @@ export function touchesCoach(car: Point & { yaw: number }, coach: ReturnType<typ
 }
 
 export const places = [
-  { name: "Seaside Station", section: "Experience", x: 18, z: 20, arrive: [1, 20, 1.57], color: "#d75131" },
-  { name: "Beacon Point", section: "About me", x: -31, z: -23, arrive: [-21, -18, -1.1], color: "#14857d" },
-  { name: "Pine Workshop", section: "Projects", x: 56, z: -85, arrive: [55, -73, 0.09], color: "#c47516" },
-  { name: "Hilltop Cinema", section: "YouTube", x: 115, z: 9, arrive: [105, 11, 1.4], color: "#a34c79" },
-  { name: "Bay Post Office", section: "Links", x: 54, z: 94, arrive: [53, 83, 3.05], color: "#387eae" },
+  { name: "Station", section: "Experience", x: 18, z: 20, arrive: [1, 20, 1.57], color: "#d75131" },
+  { name: "Lighthouse", section: "About me", x: -31, z: -23, arrive: [-21, -18, -1.1], color: "#14857d" },
+  { name: "Workshop", section: "Projects", x: 56, z: -85, arrive: [55, -73, 0.09], color: "#c47516" },
+  { name: "Cinema", section: "YouTube", x: 115, z: 9, arrive: [105, 11, 1.4], color: "#a34c79" },
+  { name: "Post Office", section: "Links", x: 54, z: 94, arrive: [53, 83, 3.05], color: "#387eae" },
 ] as const;
 export const spawn = { x: -0.6, z: 65, yaw: -0.005 };
 // The market lines both sides of the station road.

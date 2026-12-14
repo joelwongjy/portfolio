@@ -1,6 +1,6 @@
 import { Obstacle, randomSequence } from "./map";
 import { visitor } from "./visitors";
-import { shopRows } from "./park";
+import { shopRows, storefronts } from "./park";
 import { Scenery } from "./scenery";
 import { Batch, ivory, wood } from "./shapes";
 
@@ -8,43 +8,136 @@ const teal = "#08817c",
   gold = "#ffbc31",
   blue = "#344866",
   pink = "#e85345";
-function juiceStand(b: Batch, x: number, z: number) {
-  // Roll-up shutters are open. Leave space for the vendor behind the bar.
-  b.box(teal, x, 1.84, z - 1.62, 9.62, 3.68, 5.58);
-  b.box(blue, x, 1.59, z + 1.21, 7.644, 2.82, 0.09);
-  b.box(ivory, x, 3.74, z + 0.36, 10.21, 0.36, 10.54);
-  b.box(teal, x, 3.98, z + 0.36, 10.47, 0.17, 10.71);
-  for (const a of [-1, 1]) {
-    b.box(teal, x + a * 4.15, 1.79, z + 2.65, 1.31, 3.58, 3.6);
-    b.box(ivory, x + a * 3.47, 1.72, z + 4.38, 0.162, 3.46, 0.19);
-    for (let i = 0; i < 3; i++) b.box(gold, x + a * 4.14, 1.36 + i * 0.208, z + 4.47, 1.3, 0.067, 0.041);
+const iron = "#193c36",
+  brass = "#c68b38",
+  paving = "#ead3b3";
+
+function streetClock(b: Batch, x: number, z: number) {
+  for (const [y, d, h, color] of [
+    [0.28, 1.01, 0.43, iron],
+    [0.51, 0.89, 0.09, brass],
+    [0.93, 0.67, 0.77, iron],
+    [1.38, 0.77, 0.13, iron],
+    [1.49, 0.56, 0.08, brass],
+    [2.36, 0.37, 1.74, iron],
+    [3.11, 0.68, 0.19, brass],
+  ] as const)
+    b.cylinder(color, x, y, z, d, h);
+  b.cylinder(iron, x, 4.02, z, 1.823, 0.47, 0, Math.PI / 2);
+  for (const side of [-1, 1]) {
+    b.cylinder(brass, x + side * 0.24, 4.02, z, 1.62, 0.063, 0, Math.PI / 2);
+    b.cylinder(ivory, x + side * 0.28, 4.02, z, 1.51, 0.042, 0, Math.PI / 2);
+    const dx = x + side * 0.31;
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      b.box(iron, dx, 4.02 + 0.63 * Math.cos(a), z + 0.63 * Math.sin(a), 0.026, 0.136, 0.043, 0, a);
+    }
+    for (const [a, r] of [
+      [-1.05, 0.37],
+      [1.05, 0.544],
+    ])
+      b.beam(iron, [dx, 4.02, z], [dx, 4.02 + r * Math.cos(a), z + side * r * Math.sin(a)], 0.057);
+    b.ball(brass, dx, 4.02, z, 0.15);
   }
-  for (let i = -9; i <= 9; i++)
-    b.box(i % 2 ? ivory : "#ef7031", x + i * 0.516, 3.319, z + 4.97, 0.521, 0.158, 1.744, 0, 0.296);
-  b.sign("SUNNY’S   •   FRESH JUICE", x, 3.966, z + 5.74, 6.84, 0.91, teal, ivory);
-  b.box("#c66836", x, 0.56, z + 4, 6.91, 1.12, 0.85);
-  b.box(ivory, x, 1.161, z + 4, 7.09, 0.102, 1.084);
-  for (let i = -4; i < 5; i++) {
-    b.box(wood, x, 1.28 + i * 0.27, z + 1.37, 6.97, 0.043, 0.326);
-    for (let j = 0; j < 11; j++)
-      b.cylinder([pink, gold, teal][(j + 5 + i) % 3], x - 2.8 + j * 0.54, 1.412 + i * 0.27, z + 1.38, 0.147, 0.2);
+  b.ball(brass, x, 5, z, 0.269);
+}
+function streetLamp(b: Batch, x: number, z: number, flowers: string) {
+  b.cylinder(iron, x, 1.685, z, 0.118, 3.236);
+  b.cylinder(iron, x, 0.529, z, 0.304, 0.958);
+  for (const y of [0.18, 1.03, 3.171]) b.cylinder(brass, x, y, z, y < 0.5 ? 0.441 : 0.263, 0.101);
+  b.box(iron, x, 2.837, z, 1.46, 0.081, 0.082);
+  for (const side of [-1, 1]) {
+    const end = x + side * 0.64;
+    b.beam(iron, [x, 2.477, z], [end, 2.842, z], 0.062);
+    b.cylinder(iron, end, 3.017, z, 0.216, 0.332);
+    b.ball("#fff2c4", end, 3.31, z, 0.48);
+    b.cylinder(iron, end, 2.175, z, 0.457, 0.241);
+    b.cylinder(iron, end, 2.553, z, 0.027, 0.595);
+    b.add(b.kit.rock, "#477441", end, 2.357, z, 0.694, 0.407, 0.683);
+    for (let i = 0; i < 5; i++)
+      b.ball(
+        flowers,
+        end + 0.278 * Math.sin(i * 1.257),
+        2.277 + (i % 2) * 0.087,
+        z + 0.278 * Math.cos(i * 1.257),
+        0.161
+      );
   }
-  b.sign("KOPI   2    /    OJ   3", x - 1.77, 2.11, z + 1.71, 2.61, 0.782, blue, ivory);
-  for (let j = 0; j < 10; j++)
-    b.ball(j % 2 ? gold : "#ee6528", x + 1.8 + 0.296 * (j % 4), 1.357 + 0.211 * Math.floor(j / 4), z + 4, 0.303);
-  for (let j = 0; j < 3; j++) b.cylinder(ivory, x - 1.72 + 0.248 * j, 1.37, z + 4, 0.188, 0.319);
-  visitor(b, x - 0.4, 0.029, z + 3.39, 0.45, 2, false, true);
-  visitor(b, x + 0.04, 0.028, z + 5.19, -2.86, 3);
-  visitor(b, x + 0.88, 0.028, z + 5.42, -2.55, 4);
-  visitor(b, x - 2.15, 0.028, z + 5.67, 2.27, 6);
-  for (let i = 0; i < 3; i++) {
-    const dx = x + 4.56 + (i === 1 ? 0.833 : 0.0),
-      y = 0.313 + (i === 2 ? 0.552 : 0);
-    b.box("#c28b56", dx, y, z + 5.41, 0.804, 0.543, 0.74);
-    b.box(ivory, dx, y, z + 5.41, 0.144, 0.557, 0.747);
-    b.sign("CITRUS", dx, y, z + 5.795, 0.592, 0.19, teal, ivory);
+  b.ball("#fff2c4", x, 3.631, z, 0.697);
+}
+
+function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
+  for (const street of [36, -42]) {
+    const width = street === 36 ? 98 : 84,
+      start = 352,
+      center = start + width / 2;
+    b.box("#b58063", center, 0.035, street, width, 0.038, 11.85);
+    for (const side of [-1, 1]) {
+      const edge = street + side * 5.86,
+        depth = street === 36 ? 7.91 : 4.91;
+      b.box(paving, center, 0.048, edge + (side * depth) / 2, width, 0.064, depth);
+      b.box(ivory, center, 0.079, edge, width, 0.104, 0.327);
+      b.box("#b55c41", center, 0.083, edge + side * 0.503, width, 0.01, 0.627);
+      for (let i = 0; i < width; i += 2)
+        b.box("#b99c81", start + i, 0.081, edge + (side * depth) / 2, 0.021, 0.006, depth);
+      for (let i = 1; i < depth; i += 2) b.box("#b99c81", center, 0.081, edge + side * i, width, 0.006, 0.021);
+      for (let i = 0; i < width; i += 14) {
+        const x = start + i + 0.8,
+          z = edge + side * 1.364,
+          clock = i === 42 && street === 36 && side < 0;
+        if (clock) streetClock(b, x, z);
+        else streetLamp(b, x, z, side === 1 ? "#cf3d32" : "#f18566");
+        const radius = clock ? 0.51 : 0.19;
+        obstacles.push({ x, z, w: radius, d: radius });
+        if (i % 28 === 0) {
+          const bx = x + 4.16;
+          for (const offset of [-1, 1]) b.box(iron, bx + offset, 0.361, z, 0.118, 0.585, 0.634);
+          for (let t = -1; t <= 1; t++) {
+            b.box(wood, bx, 0.687, z + t * 0.181, 2.643, 0.095, 0.158);
+            b.box(wood, bx, 1.003 + t * 0.159, z + 0.293 * side, 2.643, 0.128, 0.083);
+          }
+          for (const offset of [-1, 1]) b.box(iron, bx + offset, 0.929, z + 0.344 * side, 0.083, 0.644, 0.081);
+          obstacles.push({ x: bx, z, w: 1.322, d: 0.39 });
+        }
+      }
+    }
+  }
+  let j = 0;
+  for (const { z, street, doors } of shopRows) {
+    const side = Math.sign(street - z);
+    for (const x of doors) {
+      const name = storefronts[j];
+      const fallback = new Batch(b.kit),
+        trim = [iron, "#772f27", "#3e4a59"][j % 3];
+      fallback.box(["#cb704b", "#eebf76", "#b7c4a1"][j % 3], 0, 3.57, 0, 13.56, 7.14, 8.91);
+      fallback.box(ivory, 0, 7.11, 0, 13.8, 0.38, 9.264);
+      fallback.box(trim, 0, 3.501, 4.488, 13.623, 1.003, 0.34);
+      fallback.box(b.kit.window, 0, 1.62, 4.462, 12.837, 2.46, 0.077);
+      for (let i = -2; i <= 2; i++) {
+        fallback.box(b.kit.window, i * 2.59, 5.456, 4.48, 1.331, 1.934, 0.14);
+        fallback.box(ivory, i * 2.59, 4.457, 4.541, 1.535, 0.143, 0.226);
+      }
+      for (let i = -12; i <= 12; i++)
+        fallback.box(i % 2 ? trim : ivory, i * 0.52, 2.682, 5.131, 0.522, 0.1, 1.478, 0, 0.333);
+      const shop = scenery.site("pier", name, fallback.finish());
+      b.group.add(shop);
+      shop.position.set(x, 0, z);
+      shop.rotation.y = side < 0 ? Math.PI : 0;
+      obstacles.push({ x, z, w: 6.79, d: 4.56 });
+      if (name === "Arcade" || name === "Mercantile") {
+        for (const dx of [-6.37, -1.157, 1.157, 6.37])
+          obstacles.push({ x: x + dx, z: z + side * 5.634, w: 0.145, d: 0.145 });
+      }
+      if (j % 3 !== 2) {
+        const dx = x + (j % 2 ? 3.1 : -3.1);
+        visitor(b, dx, 0.081, z + side * 5.894, side > 0 ? 2.68 : 0.47, j);
+        if (j % 2 === 0) visitor(b, dx + 0.91, 0.081, z + side * 6.17, side > 0 ? -2.31 : -0.82, j + 2);
+      }
+      j++;
+    }
   }
 }
+
 export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
   const k = b.kit,
     rand = randomSequence(996);
@@ -57,7 +150,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
     gate.ball(gold, 161, 7.631, 42 + a * 6.251, 1.343);
   }
   gate.box(pink, 161, 6.82, 42, 0.716, 2.143, 13.419);
-  gate.sign("TOMORROW   PIER", 160.611, 6.81, 42, 12.915, 1.906, teal, ivory, -Math.PI / 2);
+  gate.sign("MAIN STREET", 160.611, 6.81, 42, 12.915, 1.906, teal, ivory, -Math.PI / 2);
   for (let j = -12; j <= 12; j++) gate.ball(ivory, 160.581, 5.89, 42 + j * 0.522, 0.158);
   const arch = scenery.site("pier", "TideGate", gate.finish(), b.group);
   arch.position.set(161, 0, 42);
@@ -103,73 +196,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       obstacles.push({ x: xx, z: zz, w: 0.244, d: 0.244 });
     }
   }
-  for (let j = 0; j < 11; j++) {
-    const x = 349 + j * 10;
-    for (const a of [-1, 1]) {
-      b.box(ivory, x, 0.128, 36 + a * 6.41, 10, 0.343, 0.463);
-      b.box("#b65a36", x, 0.421, 36 + a * 8, 7.061, 0.839, 1.872);
-      for (let n = -4; n <= 4; n++) {
-        b.add(
-          k.rock,
-          n % 2 ? "#549742" : "#36874b",
-          x + n * 0.755,
-          1.023,
-          36 + a * 8,
-          1.513,
-          1.04 + 0.35 * Math.cos(n * 1.37 + j),
-          1.362
-        );
-        if ((j + n) % 3)
-          b.ball(j % 2 ? gold : pink, x + n * 0.755, 1.47 + 0.16 * Math.cos(n * 1.37 + j), 36 + a * 8.231, 0.25);
-      }
-      obstacles.push({ x, z: 36 + a * 8, w: 3.531, d: 0.97 });
-    }
-  }
-  // Fairground shops under the two monorail passes.
-  const shops = new Batch(k);
-  let j = 0;
-  for (const { z, street, doors } of shopRows) {
-    const side = Math.sign(street - z);
-    const depth = Math.abs(street - z) - 8;
-    const center = z + side * (4 + depth / 2);
-    for (const x of doors) {
-      // One tiled apron per storefront, tucked under the edge of the promenade.
-      b.box("#eac79e", x, 0, center, 14, 0.036, depth);
-      for (const offset of [-7, -3.5, 0, 3.5]) b.box("#be9577", x + offset, 0.019, center, 0.041, 0.004, depth);
-      if (x === 394 && z === 18) {
-        juiceStand(b, x, z);
-        obstacles.push({ x, z, w: 4.8, d: 4.46 }, { x: x + 4.94, z: z + 5.41, w: 0.851, d: 0.41 });
-        j++;
-        continue;
-      }
-      const h = 4 + rand() * 11,
-        tint = [ivory, "#ed8c5d", "#f6bd58", "#57adab", "#d06245"][j % 5];
-      shops.box(tint, x, h * 0.5, z, 10, h, 9);
-      shops.box(ivory, x, h, z, 10.441, 0.441, 9.431);
-      shops.box(blue, x, h + 0.524, z, 8.725, 0.68, 7.982);
-      for (const a of [-1, 1]) {
-        for (let r = 0; r < Math.floor(h / 3); r++) {
-          shops.box(k.window, x, 1.882 + r * 3, z + 4.51 * a, 8.721, 1.728, 0.093);
-          shops.box(k.window, x + 5.05 * a, 1.882 + r * 3, z, 0.114, 1.728, 7.745);
-          shops.box(ivory, x, 1.022 + r * 3, z + 4.555 * a, 8.855, 0.083, 0.289);
-          for (const n of [-1, 0, 1])
-            shops.box(ivory, x + n * 2.285, 1.882 + r * 3, z + 4.584 * a, 0.122, 1.724, 0.093);
-        }
-        shops.box(j % 2 ? pink : teal, x, 3.18, z + a * 4.918, 9.226, 0.194, 1.273, 0, a * 0.311);
-      }
-      if (j % 3 === 1) {
-        visitor(b, x - 1.18, 0.022, z + side * 5.67, side > 0 ? 2.63 : 0.61, j);
-        visitor(b, x - 0.32, 0.022, z + side * 5.91, side > 0 ? -2.37 : -0.84, j + 2);
-      }
-      const shop = scenery.site("pier", ["Soda", "Arcade", "Sundae"][j % 3], shops.group, b.group);
-      shop.position.set(x, 0, z);
-      shop.rotation.y = z > street ? Math.PI : 0;
-      shop.scale.y = 0.9 + h / 80;
-      obstacles.push({ x, z, w: 5.04, d: 4.56 });
-      j++;
-    }
-  }
-  shops.finish();
+  mainStreet(b, obstacles, scenery);
   // A planetarium court at the entrance to Tomorrowland.
   for (const a of [-1, 1]) {
     b.box(ivory, 475 + a * 12, 0.087, 29, 0.443, 0.162, 19);

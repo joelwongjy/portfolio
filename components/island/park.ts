@@ -9,7 +9,23 @@ export const rides = [
   { name: "Monorail", speed: 18, path: monorail },
   { name: "Autopia", speed: 7, path: autopia },
 ];
-// Face the palm boulevard and the market walk, leaving the track approaches open.
+// Each facade faces its own sidewalk. Gaps between blocks are rail crossings.
+export const storefronts = [
+  "Soda",
+  "Stationer",
+  "Sundae",
+  "Emporium",
+  "Milliner",
+  "Arcade",
+  "Bank",
+  "Bakeshop",
+  "Bookseller",
+  "Tailor",
+  "Mercantile",
+  "Clockmaker",
+  "Apothecary",
+  "GardenShop",
+] as const;
 export const shopRows = [
   { z: 18, street: 36, doors: [394, 408, 422] },
   { z: 54, street: 36, doors: [359, 373, 387] },
@@ -34,7 +50,7 @@ export const discoveries = [
   { x: 334, z: 36, label: "Board park line", radius: 10 },
   { x: east(1773), z: south(598), label: "Drive Autopia", radius: 8 },
   { x: 228, z: 33, label: "Play a record", radius: 8 },
-  { x: 109, z: 9, label: "Start projector", radius: 8 },
+  { x: places[3].x, z: places[3].z, label: "Watch film", radius: 19 },
   { x: places[4].x - 3.18, z: places[4].z - 6.5, label: "Send a postcard", radius: 6 },
   { x: east(1670), z: south(531), label: "Board park line", radius: 9 },
 ];
@@ -127,6 +143,7 @@ export type ParkStatus = {
   power: boolean;
   closing: boolean;
   diner: boolean;
+  movie: boolean;
   destination?: string;
 };
 export class Park {
@@ -213,6 +230,10 @@ export class Park {
     if (this.id === 1) return discoveries[1];
     return rides[this.id].path.getPointAt((1 + this.dock + this.travel / rides[this.id].path.getLength()) % 1);
   }
+  updateVenue(p: Point) {
+    if (this.record && this.nearby(p) !== 4) this.record = false;
+    if (this.movie && this.nearby(p) !== 5) this.movie = false;
+  }
   nearby(p: Point) {
     return discoveries.findIndex((d) => distance(p, d) < d.radius);
   }
@@ -222,7 +243,7 @@ export class Park {
     if ((i === 2 || i === 7) && onFoot) action = "Enter platform";
     if (transferring) action = "";
     if (i === 4 && this.record) action = "Stop record";
-    if (i === 5 && this.movie) action = "Stop projector";
+    if (i === 5 && this.movie) action = "Leave drive-in";
     if (i === 6 && this.mail) action = "Check mailbox";
     if (this.aboard)
       action = this.active
@@ -255,11 +276,13 @@ export class Park {
       locked: this.locked,
       power: this.handle > 0,
       closing: !!this.restraint && this.doorOpen > 0,
+      movie: this.movie,
       diner: i === 4 && this.record && !this.aboard,
       destination: this.id === 2 || this.platform ? (this.dock ? "Downtown" : "Tomorrowland") : undefined,
     };
   }
   leave(trip: Trip) {
+    this.movie = this.record = false;
     if (this.id === 2 && this.active) {
       const length = monorail.getLength();
       this.running = {
@@ -282,6 +305,10 @@ export class Park {
     trip.speed = trip.steering = 0;
   }
   interact(p: Point, trip: Trip, onFoot = false) {
+    if (this.movie) {
+      this.movie = false;
+      return;
+    }
     if (this.platform) {
       if (this.running) return;
       this.id = 2;
@@ -348,11 +375,12 @@ export class Park {
       return;
     }
     if (i === 4) this.record = !this.record;
-    else if (i === 5) this.movie = !this.movie;
+    else if (i === 5) this.movie = true;
     else if (i === 6) this.mail = !this.mail;
   }
   step(dt: number, input: Controls) {
     this.elapsed += dt;
+    if (input.gas || input.brake || input.left || input.right) this.movie = false;
     const phase = this.belt + (this.boarded * moverLength) / moverTrains;
     const advance = dt * rides[0].speed;
     this.belt = (this.belt + advance) % moverLength;

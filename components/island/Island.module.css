@@ -1014,3 +1014,20 @@
     padding: 12px 20px;
   }
 }
+.trail.screening {
+  bottom: max(var(--pad), calc(env(safe-area-inset-bottom) + 14px));
+  gap: 12px;
+}
+.screening button:last-of-type,
+.screening a {
+  background: #0e242ce0;
+  color: #fff4dc;
+  border: 1px solid #ffefc969;
+  box-shadow: none;
+  height: 42px;
+  font-size: 15px;
+}
+.screening button:hover,
+.screening a:hover {
+  background: #1a4249;
+}

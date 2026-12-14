@@ -83,7 +83,7 @@ export const shops = [
     x: places[0].x,
     z: places[0].z,
     yaw: -Math.PI / 2,
-    label: "七里ヶ浜",
+    label: "STATION",
     model: "Seaside",
   },
   { wall: "#62afb1", roof: "#dd4226", x: places[2].x, z: places[2].z, yaw: 0, label: "WORKSHOP", model: "PineWorks" },

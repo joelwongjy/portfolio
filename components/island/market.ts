@@ -53,8 +53,8 @@ export function marketEntry(b: Batch, models: Scenery, obstacles: Obstacle[]) {
     c.fillRect(0, 0, 2048, 344);
     c.textAlign = "center";
     c.fillStyle = "#ffd077";
-    c.font = "700 53px Outfit";
-    c.fillText("S  E  A  S  I  D  E", 1024, 77);
+    c.font = "bold 49px Georgia, serif";
+    c.fillText("T O W N   S Q U A R E", 1024, 77);
     c.fillStyle = "#fff1c9";
     c.font = "bold 209px Georgia, serif";
     c.fillText("Farmers’ Market", 1024, 274, 1550);

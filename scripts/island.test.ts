@@ -6,6 +6,7 @@ import { Vector3 } from "three";
 import { flightFrame, sample } from "../components/island/flight";
 import { flight, cues, mover } from "../components/island/anaheim";
 import { careerSites, ticketRadius, ticketX } from "../components/island/trail";
+import { DriveReel } from "../components/island/driveIn";
 import { DriveInput } from "../components/island/input";
 import {
   clear,
@@ -172,6 +173,7 @@ import {
   rides,
   secondStation,
   shopRows,
+  storefronts,
 } from "../components/island/park";
 
 const released = { gas: false, brake: false, left: false, right: false };
@@ -491,6 +493,50 @@ test("Homes face their street, have a walkable front path and stand on separate 
     assert.ok(clear({ x, z }, obstacles));
 });
 
+test("The drive-in loops a bounded history without recording stops or moving the real car", () => {
+  const reel = new DriveReel(),
+    eye = new Vector3(0, 5, 9);
+  const car = { ...spawn };
+  for (let i = 0; i < 100; i++) reel.record(i, car, 0, eye);
+  assert.equal(reel.sample(0), undefined);
+  for (let i = 1; i <= 400; i++) {
+    car.x = i;
+    reel.record(100 + i / 18, car, i, eye);
+  }
+  eye.setScalar(0);
+  assert.equal(reel.sample(0)?.x, 41);
+  assert.equal(reel.sample(20)?.x, 41);
+  assert.equal(reel.sample(19.99)?.rail, 400);
+  assert.equal(reel.sample(0)?.eye.y, 5);
+  assert.equal(car.x, 400);
+});
+test("Movie mode ends on movement, exit and fast travel", () => {
+  const trip = new Trip([]),
+    park = new Park();
+  trip.jump(3);
+  for (const leave of [
+    () => park.step(0.01, { ...released, gas: true }),
+    () => park.interact(trip.car, trip),
+    () => park.leave(trip),
+    () => park.updateVenue(spawn),
+  ]) {
+    assert.equal(nearPlace(trip.car), 3);
+    park.interact(trip.car, trip);
+    assert.ok(park.status(trip.car).movie && park.dusk);
+    leave();
+    assert.ok(!park.movie && !park.dusk);
+  }
+});
+test("Leaving the Music Hall stops the record and restores daylight", () => {
+  const park = new Park(),
+    trip = new Trip([]),
+    hall = { x: 224.83, z: 39.24 };
+  park.interact(hall, trip, true);
+  park.updateVenue(hall);
+  assert.ok(park.record && park.dusk);
+  park.updateVenue({ x: 388, z: 38 });
+  assert.ok(!park.record && !park.dusk);
+});
 test("Fast travel keeps the station visible and the postcard action within reach", () => {
   const trip = new Trip([]);
   trip.jump(0);
@@ -507,6 +553,21 @@ function readPack(pack: string) {
   return JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12)));
 }
 
+function meshFootprint(gltf: ReturnType<typeof readPack>, name: string) {
+  const node = gltf.nodes.find((n: { name: string }) => n.name === name);
+  assert.ok(node, name);
+  // gltfpack stores quantized vertex positions under a scaled child.
+  const child = gltf.nodes[node.children[0]];
+  const attrs = gltf.meshes[child.mesh].primitives[0].attributes;
+  assert.ok(attrs.COLOR_0 !== undefined, "Baked palette is missing");
+  const pos = gltf.accessors[attrs.POSITION];
+  const extent = (axis: number) => {
+    const at = (v: number) => Math.abs(v * child.scale[axis] + child.translation[axis]);
+    return Math.max(at(pos.min[axis]), at(pos.max[axis]));
+  };
+  return { w: extent(0), d: extent(2) };
+}
+
 function exportedFootprints() {
   const packs = { bay: readPack("bay"), coast: readPack("coast"), streets: readPack("streets") };
   const plots = [
@@ -517,18 +578,7 @@ function exportedFootprints() {
     ...camps.map((p, i) => ({ ...p, name: i === 0 || i === 3 ? "RidgeTent" : "BellTent", yaw: 0, pack: packs.coast })),
   ];
   return plots.map(({ pack: gltf, ...plot }) => {
-    const node = gltf.nodes.find((n: { name: string }) => n.name === plot.name);
-    assert.ok(node, plot.name);
-    // gltfpack stores quantized vertex positions under a scaled child.
-    const child = gltf.nodes[node.children[0]];
-    const attrs = gltf.meshes[child.mesh].primitives[0].attributes;
-    assert.ok(attrs.COLOR_0 !== undefined, "Baked palette is missing");
-    const pos = gltf.accessors[attrs.POSITION];
-    const extent = (axis: number) => {
-      const at = (v: number) => Math.abs(v * child.scale[axis] + child.translation[axis]);
-      return Math.max(at(pos.min[axis]), at(pos.max[axis]));
-    };
-    return { ...plot, w: extent(0), d: extent(2) };
+    return { ...plot, ...meshFootprint(gltf, plot.name) };
   });
 }
 
@@ -585,7 +635,7 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
       "Supper",
     ],
     grove: ["Cedar", "Spruce", "Maple", "CloudPine", "Basalt", "Ochre", "Shale"],
-    pier: ["OrbitDiner", "TideGate", "Soda", "Arcade", "Sundae", "Palm"],
+    pier: ["OrbitDiner", "TideGate", ...storefronts, "Palm"],
     transit: ["Books", "Bakery", "Radio", "TeaHouse", "Villa", "Studio"],
   })) {
     const data = readPack(pack);
@@ -598,13 +648,30 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
   }
 });
 
-test("Pier storefronts clear both promenades, neighboring lots and ride tracks", () => {
+test("Each Main Street shop fits its lot with room for the sidewalk and monorail", () => {
+  const pack = readPack("pier");
   const tracks = rides.flatMap(({ path }) => path.getSpacedPoints(Math.ceil(path.getLength() * 2)));
   const sites = shopRows.flatMap(({ z, street, doors }) => doors.map((x) => ({ x, z, street })));
-  for (const site of sites) {
+  assert.equal(sites.length, storefronts.length);
+  assert.equal(new Set(storefronts).size, sites.length);
+  const buildings = sites.map((site, i) => ({ ...site, name: storefronts[i], ...meshFootprint(pack, storefronts[i]) }));
+  for (const site of buildings) {
     assert.ok(Math.abs(site.z - site.street) >= 14);
+    assert.ok(Math.abs(site.z - site.street) - site.d > 9, site.name + " sidewalk");
     assert.ok(closest(site, tracks) > 10, JSON.stringify(site));
-    for (const other of sites) if (other !== site) assert.ok(distance(site, other) >= 14);
+    for (const p of tracks) {
+      const dx = Math.max(0, Math.abs(p.x - site.x) - site.w);
+      const dz = Math.max(0, Math.abs(p.z - site.z) - site.d);
+      assert.ok(Math.hypot(dx, dz) > 1.7, site.name + " track clearance");
+    }
+    for (const other of buildings) {
+      if (other === site) continue;
+      assert.ok(distance(site, other) >= 14);
+      assert.ok(
+        Math.abs(site.z - other.z) > site.d + other.d || Math.abs(site.x - other.x) > site.w + other.w,
+        site.name + " overlaps " + other.name
+      );
+    }
   }
 });
 
