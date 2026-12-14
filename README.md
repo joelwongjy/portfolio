@@ -1,38 +1,46 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Coast Drive
 
-## Getting Started
+Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shōnan Monorail and Tomorrow Pier share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
 
-First, run the development server:
+## Run
 
-```bash
-npm run dev
-# or
+Use Node.js 18.18 or later and install dependencies with Yarn Classic.
+
+```sh
+yarn install --frozen-lockfile
 yarn dev
-# or
-pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify changes.
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+## Explore the coast
 
-[API routes](https://nextjs.org/docs/api-routes/introduction) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
+- Use WASD, arrow keys or touch buttons. Drag to look around and scroll or pinch to zoom. H honks and R resets the car.
+- Press F or tap Walk to leave the car. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. Visiting all five stops unlocks a second car color.
+- Escape opens the portfolio. The Portfolio menu includes a plain version, projects, employers, résumé and external profiles.
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/api-routes/introduction) instead of React pages.
+## Explore Tomorrow Pier
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+- Go east over the bridge near the cinema. Pass the circuit and diner to reach Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
+- In the Mark VII cab, tap the yellow DOORS switch. Wait for green, then push the right joystick away from you for power and pull it back to brake. W and S step through notches. Space applies full braking. The game assists with curves and station stops. C cycles through the cab, cabin and exterior. F exits.
+- E boards the other rides, locks the gates and dispatches. Hold W to drive Autopia and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
 
-## Learn More
+## Ride the Shōnan Monorail
 
-To learn more about Next.js, take a look at the following resources:
+- Choose Monorail or press T to arrive at a platform. Walk forward through the open doorway, then down the aisle. The initial walk aligns with the doorway until you turn. Drag to look around and walk through the gangways. E or Take controls puts you in the driving seat.
+- Press the yellow DOORS switch or E, then wait for the green lock indicator. Pull the right-hand controller toward you for power and push it away for braking. W and S step through the same notches. N coasts, B applies full service braking, and Space applies the emergency brake.
+- The timetable card shows the destination, distance, speed, curve advisory and predicted full service stopping distance. Slow down early and stop within 2.5 m of the marker. Keep a brake notch engaged and operate the doors. A missed stop can be retried with E.
+- C changes view. Drag to look around the cab and pinch or scroll to read instruments. Stand up with the doors open, walk around the train and platform, or use Exit station to continue on foot at the associated coastal stop. M opens the route and station selector.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Data and references
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+- `data/portfolio.ts`, `data/projects.ts` and `data/experience.ts` supply both views. The coastal layout and stops are in `components/island/map.ts`.
+- `components/island/route.json` is an adaptation of the [Japanese Ministry of Land, Infrastructure, Transport and Tourism N02-23 railway dataset](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html). The Shōnan sections were joined from Ōfuna to Shōnan-Enoshima, projected to local metres and rounded to decimetres. The eight targets correspond to station segment midpoints. The route follows a spline. Grades, passing loops, platform sides, tunnel positions, buildings and speed advisories are artistic estimates.
+- The [operator’s 5000-series specifications](https://www.shonan-monorail.co.jp/fun/monorail5000.html) inform car dimensions, mass, power, acceleration, service and emergency braking, and maximum speed. The simulation uses a simplified longitudinal model with resistance, grade, acceleration ramping and damped sway. Auxiliary gauges are illustrative.
+- Visual references include the [front-window journey](https://www.youtube.com/watch?v=30Cga7lOEGg), [cab close-up](https://www.youtube.com/watch?v=EoWYH3evTUY), [driver’s position](https://ameblo.jp/king-azu777/entry-12639075791.html) and [interior photos](https://ja.wikipedia.org/wiki/湘南モノレール5000系電車). All models are generated locally. The animated timetable and labeled control functions are game adaptations.
 
-## Deploy on Vercel
+### Tomorrow Pier references
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+- `components/island/beam.json` contains the adapted Anaheim passenger loop, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), sourced via [OpenFreeMap](https://openfreemap.org/). The coordinates use a local frame over Anaheim. The route is compressed, with the service spur removed and some parallel clearances and elevations adjusted for the game.
+- The Monorail Society’s Mark VII photo essay by James Horecka and Kim Pedersen informed the [pilot station](https://www.monorails.org/tMspages/MarkVII2.html), [seating and windows](https://www.monorails.org/tMspages/MarkVII4.html), [Downtown canopy](https://www.monorails.org/tMspages/MarkVII5.html) and [Tomorrowland approach](https://www.monorails.org/tMspages/MarkVII1.html). The game uses its own geometry, switch assignments, display artwork and operating logic. The stations mix details from different years.
+- The PeopleMover route is inferred from historic imagery. Space Mountain combines the [Florida building silhouette](https://en.wikipedia.org/wiki/Space_Mountain_(Magic_Kingdom)) with an original compact twin-track coaster. The ride layouts and timings are illustrative.

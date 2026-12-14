@@ -1,0 +1,165 @@
+import * as T from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+
+export const ink = "#263541",
+  ivory = "#fff1cd",
+  wood = "#915039",
+  glass = "#33768b",
+  metal = "#97b8bd";
+type Paint = string | T.Material;
+const up = new T.Vector3(0, 1, 0);
+
+export function texture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  draw(canvas.getContext("2d")!);
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export class Palette {
+  cube = new T.BoxGeometry();
+  ball = new T.IcosahedronGeometry(0.5, 1);
+  rock = new T.DodecahedronGeometry(0.5);
+  pole = new T.CylinderGeometry(0.5, 0.5, 1, 10);
+  disc = new T.CylinderGeometry(0.5, 0.5, 1, 32);
+  cone = new T.CylinderGeometry(0.03, 0.5, 1, 10);
+  leaf = new T.ConeGeometry(0.5, 1, 4);
+  plane = new T.PlaneGeometry();
+  paint = new T.MeshLambertMaterial();
+  shade = new T.MeshBasicMaterial({
+    map: texture(64, 64, (c) => {
+      const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, "#281c36a6");
+      g.addColorStop(0.55, "#392e435a");
+      g.addColorStop(1, "#43323a00");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 64, 64);
+    }),
+    transparent: true,
+    depthWrite: false,
+  });
+  window = new T.MeshPhongMaterial({
+    map: texture(16, 128, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, "#1d4050");
+      g.addColorStop(0.5, "#497b87");
+      g.addColorStop(0.7, "#70b8bc");
+      g.addColorStop(0.74, "#41727a");
+      g.addColorStop(1, "#1e4045");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 16, 128);
+    }),
+    shininess: 30,
+  });
+  enamel = new T.MeshPhongMaterial({ color: "#12b7af", specular: 0xb28b79, shininess: 19 });
+  chrome = new T.MeshPhongMaterial({ color: "#a1c7ce", specular: 0xffffff, shininess: 8 });
+  rounds = new Map<string, T.BufferGeometry>();
+  rounded(w: number, h: number, d: number, r: number) {
+    const key = [w, h, d, r].join("/");
+    if (!this.rounds.has(key)) this.rounds.set(key, new RoundedBoxGeometry(w, h, d, 2, r));
+    return this.rounds.get(key)!;
+  }
+}
+
+// A batch collects transforms so hundreds of small painted parts share a draw call.
+export class Batch {
+  group = new T.Group();
+  private parts = new Map<
+    string,
+    { shape: T.BufferGeometry; material: T.Material; matrices: T.Matrix4[]; colors: T.Color[]; cast: boolean }
+  >();
+  private temp = new T.Object3D();
+  constructor(public kit: Palette, public casts = true) {}
+  add(
+    shape: T.BufferGeometry,
+    paint: Paint,
+    x: number,
+    y: number,
+    z: number,
+    w = 1,
+    h = 1,
+    d = 1,
+    ry = 0,
+    rx = 0,
+    rz = 0,
+    rotation?: T.Quaternion
+  ) {
+    const material = typeof paint === "string" ? this.kit.paint : paint;
+    const cast = this.casts && shape !== this.kit.plane;
+    const key = shape.id + "-" + material.id + "-" + cast;
+    if (!this.parts.has(key)) this.parts.set(key, { shape, material, matrices: [], colors: [], cast });
+    const p = this.parts.get(key)!;
+    const o = this.temp;
+    o.position.set(x, y, z);
+    o.scale.set(w, h, d);
+    if (rotation) o.quaternion.copy(rotation);
+    else o.rotation.set(rx, ry, rz, "YXZ");
+    o.updateMatrix();
+    p.matrices.push(o.matrix.clone());
+    if (typeof paint === "string") p.colors.push(new T.Color(paint));
+  }
+  box(p: Paint, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, rx = 0, rz = 0) {
+    this.add(this.kit.cube, p, x, y, z, w, h, d, ry, rx, rz);
+  }
+  round(p: Paint, x: number, y: number, z: number, w: number, h: number, d: number, r = 0.08, ry = 0, rx = 0, rz = 0) {
+    this.add(this.kit.rounded(w, h, d, r), p, x, y, z, 1, 1, 1, ry, rx, rz);
+  }
+  ball(p: Paint, x: number, y: number, z: number, w: number, h = w, d = w) {
+    this.add(this.kit.ball, p, x, y, z, w, h, d);
+  }
+  cylinder(p: Paint, x: number, y: number, z: number, diam: number, h: number, rx = 0, rz = 0) {
+    this.add(this.kit.disc, p, x, y, z, diam, h, diam, 0, rx, rz);
+  }
+  beam(p: Paint, a: number[], b: number[], size: number) {
+    const dir = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = dir.length();
+    this.add(
+      this.kit.pole,
+      p,
+      (a[0] + b[0]) / 2,
+      (a[1] + b[1]) / 2,
+      (a[2] + b[2]) / 2,
+      size,
+      len,
+      size,
+      0,
+      0,
+      0,
+      new T.Quaternion().setFromUnitVectors(up, dir.normalize())
+    );
+  }
+  shadow(x: number, y: number, z: number, w: number, d = w) {
+    this.add(this.kit.plane, this.kit.shade, x, y, z, w, d, 1, 0, -Math.PI / 2);
+  }
+  sign(text: string, x: number, y: number, z: number, w: number, h: number, bg = ink, fg = ivory, yaw = 0) {
+    const map = texture(512, 128, (c) => {
+      c.fillStyle = bg;
+      c.fillRect(0, 0, 512, 128);
+      c.lineWidth = 4;
+      c.strokeStyle = fg;
+      c.strokeRect(8, 8, 496, 112);
+      c.fillStyle = fg;
+      c.font = "700 86px Barlow, sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(text, 256, 68, 462);
+    });
+    this.add(this.kit.plane, new T.MeshBasicMaterial({ map }), x, y, z, w, h, 1, yaw);
+  }
+  finish() {
+    this.parts.forEach(({ shape, material, matrices, colors, cast }) => {
+      const mesh = new T.InstancedMesh(shape, material, matrices.length);
+      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+      colors.forEach((c, i) => mesh.setColorAt(i, c));
+      mesh.receiveShadow = true;
+      mesh.castShadow = cast;
+      this.group.add(mesh);
+    });
+    this.parts.clear();
+    return this.group;
+  }
+}

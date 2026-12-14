@@ -1,0 +1,78 @@
+import { Controls, land, Obstacle, Point } from "./map";
+import { stations } from "./rail";
+
+export const span = 13.75;
+export const doorway = 4.35;
+export const sideAt = (i: number) => [1, -1, 1, -1, 1, 1, -1, 1][i];
+export type WalkKind = "platform" | "aisle" | "coast";
+export class Walker {
+  x = 0;
+  z = 0;
+  yaw = 0;
+  pitch = -0.07;
+  stride = 0;
+  side = 0;
+  boarding = false;
+  direction = 1;
+  get kind(): WalkKind {
+    return !this.side ? "coast" : this.x * this.side > 1.36 ? "platform" : "aisle";
+  }
+  get atCab() {
+    return this.kind === "aisle" && this.z * this.direction > span + 3.33;
+  }
+  get atExit() {
+    return this.kind === "platform" && Math.abs(this.z) < 2.25;
+  }
+  station(index: number, direction: number, inside = false) {
+    this.direction = index === 0 ? 1 : index === stations.length - 1 ? -1 : direction;
+    this.side = sideAt(index);
+    this.boarding = !inside;
+    this.z = this.direction * (span - doorway + (inside ? 0 : 3.916));
+    this.x = inside ? 0 : this.side * 3.567;
+    this.yaw = inside ? Math.PI * (this.direction > 0 ? 1 : 0) : Math.atan2(-this.side * 0.476, this.direction);
+    this.pitch = -0.071;
+  }
+  coast(p: Point, yaw: number) {
+    this.side = 0;
+    this.boarding = false;
+    this.x = p.x;
+    this.z = p.z;
+    this.yaw = yaw;
+    this.pitch = -0.096;
+  }
+  canMove(x: number, z: number, obstacles: Obstacle[]) {
+    if (!this.side)
+      return land(x, z) && !obstacles.some((o) => Math.abs(o.x - x) < o.w + 0.2 && Math.abs(o.z - z) < o.d + 0.2);
+    const across = x * this.side;
+    if (across >= 1.63) return across < 3.85 && Math.abs(z) < 24.32;
+    if (Math.abs(z) > 18.124) return false;
+    const door = Math.abs(Math.abs(z - Math.round(z / span) * span) - doorway) < 0.613;
+    return door ? across > -1.014 : Math.abs(x) < 0.296;
+  }
+  step(dt: number, input: Controls, obstacles: Obstacle[]) {
+    const forward = Number(input.gas) - Number(input.brake),
+      strafe = Number(input.right) - Number(input.left);
+    const scale = (dt * (this.side ? 2.34 : 5.53)) / Math.max(1, Math.hypot(forward, strafe));
+    if (this.boarding && (strafe || forward < 0)) this.boarding = false;
+    if (this.boarding && forward > 0 && this.side) {
+      const doorZ = this.direction * (span - doorway);
+      const gap = Math.abs(this.z - doorZ);
+      let heading = Math.atan2(-this.side * 0.476, this.direction);
+      if (gap < 1.38 || this.x * this.side < 1.66) heading = (-this.side * Math.PI) / 2;
+      if (gap < 1.38 && this.x * this.side > 1.7) heading = Math.atan2(-this.side * 0.96, this.direction * gap);
+      if (this.x * this.side < 0.34) heading = this.direction === 1 ? Math.PI : 0;
+      const delta = heading - this.yaw;
+      this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 12));
+      if (this.x * this.side < 0.31 && Math.cos(this.yaw) * this.direction < -0.985) {
+        this.boarding = false;
+        this.yaw = this.direction === 1 ? Math.PI : 0;
+        this.x = 0;
+      }
+    }
+    const x = this.x + scale * (Math.sin(this.yaw) * forward + Math.cos(this.yaw) * strafe);
+    const z = this.z + scale * (-Math.cos(this.yaw) * forward + Math.sin(this.yaw) * strafe);
+    if (this.canMove(x, this.z, obstacles)) this.x = x;
+    if (this.canMove(this.x, z, obstacles)) this.z = z;
+    if (forward || strafe) this.stride += dt * 10;
+  }
+}
