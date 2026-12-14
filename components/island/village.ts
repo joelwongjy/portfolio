@@ -3,6 +3,7 @@ import * as T from "three";
 import { residences } from "./houses";
 import { height, Obstacle, places, randomSequence } from "./map";
 import { bayLamps, bayRail, camps, shops } from "./neighborhoods";
+import { Scenery } from "./scenery";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 import { marquee, projector, shopfront } from "./shopfronts";
 
@@ -142,17 +143,21 @@ function sailingBoat(k: Palette, index: number) {
   return b.finish();
 }
 
-export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], fallback: T.Group) {
+export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
   const rand = randomSequence(400);
   const b = new Batch(k);
-  function building(g: T.Group, x: number, z: number, yaw: number, w: number, d: number, parent: T.Object3D = scene) {
-    g.position.set(x, height(x, z), z);
+  function building(g: T.Group, x: number, z: number, yaw: number, w: number, d: number, y = height(x, z)) {
+    g.position.set(x, y, z);
     g.rotation.y = yaw;
-    parent.add(g);
+    scene.add(g);
     obstacles.push({ x, z, w, d, yaw });
   }
-  for (const { label, x, z, yaw, wall, roof } of shops) {
-    building(cabin(k, label, wall, roof), x, z, yaw, 5, 3, label === "POST OFFICE" ? fallback : scene);
+  for (const { label, x, z, yaw, wall, roof, model } of shops) {
+    const y = model === "Seaside" ? 0.49 : model === "PineWorks" ? height(x, z + 4) + 0.21
+      : model === "PostOffice" ? height(x, z - 4.3) + 0.24 : height(x - 3, z) + 0.28;
+    const old = cabin(k, label, wall, roof);
+    old.position.y = height(x, z) - y;
+    building(scenery.site(model === "PostOffice" ? "bay" : "coast", model, old), x, z, yaw, 5, 3, y);
     if (label === "WORKSHOP" || label === "POST OFFICE") {
       const dir = Math.cos(yaw);
       for (let i = 0; i < 5; i++) {
@@ -163,7 +168,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], fallb
   }
   const tower = beacon(k);
   tower.scale.setScalar(0.81);
-  building(tower, places[1].x, places[1].z, 1.122, 2.6, 2.6);
+  building(scenery.site("coast", "Beacon", tower), places[1].x, places[1].z, 1.122, 2.6, 2.6);
   const workshop = places[2],
     mailBox = places[4];
   obstacles.push(
@@ -174,6 +179,10 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], fallb
     cy = height(cinema.x, cinema.z);
   b.box(wood, 115, cy + 5.113, 9, 0.548, 8.521, 16.7);
   b.box(slate, 114.673, cy + 5.113, 9, 0.15, 8.002, 16.32);
+  const crown = scenery.site("coast", "CinemaCrown");
+  crown.position.set(cinema.x, cy, cinema.z);
+  crown.rotation.y = -half;
+  scene.add(crown);
   marquee(b, cy);
   const project = projector(b, cy);
   const letter = new Batch(k);
@@ -227,7 +236,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], fallb
     g.rotation.y = yaw;
     scene.add(g);
   }
-  residences(scene, k, obstacles, fallback);
+  residences(scene, k, obstacles, scenery);
   // Enamel lamp posts mark the gaps between storefronts and the waterfront turn.
   for (const { x, z } of bayLamps) {
     const y = height(x, z);
@@ -253,20 +262,23 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], fallb
   }
   obstacles.push(...bayLamps, bayRail);
   // A sheltered campground between the garden street and the local line.
-  for (const { x, z } of camps) {
+  for (const [i, { x, z }] of Array.from(camps.entries())) {
     const y = height(x, z);
-    b.add(k.cone, "#ea7626", x, y + 1.652, z, 5.231, 3.827, 5.231);
-    b.add(k.cone, ivory, x, y + 3.34, z, 1.556, 1.251, 1.556);
+    const canvas = new Batch(k);
+    canvas.add(k.cone, "#ea7626", 0, 1.652, 0, 5.231, 3.827, 5.231);
+    canvas.add(k.cone, ivory, 0, 3.34, 0, 1.556, 1.251, 1.556);
+    canvas.add(k.rock, "#463335", 0, 0.464, 1.804, 1.396, 2.302, 0.571);
+    const tent = scenery.site("coast", i === 0 || i === 3 ? "RidgeTent" : "BellTent", canvas.finish());
+    tent.position.set(x, y, z);
+    scene.add(tent);
     b.box(wood, x, y + 0.359, z + 4, 3.574, 0.248, 1.75);
     for (const a of [-1, 1]) {
-      b.beam(wood, [x + a * 0.978, y - 0.019, z + 2.194], [x, y + 2.346, z + 0.928], 0.107);
       b.box(wood, x, y + 0.093, z + 4 + a * 1.34, 3.621, 0.153, 0.477);
       for (const t of [-1, 1]) b.box(wood, x + t * 1.282, y - 0.179, z + 4 + a * 1.34, 0.213, 0.471, 0.357);
       b.add(k.pole, ivory, x + a * 0.772, y + 0.629, z + 4, 0.227, 0.311, 0.227);
     }
     b.box(red, x, y + 0.561, z + 4.091, 0.913, 0.144, 0.523);
     b.box(ivory, x, y + 0.602, z + 4.091, 0.917, 0.042, 0.527);
-    b.add(k.rock, "#463335", x, y + 0.464, z + 1.804, 1.396, 2.302, 0.571);
     b.shadow(x, y + 0.016, z, 5.44, 5.44);
     for (const s of [-1, 1]) b.box(wood, x + s * 1.382, y + 0.024, z + 4, 0.351, 0.681, 1.553);
     obstacles.push({ x, z, w: 1.934, d: 1.934 }, { x, z: z + 4, w: 1.8, d: 1.42 });
@@ -282,7 +294,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], fallb
     [150, 29],
     [0, -95],
   ].map(([x, z], i) => {
-    const g = sailingBoat(k, i);
+    const g = scenery.site("coast", "Cutter", sailingBoat(k, i));
     g.position.set(x, -1.066, z);
     g.rotation.y = i === 0 ? 1.23 : 0.7 + rand() * 1.63;
     if (i === 0) g.scale.setScalar(0.8);

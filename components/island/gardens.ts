@@ -2,6 +2,7 @@ import * as T from "three";
 
 import { autopia, east, monorail, mover, south } from "./anaheim";
 import { closest, Obstacle, randomSequence } from "./map";
+import { onShopWalk } from "./park";
 import { Batch, ink, ivory, metal, wood } from "./shapes";
 
 const tau = Math.PI * 2;
@@ -84,6 +85,7 @@ export function gardens(b: Batch, obstacles: Obstacle[]) {
       x = p.x + s * v.z,
       z = p.z - s * v.x;
     if (
+      onShopWalk(x, z) ||
       Math.abs(z - 36) < 8 ||
       Math.abs(z + 42) < 8 ||
       Math.abs(x - 554) < 7 ||

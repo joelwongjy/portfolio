@@ -1,7 +1,8 @@
 import * as T from "three";
 
 import { height, Obstacle } from "./map";
-import { atLot, gardenEdges, Home, homes } from "./neighborhoods";
+import { atLot, gardenEdges, Home, homeModel, homes } from "./neighborhoods";
+import { Scenery } from "./scenery";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 
 const districts = {
@@ -80,7 +81,7 @@ function cottage(k: Palette, lot: Home) {
   return b;
 }
 
-export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], fallback: T.Group) {
+export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
   for (const lot of homes) {
     const { x, z, yaw, w, d } = lot;
     const home = cottage(k, lot);
@@ -90,7 +91,7 @@ export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], fa
     };
     const floor = level(0, 3.23) + 0.21;
     const bay = lot.district === "bay";
-    const path = bay ? new Batch(k) : home;
+    const path = new Batch(k);
     // Close-set pavers follow the terrain from each door to the road shoulder.
     for (let j = 0; j < 7; j++) {
       const f = 3.39 + j * 0.45;
@@ -118,16 +119,11 @@ export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], fa
       home.add(k.cone, ink, 3.58, lampY + 2.99, 5.1, 0.58, 0.26, 0.58);
       home.ball("#ffe69b", 3.58, lampY + 2.79, 5.1, 0.32);
     }
-    const group = home.finish();
+    const group = scenery.site(bay ? "bay" : "streets", homeModel(lot), home.finish());
+    group.add(path.finish());
     group.position.set(x, floor, z);
     group.rotation.y = yaw;
-    if (bay) {
-      fallback.add(group);
-      const paving = path.finish();
-      paving.position.copy(group.position);
-      paving.rotation.copy(group.rotation);
-      scene.add(paving);
-    } else scene.add(group);
+    scene.add(group);
     obstacles.push({ x, z, yaw, w, d }, ...gardenEdges(lot));
   }
 }

@@ -32,29 +32,9 @@ export function atLot(p: Home, across: number, forward: number) {
   return { x: p.x + c * across + s * forward, z: p.z - s * across + c * forward };
 }
 
-// Mesh origins are at the threshold. Keep the street curve and terrain as
-// the single source of truth for visuals, the map and collision footprints.
-export function bayLots() {
-  const post = places[4];
-  return [
-    {
-      name: "PostOffice",
-      x: post.x,
-      z: post.z,
-      yaw: Math.PI,
-      y: height(post.x, post.z - 4.3) + 0.24,
-    },
-    ...homes
-      .filter((h) => h.district === "bay")
-      .map((h) => {
-        const step = atLot(h, 0, 3.23);
-        return {
-          ...h,
-          name: ["Kissa", "Ryokan", "Boatworks"][h.index],
-          y: height(step.x, step.z) + 0.21,
-        };
-      }),
-  ];
+export function homeModel(h: Home) {
+  if (h.district === "bay") return ["Kissa", "Ryokan", "Boatworks"][h.index];
+  return h.district[0].toUpperCase() + h.district.slice(1) + h.metres;
 }
 
 // Stay parallel to the street through bends so the individual paths meet
@@ -97,10 +77,26 @@ export const camps = [
   { x: 31, z: 47 },
 ];
 export const shops = [
-  { wall: "#f4b545", roof: "#1b7774", x: places[0].x, z: places[0].z, yaw: -Math.PI / 2, label: "七里ヶ浜" },
-  { wall: "#62afb1", roof: "#dd4226", x: places[2].x, z: places[2].z, yaw: 0, label: "WORKSHOP" },
-  { wall: "#e65732", roof: "#1b7774", x: places[4].x, z: places[4].z, yaw: Math.PI, label: "POST OFFICE" },
-  { wall: "#fff1cd", roof: "#dd4226", x: 116, z: 22, yaw: -Math.PI / 2, label: "BOX OFFICE" },
+  {
+    wall: "#f4b545",
+    roof: "#1b7774",
+    x: places[0].x,
+    z: places[0].z,
+    yaw: -Math.PI / 2,
+    label: "七里ヶ浜",
+    model: "Seaside",
+  },
+  { wall: "#62afb1", roof: "#dd4226", x: places[2].x, z: places[2].z, yaw: 0, label: "WORKSHOP", model: "PineWorks" },
+  {
+    wall: "#e65732",
+    roof: "#1b7774",
+    x: places[4].x,
+    z: places[4].z,
+    yaw: Math.PI,
+    label: "POST OFFICE",
+    model: "PostOffice",
+  },
+  { wall: "#fff1cd", roof: "#dd4226", x: 116, z: 22, yaw: -Math.PI / 2, label: "BOX OFFICE", model: "Tickets" },
 ];
 
 const yards: Obstacle[] = [

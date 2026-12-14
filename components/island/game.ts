@@ -1,6 +1,5 @@
 import * as T from "three";
 
-import { loadBay } from "./bay";
 import { forest } from "./forest";
 import { capturePointer, DriveInput } from "./input";
 import { atmosphere, landscape } from "./land";
@@ -9,6 +8,7 @@ import { railwayWorld } from "./monorail";
 import { Park, ParkStatus } from "./park";
 import { pier } from "./pier";
 import { Service, stations } from "./rail";
+import { Scenery } from "./scenery";
 import { Batch, ivory, Palette } from "./shapes";
 import { Sound } from "./sound";
 import { carriage, convertible } from "./vehicles";
@@ -136,13 +136,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     obstacles: Obstacle[] = [];
   const depths = landscape(scene, k);
   const sky = atmosphere(scene, depths);
-  const fallback = new T.Group();
-  scene.add(fallback);
-  const boats = village(scene, k, obstacles, fallback);
-  const disposeBay = loadBay(scene, fallback);
-  const plants = forest(scene, k, obstacles);
+  const scenery = new Scenery();
+  const boats = village(scene, k, obstacles, scenery);
+  const plants = forest(scene, k, obstacles, scenery);
   const park = new Park();
-  const amusement = pier(scene, k, obstacles);
+  const amusement = pier(scene, k, obstacles, scenery);
   let dusk = 0,
     look = 0,
     lookUp = -0.129;
@@ -174,7 +172,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     updated = -1;
   };
 
-  const railView = railwayWorld(scene, k);
+  const railView = railwayWorld(scene, k, scenery);
   let railRefresh = -1;
 
   let riding = false,
@@ -240,6 +238,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
+    scenery.update(camera.position.x, camera.position.z, riding);
     const steps = Math.ceil(dt * 100);
     if (riding) {
       railRefresh = -1;
@@ -588,8 +587,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       trip.jump(id);
       first = id < 0;
       yaw = first ? openingYaw() : trip.car.yaw;
-      tilt = 0.26;
-      zoom = 1;
+      tilt = id === 1 ? 0.058 : id === 3 ? 0.19 : 0.26;
+      zoom = id === 1 ? 1.763 : id === 3 ? 1.14 : 1;
       returning = false;
       updated = -1;
     },
@@ -665,13 +664,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       k.enamel.color.set(on ? "#e72919" : "#12b7af");
     },
     dispose() {
-      disposeBay();
       cancelAnimationFrame(frame);
       observer.disconnect();
       for (const event of releases) window.removeEventListener(event, releasePointer, true);
       canvas.onpointerdown = canvas.onpointermove = canvas.onwheel = null;
       const resources = new Set<{ dispose(): void }>();
-      for (const world of [scene])
+      for (const world of [scene, ...scenery.dispose()])
         world.traverse((o) => {
           if (o instanceof T.Mesh) {
             if (o instanceof T.InstancedMesh) resources.add(o);

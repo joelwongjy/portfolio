@@ -1,6 +1,7 @@
 """Run in background Blender 4.5 or its bpy module. Never save over the editable scene."""
 from pathlib import Path
 from math import sin, cos, sqrt
+import os
 import shutil
 import subprocess
 import tempfile
@@ -13,7 +14,10 @@ ROOT = Path(__file__).resolve().parent.parent
 PACK = shutil.which("gltfpack")
 if not PACK:
     raise RuntimeError("Add gltfpack 1.3 to PATH")
-bpy.ops.wm.open_mainfile(filepath=str(ROOT / "art/Bay.blend"))
+source = os.environ.get("ISLAND_SCENE", "Bay")
+if source not in {"Bay", "Coast", "Streets", "Pier", "Transit", "Grove"}:
+    raise ValueError(source)
+bpy.ops.wm.open_mainfile(filepath=str(ROOT / "art" / f"{source}.blend"))
 
 # Bake nearby occlusion into the palette. The game supplies sunlight and shadows.
 rays = []
@@ -56,17 +60,17 @@ def bake(root):
     return obj
 
 
-blocks = [bake(root) for root in bpy.context.scene.objects if root.type == "EMPTY"]
+blocks = [bake(root) for root in list(bpy.context.scene.objects) if root.type == "EMPTY"]
 for obj in list(bpy.context.scene.objects):
     if obj not in blocks:
         bpy.data.objects.remove(obj, do_unlink=True)
 for obj in blocks:
     obj.name = obj.name.removesuffix("_baked")
 with tempfile.TemporaryDirectory() as temp:
-    raw = Path(temp) / "bay.glb"
+    raw = Path(temp) / "scene.glb"
     bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_materials="NONE",
                               export_vertex_color="ACTIVE", export_active_vertex_color_when_no_material=True,
                               export_animations=False, export_texcoords=False)
-    target = ROOT / "public/models/bay.glb"
+    target = ROOT / "public/models" / f"{source.lower()}.glb"
     subprocess.run([PACK, "-i", raw, "-o", target, "-kn", "-c", "-ce", "ext", "-vp", "16"], check=True)
-    print(f"{len(blocks)} buildings, {target.stat().st_size:,} bytes")
+    print(f"{len(blocks)} models, {target.stat().st_size:,} bytes")

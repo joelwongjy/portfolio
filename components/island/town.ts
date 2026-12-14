@@ -2,6 +2,7 @@ import * as T from "three";
 
 import { randomSequence } from "./map";
 import { pose, stations } from "./rail";
+import { Scenery } from "./scenery";
 import { Batch, glass, ink, ivory, metal, Palette, texture } from "./shapes";
 import { sideAt } from "./walk";
 
@@ -74,8 +75,9 @@ const plaster = [ivory, "#fbdaa3", "#ffe2c5", "#f3efcf", "#b5d7ce"];
 const paint = [ivory, "#ec6d24", "#318b9a", "#f3e9d6", "#377383"];
 export const inTunnel = (d: number) => (d > 3730 && d < 4040) || (d > 6253 && d < 6488);
 
-export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>) {
+export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>, scenery: Scenery) {
   const b = new Batch(k),
+    frontages = new Batch(k),
     rand = randomSequence(i + 472);
   const pick = <T>(list: T[]) => list[Math.floor(rand() * list.length)];
   for (let j = 0; j < 24; j++) {
@@ -93,6 +95,7 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
     const urban = d < 490 || Math.abs(d - 2640) < 151 || d > 6550;
     const y = street ? -8.2 - 1.5 * Math.sin(d * 0.023) : -4.8 - 1.24 * Math.cos(d * 0.019);
     const point = (x: number, h: number, z = 0) => [p.x + x * dx - z * dz, p.y + h, p.z + x * dz + z * dx];
+    let target = b;
     const part = (
       x: number,
       h: number,
@@ -104,7 +107,7 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
       pitch = 0
     ) => {
       const v = point(x, h, z);
-      b.box(color, v[0], v[1], v[2], w, t, l, p.yaw, pitch);
+      target.box(color, v[0], v[1], v[2], w, t, l, p.yaw, pitch);
     };
     const tree = (x: number, z: number, h: number) => {
       const [a, f, c] = point(x, y, z);
@@ -215,7 +218,16 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
         const facade = pick(paints.walls),
           pl = pick(plaster),
           roof = pick(roofColors);
-        if ((urban && rand() < 0.73) || rand() < 0.253) {
+        const commercial = (urban && rand() < 0.73) || rand() < 0.253;
+        const styles = commercial ? ["Books", "Bakery", "Radio"] : ["TeaHouse", "Villa", "Studio"];
+        const model = styles[(i * 5 + j / 3 + (s > 0 ? 1 : 0)) % styles.length];
+        const site = scenery.site("transit", model, frontages.group, b.group);
+        const [u, v, w] = point(x, y);
+        site.position.set(u, v, w);
+        site.rotation.y = p.yaw - s * Math.PI / 2;
+        site.scale.set(1, h / (commercial ? 9.1 : 6.1), 1.07);
+        target = frontages;
+        if (commercial) {
           part(x, y + h * 0.5, 8.958, h, facade, 10.487);
           part(x, y + h + 0.104, 9.35, 0.357, pl, 10.81);
           part(x, y + h + 0.428, 8.98, 0.219, roof, 10.46);
@@ -232,7 +244,7 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
           part(front - s * 0.127, y + 2.541, 0.24, 1.03, pick(paints.shops), 5.439);
           part(front - s * 0.737, y + 1.96, 1.553, 0.153, roof, 6.268);
           const sign = point(front - s * 0.595, y + h * 0.719, -4);
-          b.box(pick(paints.shops), sign[0], sign[1], sign[2], 3.456, 0.972, 0.222, p.yaw, 0, (s * Math.PI) / 2);
+          frontages.box(pick(paints.shops), sign[0], sign[1], sign[2], 3.456, 0.972, 0.222, p.yaw, 0, (s * Math.PI) / 2);
         } else {
           part(x, y + h * 0.5, 8.98, h, pl, 9.41);
           for (const t of [-1, 1]) {
@@ -248,6 +260,7 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
           for (let q = 0; q < 9; q++) part(x, y + h + 0.206 * q, 8.851, 0.239, pl, 9 - q * 0.986);
           part(front - s * 0.685, y + 0.648, 1.187, 1.301, "#c5b89a", 9.282);
         }
+        target = b;
       }
       if (j % 4 === 0 && !trees) {
         const h = 7.831 + rand() * 9.416;
@@ -299,5 +312,6 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
         }
     }
   }
+  frontages.finish();
   return b.finish();
 }

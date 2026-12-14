@@ -5,6 +5,7 @@ import { cabinMaterials, inside } from "./interior";
 import { clamp, randomSequence } from "./map";
 import { platform } from "./platform";
 import { length, pose, Service, stations } from "./rail";
+import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette } from "./shapes";
 import { block, finishes, inTunnel } from "./town";
 import { sideAt, span, Walker } from "./walk";
@@ -82,7 +83,7 @@ function car(k: Palette, unit: number, m: ReturnType<typeof cabinMaterials>) {
   };
 }
 
-export function railwayWorld(scene: T.Scene, k: Palette) {
+export function railwayWorld(scene: T.Scene, k: Palette, scenery: Scenery) {
   const root = new T.Group();
   scene.add(root);
   const m = cabinMaterials();
@@ -128,7 +129,7 @@ export function railwayWorld(scene: T.Scene, k: Palette) {
         });
         for (let j = cell - 2; j <= cell + 2; j++)
           if (j >= -1 && j <= Math.ceil(length / 120) && !chunks.has(j)) {
-            const g = block(k, j, paints);
+            const g = block(k, j, paints, scenery);
             chunks.set(j, g);
             root.add(g);
           }

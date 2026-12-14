@@ -325,7 +325,9 @@ export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
       const r = 191 + layer * 52;
       const x = Math.cos(a) * r + 36,
         z = Math.sin(a) * r;
-      const h = 13 + layer * 8 + 5 * Math.sin(13 * a + layer) + 2 * Math.sin(28 * a) + rand() * 1.6;
+      const summit = 13 + layer * 8 + 5 * Math.sin(13 * a + layer) + 2 * Math.sin(28 * a) + rand() * 1.6;
+      // Ease both ends of the ridge below the sea instead of exposing a vertical seam.
+      const h = T.MathUtils.lerp(-2, summit, T.MathUtils.smoothstep(Math.min(i, 220 - i), 0, 17));
       pos.setXYZ(i, x, h, z);
       pos.setXYZ(i + 221, x, -4, z);
       const tint = base.clone().lerp(peak, (h + 4) / (26 + layer * 8));

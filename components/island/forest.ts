@@ -2,6 +2,7 @@ import * as T from "three";
 
 import { closest, coast, height, land, Obstacle, places, randomSequence, roadPoints, trackPoints } from "./map";
 import { inYard, sidewalks } from "./neighborhoods";
+import { Scenery } from "./scenery";
 import { Batch, Palette, wood } from "./shapes";
 
 function foliage(pine: boolean) {
@@ -54,7 +55,7 @@ function foliage(pine: boolean) {
   return g;
 }
 
-export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
+export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
   const rand = randomSequence(923);
   const paving = sidewalks.flatMap((path) => path.getSpacedPoints(Math.ceil(path.getLength())));
   // Keep cosmetic variation independent of the seed that places collision volumes.
@@ -74,6 +75,17 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   }
   crown.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   crown.computeVertexNormals();
+  const placements = new Map<string, T.Matrix4[]>();
+  const transform = new T.Object3D();
+  function place(name: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw: number) {
+    transform.position.set(x, y, z);
+    transform.scale.set(w, h, d);
+    transform.rotation.y = yaw;
+    transform.updateMatrix();
+    if (!placements.has(name)) placements.set(name, []);
+    placements.get(name)!.push(transform.matrix.clone());
+  }
+  const shadows = new Batch(k, false);
   const trees = new Batch(k),
     small = new Batch(k, false);
   const fir = foliage(true),
@@ -95,24 +107,28 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
       );
     }
     const width = h * (0.84 + detail() * 0.66);
+    const tint = pick(["#1c6452", "#36805a", "#427735", "#255b4a"]);
+    const yaw = rand() * 6;
+    place(tint === "#427735" || tint === "#36805a" ? "Spruce" : "Cedar", x, y, z, width / 10, h / 10, width / 10, yaw);
     trees.add(
       fir,
-      pick(["#1c6452", "#36805a", "#427735", "#255b4a"]),
+      tint,
       x,
       y,
       z,
       width,
       h,
       width,
-      rand() * 6,
+      yaw,
       (detail() - 0.5) * 0.15
     );
-    trees.shadow(x, y + 0.051, z, h * 0.35);
+    shadows.shadow(x, y + 0.051, z, h * 0.35);
     obstacles.push({ x, z, w: h * 0.024, d: h * 0.024 });
   }
   function oak(x: number, z: number, h: number) {
     const y = height(x, z);
     const tint = pick(leaves.slice(2));
+    place(tint === "#ef9e33" ? "Maple" : "CloudPine", x, y, z, h / 10, h / 10, h / 10, x + z);
     trees.add(k.pole, wood, x, y + h * 0.265, z, h * 0.106, h * 0.56, h * 0.106);
     for (let i = 0; i < 8; i++) {
       const a = i * 2.41 + detail() * 0.55,
@@ -126,7 +142,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
       trees.add(crown, shade, xx, yy, zz, size, size * 0.82, size, a);
       trees.add(crown, shade, xx + size * 0.35, yy + size * 0.14, zz, size * 0.63, size * 0.6, size * 0.72, a);
     }
-    trees.shadow(x, y + 0.072, z, h * 0.791);
+    shadows.shadow(x, y + 0.072, z, h * 0.791);
     obstacles.push({ x, z, w: h * 0.054, d: h * 0.054 });
   }
   for (const [x, z, h] of [
@@ -181,16 +197,19 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
         z = p.z + rand() * 4 - 2,
         s = rand() * 2.4 + 0.87;
       if (inYard(x, z, s)) continue;
+      const tint = pick(["#b48f69", "#8a7765", "#89827c", "#cd9863"]);
+      const yaw = rand() * 7;
+      place(["Shale", "Ochre", "Basalt"][(i + j) % 3], x, height(x, z) - 1.11, z, s * 1.9, s, s * 1.61, yaw);
       trees.add(
         k.rock,
-        pick(["#b48f69", "#8a7765", "#89827c", "#cd9863"]),
+        tint,
         x,
         height(x, z) - 1.11,
         z,
         s * 1.9,
         s,
         s * 1.61,
-        rand() * 7,
+        yaw,
         0.14,
         0.21
       );
@@ -271,7 +290,9 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     scene.add(g);
     return { g, center };
   });
-  scene.add(trees.finish(), small.finish());
+  const grove = new T.Group();
+  scenery.grove(grove, trees.finish(), placements);
+  scene.add(grove, shadows.finish(), small.finish());
   // Bend tips in world space, keeping the stems rooted even on rotated instances.
   const wind = { value: 0 };
   k.foliage.onBeforeCompile = (shader) => {

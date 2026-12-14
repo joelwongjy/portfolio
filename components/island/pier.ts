@@ -6,6 +6,7 @@ import { ribbon } from "./land";
 import { circuit, curve, height, Obstacle, pierRoad, promenade, Trip } from "./map";
 import { mountain } from "./mountain";
 import { gates, Park } from "./park";
+import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 
 const pink = "#fd5363",
@@ -99,7 +100,7 @@ function racer(k: Palette) {
   return b.finish();
 }
 
-export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
+export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
   const b = new Batch(k);
   const lamp = new T.MeshBasicMaterial({ color: "#fff3af" });
   b.box("#bda38a", 234.5, -1.236, 0, 155, 2.46, 170);
@@ -108,8 +109,8 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
   b.box("#eda971", 475, 0.004, 29, 25, 0.046, 20);
   b.box("#edbc85", 512, 0.004, 30, 88, 0.052, 12);
   b.box("#edbc85", 554, 0.004, -7, 12, 0.054, 82);
-  b.box("#dfb979", 507, 0.004, -41.97, 96, 0.043, 10);
-  b.box("#e6b775", 346, 0.004, 18, 14, 0.045, 40);
+  b.box("#dfb979", 447, 0.004, -42, 216, 0.043, 10);
+  b.box("#e6b775", 346, 0.004, 0.5, 14, 0.045, 75);
   ribbon(scene, pierRoad, 5.344, 0.09, "#df9f63");
   ribbon(scene, promenade, 5.013, 0.066, "#e2bc85");
   ribbon(scene, circuit, 5.832, 0.128, "#525464");
@@ -180,10 +181,17 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
         for (let a = 0; a < 2; a++)
           b.box((q + a) % 2 ? ink : ivory, p.x + q * 0.592, 0.152, p.z + a * 0.548, 0.595, 0.021, 0.551);
   });
-  scene.add(diner(k));
-  obstacles.push({ x: 228, z: 25, w: 10, d: 5.7 }, { x: 228, z: 31.32, w: 0.966, d: 0.632 });
+  const original = diner(k);
+  const dinerSite = scenery.site("pier", "OrbitDiner", original);
+  dinerSite.position.copy(original.position);
+  original.position.setScalar(0);
+  scene.add(dinerSite);
+  obstacles.push({ x: 228, z: 24, w: 10, d: 5.32 }, { x: 228, z: 31.32, w: 0.966, d: 0.8 },
+    { x: 216.1, z: 26.7, w: 0.3, d: 0.3 });
+  for (const side of [-1, 1])
+    for (let j = 0; j < 3; j++) obstacles.push({ x: 228 + side * (3.62 + j * 2.74), z: 31.61, w: 1.134, d: 1.068 });
   const space = mountain(scene, k, obstacles);
-  boulevard(b, obstacles);
+  boulevard(b, obstacles, scenery);
   const palms = [
     [165, 52],
     [165, 32],
@@ -197,12 +205,13 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     [319, 27],
   ];
   for (let i = 0; i < 11; i++) for (const a of [-1, 1]) palms.push([345 + i * 10, 36 + a * 8]);
+  const trunks = new Batch(k);
   palms.forEach(([x, z], i) => {
     const h = 6.389 + Math.sin(i) * 1.163;
-    b.beam(wood, [x, 0, z], [x + 0.841, h, z], 0.382);
+    trunks.beam(wood, [x, 0, z], [x + 0.841, h, z], 0.382);
     for (let j = 0; j < 9; j++) {
       const a = j * 2.399;
-      b.add(
+      trunks.add(
         k.rock,
         j % 2 ? "#53a34b" : "#328453",
         x + 0.84 + Math.sin(a) * 1.48,
@@ -215,9 +224,14 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
         0.198
       );
     }
+    const tree = scenery.site("pier", "Palm", trunks.group, b.group);
+    tree.position.set(x, 0, z);
+    tree.rotation.y = i * 2.4;
+    tree.scale.y = h / 6.27;
     b.shadow(x, 0.066, z, 5);
     obstacles.push({ x, z, w: 0.218, d: 0.218 });
   });
+  trunks.finish();
   scene.add(b.finish());
   const cars = racer(k);
   scene.add(cars);

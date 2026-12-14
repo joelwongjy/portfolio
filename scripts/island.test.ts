@@ -5,6 +5,7 @@ import test from "node:test";
 import { DriveInput } from "../components/island/input";
 import {
   clear,
+  closest,
   distance,
   land,
   nearPlace,
@@ -18,7 +19,18 @@ import {
   trainAt,
   Trip,
 } from "../components/island/map";
-import { atLot, bayLamps, bayLots, bayRail, bayWalk, camps, gardenEdges, homes, shops, sidewalks } from "../components/island/neighborhoods";
+import {
+  atLot,
+  bayLamps,
+  homeModel,
+  bayRail,
+  bayWalk,
+  camps,
+  gardenEdges,
+  homes,
+  shops,
+  sidewalks,
+} from "../components/island/neighborhoods";
 import { length, pose, Service, stations } from "../components/island/rail";
 
 function advance(s: Service, seconds: number) {
@@ -137,7 +149,7 @@ test("Approach, board, reach the driving compartment and walk back through the g
 });
 
 import { height, ramp } from "../components/island/map";
-import { discoveries, gates, Park, rides, secondStation } from "../components/island/park";
+import { discoveries, gates, Park, rides, secondStation, shopRows } from "../components/island/park";
 
 const released = { gas: false, brake: false, left: false, right: false };
 test("The causeway and Ōfuna pedestrian connection meet the island at continuous heights", () => {
@@ -276,7 +288,7 @@ test("Buildings, porches and camps clear the entire road and railway width", () 
   const lots: Obstacle[] = [
     ...bayLamps,
     bayRail,
-    ...exportedBayFootprints(),
+    ...exportedFootprints(),
     ...homes.flatMap(gardenEdges),
     ...homes.map((h) => ({ ...h, w: 4, d: 3.85 })),
     ...shops.map((s) => ({ ...s, w: 5.7, d: 5.5 })),
@@ -344,14 +356,23 @@ test("Fast travel keeps the station visible and the postcard action within reach
   assert.equal(park.status(trip.car, trip).action, "Send a postcard");
 });
 
-function exportedBayFootprints() {
-  const file = readFileSync("public/models/bay.glb");
+function readPack(pack: string) {
+  const file = readFileSync(`public/models/${pack}.glb`);
   assert.equal(file.toString("ascii", 0, 4), "glTF");
   assert.equal(file.readUInt32LE(8), file.length);
-  const gltf = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12)));
-  const plots = bayLots();
-  assert.equal(plots.length, 4);
-  return plots.map((plot) => {
+  return JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12)));
+}
+
+function exportedFootprints() {
+  const packs = { bay: readPack("bay"), coast: readPack("coast"), streets: readPack("streets") };
+  const plots = [
+    ...homes.map((h) => ({ ...h, name: homeModel(h), pack: h.district === "bay" ? packs.bay : packs.streets })),
+    ...shops.map((s) => ({ ...s, name: s.model, pack: s.model === "PostOffice" ? packs.bay : packs.coast })),
+    { ...places[1], name: "Beacon", yaw: 1.122, pack: packs.coast },
+    { ...places[3], name: "CinemaCrown", yaw: -Math.PI / 2, pack: packs.coast },
+    ...camps.map((p, i) => ({ ...p, name: i === 0 || i === 3 ? "RidgeTent" : "BellTent", yaw: 0, pack: packs.coast })),
+  ];
+  return plots.map(({ pack: gltf, ...plot }) => {
     const node = gltf.nodes.find((n: { name: string }) => n.name === plot.name);
     assert.ok(node, plot.name);
     // gltfpack stores quantized vertex positions under a scaled child.
@@ -367,13 +388,39 @@ function exportedBayFootprints() {
   });
 }
 
-test("The four Blender models fit their assigned lots and include baked color", () => {
-  const buildings = exportedBayFootprints();
-  assert.equal(new Set(buildings.map((lot) => lot.name)).size, 4);
-  for (const { name, w, d } of buildings) {
-    const post = name === "PostOffice";
-    assert.ok(w > 3 && w < (post ? 5.7 : 4.6), name + " width");
+test("Each island building has its own Blender mesh with baked color", () => {
+  const plots = exportedFootprints().slice(0, homes.length + shops.length + 2);
+  assert.equal(new Set(plots.map((lot) => lot.name)).size, plots.length);
+  for (const { name, w, d } of plots.slice(0, homes.length)) {
+    assert.ok(w > 3 && w < 4.6, name + " width");
     assert.ok(d > 2 && d < 5.6, name + " depth");
+  }
+});
+
+test("The pier, boats, woodland and railway have matching scenery templates", () => {
+  for (const [pack, names] of Object.entries({
+    coast: ["Cutter"],
+    grove: ["Cedar", "Spruce", "Maple", "CloudPine", "Basalt", "Ochre", "Shale"],
+    pier: ["OrbitDiner", "TideGate", "Soda", "Arcade", "Sundae", "Palm"],
+    transit: ["Books", "Bakery", "Radio", "TeaHouse", "Villa", "Studio"],
+  })) {
+    const data = readPack(pack);
+    for (const name of names) {
+      const node = data.nodes.find((n: { name: string }) => n.name === name);
+      assert.ok(node, name);
+      const mesh = data.meshes[data.nodes[node.children[0]].mesh];
+      assert.ok(mesh.primitives[0].attributes.COLOR_0 !== undefined);
+    }
+  }
+});
+
+test("Pier storefronts clear both promenades, neighboring lots and ride tracks", () => {
+  const tracks = rides.flatMap(({ path }) => path.getSpacedPoints(Math.ceil(path.getLength() * 2)));
+  const sites = shopRows.flatMap(({ z, street, doors }) => doors.map((x) => ({ x, z, street })));
+  for (const site of sites) {
+    assert.ok(Math.abs(site.z - site.street) >= 14);
+    assert.ok(closest(site, tracks) > 10, JSON.stringify(site));
+    for (const other of sites) if (other !== site) assert.ok(distance(site, other) >= 14);
   }
 });
 

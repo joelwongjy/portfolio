@@ -8,6 +8,22 @@ export const rides = [
   { name: "Monorail", speed: 18, path: monorail },
   { name: "Autopia", speed: 7, path: autopia },
 ];
+// Face the palm boulevard and the market walk, leaving the track approaches open.
+export const shopRows = [
+  { z: 18, street: 36, doors: [394, 408, 422] },
+  { z: 54, street: 36, doors: [359, 373, 387] },
+  { z: 54, street: 36, doors: [429, 443] },
+  { z: -57, street: -42, doors: [359, 373, 387] },
+  { z: -27, street: -42, doors: [394, 408, 422] },
+];
+
+export function onShopWalk(x: number, z: number) {
+  return shopRows.some((r) =>
+    x >= r.doors[0] - 8 && x <= r.doors[r.doors.length - 1] + 8 &&
+    z >= Math.min(r.z, r.street) && z <= Math.max(r.z, r.street)
+  );
+}
+
 export const discoveries = [
   { x: east(1608), z: south(640), label: "Board PeopleMover", radius: 9 },
   { x: 475, z: 23, label: "Board Space Mountain", radius: 11 },

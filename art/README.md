@@ -1,18 +1,29 @@
-# Bay waterfront
+# Coast Drive scenery
 
-Open Bay.blend in Blender 4.5 LTS. Each collection holds one building. The named empty is its placement anchor. The scene shows the buildings together for editing. In the game, the road and lot heights set each anchor independently.
+Open a scene in Blender 4.5 LTS to edit its models.
 
-Edit the mesh children of PostOffice, Kissa, Ryokan and Boatworks. Keep their parent names and use the materials' viewport colors. Lettering is already geometry. The exporter applies modifiers, bakes short-range ambient occlusion into vertex colors, then packs one mesh per building. Lighting and shadows come from the island scene. Pavement, lamps, the lookout and collisions live in the game.
+| Scene | Contents |
+| --- | --- |
+| Bay | Post office, café, inn and boat workshop |
+| Coast | Station, beacon, workshop, outdoor cinema, tents and sailboat |
+| Streets | Fifteen homes and storefronts along the island roads |
+| Pier | Gateway, diner, palm and three promenade shops |
+| Transit | Six building styles for the monorail route |
+| Grove | Four trees and three shoreline rocks |
 
-## Rebuild
+Each collection holds one model. Keep the named empty as its placement anchor and edit the mesh children. One unit is one metre. The front faces negative Y and Z is up. You can move the anchors around the Blender scene for editing. The game positions each model independently.
 
-With gltfpack 1.3 on PATH, run these from the repository root.
+Use materials' viewport colors. Lettering is already geometry. The exporter applies modifiers, bakes short-range ambient occlusion into vertex colors and packs one mesh per anchor. The game supplies lighting, shadows, paths, collisions and animation. Renaming an anchor requires updating the game and its tests.
+
+## Rebuild a scene
+
+With gltfpack 1.3 on PATH, run these commands from the repository root. Set ISLAND_SCENE to a scene name from the table. It defaults to Bay.
 
 ```sh
-blender --background --factory-startup --python-exit-code 1 --python art/export_bay.py
+ISLAND_SCENE=Streets blender --background --factory-startup --python-exit-code 1 --python art/export_scene.py
 npm test
 ```
 
-Python 3.11 with bpy 4.5.17 can also run the exporter directly. It opens the saved scene and writes public/models/bay.glb. Run it in a separate process because it replaces the active scene in memory. Keep the source and export together when committing changes.
+With Python 3.11 and bpy 4.5.17 installed you can also run `ISLAND_SCENE=Streets python art/export_scene.py`. Use a separate process because the exporter replaces the active scene in memory. It reads `art/Streets.blend` and writes `public/models/streets.glb`. Commit the editable scene and its export together.
 
-Use M and choose Bay Post Office to inspect the result. Follow the promenade past the café and inn to the boat workshop and lookout.
+Use M in the game to jump to a landmark. Follow the roads for the street frontages, cross the causeway for the pier, or press T for the monorail. The pier and railway packs load as you approach or enter rail mode. The original geometry remains available if a download fails.

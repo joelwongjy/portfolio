@@ -6,7 +6,7 @@ import { gardens } from "./gardens";
 import { ribbon } from "./land";
 import { clamp, Obstacle, randomSequence } from "./map";
 import { rocket } from "./mountain";
-import { carPitch, discoveries, Park, rides } from "./park";
+import { carPitch, discoveries, onShopWalk, Park, rides } from "./park";
 import { pilot } from "./pilot";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 import { markSeven } from "./streamliner";
@@ -208,6 +208,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     const x = 325 + rand() * 244,
       z = -114 + rand() * 192;
     if (
+      onShopWalk(x, z) ||
       obstacles.some((o) => Math.abs(o.x - x) < o.w + 3.6 && Math.abs(o.z - z) < o.d + 3.6) ||
       Math.hypot(x - 475, z + 7) < 33 ||
       Math.abs(x - 554) < 8 ||
