@@ -247,6 +247,7 @@
   bottom: var(--pad);
   transform: translateX(-50%);
   color: white;
+  white-space: nowrap;
   gap: 26px;
   border-radius: 40px;
   padding: 12px 23px;
@@ -1055,4 +1056,152 @@
 .world .top .rideView {
   padding: 0;
   aspect-ratio: 1;
+}
+
+.world .top .toolButton {
+  padding: 0;
+  width: 48px;
+}
+.world .top .toolButton[aria-pressed="true"] {
+  color: var(--cream);
+  background: #11665d;
+}
+.trail .looper {
+  display: flex;
+  position: absolute;
+  width: max(100%, min(345px, 95vw));
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  border-radius: 16px;
+  gap: 8px;
+  background: #102f35ef;
+  box-shadow: var(--shadow);
+  padding: 4px 7px;
+}
+.world .looper button {
+  background: none;
+  box-shadow: none;
+  color: #fff8eb;
+  font-size: 14px;
+  padding: 0 6px;
+  height: 39px;
+  border: none;
+}
+.world .looper button:first-child::before {
+  content: "";
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  background: #ff755a;
+}
+.world .looper button[aria-pressed="true"]::before {
+  border-radius: 2px;
+}
+.steps {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+.steps span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+  border-radius: 2px;
+}
+.steps span:nth-child(4n + 1) {
+  margin-left: 3px;
+}
+.steps i {
+  background: #416068;
+  height: 6px;
+  border-radius: 1px;
+}
+.steps .beat {
+  background: #fff8eb;
+}
+.steps .beat i {
+  background: #a3babc;
+}
+.steps i[data-hit="true"]:nth-child(1) {
+  background: #ffda63;
+}
+.steps i[data-hit="true"]:nth-child(2) {
+  background: #ff7654;
+}
+.steps i[data-hit="true"]:nth-child(3) {
+  background: #4adec7;
+}
+@media (max-width: 620px) {
+  .world .top .toolButton {
+    width: 40px;
+    height: 40px;
+  }
+  .world:has(.toolButton) .wordmark small {
+    display: none;
+  }
+  .world:has(.toolButton) .primary span {
+    display: none;
+  }
+  .world:has(.toolButton) .top .primary {
+    width: 40px;
+    padding: 0;
+  }
+  .world:has(.toolButton) .top .primary svg {
+    display: block;
+  }
+}
+
+.finder {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 80px #071b2e38;
+}
+.cameraTools {
+  position: absolute;
+  bottom: max(var(--pad), env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  border-radius: 36px;
+  background: #102633ce;
+  padding: 5px 10px;
+  color: white;
+  pointer-events: auto;
+}
+.cameraTools button {
+  min-width: 53px;
+  height: 46px;
+  font-size: 15px;
+}
+.cameraTools button:nth-child(3) {
+  width: 54px;
+  height: 54px;
+  background: #fffefa;
+  border-radius: 50%;
+  border: 3px solid #fffefa;
+  box-shadow: inset 0 0 0 3px #1c3038;
+}
+.proof {
+  position: absolute;
+  right: var(--pad);
+  top: var(--pad);
+  display: grid;
+  gap: 4px;
+  width: 140px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--cream);
+  text-shadow: 0 1px 5px black;
+}
+.proof span {
+  height: min(24vh, 132px);
+  background: center / contain no-repeat;
+  filter: drop-shadow(0 2px 4px #0004);
+  transform: rotate(4deg);
 }

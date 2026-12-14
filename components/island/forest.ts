@@ -12,7 +12,7 @@ import {
   roadPoints,
   trackPoints,
 } from "./map";
-import { inYard, sidewalks } from "./neighborhoods";
+import { bayRail, inYard, sidewalks } from "./neighborhoods";
 import { Scenery } from "./scenery";
 import { careerSites } from "./trail";
 import { Batch, Palette, wood } from "./shapes";
@@ -183,6 +183,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       closest(p, paving) < size * 0.24 + 0.8 ||
       inYard(x, z, size * (tree === oak ? 0.54 : 0.24)) ||
       closest(p, viewpoints) < 5 ||
+      (z > bayRail.z && Math.abs(x - bayRail.x) < 6 + size * 0.28) ||
       (x > 89 && Math.abs(z - 42) < 8) ||
       (Math.abs(x - 54) < 7 && Math.abs(z - 74) < 6)
     ) {

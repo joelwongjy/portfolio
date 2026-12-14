@@ -2,6 +2,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   Bars3Icon,
+  CameraIcon,
   EyeIcon,
   EyeSlashIcon,
   ChevronLeftIcon,
@@ -73,6 +74,18 @@ export default function Home() {
     setCleanView(false);
   }, [state.exhibit, touring]);
   const rehearsing = state.park?.rehearsing;
+  const tape = state.tape;
+  const playTape = () => {
+    const g = game.current;
+    if (!g) return;
+    if (!g.sound.on) {
+      g.sound.toggle();
+      setAudio(g.sound.on);
+      if (tape?.radio) return;
+    }
+    g.tape("radio");
+  };
+  const hornLabel = state.fetch ? "Fetch" : state.walk ? "Wave" : "Honk";
   const [vlog, setVlog] = useState(false);
   useEffect(() => {
     if (!movie || panel !== null) setVlog(false);
@@ -192,6 +205,21 @@ export default function Home() {
         return;
       }
       if (document.hidden || panel !== null || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (latest.current.lens) {
+        if (e.repeat) return;
+        if (e.code === "KeyC" || e.code === "Escape") g.framePhoto("toggle");
+        if (e.code === "KeyH") g.horn();
+        if (e.code === "KeyZ") g.framePhoto("zoom");
+        if (e.code === "Space") {
+          e.preventDefault();
+          g.framePhoto("snap");
+        }
+        return;
+      }
+      if (latest.current.canFrame && e.code === "KeyC" && !e.repeat) {
+        g.framePhoto("toggle");
+        return;
+      }
       if (latest.current.park?.rehearsing && ["KeyJ", "KeyK", "KeyL", "Escape"].includes(e.code)) {
         if (e.repeat) return;
         if (e.code === "Escape") g.discover();
@@ -313,357 +341,445 @@ export default function Home() {
           <Link href="/classic">View portfolio without 3D</Link>
         </div>
       )}
-      {!movie && !state.exhibit && !train && !rehearsing && !state.park?.onboard && (
-        <h1 className={s.wordmark}>
-          <svg viewBox="0 0 42 42" aria-hidden="true">
-            <circle cx="21" cy="21" r="20" fill="#fff6dd" />
-            <path d="M6 21a15 15 0 1 1 30 0" fill="#ffb331" />
-            <circle cx="21" cy="21" r="9" fill="#ef592d" />
-            <path d="M5 21q4-4 8 0t8 0 8 0 8 0a16 16 0 0 1-32 0" fill="#097f81" />
-            <path d="M7 27q3-3 7 0t8 0 8 0 5 0" fill="none" stroke="#fff3d4" strokeWidth="2.5" />
-          </svg>
-          <span>
-            Joel Wong<small>{hero.body}</small>
-          </span>
-        </h1>
-      )}
-      {!movie && !state.exhibit && (
-        <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu">
-          <button
-            aria-label={audio ? "Mute" : "Enable audio"}
-            onClick={() => {
-              audioChosen.current = true;
-              game.current?.sound.toggle();
-              setAudio(!!game.current?.sound.on);
-            }}
-          >
-            {audio ? <SpeakerWaveIcon /> : <SpeakerXMarkIcon />}
-          </button>
-          {touring && (
-            <button
-              className={s.rideView}
-              aria-label={clean ? "Show controls" : "Hide controls"}
-              title="Toggle controls (V)"
-              onClick={() => setCleanView((v) => !v)}
-            >
-              {clean ? <EyeIcon /> : <EyeSlashIcon />}
-            </button>
+      {state.lens ? (
+        <div className={s.finder}>
+          {state.proof && (
+            <div className={s.proof} role="status">
+              <span style={{ backgroundImage: "url(" + state.proof + ")" }} />
+              Printed at the film van
+            </div>
           )}
-          {!state.park?.onboard && (
-            <>
-              {train && (
+          <div className={s.cameraTools}>
+            <button onClick={() => game.current?.framePhoto("toggle")} title="Close camera (C)">
+              Back
+            </button>
+            <button aria-label="Zoom" title="Zoom (Z)" onClick={() => game.current?.framePhoto("zoom")}>
+              {Number(state.lens.toFixed(1))}×
+            </button>
+            <button
+              aria-label="Take photo"
+              title="Take photo (Space)"
+              onClick={() => game.current?.framePhoto("snap")}
+            />
+            <button title="H" onClick={() => game.current?.horn()}>
+              {state.fetch ? "Fetch" : "Whistle"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {!movie && !state.exhibit && !train && !rehearsing && !state.park?.onboard && (
+            <h1 className={s.wordmark}>
+              <svg viewBox="0 0 42 42" aria-hidden="true">
+                <circle cx="21" cy="21" r="20" fill="#fff6dd" />
+                <path d="M6 21a15 15 0 1 1 30 0" fill="#ffb331" />
+                <circle cx="21" cy="21" r="9" fill="#ef592d" />
+                <path d="M5 21q4-4 8 0t8 0 8 0 8 0a16 16 0 0 1-32 0" fill="#097f81" />
+                <path d="M7 27q3-3 7 0t8 0 8 0 5 0" fill="none" stroke="#fff3d4" strokeWidth="2.5" />
+              </svg>
+              <span>
+                Joel Wong<small>{hero.body}</small>
+              </span>
+            </h1>
+          )}
+          {!movie && !state.exhibit && (
+            <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu">
+              <button
+                aria-label={audio ? "Mute" : "Enable audio"}
+                onClick={() => {
+                  audioChosen.current = true;
+                  game.current?.sound.toggle();
+                  setAudio(!!game.current?.sound.on);
+                }}
+              >
+                {audio ? <SpeakerWaveIcon /> : <SpeakerXMarkIcon />}
+              </button>
+              {state.canFrame && (
                 <button
-                  className={s.trainButton}
-                  onClick={() => game.current?.switchVehicle()}
-                  title="Return to car (T)"
+                  className={s.toolButton}
+                  aria-label="Open camera"
+                  title="Camera (C)"
+                  onClick={() => game.current?.framePhoto("toggle")}
                 >
-                  Drive car
+                  <CameraIcon />
                 </button>
               )}
-              <button className={s.primary} onClick={() => show("portfolio")}>
-                <Bars3Icon />
-                <span>Portfolio</span>
-              </button>
-            </>
+              {!rehearsing && tape?.saved && (
+                <button
+                  className={s.toolButton}
+                  aria-pressed={audio && tape.radio}
+                  aria-label={audio && tape.radio ? "Stop car stereo" : "Play my drum loop"}
+                  title="After Hours"
+                  onClick={playTape}
+                >
+                  <svg viewBox="0 0 28 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <rect x="1" y="1" width="26" height="18" rx="3" />
+                    <rect x="5" y="5" width="18" height="7" rx="3.5" />
+                    <circle cx="9" cy="8.5" r="1" />
+                    <circle cx="19" cy="8.5" r="1" />
+                    <path d="m7 19 2-4h10l2 4" />
+                  </svg>
+                </button>
+              )}
+              {touring && (
+                <button
+                  className={s.rideView}
+                  aria-label={clean ? "Show controls" : "Hide controls"}
+                  title="Toggle controls (V)"
+                  onClick={() => setCleanView((v) => !v)}
+                >
+                  {clean ? <EyeIcon /> : <EyeSlashIcon />}
+                </button>
+              )}
+              {!state.park?.onboard && (
+                <>
+                  {train && (
+                    <button
+                      className={s.trainButton}
+                      onClick={() => game.current?.switchVehicle()}
+                      title="Return to car (T)"
+                    >
+                      Drive car
+                    </button>
+                  )}
+                  <button className={s.primary} aria-label="Portfolio" onClick={() => show("portfolio")}>
+                    <Bars3Icon />
+                    <span>Portfolio</span>
+                  </button>
+                </>
+              )}
+            </nav>
           )}
-        </nav>
-      )}
-      {state.exhibit && (
-        <button
-          className={s.clean}
-          aria-pressed={clean}
-          title="Toggle controls (V)"
-          onClick={() => setCleanView(!clean)}
-        >
-          {clean ? "Show controls" : "Hide controls"}
-        </button>
-      )}
-      {state.park?.onboard && !clean && (
-        <div className={s.ride}>
-          <button onClick={() => game.current?.walk()}>Exit</button>
-          {!inSpace && !state.park.waiting && (
-            <button onClick={() => game.current?.viewRide()}>
-              {state.park.ride === "Monorail"
-                ? state.park.passenger
-                  ? "Outside"
-                  : state.park.guest
-                  ? "Cabin"
-                  : "Pilot"
-                : state.park.guest
-                ? "Outside"
-                : "Ride"}
+          {state.exhibit && (
+            <button
+              className={s.clean}
+              aria-pressed={clean}
+              title="Toggle controls (V)"
+              onClick={() => setCleanView(!clean)}
+            >
+              {clean ? "Show controls" : "Hide controls"}
             </button>
           )}
-          {state.park.ride === "Monorail" ? (
-            state.park.guest && !state.park.passenger ? (
-              <span>
-                {state.park.dispatch ? "Pull back to brake" : state.park.locked ? "Push stick forward" : "Tap DOORS"}
-              </span>
-            ) : (
+          {state.park?.onboard && !clean && (
+            <div className={s.ride}>
+              <button onClick={() => game.current?.walk()}>Exit</button>
+              {!inSpace && !state.park.waiting && (
+                <button onClick={() => game.current?.viewRide()}>
+                  {state.park.ride === "Monorail"
+                    ? state.park.passenger
+                      ? "Outside"
+                      : state.park.guest
+                      ? "Cabin"
+                      : "Pilot"
+                    : state.park.guest
+                    ? "Outside"
+                    : "Ride"}
+                </button>
+              )}
+              {state.park.ride === "Monorail" ? (
+                state.park.guest && !state.park.passenger ? (
+                  <span>
+                    {state.park.dispatch
+                      ? "Pull back to brake"
+                      : state.park.locked
+                      ? "Push stick forward"
+                      : "Tap DOORS"}
+                  </span>
+                ) : (
+                  <>
+                    {!state.park.dispatch && !state.park.locked && (
+                      <button disabled={state.park.closing} onClick={() => game.current?.discover()}>
+                        {state.park.closing ? "Closing…" : "Close doors"}
+                      </button>
+                    )}
+                    {state.park.locked && (
+                      <button onClick={() => game.current?.pilot(state.park?.power ? -8 : 8)}>
+                        {state.park.power ? "Brake" : "Depart"}
+                      </button>
+                    )}
+                  </>
+                )
+              ) : (
+                <>
+                  {state.park.ride === "Autopia" && (
+                    <>
+                      <button {...control("left")}>←</button>
+                      <button {...control("right")}>→</button>
+                    </>
+                  )}
+                  {state.park.ride === "Space Mountain" && state.park.closing && <span>Gates closing</span>}
+                  {state.park.ride === "Space Mountain" && !state.park.dispatch && (
+                    <button onClick={() => game.current?.discover()}>Start ride</button>
+                  )}
+                  {state.park.ride === "Autopia" && (
+                    <>
+                      <button {...control("brake")}>Brake</button>
+                      <button {...control("gas")}>Gas</button>
+                      {!state.park.dispatch && <button onClick={() => game.current?.discover()}>Drive again</button>}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {state.park?.destination && !state.park.result && (
+            <div className={s.result}>Park line → {state.park.destination}</div>
+          )}
+          {rehearsing && (
+            <div className={s.trail + " " + s.session}>
+              {tape && (
+                <div className={s.looper}>
+                  <button aria-pressed={tape.recording} onClick={() => game.current?.tape("record")}>
+                    {tape.recording ? "Stop" : tape.saved ? "Overdub" : "Record loop"}
+                  </button>
+                  <div aria-hidden className={s.steps}>
+                    {tape.notes.split("").map((n, i) => (
+                      <span key={i} className={i === tape.step ? s.beat : undefined}>
+                        {[4, 2, 1].map((bit) => (
+                          <i data-hit={!!(Number(n) & bit)} key={bit} />
+                        ))}
+                      </span>
+                    ))}
+                  </div>
+                  {tape.saved && (
+                    <button aria-label="Clear loop" onClick={() => game.current?.tape("clear")}>
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
+              {(["kick", "snare", "hat"] as const).map((part, i) => (
+                <button key={part} onClick={() => game.current?.drum(part)}>
+                  <kbd>{"JKL"[i]}</kbd>
+                  {["Kick", "Snare", "Hi-hat"][i]}
+                </button>
+              ))}
+              <button onClick={() => game.current?.discover()}>Done</button>
+            </div>
+          )}
+          {state.park?.result && <div className={s.result}>{state.park.result}</div>}
+          {!passing && !rehearsing && near !== 3 && state.park?.action && !state.park.onboard && (
+            <button
+              className={s.visit + (state.x > 310 ? " " + s.future : "") + " " + (near >= 0 ? s.extra : "")}
+              onClick={() => (near < 0 ? visit() : game.current?.discover())}
+            >
+              <kbd>{near >= 0 ? "Q" : "E"}</kbd>
+              {state.park.action}
+            </button>
+          )}
+          {status &&
+            !movie &&
+            !rehearsing &&
+            !state.exhibit &&
+            !state.park?.onboard &&
+            (!train || state.walk ? (
               <>
-                {!state.park.dispatch && !state.park.locked && (
-                  <button disabled={state.park.closing} onClick={() => game.current?.discover()}>
-                    {state.park.closing ? "Closing…" : "Close doors"}
+                {train ? (
+                  <div className={s.board}>
+                    <button onClick={() => show("rail")}>Route</button>
+                    <button onClick={() => game.current?.exit()}>
+                      {train.index === 0 ? "Park transfer" : "Exit station"}
+                    </button>
+                  </div>
+                ) : (
+                  <button className={s.map} onClick={() => show("map")} aria-label="Open coast map">
+                    <Chart status={state} seen={districts} />
+                    <b>N</b>
+                    <span>Map</span>
                   </button>
                 )}
-                {state.park.locked && (
-                  <button onClick={() => game.current?.pilot(state.park?.power ? -8 : 8)}>
-                    {state.park.power ? "Brake" : "Depart"}
+                <div className={s.tips}>
+                  <div>
+                    {["W", "A", "S", "D"].map((l) => (
+                      <kbd key={l} {...control(keys["Key" + l])}>
+                        {l}
+                      </kbd>
+                    ))}{" "}
+                    {state.walk ? "Walk" : "Drive"}
+                  </div>
+                  {train ? (
+                    <span>Drag to look</span>
+                  ) : (
+                    <button onClick={() => game.current?.horn()}>
+                      <kbd>H</kbd> {hornLabel}
+                    </button>
+                  )}
+                  <button onClick={() => game.current?.walk()}>
+                    <kbd>{train ? "E" : "F"}</kbd> {walkLabel}
+                  </button>
+                </div>
+                <div className={s.mobile}>
+                  <button {...control("left")} aria-label="Left">
+                    <ChevronLeftIcon />
+                  </button>
+                  <button {...control("right")} aria-label="Right">
+                    <ChevronRightIcon />
+                  </button>
+                  <button className={s.swap} onClick={() => game.current?.walk()}>
+                    {state.park?.platform ? "Exit" : train ? "Cab" : walkLabel}
+                  </button>
+                  <button {...control("brake")} aria-label={state.walk ? "Back" : "Brake or reverse"}>
+                    <ArrowDownIcon />
+                  </button>
+                  <button {...control("gas")} aria-label={state.walk ? "Forward" : "Gas"}>
+                    <ArrowUpIcon />
+                  </button>
+                </div>
+                {!train && (
+                  <button className={s.honk} aria-label={hornLabel} onClick={() => game.current?.horn()}>
+                    {state.fetch ? (
+                      <svg aria-hidden viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10" fill="#cae642" stroke="currentColor" strokeWidth="1.6" />
+                        <path d="M3 8Q15 8 16 21M8 3Q9 16 21 16" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                      </svg>
+                    ) : (
+                      <MusicalNoteIcon />
+                    )}
+                  </button>
+                )}
+                {!state.walk && <Dial speed={state.speed} />}
+                {train && (
+                  <button
+                    className={s.boardHint}
+                    onClick={() => (state.atExit ? game.current?.exit() : game.current?.walk())}
+                  >
+                    {state.atExit
+                      ? train.index === 0
+                        ? "E · Park transfer"
+                        : "E · Exit to the coast"
+                      : state.atCab
+                      ? "E · Take the controls"
+                      : state.walk === "platform"
+                      ? "Walk through the open doors"
+                      : "Walk to the front cab"}
                   </button>
                 )}
               </>
-            )
-          ) : (
-            <>
-              {state.park.ride === "Autopia" && (
-                <>
-                  <button {...control("left")}>←</button>
-                  <button {...control("right")}>→</button>
-                </>
-              )}
-              {state.park.ride === "Space Mountain" && state.park.closing && <span>Gates closing</span>}
-              {state.park.ride === "Space Mountain" && !state.park.dispatch && (
-                <button onClick={() => game.current?.discover()}>Start ride</button>
-              )}
-              {state.park.ride === "Autopia" && (
-                <>
-                  <button {...control("brake")}>Brake</button>
-                  <button {...control("gas")}>Gas</button>
-                  {!state.park.dispatch && <button onClick={() => game.current?.discover()}>Drive again</button>}
-                </>
-              )}
-            </>
-          )}
-        </div>
-      )}
-      {state.park?.destination && !state.park.result && (
-        <div className={s.result}>Park line → {state.park.destination}</div>
-      )}
-      {rehearsing && (
-        <div className={s.trail + " " + s.session}>
-          {(["kick", "snare", "hat"] as const).map((part, i) => (
-            <button key={part} onClick={() => game.current?.drum(part)}>
-              <kbd>{"JKL"[i]}</kbd>
-              {["Kick", "Snare", "Hi-hat"][i]}
-            </button>
-          ))}
-          <button onClick={() => game.current?.discover()}>Done</button>
-        </div>
-      )}
-      {state.park?.result && <div className={s.result}>{state.park.result}</div>}
-      {!passing && !rehearsing && near !== 3 && state.park?.action && !state.park.onboard && (
-        <button
-          className={s.visit + (state.x > 310 ? " " + s.future : "") + " " + (near >= 0 ? s.extra : "")}
-          onClick={() => (near < 0 ? visit() : game.current?.discover())}
-        >
-          <kbd>{near >= 0 ? "Q" : "E"}</kbd>
-          {state.park.action}
-        </button>
-      )}
-      {status &&
-        !movie &&
-        !rehearsing &&
-        !state.exhibit &&
-        !state.park?.onboard &&
-        (!train || state.walk ? (
-          <>
-            {train ? (
-              <div className={s.board}>
-                <button onClick={() => show("rail")}>Route</button>
-                <button onClick={() => game.current?.exit()}>
-                  {train.index === 0 ? "Park transfer" : "Exit station"}
-                </button>
-              </div>
             ) : (
-              <button className={s.map} onClick={() => show("map")} aria-label="Open coast map">
-                <Chart status={state} seen={districts} />
-                <b>N</b>
-                <span>Map</span>
+              <RailHud game={game.current!} status={state} open={() => show("rail")} />
+            ))}
+          {state.caption && !clean && (
+            <div className={s.caption} aria-live="polite">
+              <strong>
+                {state.caption.title} <span>{state.caption.sub}</span>
+              </strong>
+              <small>{state.caption.dates}</small>
+              <p>{state.caption.detail}</p>
+              {state.demo && (
+                <div className={s.demo}>
+                  {state.demo.message && <span>{state.demo.message}</span>}
+                  {state.demo.input === "text" && (
+                    <input
+                      key={state.exhibit}
+                      ref={editor}
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="Write some code…"
+                      aria-label="Shared editor"
+                      maxLength={48}
+                      defaultValue={state.demo.value}
+                      onChange={(e) => game.current?.perform(e.currentTarget.value)}
+                    />
+                  )}
+                  {state.demo.input === "date" && (
+                    <label>
+                      ORD date{" "}
+                      <input
+                        type="date"
+                        min={state.demo.today}
+                        max="9999-12-31"
+                        defaultValue={state.demo.value}
+                        onChange={(e) => {
+                          if (e.currentTarget.validity.valid) game.current?.perform(e.currentTarget.value);
+                        }}
+                        onBlur={(e) => {
+                          if (!e.currentTarget.value || !e.currentTarget.validity.valid)
+                            e.currentTarget.value = state.demo?.value ?? "";
+                        }}
+                      />
+                    </label>
+                  )}
+                  {state.demo.buttons.map((label, i) => (
+                    <button
+                      key={label}
+                      onClick={() => {
+                        if (editor.current) editor.current.value = "";
+                        game.current?.perform(i);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {movie && vlog && (
+            <div className={s.projection}>
+              <iframe
+                title="Joel Wong — Day in the Life of the Laziest Students in NUS"
+                src={`https://www.youtube-nocookie.com/embed/${vlogId}?autoplay=1&playsinline=1&rel=0`}
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              />
+            </div>
+          )}
+          {near === 3 && !train && !passing && (
+            <div className={s.trail + (movie ? " " + s.screening : "")}>
+              <button onClick={visit}>
+                <kbd>{movie ? "Esc" : "E"}</kbd>
+                {movie ? "Back" : state.replay ? "Replay your drive" : "Watch film"}
               </button>
-            )}
-            <div className={s.tips}>
-              <div>
-                {["W", "A", "S", "D"].map((l) => (
-                  <kbd key={l} {...control(keys["Key" + l])}>
-                    {l}
-                  </kbd>
-                ))}{" "}
-                {state.walk ? "Walk" : "Drive"}
-              </div>
-              {train ? (
-                <span>Drag to look</span>
+              {movie && <button onClick={() => setVlog(!vlog)}>{vlog ? "Back to film" : "NUS vlog"}</button>}
+              {movie && vlog ? (
+                <a href={"https://www.youtube.com/watch?v=" + vlogId} target="_blank" rel="noreferrer">
+                  YouTube ↗
+                </a>
               ) : (
-                <button onClick={() => game.current?.horn()}>
-                  <kbd>H</kbd> {state.walk ? "Wave" : "Honk"}
-                </button>
+                movie &&
+                channel && (
+                  <a href={channel} target="_blank" rel="noreferrer">
+                    Joel’s YouTube ↗
+                  </a>
+                )
               )}
-              <button onClick={() => game.current?.walk()}>
-                <kbd>{train ? "E" : "F"}</kbd> {walkLabel}
-              </button>
-            </div>
-            <div className={s.mobile}>
-              <button {...control("left")} aria-label="Left">
-                <ChevronLeftIcon />
-              </button>
-              <button {...control("right")} aria-label="Right">
-                <ChevronRightIcon />
-              </button>
-              <button className={s.swap} onClick={() => game.current?.walk()}>
-                {state.park?.platform ? "Exit" : train ? "Cab" : walkLabel}
-              </button>
-              <button {...control("brake")} aria-label={state.walk ? "Back" : "Brake or reverse"}>
-                <ArrowDownIcon />
-              </button>
-              <button {...control("gas")} aria-label={state.walk ? "Forward" : "Gas"}>
-                <ArrowUpIcon />
-              </button>
-            </div>
-            {!train && (
-              <button className={s.honk} aria-label={state.walk ? "Wave" : "Honk"} onClick={() => game.current?.horn()}>
-                <MusicalNoteIcon />
-              </button>
-            )}
-            {!state.walk && <Dial speed={state.speed} />}
-            {train && (
-              <button
-                className={s.boardHint}
-                onClick={() => (state.atExit ? game.current?.exit() : game.current?.walk())}
-              >
-                {state.atExit
-                  ? train.index === 0
-                    ? "E · Park transfer"
-                    : "E · Exit to the coast"
-                  : state.atCab
-                  ? "E · Take the controls"
-                  : state.walk === "platform"
-                  ? "Walk through the open doors"
-                  : "Walk to the front cab"}
-              </button>
-            )}
-          </>
-        ) : (
-          <RailHud game={game.current!} status={state} open={() => show("rail")} />
-        ))}
-      {state.caption && !clean && (
-        <div className={s.caption} aria-live="polite">
-          <strong>
-            {state.caption.title} <span>{state.caption.sub}</span>
-          </strong>
-          <small>{state.caption.dates}</small>
-          <p>{state.caption.detail}</p>
-          {state.demo && (
-            <div className={s.demo}>
-              {state.demo.message && <span>{state.demo.message}</span>}
-              {state.demo.input === "text" && (
-                <input
-                  key={state.exhibit}
-                  ref={editor}
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="Write some code…"
-                  aria-label="Shared editor"
-                  maxLength={48}
-                  defaultValue={state.demo.value}
-                  onChange={(e) => game.current?.perform(e.currentTarget.value)}
-                />
-              )}
-              {state.demo.input === "date" && (
-                <label>
-                  ORD date{" "}
-                  <input
-                    type="date"
-                    min={state.demo.today}
-                    max="9999-12-31"
-                    defaultValue={state.demo.value}
-                    onChange={(e) => {
-                      if (e.currentTarget.validity.valid) game.current?.perform(e.currentTarget.value);
-                    }}
-                    onBlur={(e) => {
-                      if (!e.currentTarget.value || !e.currentTarget.validity.valid)
-                        e.currentTarget.value = state.demo?.value ?? "";
-                    }}
-                  />
-                </label>
-              )}
-              {state.demo.buttons.map((label, i) => (
-                <button
-                  key={label}
-                  onClick={() => {
-                    if (editor.current) editor.current.value = "";
-                    game.current?.perform(i);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
             </div>
           )}
-        </div>
-      )}
-      {movie && vlog && (
-        <div className={s.projection}>
-          <iframe
-            title="Joel Wong — Day in the Life of the Laziest Students in NUS"
-            src={`https://www.youtube-nocookie.com/embed/${vlogId}?autoplay=1&playsinline=1&rel=0`}
-            referrerPolicy="strict-origin-when-cross-origin"
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          />
-        </div>
-      )}
-      {near === 3 && !train && !passing && (
-        <div className={s.trail + (movie ? " " + s.screening : "")}>
-          <button onClick={visit}>
-            <kbd>{movie ? "Esc" : "E"}</kbd>
-            {movie ? "Back" : state.replay ? "Replay your drive" : "Watch film"}
-          </button>
-          {movie && <button onClick={() => setVlog(!vlog)}>{vlog ? "Back to film" : "NUS vlog"}</button>}
-          {movie && vlog ? (
-            <a href={"https://www.youtube.com/watch?v=" + vlogId} target="_blank" rel="noreferrer">
-              YouTube ↗
-            </a>
-          ) : (
-            movie &&
-            channel && (
-              <a href={channel} target="_blank" rel="noreferrer">
-                Joel’s YouTube ↗
-              </a>
-            )
-          )}
-        </div>
-      )}
-      {near >= 0 && near !== 3 && !train && !clean && !passing && (
-        <div className={s.trail}>
-          {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
+          {near >= 0 && near !== 3 && !train && !clean && !passing && (
+            <div className={s.trail}>
+              {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 
-          {!(supper && state.exhibit) && (
-            <button onClick={visit}>
-              <kbd>E</kbd>
-              {near === 0
-                ? state.exhibit
-                  ? "Next stall →"
-                  : state.vendor
-                  ? "Visit " + state.vendor
-                  : "Browse stalls"
-                : near === 2
-                ? supper
-                  ? "Order supper"
-                  : state.exhibit === "Wadio"
-                  ? "Try PeerPrep →"
-                  : state.exhibit
-                  ? "Try Wadio →"
-                  : "Look at my desk"
-                : near === 4
-                ? "GitHub & résumé"
-                : places[near].section}
-            </button>
+              {!(supper && state.exhibit) && (
+                <button onClick={visit}>
+                  <kbd>E</kbd>
+                  {near === 0
+                    ? state.exhibit
+                      ? "Next stall →"
+                      : state.vendor
+                      ? "Visit " + state.vendor
+                      : "Browse stalls"
+                    : near === 2
+                    ? supper
+                      ? "Order supper"
+                      : state.exhibit === "Wadio"
+                      ? "Try PeerPrep →"
+                      : state.exhibit
+                      ? "Try Wadio →"
+                      : "Look at my desk"
+                    : near === 4
+                    ? "GitHub & résumé"
+                    : places[near].section}
+                </button>
+              )}
+              {exhibitProject && (
+                <a href={exhibitProject.primaryLink ?? exhibitProject.secondaryLink} target="_blank" rel="noreferrer">
+                  {exhibitProject.primaryMessage ?? exhibitProject.secondaryMessage} ↗
+                </a>
+              )}
+            </div>
           )}
-          {exhibitProject && (
-            <a href={exhibitProject.primaryLink ?? exhibitProject.secondaryLink} target="_blank" rel="noreferrer">
-              {exhibitProject.primaryMessage ?? exhibitProject.secondaryMessage} ↗
-            </a>
-          )}
-        </div>
+        </>
       )}
       {panel !== null && (
         <Journal

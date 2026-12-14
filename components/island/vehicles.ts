@@ -39,9 +39,10 @@ export function convertible(k: Palette) {
   driver.ball("#ce8452", 0, -0.038, -0.217, 0.086, 0.093, 0.1);
   driver.box(ink, 0, 0.029, -0.243, 0.21, 0.026, 0.03);
   driver.round("#653829", 0, -0.118, -0.214, 0.109, 0.021, 0.022, 0.01);
-  b.ball("#e99b45", 0.527, 1.44, -0.051, 0.528, 0.652, 0.561);
-  b.cylinder("#c7432f", 0.525, 1.568, -0.05, 0.54, 0.122);
-  b.ball("#ffda79", 0.525, 1.51, 0.22, 0.101);
+  const seatedDog = new Batch(k);
+  seatedDog.ball("#e99b45", 0.527, 1.44, -0.051, 0.528, 0.652, 0.561);
+  seatedDog.cylinder("#c7432f", 0.525, 1.568, -0.05, 0.54, 0.122);
+  seatedDog.ball("#ffda79", 0.525, 1.51, 0.22, 0.101);
   const puppy = new Batch(k);
   puppy.ball("#ffb44b", 0, 0, 0, 0.59, 0.54, 0.59);
   puppy.ball(ivory, 0, -0.079, -0.24, 0.376, 0.235, 0.302);
@@ -126,7 +127,9 @@ export function convertible(k: Palette) {
   const occupant = seated.finish();
   occupant.name = "Driver";
   dog.name = "Co-pilot";
-  b.group.add(occupant, dog);
+  const coPilot = seatedDog.finish();
+  coPilot.add(dog);
+  b.group.add(occupant, coPilot);
   b.round(ink, 0, 0.803, -2.605, 1.416, 0.373, 0.117, 0.054);
   for (let i = -7; i <= 7; i++) b.box(chrome, i * 0.084, 0.795, -2.67, 0.028, 0.281, 0.031);
   b.sign("JOEL  •  57", 0, 0.675, 2.681, 0.686, 0.246, "#ffdf8a", ink);
@@ -134,6 +137,8 @@ export function convertible(k: Palette) {
   return {
     body: b.finish(),
     occupant,
+    coPilot,
+    dog,
     head,
     wheels,
     animate(time: number, speed: number, steering: number, braking: boolean) {

@@ -1,5 +1,8 @@
 import * as T from "three";
 
+import { bayLife } from "./bayLife";
+import { Companion } from "./companion";
+import { retriever } from "./retriever";
 import { driveCeiling } from "./clearance";
 
 import type { Demo } from "./demos";
@@ -7,6 +10,7 @@ import { driveIn } from "./driveIn";
 import { blueHour, nightShow } from "./evening";
 import { explorer } from "./explorer";
 import { exhibits } from "./exhibits";
+import { filmLine } from "./film";
 import { forest } from "./forest";
 import { capturePointer, DriveInput } from "./input";
 import { atmosphere, landscape } from "./land";
@@ -35,6 +39,7 @@ import { pier } from "./pier";
 import { Service, stations } from "./rail";
 import { Scenery } from "./scenery";
 import { Batch, ivory, Palette } from "./shapes";
+import { Tape, tapeKey, drumBits, Drum } from "./tape";
 import { Sound } from "./sound";
 import { carriage, convertible } from "./vehicles";
 import { village } from "./village";
@@ -51,6 +56,11 @@ export type Status = {
   yaw: number;
   train?: { index: number; canStand: boolean; cab: boolean };
   far?: boolean;
+  fetch?: boolean;
+  lens?: number;
+  proof?: string;
+  canFrame?: boolean;
+  tape?: { notes: string; recording: boolean; step: number; radio: boolean; saved: boolean };
   demo?: Demo;
   exhibit?: string;
   vendor?: string;
@@ -78,7 +88,7 @@ function motion(scene: T.Scene, k: Palette) {
     });
     const g = b.finish();
     scene.add(g);
-    return { g, wings, phase: i * 2.1 };
+    return { g, wings, phase: i * 2.1, lift: 0, flutter: 0 };
   });
   const dust = new T.InstancedMesh(
     k.rock,
@@ -89,27 +99,22 @@ function motion(scene: T.Scene, k: Palette) {
   const temp = new T.Object3D();
   dust.frustumCulled = false;
   scene.add(dust);
-  let honk = -10,
-    origin = new T.Vector3(),
-    next = 0;
+  let next = 0;
   return {
-    honk(t: number, pos: T.Vector3) {
-      honk = t;
-      origin.copy(pos);
+    honk(pos: T.Vector3) {
+      for (const bird of gulls) if (bird.g.position.distanceToSquared(pos) < 30 ** 2) bird.flutter = 1;
     },
     update(t: number, dt: number, pos: T.Vector3, trip: Trip) {
-      const elapsed = t - honk;
-      gulls.forEach(({ g, wings, phase }, i) => {
+      // Startle only the birds within earshot. Keep their flight paths
+      // continuous, even when the driver sounds the horn repeatedly.
+      gulls.forEach((bird, i) => {
+        const { g, wings, phase } = bird;
+        bird.flutter *= Math.exp(-dt * 0.84);
+        bird.lift += (bird.flutter * 6.5 - bird.lift) * (1 - Math.exp(-dt * 1.76));
         const a = t * 0.167 + phase;
-        if (elapsed < 5) {
-          const r = 4 + elapsed * 6.24;
-          g.position.copy(origin).add(new T.Vector3(Math.sin(phase) * r, 1 + elapsed * 4, -r + Math.cos(phase) * 3));
-          g.rotation.y = -Math.sin(phase);
-        } else {
-          g.position.set(-18 + Math.sin(a) * 22, 9 + i * 0.843 + Math.sin(a * 2), 8 + Math.cos(a) * 21);
-          g.rotation.y = a - Math.PI / 2;
-        }
-        wings[0].rotation.z = -(wings[1].rotation.z = 0.556 * Math.sin(t * (elapsed < 5 ? 12 : 4) + phase));
+        g.position.set(-18 + Math.sin(a) * 22, 9 + i * 0.843 + Math.sin(a * 2) + bird.lift, 8 + Math.cos(a) * 21);
+        g.rotation.y = a - Math.PI / 2;
+        wings[0].rotation.z = -(wings[1].rotation.z = 0.556 * Math.sin(t * 4 + phase - 9.5 * bird.flutter));
       });
       const speed = Math.abs(trip.speed);
       if (speed > 3 && t > next) {
@@ -183,9 +188,26 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const depths = landscape(scene, k);
   const sky = atmosphere(scene, depths);
   const scenery = new Scenery();
+  const exposeFilm = filmLine(scene, k, obstacles);
+  let lens = 0,
+    shutter = false,
+    proof = "",
+    exposed = -10,
+    finderPitch = 0;
+  const bay = bayLife(scene, k);
   const boats = village(scene, k, obstacles, scenery);
   const cinema = driveIn(scene, k, mobile);
   const sound = new Sound();
+  const tape = new Tape();
+  try {
+    tape.load(localStorage.getItem(tapeKey));
+  } catch {}
+  function saveTape() {
+    try {
+      if (tape.saved) localStorage.setItem(tapeKey, tape.notes);
+      else localStorage.removeItem(tapeKey);
+    } catch {}
+  }
   let tickets = 0;
   const gallery = exhibits(scene, k, scenery, obstacles, () => {
     tickets++;
@@ -202,6 +224,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const footObstacles = [...obstacles, ...trip.trainObstacles, parked];
   const car = convertible(k);
   car.body.scale.z = 1.104;
+  const dog = new Companion();
+  const showDog = retriever(scene, k, car.dog);
   const passenger = car.occupant.clone();
   passenger.name = "Ride passenger";
   amusement.rider.add(passenger);
@@ -334,19 +358,24 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     dusk += ((park.dusk ? 1 : 0) - dusk) * (1 - Math.exp(-dt * 1.54));
     const night = Math.max(evening, dusk);
     show(time, riding ? 0 : park.aboard ? park.position.x : walking ? walker.x : trip.car.x);
-    const fov =
-      park.id === 2
-        ? clamp((2 * Math.atan(0.704 / camera.aspect) * 180) / Math.PI, 64, 135)
-        : park.id === 0 && park.guest
-        ? clamp(66 / Math.pow(camera.aspect, 0.32), 52, 80)
-        : park.aboard
-        ? clamp(88 / camera.aspect, 67, 96) + (park.id === 1 ? 6 * T.MathUtils.smoothstep(park.speed, 5, 14) : 0)
-        : atDesk()
-        ? clamp((2 * Math.atan(0.881 / camera.aspect) * 180) / Math.PI, 71, 134) * railZoom
-        : walking
-        ? clamp(84 / Math.pow(camera.aspect, 0.34), 63, 96)
-        : clamp(53 / Math.pow(camera.aspect / 1.55, 0.43), 48, 77);
-    const near = riding || park.aboard ? 0.041 : 0.15;
+    if (lens && (!walking || riding || park.platform || park.aboard || park.record || park.movie || gallery.title)) {
+      lens = 0;
+      shutter = false;
+    }
+    const fov = lens
+      ? 2 * T.MathUtils.radToDeg(Math.atan((camera.aspect < 1 ? 0.94 : 0.57) / lens))
+      : park.id === 2
+      ? clamp((2 * Math.atan(0.704 / camera.aspect) * 180) / Math.PI, 64, 135)
+      : park.id === 0 && park.guest
+      ? clamp(66 / Math.pow(camera.aspect, 0.32), 52, 80)
+      : park.aboard
+      ? clamp(88 / camera.aspect, 67, 96) + (park.id === 1 ? 6 * T.MathUtils.smoothstep(park.speed, 5, 14) : 0)
+      : atDesk()
+      ? clamp((2 * Math.atan(0.881 / camera.aspect) * 180) / Math.PI, 71, 134) * railZoom
+      : walking
+      ? clamp(84 / Math.pow(camera.aspect, 0.34), 63, 96)
+      : clamp(53 / Math.pow(camera.aspect / 1.55, 0.43), 48, 77);
+    const near = riding || park.aboard || lens ? 0.041 : 0.15;
     if (camera.fov !== fov || camera.near !== near) {
       camera.near = near;
       camera.fov = fov;
@@ -355,7 +384,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     scenery.update(camera.position.x, camera.position.z, riding);
     const steps = Math.ceil(dt * 100);
     if (riding) {
+      tape.recording = false;
       practical.intensity = 0;
+      dog.reset();
+      car.coPilot.visible = true;
+      showDog(dog, time, false);
       car.occupant.visible = false;
       player.body.visible = false;
       car.body.visible = contact.visible = true;
@@ -403,11 +436,23 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     parked.x = trip.car.x;
     parked.z = trip.car.z;
     parked.yaw = -trip.car.yaw;
+    // Stay together on a continuous walk. Fast travel and platforms
+    // end the outing, leaving the passenger in the parked convertible.
+    const walkingOut = dog.pos && dog.continuous(walker);
+    if (
+      walking &&
+      !park.aboard &&
+      !park.platform &&
+      !walker.concourse &&
+      (walkingOut || (walker.x < 306 && trip.car.x < 306))
+    )
+      dog.prepare(walker, footObstacles);
+    else dog.reset();
     for (let i = 0; i < steps; i++) sim.unattended(dt / steps);
     railView.render(sim, camera, false, 0, 0, undefined, true);
     for (let i = 0; i < steps; i++) {
       park.step(dt / steps, controls);
-      if (walking || park.aboard) trip.moveTrain(dt / steps, walking && !park.aboard ? walker : undefined);
+      if (walking || park.aboard) trip.moveTrain(dt / steps, walking && !park.aboard ? walker : undefined, dog.pos);
       if (park.aboard) continue;
       if (park.platform) {
         park.platform.step(dt / steps, walker.yaw, controls);
@@ -418,8 +463,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
           park.leave(trip);
           transfer(deck.x, 31.56, walker.yaw);
         }
-      } else if (walking) walker.step(dt / steps, controls, footObstacles);
-      else trip.step(dt / steps, controls);
+      } else if (walking) {
+        if (!lens) walker.step(dt / steps, controls, footObstacles);
+      } else trip.step(dt / steps, controls);
     }
     if (walking && walker.concourse && walker.z < 24.3) {
       const x = 320.5 - walker.x,
@@ -443,6 +489,13 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     }
     const { speed, steering, car: p } = trip;
     const active = walking ? walker : trip.car;
+    bay.update(time, active);
+    if (dog.pos) {
+      for (let i = 0; i < Math.ceil(dt / 0.035); i++) {
+        dog.step(dt / Math.ceil(dt / 0.035), walker);
+        if (dog.delivered) sound.whistle();
+      }
+    }
     park.updateVenue(active);
     // Stage the screen before placing the live vehicles. The replay never
     // writes to the physics state or changes the parked car.
@@ -454,6 +507,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       sun.intensity = 3.4;
       sun.color.set("#ffd699");
       player.body.visible = false;
+      showDog(dog, time, false);
+      car.coPilot.visible = true;
       car.body.visible = contact.visible = !!shot;
       if (shot) {
         place(car.body, shot, 0.065);
@@ -518,7 +573,38 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       player.follow(walker, camera, time, dt, zoom, footObstacles);
       focus.copy(player.body.position);
     }
+    if (lens) {
+      player.body.visible = false;
+      camera.position.set(walker.x, height(walker.x, walker.z) + 1.68, walker.z);
+      camera.rotation.set(finderPitch, -walker.yaw, 0, "YXZ");
+      focus.copy(camera.position);
+    }
+    car.coPilot.visible = !dog.pos;
+    showDog(dog, time, (player.body.visible || !!lens) && !park.record && !park.movie);
     gallery.update(time, dt, active, camera);
+    if (!park.record) tape.recording = false;
+    if (!park.aboard && !park.movie && !gallery.title) {
+      const distance = Math.hypot(active.x - 228, active.z - 31);
+      const radio = tape.radio && !walking && active.x < 350;
+      const volume = park.record
+        ? 1
+        : Math.max(
+            radio ? 0.66 * (1 - T.MathUtils.smoothstep(active.x, 320, 350)) : 0,
+            0.44 * (1 - T.MathUtils.smoothstep(distance, 5, 31))
+          );
+      const custom = tape.saved || tape.recording;
+      sound.jukebox(time, volume, !custom);
+      const notes = tape.read(time);
+      if (notes && volume > 0.01)
+        for (const part of ["kick", "hat", "snare"] as const) {
+          if (!(notes & drumBits[part])) continue;
+          sound.drum(part, volume);
+          if (park.record) {
+            park.instrument = part;
+            park.drumAt = park.elapsed;
+          }
+        }
+    }
     amusement.update(park, camera, look, lookUp);
     if (park.record) {
       camera.position.set(229.7, 2.52, camera.aspect < 0.75 ? 36.95 : 35.337);
@@ -557,10 +643,6 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     sky.update(time, camera, night);
     plants(camera, time);
     if (park.id === 1 && park.active) sound.flight(park.travel);
-    else if (!park.aboard && !park.movie) {
-      const distance = Math.hypot(active.x - 228, active.z - 31);
-      sound.jukebox(time, park.record ? 1 : 0.44 * (1 - T.MathUtils.smoothstep(distance, 5, 31)));
-    }
     effects.update(time, dt, car.body.position, trip);
     sound.update(
       park.waiting ? 0 : park.aboard ? park.speed : Math.abs(speed),
@@ -569,6 +651,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     );
     if (park.id === 2 && park.guest && !park.passenger) amusement.rearview(renderer, scene, time);
     renderer.render(park.id === 1 ? amusement.interior : scene, camera);
+    if (shutter && lens) {
+      shutter = false;
+      proof = exposeFilm(canvas);
+      exposed = time;
+      updated = -1;
+    }
     if (
       time - updated > 0.065 &&
       (park.aboard || walking || speed !== 0 || lastSpeed !== speed || updated < 0 || park.nearby(active) >= 0)
@@ -579,6 +667,27 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         tickets,
         exhibit: gallery.title,
         demo: gallery.controls,
+        canFrame:
+          walking &&
+          !walker.concourse &&
+          !park.aboard &&
+          !park.platform &&
+          !park.record &&
+          !park.movie &&
+          !gallery.title,
+        lens,
+        proof: lens && time - exposed < 2.2 ? proof : undefined,
+        fetch: !!dog.aim(walker),
+        tape:
+          park.record || (tape.saved && !walking && !park.aboard && active.x < 350)
+            ? {
+                notes: tape.notes,
+                recording: tape.recording,
+                radio: tape.radio,
+                step: Math.floor(time * 4) % 16,
+                saved: tape.saved,
+              }
+            : undefined,
         far: walking && Math.hypot(walker.x - trip.car.x, walker.z - trip.car.z) > 4.5,
         caption: gallery.caption,
         vendor: gallery.vendor(active),
@@ -668,7 +777,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       const old = gap();
       fingers.get(e.pointerId)?.set(e.clientX, e.clientY);
       const scale = old / Math.max(1, gap());
-      if (atDesk()) railZoom = clamp(railZoom * scale, 0.47, 1.08);
+      if (lens) lens = clamp(lens / scale, 1, 4);
+      else if (atDesk()) railZoom = clamp(railZoom * scale, 0.47, 1.08);
       else zoom = clamp(zoom * scale, 0.62, 1.87);
       return;
     }
@@ -687,7 +797,13 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     }
     if (walking) {
       walker.boarding = false;
-      walker.yaw += (e.clientX - px) * 0.006;
+      walker.yaw += ((e.clientX - px) * 0.006) / (lens || 1);
+      if (lens) {
+        finderPitch = clamp(finderPitch - ((e.clientY - py) * 0.005) / lens, -1.49, 1.49);
+        px = e.clientX;
+        py = e.clientY;
+        return;
+      }
       const enclosed = riding || !!park.platform;
       walker.pitch = clamp(walker.pitch - (e.clientY - py) * 0.005, -1.32, enclosed ? 1.32 : 0.33);
       px = e.clientX;
@@ -727,6 +843,10 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   for (const event of releases) window.addEventListener(event, releasePointer, true);
   canvas.onwheel = (e) => {
     e.preventDefault();
+    if (lens) {
+      lens = clamp(lens - e.deltaY * 0.002, 1, 4);
+      return;
+    }
     if (atDesk()) {
       railZoom = clamp(railZoom + e.deltaY * 0.0007, 0.54, 1.08);
       return;
@@ -868,26 +988,67 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       returning = false;
       updated = -1;
     },
-    drum(part: "kick" | "snare" | "hat") {
+    framePhoto(action: "toggle" | "zoom" | "snap") {
+      if (action === "toggle") {
+        if (
+          !walking ||
+          walker.concourse ||
+          park.aboard ||
+          park.platform ||
+          park.movie ||
+          park.record ||
+          riding ||
+          gallery.title
+        )
+          return;
+        lens = lens ? 0 : 1;
+        finderPitch = walker.pitch * 0.39;
+        shutter = false;
+        proof = "";
+        resetInput();
+      } else if (lens && action === "zoom") lens = lens >= 3.99 ? 1 : lens < 2 ? 2 : 4;
+      else if (lens && action === "snap" && time - exposed > 0.22) {
+        shutter = true;
+        sound.shutter();
+      }
+      updated = -1;
+    },
+    tape(action: "record" | "clear" | "radio") {
+      if (action === "radio" && tape.saved) tape.radio = !tape.radio;
+      if (park.record && action === "record") tape.recording = !tape.recording;
+      if (park.record && action === "clear") {
+        tape.clear();
+        saveTape();
+      }
+      updated = -1;
+    },
+    drum(part: Drum) {
       if (!park.record) return;
       park.drumAt = park.elapsed;
       park.instrument = part;
       sound.drum(part);
+      if (tape.recording) {
+        tape.hit(part, time);
+        saveTape();
+        updated = -1;
+      }
     },
     horn() {
       if (park.record && park.nearby(walking ? walker : trip.car) === 4) {
-        park.instrument = "snare";
-        park.drumAt = park.elapsed;
-        sound.snare();
+        this.drum("snare");
         return;
       }
+      if (!riding && !park.aboard && !gallery.title && bay.call(time, walking ? walker : trip.car)) sound.reply();
       gallery.honk(time, walking ? walker : trip.car);
       if (walking) {
-        player.wave(time);
+        if (!gallery.title && dog.throwBall(walker)) {
+          walker.facing = walker.yaw;
+          player.toss(time);
+        } else player.wave(time);
         sound.whistle();
         return;
       }
-      effects.honk(time, car.body.position);
+      effects.honk(car.body.position);
       sound.horn(riding);
     },
     switchVehicle() {

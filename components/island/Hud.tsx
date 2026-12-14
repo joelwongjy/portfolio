@@ -572,7 +572,11 @@ export function Journal({
             {help && (
               <>
                 <p>WASD or arrows to move. F to get in or out of the car. E to use what’s nearby.</p>
-                <p>Drag to look around and scroll to zoom. H honks or waves.</p>
+                <p>Drag to look around and scroll to zoom. H honks in the car. On foot, H waves or throws the ball.</p>
+                <p>
+                  On foot, C opens the camera. Z zooms and Space takes a photo. The last three hang beside the film van
+                  until you reload.
+                </p>
                 <p>M opens the map. T takes you to the Shōnan Monorail. R resets the car.</p>
               </>
             )}

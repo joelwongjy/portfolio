@@ -1157,3 +1157,79 @@ test("The map records individual stops without spoiling the next one", () => {
   assert.equal(explore(platform, spawn), platform);
   assert.equal(explore(0, { x: 228, z: 42 }), district.pier | district.studio | district.van);
 });
+
+import { Tape } from "../components/island/tape";
+import { Companion } from "../components/island/companion";
+
+test("A take loops across both bars, layers hits, and never doubles a live tap", () => {
+  const t = new Tape();
+  t.hit("kick", 0);
+  assert.equal(t.saved, false);
+  t.recording = true;
+  t.hit("kick", 0.21);
+  t.hit("hat", 0.23);
+  assert.equal(t.read(0.25), 0);
+  t.hit("snare", 3.76);
+  assert.equal(t.read(4.25), 5);
+  assert.equal(t.read(4.31), 0);
+  const loaded = new Tape();
+  loaded.load(t.notes);
+  assert.equal(loaded.radio, false);
+  assert.equal(loaded.read(7.76), 2);
+  assert.equal(loaded.read(8.25), 5);
+  loaded.clear();
+  loaded.load("0000invalid");
+  assert.equal(loaded.read(12.25), 0);
+  assert.equal(loaded.saved, false);
+});
+
+test("Fetch works beside the parked car, bounces and comes back to a moving player", () => {
+  const w = new Walker();
+  assert.ok(w.dismount(spawn, []));
+  const dog = new Companion(),
+    car = { ...spawn, yaw: -spawn.yaw, w: 1.435, d: 3.19 };
+  dog.prepare(w, [car]);
+  assert.ok(dog.throwBall(w));
+  assert.ok(!dog.throwBall(w));
+  let carried = false,
+    returns = 0;
+  for (let i = 0; i < 500; i++) {
+    if (i > 44 && i < 150) w.z -= 0.016;
+    dog.prepare(w, [car]);
+    dog.step(0.01, w);
+    assert.ok(dog.pos && !insideObstacle(dog.pos.x, dog.pos.z, car, 0.28));
+    if (dog.ball) assert.ok(land(dog.ball.x, dog.ball.z) && dog.ball.lift >= 0.122);
+    carried ||= dog.carrying;
+    if (dog.delivered) returns++;
+  }
+  assert.ok(carried && returns === 1);
+  assert.ok(!dog.ball && dog.pos && distance(dog.pos, w) < 1.5);
+  dog.reset();
+  assert.equal(dog.pos, undefined);
+});
+
+test("A wall or the edge of the bay blocks a throw, and a moving obstruction stops pursuit", () => {
+  const dog = new Companion(),
+    p = { x: 0, z: 65, yaw: 0 },
+    wall = { x: 0, z: 62, w: 3, d: 0.19 };
+  dog.prepare({ ...bayRail, z: 101, yaw: Math.PI }, [bayRail]);
+  assert.ok(!dog.throwBall({ ...bayRail, z: 101, yaw: Math.PI }));
+  dog.prepare(p, [wall]);
+  assert.ok(!dog.throwBall(p));
+  dog.prepare(p, []);
+  assert.ok(dog.throwBall(p));
+  dog.prepare(p, [wall]);
+  dog.step(0.016, p);
+  assert.ok(!dog.chasing && !dog.ball);
+});
+
+test("A dog beside a crossing holds the tram until it is clear", () => {
+  const trip = new Trip([]);
+  trip.departed = true;
+  const p = trainAt(16);
+  for (let i = 0; i < 650; i++) trip.moveTrain(0.01, undefined, p);
+  assert.ok(trip.trainDistance < 16 && trip.trainDistance > 1);
+  for (const o of trip.trainObstacles) assert.ok(!insideObstacle(p.x, p.z, o, 0.49));
+  for (let i = 0; i < 600; i++) trip.moveTrain(0.01);
+  assert.ok(trip.trainDistance > 16);
+});

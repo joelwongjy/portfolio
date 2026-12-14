@@ -78,6 +78,28 @@ export class Sound {
     sample.connect(filter).connect(gain).connect(ctx.destination);
     sample.start(ctx.currentTime, Math.random() * 2, sec);
   }
+  shutter() {
+    this.burst(1850, 0.084, 4);
+    this.note(260, 0.077, 0.072, 0.031);
+  }
+  reply() {
+    if (!this.on || !this.context) return;
+    const c = this.context;
+    for (const delay of [0.79, 1.07]) {
+      const voice = c.createOscillator(),
+        amp = c.createGain(),
+        at = c.currentTime + delay;
+      voice.frequency.setValueAtTime(1070, at);
+      voice.frequency.exponentialRampToValueAtTime(1720, at + 0.087);
+      voice.frequency.exponentialRampToValueAtTime(1270, at + 0.195);
+      amp.gain.setValueAtTime(0, at);
+      amp.gain.linearRampToValueAtTime(0.026, at + 0.06);
+      amp.gain.linearRampToValueAtTime(0, at + 0.211);
+      voice.connect(amp).connect(c.destination);
+      voice.start(at);
+      voice.stop(at + 0.22);
+    }
+  }
   whistle() {
     this.note(1175, 0, 0.23, 0.041);
     this.note(1568, 0.119, 0.414, 0.031);
@@ -123,28 +145,28 @@ export class Sound {
     this.note(on ? 88 : 58, 0, 0.18, 0.045);
     if (on) this.note(133, 0.106, 0.21, 0.026);
   }
-  drum(part: "kick" | "snare" | "hat") {
-    if (part === "snare") this.snare();
+  drum(part: "kick" | "snare" | "hat", level = 1) {
+    if (part === "snare") this.snare(level);
     else if (part === "kick") {
-      this.note(67, 0, 0.24, 0.17);
-      this.burst(140, 0.13, 2.8);
-    } else this.burst(5200, 0.11, 5);
+      this.note(67, 0, 0.24, 0.17 * level);
+      this.burst(140, 0.13, 2.8 * level);
+    } else this.burst(5200, 0.11, 5 * level);
   }
-  snare() {
-    this.burst(875, 0.27, 9);
-    this.note(181, 0, 0.162, 0.116);
+  snare(level = 1) {
+    this.burst(875, 0.27, 9 * level);
+    this.note(181, 0, 0.162, 0.116 * level);
   }
   private nextRecord = 0;
-  jukebox(time: number, volume = 1) {
+  jukebox(time: number, volume = 1, houseDrums = true) {
     if (!this.on || volume < 0.01 || time < this.nextRecord) return;
     const n = Math.floor(time / 0.25) % 32;
     const root = [196, 196, 261.63, 293.66][Math.floor(n / 8)];
-    if ([0, 3, 8, 11, 14].includes(n % 16)) {
+    if (houseDrums && [0, 3, 8, 11, 14].includes(n % 16)) {
       this.note(67, 0, 0.24, 0.14 * volume);
       this.burst(140, 0.13, 2.8 * volume);
     }
-    if (n % 8 === 4) this.burst(1110, 0.24, 5 * volume);
-    if (n % 2 === 0) this.burst(5200, 0.084, 4 * volume);
+    if (houseDrums && n % 8 === 4) this.burst(1110, 0.24, 5 * volume);
+    if (houseDrums && n % 2 === 0) this.burst(5200, 0.084, 4 * volume);
     const degree = [0, 4, 7, 9, 12, 9, 7, 4][n % 8];
     this.note(root * Math.pow(2, degree / 12), 0, 0.32, 0.066 * volume);
     if (n % 2 === 0) this.note(root / 2, 0, 0.39, 0.086 * volume);

@@ -315,16 +315,18 @@ export class Trip {
     this.coaches.forEach((coach, i) => Object.assign(coach, trainAt(d - i * coachSpacing)));
     Object.assign(this.connector, gangway(this.coaches[0], this.coaches[1]));
   }
-  moveTrain(dt: number, walker?: Point) {
+  moveTrain(dt: number, walker?: Point, dog?: Point) {
     if (dt > 0.01) {
       const n = Math.ceil(dt / 0.01);
-      for (let i = 0; i < n; i++) this.moveTrain(dt / n, walker);
+      for (let i = 0; i < n; i++) this.moveTrain(dt / n, walker, dog);
       return;
     }
     if (!this.departed && !walker) return;
     this.departed = true;
     const blocked = (coach: Obstacle) =>
-      carOverlaps(this.car, coach) || (walker && insideObstacle(walker.x, walker.z, coach, 0.2));
+      carOverlaps(this.car, coach) ||
+      (walker && insideObstacle(walker.x, walker.z, coach, 0.2)) ||
+      (dog && insideObstacle(dog.x, dog.z, coach, 0.49));
     // Brake on approach. Recheck both swept ends each physics step in case
     // somebody steps onto the track while the train is already braking.
     const ahead = this.trainSpeed ** 2 / 8 + 0.35;

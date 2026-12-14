@@ -51,6 +51,7 @@ export function explorer(k: Palette, head: T.Group) {
   const aim = new T.Vector3(),
     offset = new T.Vector3();
   let radius = 6,
+    throwAt = -5,
     waveAt = -5;
   const pin = new Batch(k);
   pin.cylinder("#ffc03b", 0, 1.21, 0.421, 0.169, 0.021, Math.PI / 2);
@@ -59,6 +60,9 @@ export function explorer(k: Palette, head: T.Group) {
   return {
     body,
     pin: pin.group,
+    toss(t: number) {
+      throwAt = t;
+    },
     wave(t: number) {
       waveAt = t;
     },
@@ -76,6 +80,11 @@ export function explorer(k: Palette, head: T.Group) {
         const age = time - waveAt;
         if (s > 0 && age < 1.23)
           arm.rotation.z += Math.min(1, age * 5, (1.23 - age) * 5) * (2.47 + 0.28 * Math.sin(age * 16));
+        if (s > 0 && time - throwAt < 0.5) {
+          const u = (time - throwAt) / 0.5;
+          arm.rotation.x = (1 - u) * (1.46 + 1.41 * Math.sin(Math.PI * u));
+          arm.rotation.z = 0.15;
+        }
         leg.rotation.x = s * swing * 0.74;
       }
       // Raise the pivot over the shoulders. Retract before walls, and ease
