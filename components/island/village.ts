@@ -2,7 +2,7 @@ import * as T from "three";
 
 import { residences } from "./houses";
 import { height, Obstacle, places, randomSequence } from "./map";
-import { camps, shops } from "./neighborhoods";
+import { bayLamps, bayRail, camps, shops } from "./neighborhoods";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 import { marquee, projector, shopfront } from "./shopfronts";
 
@@ -142,17 +142,17 @@ function sailingBoat(k: Palette, index: number) {
   return b.finish();
 }
 
-export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
+export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], fallback: T.Group) {
   const rand = randomSequence(400);
   const b = new Batch(k);
-  function building(g: T.Group, x: number, z: number, yaw: number, w: number, d: number) {
+  function building(g: T.Group, x: number, z: number, yaw: number, w: number, d: number, parent: T.Object3D = scene) {
     g.position.set(x, height(x, z), z);
     g.rotation.y = yaw;
-    scene.add(g);
+    parent.add(g);
     obstacles.push({ x, z, w, d, yaw });
   }
   for (const { label, x, z, yaw, wall, roof } of shops) {
-    building(cabin(k, label, wall, roof), x, z, yaw, 5, 3);
+    building(cabin(k, label, wall, roof), x, z, yaw, 5, 3, label === "POST OFFICE" ? fallback : scene);
     if (label === "WORKSHOP" || label === "POST OFFICE") {
       const dir = Math.cos(yaw);
       for (let i = 0; i < 5; i++) {
@@ -227,7 +227,31 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[]) {
     g.rotation.y = yaw;
     scene.add(g);
   }
-  residences(scene, k, obstacles);
+  residences(scene, k, obstacles, fallback);
+  // Enamel lamp posts mark the gaps between storefronts and the waterfront turn.
+  for (const { x, z } of bayLamps) {
+    const y = height(x, z);
+    b.cylinder(teal, x, y + 1.77, z, 0.119, 3.6);
+    b.cylinder(teal, x, y + 0.35, z, 0.32, 0.78);
+    b.cylinder(gold, x, y + 0.75, z, 0.325, 0.068);
+    b.beam(teal, [x, y + 3.51, z], [x, y + 3.87, z - 0.31], 0.119);
+    b.beam(teal, [x, y + 3.87, z - 0.31], [x, y + 3.87, z - 0.73], 0.119);
+    b.add(k.cone, teal, x, y + 3.69, z - 0.73, 0.73, 0.43, 0.73);
+    b.ball("#ffdf8b", x, y + 3.37, z - 0.73, 0.44, 0.49, 0.44);
+  }
+  const { x: bx, z: bz } = bayRail;
+  for (let j = 0; j < 16; j++)
+    b.box(j % 3 ? "#b4754d" : "#c88b62", bx, -0.061, bz - j * 0.237, 5.18, 0.476, 0.228);
+  for (let j = -2; j <= 2; j++) {
+    const x = bx + j * 1.2;
+    b.cylinder(wood, x, 0.64, bz, 0.23, 1.38);
+    b.cylinder(ivory, x, 1.31, bz, 0.24, 0.13);
+    if (j < 2) for (const y of [0.69, 1.14]) {
+      b.beam(ivory, [x, y, bz], [x + 0.6, y - 0.126, bz], 0.053);
+      b.beam(ivory, [x + 0.6, y - 0.126, bz], [x + 1.2, y, bz], 0.053);
+    }
+  }
+  obstacles.push(...bayLamps, bayRail);
   // A sheltered campground between the garden street and the local line.
   for (const { x, z } of camps) {
     const y = height(x, z);

@@ -1,7 +1,7 @@
 import * as T from "three";
 
 import { closest, coast, curve, height, land, rail, railLength, randomSequence, roadHalfWidth, roads } from "./map";
-import { sidewalks } from "./neighborhoods";
+import { bayWalk, sidewalks } from "./neighborhoods";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 
 // One reusable tile of fine grit and sun-bleached patches on the dirt roads.
@@ -185,7 +185,20 @@ export function landscape(scene: T.Scene, k: Palette) {
     }
   }
   for (const path of sidewalks) {
-    ribbon(scene, path, 0.57, 0.079, "#e7c99b", 0, 0, grit);
+    if (path !== bayWalk) {
+      ribbon(scene, path, 0.57, 0.079, "#e7c99b", 0, 0, grit);
+      continue;
+    }
+    // The promenade curves off the road and widens onto a wooden lookout.
+    ribbon(scene, path, 0.82, 0.078, "#e7c5a4", -0.19, 0, grit);
+    ribbon(scene, path, 0.11, 0.098, "#ffddaf", 0.53);
+    const count = Math.floor(path.getLength() / 1.36);
+    for (let i = 1; i < count; i++) {
+      const t = i / count, p = path.getPointAt(t), v = path.getTangentAt(t);
+      const x = p.x - v.z * 0.19, z = p.z + v.x * 0.19;
+      const slope = height(x + v.z * 0.5, z - v.x * 0.5) - height(x - v.z * 0.5, z + v.x * 0.5);
+      details.box("#ac907a", x, height(x, z) + 0.079, z, 1.62, 0.03, 0.024, Math.atan2(v.x, v.z), 0, slope);
+    }
   }
   ribbon(
     scene,

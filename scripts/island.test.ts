@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { DriveInput } from "../components/island/input";
@@ -17,7 +18,7 @@ import {
   trainAt,
   Trip,
 } from "../components/island/map";
-import { atLot, camps, gardenEdges, homes, shops, sidewalks } from "../components/island/neighborhoods";
+import { atLot, bayLamps, bayLots, bayRail, bayWalk, camps, gardenEdges, homes, shops, sidewalks } from "../components/island/neighborhoods";
 import { length, pose, Service, stations } from "../components/island/rail";
 
 function advance(s: Service, seconds: number) {
@@ -273,6 +274,9 @@ test("Buildings, porches and camps clear the entire road and railway width", () 
   // Measure from the centreline to the nearest edge of each rotated footprint.
   // The small extra margin covers half the sampling interval and road edge jitter.
   const lots: Obstacle[] = [
+    ...bayLamps,
+    bayRail,
+    ...exportedBayFootprints(),
     ...homes.flatMap(gardenEdges),
     ...homes.map((h) => ({ ...h, w: 4, d: 3.85 })),
     ...shops.map((s) => ({ ...s, w: 5.7, d: 5.5 })),
@@ -338,4 +342,46 @@ test("Fast travel keeps the station visible and the postcard action within reach
   trip.jump(4);
   const park = new Park();
   assert.equal(park.status(trip.car, trip).action, "Send a postcard");
+});
+
+function exportedBayFootprints() {
+  const file = readFileSync("public/models/bay.glb");
+  assert.equal(file.toString("ascii", 0, 4), "glTF");
+  assert.equal(file.readUInt32LE(8), file.length);
+  const gltf = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12)));
+  const plots = bayLots();
+  assert.equal(plots.length, 4);
+  return plots.map((plot) => {
+    const node = gltf.nodes.find((n: { name: string }) => n.name === plot.name);
+    assert.ok(node, plot.name);
+    // gltfpack stores quantized vertex positions under a scaled child.
+    const child = gltf.nodes[node.children[0]];
+    const attrs = gltf.meshes[child.mesh].primitives[0].attributes;
+    assert.ok(attrs.COLOR_0 !== undefined, "Baked palette is missing");
+    const pos = gltf.accessors[attrs.POSITION];
+    const extent = (axis: number) => {
+      const at = (v: number) => Math.abs(v * child.scale[axis] + child.translation[axis]);
+      return Math.max(at(pos.min[axis]), at(pos.max[axis]));
+    };
+    return { ...plot, w: extent(0), d: extent(2) };
+  });
+}
+
+test("The four Blender models fit their assigned lots and include baked color", () => {
+  const buildings = exportedBayFootprints();
+  assert.equal(new Set(buildings.map((lot) => lot.name)).size, 4);
+  for (const { name, w, d } of buildings) {
+    const post = name === "PostOffice";
+    assert.ok(w > 3 && w < (post ? 5.7 : 4.6), name + " width");
+    assert.ok(d > 2 && d < 5.6, name + " depth");
+  }
+});
+
+test("The bay promenade has a clear walk from the post office to the lookout", () => {
+  const walker = new Walker();
+  const obstacles = [...homes, ...homes.flatMap(gardenEdges), ...bayLamps, bayRail];
+  for (const p of bayWalk.getSpacedPoints(300)) {
+    assert.ok(walker.canMove(p.x, p.z, obstacles), "Blocked promenade at " + p.x + ", " + p.z);
+  }
+  assert.ok(!walker.canMove(bayRail.x, bayRail.z, obstacles));
 });

@@ -1,4 +1,4 @@
-import { curve, insideObstacle, Obstacle, places, roadHalfWidth, roads } from "./map";
+import { curve, height, insideObstacle, Obstacle, places, roadHalfWidth, roads } from "./map";
 
 // Frontages are measured along the road centreline in metres. Gaps leave the
 // workshop, platform, cinema junction and post office their own forecourts.
@@ -32,22 +32,56 @@ export function atLot(p: Home, across: number, forward: number) {
   return { x: p.x + c * across + s * forward, z: p.z - s * across + c * forward };
 }
 
+// Mesh origins are at the threshold. Keep the street curve and terrain as
+// the single source of truth for visuals, the map and collision footprints.
+export function bayLots() {
+  const post = places[4];
+  return [
+    {
+      name: "PostOffice",
+      x: post.x,
+      z: post.z,
+      yaw: Math.PI,
+      y: height(post.x, post.z - 4.3) + 0.24,
+    },
+    ...homes
+      .filter((h) => h.district === "bay")
+      .map((h) => {
+        const step = atLot(h, 0, 3.23);
+        return {
+          ...h,
+          name: ["Kissa", "Ryokan", "Boatworks"][h.index],
+          y: height(step.x, step.z) + 0.21,
+        };
+      }),
+  ];
+}
+
 // Stay parallel to the street through bends so the individual paths meet
 // one continuous pavement. Extend the bay walk to the post office.
 export const sidewalks = streets.map(({ road, side, district, doors }) => {
   const street = roads[road];
-  const start = district === "bay" ? 362 : doors[0] - 4;
+  const start = district === "bay" ? 360 : doors[0] - 4;
   const end = doors[doors.length - 1] + 4;
   const offset = side * (roadHalfWidth(road) + 0.48);
-  return curve(
-    Array.from({ length: end - start + 1 }, (_, i) => {
-      const t = (start + i) / street.getLength();
-      const p = street.getPointAt(t),
-        tangent = street.getTangentAt(t);
-      return [p.x + tangent.z * offset, p.z - tangent.x * offset];
-    })
-  );
+  const points = Array.from({ length: end - start + 1 }, (_, i) => {
+    const t = (start + i) / street.getLength();
+    const p = street.getPointAt(t),
+      tangent = street.getTangentAt(t);
+    return [p.x + tangent.z * offset, p.z - tangent.x * offset];
+  });
+  if (district === "bay") points.push([8.68, 95.2], [8.06, 96.4], [8, 100.8]);
+  return curve(points);
 });
+export const bayWalk = sidewalks[streets.findIndex((s) => s.district === "bay")];
+export const bayRail = { x: 8, z: 102.42, w: 2.52, d: 0.13 };
+export const bayLamps = [
+  { x: 48.03, z: 88.72 },
+  { x: 35.15, z: 89.98 },
+  { x: 21.83, z: 94.51 },
+  { x: 9.43, z: 96.71 },
+].map((p) => ({ ...p, w: 0.16, d: 0.16 }));
+
 export const gardenEdges = (lot: Home) =>
   [-1, 1].map((side) => ({
     ...atLot(lot, 2.54 * side, 4.62),
@@ -70,6 +104,8 @@ export const shops = [
 ];
 
 const yards: Obstacle[] = [
+  { x: 8, z: 100.43, w: 2.64, d: 2.25 },
+  ...bayLamps,
   ...homes.map((h) => ({ ...atLot(h, 0, 1.4), yaw: h.yaw, w: 4.4, d: 5.4 })),
   ...shops.map((s) => ({ ...s, w: 6.1, d: 5.8 })),
   { x: 28, z: 42, w: 9, d: 12 },

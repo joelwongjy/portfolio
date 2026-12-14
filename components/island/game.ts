@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { loadBay } from "./bay";
 import { forest } from "./forest";
 import { capturePointer, DriveInput } from "./input";
 import { atmosphere, landscape } from "./land";
@@ -135,7 +136,10 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     obstacles: Obstacle[] = [];
   const depths = landscape(scene, k);
   const sky = atmosphere(scene, depths);
-  const boats = village(scene, k, obstacles);
+  const fallback = new T.Group();
+  scene.add(fallback);
+  const boats = village(scene, k, obstacles, fallback);
+  const disposeBay = loadBay(scene, fallback);
   const plants = forest(scene, k, obstacles);
   const park = new Park();
   const amusement = pier(scene, k, obstacles);
@@ -661,6 +665,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       k.enamel.color.set(on ? "#e72919" : "#12b7af");
     },
     dispose() {
+      disposeBay();
       cancelAnimationFrame(frame);
       observer.disconnect();
       for (const event of releases) window.removeEventListener(event, releasePointer, true);

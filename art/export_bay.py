@@ -1,0 +1,72 @@
+"""Run in background Blender 4.5 or its bpy module. Never save over the editable scene."""
+from pathlib import Path
+from math import sin, cos, sqrt
+import shutil
+import subprocess
+import tempfile
+
+import bpy
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+ROOT = Path(__file__).resolve().parent.parent
+PACK = shutil.which("gltfpack")
+if not PACK:
+    raise RuntimeError("Add gltfpack 1.3 to PATH")
+bpy.ops.wm.open_mainfile(filepath=str(ROOT / "art/Bay.blend"))
+
+# Bake nearby occlusion into the palette. The game supplies sunlight and shadows.
+rays = []
+for i in range(20):
+    z = (i + 0.5) / 10 - 1
+    r = sqrt(1 - z*z)
+    rays.append(Vector((r*cos(i*2.4), r*sin(i*2.4), z)))
+
+
+def bake(root):
+    graph = bpy.context.evaluated_depsgraph_get()
+    verts, faces, colors = [], [], []
+    for child in root.children:
+        if child.type != "MESH":
+            continue
+        obj = child.evaluated_get(graph)
+        mesh = obj.to_mesh()
+        transform = root.matrix_world.inverted() @ obj.matrix_world
+        base = len(verts)
+        verts.extend(transform @ v.co for v in mesh.vertices)
+        for p in mesh.polygons:
+            faces.append([base + n for n in p.vertices])
+            colors.append(mesh.materials[p.material_index].diffuse_color[:3])
+        obj.to_mesh_clear()
+    result = bpy.data.meshes.new(root.name)
+    result.from_pydata(verts, [], faces)
+    tree = BVHTree.FromPolygons(verts, faces)
+    layer = result.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="CORNER")
+    for poly, color in zip(result.polygons, colors):
+        normal = poly.normal
+        visible = [d for d in rays if d.dot(normal) > 0.18]
+        for i in poly.loop_indices:
+            v = verts[result.loops[i].vertex_index]
+            origin = v.lerp(poly.center, 0.036) + normal * 0.009
+            hits = [tree.ray_cast(origin, d, 0.76)[3] for d in visible]
+            shade = sum(1 - t/0.76 for t in hits if t is not None) / max(len(hits), 1)
+            layer.data[i].color = (*[c*(1 - shade*k) for c,k in zip(color,(.65,.61,.48))],1)
+    obj = bpy.data.objects.new(root.name + "_baked", result)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+blocks = [bake(root) for root in bpy.context.scene.objects if root.type == "EMPTY"]
+for obj in list(bpy.context.scene.objects):
+    if obj not in blocks:
+        bpy.data.objects.remove(obj, do_unlink=True)
+for obj in blocks:
+    obj.name = obj.name.removesuffix("_baked")
+with tempfile.TemporaryDirectory() as temp:
+    raw = Path(temp) / "bay.glb"
+    bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_materials="NONE",
+                              export_vertex_color="ACTIVE", export_active_vertex_color_when_no_material=True,
+                              export_animations=False, export_texcoords=False)
+    target = ROOT / "public/models/bay.glb"
+    subprocess.run([PACK, "-i", raw, "-o", target, "-kn", "-c", "-ce", "ext", "-vp", "16"], check=True)
+    print(f"{len(blocks)} buildings, {target.stat().st_size:,} bytes")
