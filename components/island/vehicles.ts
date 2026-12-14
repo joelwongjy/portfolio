@@ -157,7 +157,6 @@ export function carriage(k: Palette, lead: boolean) {
   b.round(ivory, 0, 2.035, 0, 3.024, 0.132, 11.867, 0.06);
   b.round(red, 0, 3.985, 0, 3.051, 0.142, 11.865, 0.068);
   for (const s of [-1, 1]) {
-    for (const z of [-4, -2.7, 2.7, 4]) b.cylinder(ink, s * 0.997, 0.61, z, 1.09, 0.25, 0, half);
     for (let j = -3; j <= 3; j++) {
       const z = j * 1.527;
       const door = Math.abs(j) === 3;

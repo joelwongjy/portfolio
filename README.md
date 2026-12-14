@@ -1,6 +1,6 @@
 # Coast Drive
 
-Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shōnan Monorail, Main Street and Tomorrowland share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
+Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shōnan Monorail, Supper Lane and Tomorrowland share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
 
 ## Run
 
@@ -18,14 +18,17 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 - Use WASD, arrow keys or touch buttons. Drag to look around and scroll or pinch to zoom. H honks and R resets the car.
 - Press F or tap Walk for a third-person stroll. Press F again to return to the parked car. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. Visiting all five stops unlocks a second car color.
 - Drive straight through the Farmers’ Market to collect eight dated tickets. Press E near a stall to meet its vendor, then H to startle the gull. Keep driving to return to the road.
-- At the Cinema, press E to replay your recent drive or see a short film of the island. The replay uses positions held in memory during this visit. Press Escape or drive away to leave.
+- At the outdoor cinema, press E to replay your recent drive or see a short film of the island. The replay uses positions held in memory during this visit. Choose NUS vlog to load [Joel’s film](https://www.youtube.com/watch?v=-n52B9jeIyI) from YouTube. Press Escape or drive away to leave.
+- In Joel’s room, press E to set Wadio’s ORD date, then E again to type in the two PeerPrep editors.
+- Choose OpenJio on the map and order supper. Invite friends to share the table. This stop and the desk share the projects stamp.
+- At After Hours, start rehearsal and play the kick, snare and hi-hat with J, K and L or tap the pads. Press Escape or Done to leave.
 - Escape opens the portfolio. The Portfolio menu includes a plain version, projects, employers, résumé and external profiles.
 
-## Explore Main Street and Tomorrowland
+## Explore Supper Lane and Tomorrowland
 
-- Go east over the bridge near the cinema. Pass the Music Hall to reach Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
+- Go east over the bridge near the cinema. Pass After Hours to reach Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
 - In the Mark VII cab, tap the yellow DOORS switch. Wait for green, then push the right joystick away from you for power and pull it back to brake. W and S step through notches. Space applies full braking. The game assists with curves and station stops. C cycles through the cab, cabin and exterior. F exits.
-- M offers walking shortcuts to the Farmers’ Market, Music Hall, Main Street, PeopleMover, Space Mountain, Tomorrowland Monorail and Submarine Lagoon. The lagoon is a waterside lookout.
+- M offers walking shortcuts to the Farmers’ Market, After Hours, OpenJio, PeopleMover, Space Mountain, Tomorrowland Monorail and Submarine Lagoon. The lagoon is a waterside lookout.
 - Press E by the PeopleMover tower to catch the next four-car train for one loop. C switches views once on board. The camera moves inside for the projection tunnel.
 - Press E to board Space Mountain and E again to dispatch. The train runs automatically for about 99 seconds. Tap the speaker for the original score. Use F or Exit to leave a ride.
 - At Autopia press E to board, lock the gates and dispatch. Hold W to drive and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
@@ -40,7 +43,7 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 ## Data and references
 
 - `data/portfolio.ts`, `data/projects.ts` and `data/experience.ts` supply both views. The coastal layout and stops are in `components/island/map.ts`.
-- `components/island/route.json` is an adaptation of the [Japanese Ministry of Land, Infrastructure, Transport and Tourism N02-23 railway dataset](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html). The Shōnan sections were joined from Ōfuna to Shōnan-Enoshima, projected to local metres and rounded to decimetres. The eight targets correspond to station segment midpoints. The route follows a spline. Grades, passing loops, platform sides, tunnel positions, buildings and speed advisories are artistic estimates.
+- `components/island/route.json` is an adaptation of the [Japanese Ministry of Land, Infrastructure, Transport and Tourism N02-23 railway dataset](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html). The Shōnan sections were joined from Ōfuna to Shōnan-Enoshima, projected to local metres and rounded to decimetres. The eight targets correspond to station segment midpoints. The route follows a spline fitted to evenly spaced samples with a triangular smoothing window. Grades, passing loops, platform sides, tunnel positions, buildings and speed advisories are artistic estimates.
 - The [operator’s 5000-series specifications](https://www.shonan-monorail.co.jp/fun/monorail5000.html) inform car dimensions, mass, power, acceleration, service and emergency braking, and maximum speed. The simulation uses a simplified longitudinal model with resistance, grade, acceleration ramping and damped sway. Auxiliary gauges are illustrative.
 - Visual references include the [front-window journey](https://www.youtube.com/watch?v=30Cga7lOEGg), [cab close-up](https://www.youtube.com/watch?v=EoWYH3evTUY), [driver’s position](https://ameblo.jp/king-azu777/entry-12639075791.html) and [interior photos](https://ja.wikipedia.org/wiki/湘南モノレール5000系電車). All models are generated locally. The animated timetable and labeled control functions are game adaptations.
 

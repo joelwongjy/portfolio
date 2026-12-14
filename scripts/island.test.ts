@@ -22,7 +22,8 @@ import {
   roads,
   spawn,
   trainAt,
-  touchesCoach,
+  trainLift,
+  carOverlaps,
   railLength,
   insideObstacle,
   deckHeight,
@@ -83,6 +84,17 @@ test("Mapped line contains all eight station centres in travel order", () => {
     assert.ok(s.at > (stations[i - 1]?.at ?? 0) && s.at < length);
     assert.ok(Object.values(pose(s.at)).every(Number.isFinite));
   });
+});
+
+test("The Shōnan cab turns continuously through the entire line", () => {
+  let last = pose(0);
+  for (let d = 0.25; d < length; d += 0.25) {
+    const next = pose(d);
+    const delta = next.yaw - last.yaw;
+    assert.ok(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < Math.PI / 360, "heading at " + d);
+    assert.ok(Math.abs(distance(last, next) - 0.25) < 0.006, "spacing at " + d);
+    last = next;
+  }
 });
 
 test("Traction is inhibited through the chime and door travel", () => {
@@ -527,7 +539,7 @@ test("Movie mode ends on movement, exit and fast travel", () => {
     assert.ok(!park.movie && !park.dusk);
   }
 });
-test("Leaving the Music Hall stops the record and restores daylight", () => {
+test("Leaving the rehearsal room stops the backing track and restores daylight", () => {
   const park = new Park(),
     trip = new Trip([]),
     hall = { x: 224.83, z: 39.24 };
@@ -648,7 +660,7 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
   }
 });
 
-test("Each Main Street shop fits its lot with room for the sidewalk and monorail", () => {
+test("Each Supper Lane building fits its lot with room for the sidewalk and monorail", () => {
   const pack = readPack("pier");
   const tracks = rides.flatMap(({ path }) => path.getSpacedPoints(Math.ceil(path.getLength() * 2)));
   const sites = shopRows.flatMap(({ z, street, doors }) => doors.map((x) => ({ x, z, street })));
@@ -757,13 +769,86 @@ test("The convertible cannot put its bumper through a carriage from either side"
     trip.speed = 16;
     for (let i = 0; i < 30; i++) {
       trip.step(0.01, { ...released, gas: true });
-      assert.ok(!trip.coaches.some((c) => touchesCoach(trip.car, c)));
+      assert.ok(!trip.coaches.some((c) => carOverlaps(trip.car, c)));
     }
     assert.ok(Math.abs(trip.car.x - car.x) > 4.5);
     const x = trip.car.x;
     for (let i = 0; i < 60; i++) trip.step(0.01, { ...released, brake: true });
     assert.ok((trip.car.x - x) * side > 1);
   }
+});
+
+test("A slow frame cannot tunnel through the tram or twist the stopped car", () => {
+  const trip = new Trip([]);
+  const coach = trip.coaches[0];
+  trip.car = { x: coach.x - 7, z: coach.z, yaw: Math.PI / 2 };
+  trip.speed = 18;
+  trip.step(1, { ...released, gas: true });
+  assert.ok(trip.car.x < coach.x - 4.8);
+  const stopped = { ...trip.car };
+  trip.step(0.4, { ...released, gas: true, right: true });
+  assert.ok(distance(stopped, trip.car) < 0.08);
+  assert.ok(Math.abs(stopped.yaw - trip.car.yaw) < 0.015);
+  trip.step(0.75, { ...released, brake: true });
+  assert.ok(trip.car.x < stopped.x - 1);
+});
+test("The gangway blocks pedestrians, and the chase camera sees over a passing train", () => {
+  const trip = new Trip([]),
+    walker = new Walker();
+  trip.departed = true;
+  let largest = 0;
+  for (let i = 0; i < 1500; i++) {
+    trip.moveTrain(0.05);
+    const [a, b] = trip.coaches;
+    largest = Math.max(largest, Math.abs(Math.asin(Math.sin(a.yaw - b.yaw))));
+    assert.ok(!walker.canMove(trip.connector.x, trip.connector.z, trip.trainObstacles));
+    const dx = Math.cos(a.yaw),
+      dz = -Math.sin(a.yaw);
+    const focus = new Vector3(a.x + 5 * dx, a.y + 1, a.z + 5 * dz),
+      eye = new Vector3(a.x - 5 * dx, a.y + 4, a.z - 5 * dz);
+    assert.ok(trainLift(eye, focus, trip.coaches) > 4);
+  }
+  assert.ok(trip.trainDistance > railLength);
+  assert.ok(largest < Math.PI / 5);
+});
+test("Steering follows the same arc in reverse and never crabs along a wall", () => {
+  const trip = new Trip([{ x: 4, z: 48, w: 0.1, d: 26 }]);
+  trip.car = { x: 0, z: 57, yaw: 0.5 };
+  trip.step(1.4, { ...released, gas: true });
+  const stopped = { ...trip.car };
+  assert.ok(stopped.x < 1.4);
+  trip.step(1, { ...released, gas: true });
+  assert.deepEqual(trip.car, stopped);
+  const drive = new Trip([]);
+  drive.car = { x: 53, z: 81, yaw: 0 };
+  drive.steering = 1;
+  drive.step(0.8, { ...released, gas: true, right: true });
+  const angle = drive.car.yaw;
+  assert.ok(angle > 0.24 && angle < 0.57);
+  drive.speed = 0;
+  drive.step(0.8, { ...released, brake: true, right: true });
+  assert.ok(Math.abs(drive.car.yaw) < 0.06);
+});
+test("Cars cannot cross either side of a moving coach anywhere on the loop", () => {
+  const trip = new Trip([]);
+  trip.departed = true;
+  for (let i = 0; i < 200; i++) {
+    trip.car = { ...spawn };
+    trip.moveTrain(1.45);
+    const coach = trip.coaches[i % 2],
+      side = i % 4 < 2 ? 1 : -1;
+    const x = coach.x,
+      z = coach.z,
+      yaw = coach.yaw;
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    trip.car = { x: x + side * 6 * c, z: z - side * 6 * s, yaw: -yaw - (side * Math.PI) / 2 };
+    trip.speed = 18;
+    trip.step(0.28, { ...released, gas: true });
+    assert.ok(!trip.trainObstacles.some((o) => carOverlaps(trip.car, o)));
+    assert.ok(side * ((trip.car.x - x) * c - (trip.car.z - z) * s) > 4.45);
+  }
+  assert.ok(trip.trainDistance > railLength);
 });
 
 test("The tram yields to parked cars and pedestrians, then clears the crossing", () => {
@@ -776,7 +861,7 @@ test("The tram yields to parked cars and pedestrians, then clears the crossing",
     if (!walking) trip.car = { x, z, yaw: 0.87 };
     for (let i = 0; i < 750; i++) {
       trip.moveTrain(0.01, walking ? walker : undefined);
-      assert.ok(!trip.coaches.some((c) => touchesCoach(trip.car, c)));
+      assert.ok(!trip.coaches.some((c) => carOverlaps(trip.car, c)));
       if (walking) assert.ok(walker.canMove(x, z, trip.coaches));
     }
     assert.ok(trip.trainDistance > 7 && trip.trainDistance < 16);
@@ -871,7 +956,7 @@ test("A live order travels between two stalls exactly once", () => {
   demo.act("Lock", 0);
   assert.ok(!demo.unlocked);
 });
-test("Workshop counts calendar days and keeps editor input local", () => {
+test("The desk counts calendar days and keeps editor input local", () => {
   const now = new Date(2028, 1, 28, 23, 59);
   const demo = new Demos(now);
   assert.equal(demo.days(now), 100);

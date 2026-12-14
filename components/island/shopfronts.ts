@@ -1,7 +1,7 @@
 import * as T from "three";
 
 import { postcard, print } from "./prints";
-import { Batch, ink, ivory, metal, wood } from "./shapes";
+import { Batch, ink, ivory, wood } from "./shapes";
 
 const red = "#e54526",
   teal = "#126960",
@@ -39,81 +39,16 @@ function parcels(b: Batch) {
   for (let j = 0; j < 4; j++) b.box(ink, 3.18, 1.351 + j * 0.067, 4.711, 0.296, 0.019, 0.009);
 }
 
-function tools(b: Batch) {
-  const k = b.kit;
-  b.box("#c28548", -2.984, 2.145, 3.224, 2.488, 1.181, 0.094);
-  for (let i = 0; i < 22; i++)
-    for (let j = 0; j < 8; j++) b.box("#7c4928", -4.108 + i * 0.109, 1.717 + j * 0.119, 3.276, 0.029, 0.026, 0.014);
-  for (let j = 0; j < 5; j++) {
-    const x = -3.951 + j * 0.289;
-    b.box(metal, x, 2.308, 3.308, 0.081, 0.59 - j * 0.053, 0.042);
-    b.cylinder(metal, x, 2.565, 3.327, 0.185, 0.046, half);
-    b.cylinder(ink, x, 2.565, 3.356, 0.09, 0.017, half);
-    b.box(j % 2 ? teal : red, x, 1.979 + 0.032 * j, 3.342, 0.126, 0.379 - j * 0.027, 0.096);
-  }
-  b.box(wood, -2.057, 2.122, 3.338, 0.107, 0.942, 0.082);
-  b.box(ink, -2.057, 2.533, 3.379, 0.452, 0.179, 0.135);
-  b.box(wood, -2.827, 1.311, 3.972, 2.507, 0.149, 0.918);
-  const tyre = new T.TorusGeometry(0.379, 0.039, 6, 24);
-  for (const i of [-1, 1]) {
-    b.box(teal, -2.827 + i * 1.033, 0.941, 3.972, 0.163, 0.739, 0.814);
-    const x = 2.749 + i * 0.692;
-    b.add(tyre, ink, x, 0.98, 4.206);
-    b.cylinder(metal, x, 0.98, 4.206, 0.096, 0.111, half);
-    for (let j = 0; j < 6; j++) {
-      const dx = Math.sin((j * Math.PI) / 6) * 0.37,
-        dy = Math.cos((j * Math.PI) / 6) * 0.37;
-      b.beam(metal, [x + dx, 0.98 + dy, 4.206], [x - dx, 0.98 - dy, 4.206], 0.012);
-    }
-  }
-  const crank = [2.674, 0.934, 4.245],
-    seat = [2.528, 1.582, 4.245],
-    fork = [3.291, 1.523, 4.245],
-    rear = [2.057, 0.98, 4.245];
-  for (const [a, q] of [
-    [crank, seat],
-    [seat, rear],
-    [rear, crank],
-    [seat, fork],
-    [fork, crank],
-    [fork, [3.441, 0.98, 4.245]],
-  ])
-    b.beam(ivory, a, q, 0.057);
-  b.beam(metal, seat, [2.499, 1.714, 4.245], 0.054);
-  b.ball(ink, 2.498, 1.727, 4.245, 0.359, 0.105, 0.152);
-  b.cylinder(ink, 2.674, 0.934, 4.281, 0.215, 0.055, half);
-  b.beam(metal, fork, [3.231, 1.866, 4.245], 0.044);
-  b.beam(metal, [3.231, 1.866, 4.245], [3.419, 1.886, 4.245], 0.043);
-  b.box(ink, 3.419, 1.886, 4.245, 0.068, 0.063, 0.468);
-  b.round(red, -3.21, 1.634, 3.932, 1.071, 0.496, 0.613, 0.06);
-  b.box(ink, -3.21, 1.697, 3.932, 1.08, 0.053, 0.622);
-  b.box(ink, -3.21, 1.918, 3.932, 0.392, 0.063, 0.091);
-  for (const a of [-1, 1]) b.box(metal, -3.21 + 0.31 * a, 1.674, 4.253, 0.087, 0.14, 0.026);
-  for (let i = 0; i < 3; i++) {
-    b.add(k.pole, [gold, teal, ivory][i], -2.439 + i * 0.261, 1.561, 3.968, 0.237, 0.356, 0.237);
-    b.add(k.pole, metal, -2.439 + i * 0.261, 1.738, 3.968, 0.246, 0.041, 0.246);
-  }
-  // Shaped longboards in the rack.
-  for (let i = 0; i < 3; i++) {
-    const x = 2.055 + i * 0.677;
-    b.ball([gold, teal, "#ff703d"][i], x, 2.119, 3.497, 0.718, 2.884 - i * 0.134, 0.207);
-    b.box(ivory, x, 2.119, 3.6, 0.068, 2.481 - i * 0.117, 0.017);
-    b.box(ivory, x, 2.608, 3.612, 0.569, 0.09, 0.023);
-  }
-  b.box(wood, 2.754, 1.561, 3.723, 2.311, 0.104, 0.122);
-}
-
 export function shopfront(b: Batch, label: string) {
   const k = b.kit;
-  const workshop = label === "WORKSHOP",
-    mail = label === "POST OFFICE";
+  const mail = label === "POST OFFICE";
   for (const a of [-1, 1]) {
     b.box(wood, a * 1.233, 2.79, 3.217, 0.104, 0.493, 0.209);
     b.box(ink, a * 1.233, 3.108, 3.362, 0.343, 0.071, 0.369);
     b.ball("#ffdc72", a * 1.233, 2.901, 3.358, 0.223, 0.383, 0.225);
     b.box(ink, a * 1.233, 2.701, 3.357, 0.231, 0.049, 0.222);
     b.beam(wood, [a * 4.69, 2.84, 4.579], [a * 3.906, 3.884, 4.579], 0.123);
-    if (!workshop) flowers(b, a * 2.991, 1.378, 3.437);
+    flowers(b, a * 2.991, 1.378, 3.437);
     b.box(wood, a * 4.787, 3.777, 3.278, 0.171, 0.223, 0.552);
   }
   for (let j = -8; j <= 8; j++) {
@@ -128,11 +63,10 @@ export function shopfront(b: Batch, label: string) {
   b.box(ink, 0, 0.58, 3.81, 1.877, 0.025, 0.765);
   for (let j = -7; j <= 7; j++) b.box("#936448", j * 0.119, 0.598, 3.81, 0.068, 0.011, 0.696);
   b.box(wood, 0, 2.466, 3.366, 0.924, 0.399, 0.041);
-  b.sign(mail ? "郵便局" : workshop ? "OPEN" : "TICKETS", 0, 2.466, 3.391, 0.88, 0.347, mail ? red : teal);
+  b.sign(mail ? "郵便局" : label === "STATION" ? "RAIL" : "TICKETS", 0, 2.466, 3.391, 0.88, 0.347, mail ? red : teal);
   for (const a of [-1, 1]) b.beam(ink, [0, 2.979, 3.373], [0.361 * a, 2.605, 3.373], 0.016);
   if (mail) parcels(b);
-  if (workshop) tools(b);
-  if (!workshop && !mail) {
+  if (!mail && label !== "STATION") {
     for (const a of [-1, 1]) b.add(k.plane, postcard(a > 0 ? 1 : 3), a * 2.322, 2.302, 3.242, 0.693, 0.923, 1, 0);
     b.box(wood, -2.831, 1.914, 3.543, 2.598, 0.156, 0.689);
     b.box("#0e3b42", -3.459, 2.276, 3.532, 0.789, 0.661, 0.257);

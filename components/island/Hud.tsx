@@ -415,12 +415,12 @@ export function Journal({
               <button
                 className={s.row}
                 onClick={() => {
-                  game?.musicHall();
+                  game?.studio();
                   show(null);
                 }}
               >
                 <MapIcon />
-                <strong>Music Hall</strong>
+                <strong>After Hours</strong>
                 <span>Drums & hip-hop</span>
                 <ChevronRightIcon />
               </button>
@@ -429,13 +429,13 @@ export function Journal({
               <button
                 className={s.row}
                 onClick={() => {
-                  game?.mainStreet();
+                  game?.supper();
                   show(null);
                 }}
               >
                 <MapIcon />
-                <strong>Main Street</strong>
-                <span>Shops</span>
+                <strong>OpenJio</strong>
+                <span>Supper Lane</span>
                 <ChevronRightIcon />
               </button>
             )}

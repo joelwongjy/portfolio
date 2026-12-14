@@ -96,8 +96,10 @@ export const roads = [
 export const rail = curve(
   [
     [9, 33],
-    [9, 59],
-    [22, 70],
+    [9, 46],
+    [12, 58],
+    [21, 67],
+    [33, 70],
     [59, 67],
     [81, 51],
     [88, 15],
@@ -112,7 +114,7 @@ export const rail = curve(
 );
 export const railLength = rail.getLength();
 export const coachSpacing = 13.25;
-function onRail(d: number) {
+export function onRail(d: number) {
   return rail.getPointAt((((d / railLength) % 1) + 1) % 1);
 }
 
@@ -129,45 +131,92 @@ export function trainAt(d: number) {
     pitch: Math.atan2(dy, distance(front, rear)),
     yaw: Math.atan2(rear.x - front.x, rear.z - front.z),
     // Extend the stop envelope over half the flexible connector.
-    w: 1.64,
+    w: 1.72,
     d: coachSpacing / 2,
   };
 }
 
 // Separating axes of the two oriented footprints. The car can face across
 // the tracks, so its bumpers, not just its centre, must clear the train.
-export function touchesCoach(car: Point & { yaw: number }, coach: ReturnType<typeof trainAt>) {
-  const dx = car.x - coach.x,
-    dz = car.z - coach.z;
-  if (Math.abs(dx) > 10 || Math.abs(dz) > 10) return false;
-  const angle = coach.yaw + car.yaw;
+const wheelbase = 2 * 1.639 * 1.104;
+export const carSize = { w: 1.435, d: 3.19 };
+const carRadius = Math.hypot(carSize.w, carSize.d);
+export function carOverlaps(car: Point & { yaw: number }, obstacle: Obstacle) {
+  const dx = car.x - obstacle.x,
+    dz = car.z - obstacle.z;
+  const reach = obstacle.w + obstacle.d + carRadius;
+  if (Math.abs(dx) > reach || Math.abs(dz) > reach) return false;
+  const yaw = obstacle.yaw ?? 0;
+  // Positive steering turns right. Scene objects use the opposite yaw sign.
+  const angle = yaw + car.yaw;
   const c = Math.abs(Math.cos(angle)),
     s = Math.abs(Math.sin(angle));
-  const w = 1.26,
-    d = 3.14;
-  const a = Math.cos(coach.yaw),
-    b = Math.sin(coach.yaw);
+  const { w, d } = carSize;
+  const a = Math.cos(yaw),
+    b = Math.sin(yaw);
   const u = Math.cos(car.yaw),
     v = Math.sin(car.yaw);
   return (
-    Math.abs(dx * a - dz * b) < coach.w + w * c + d * s &&
-    Math.abs(dx * b + dz * a) < coach.d + w * s + d * c &&
-    Math.abs(dx * u + dz * v) < w + coach.w * c + coach.d * s &&
-    Math.abs(dz * u - dx * v) < d + coach.w * s + coach.d * c
+    Math.abs(dx * a - dz * b) < obstacle.w + w * c + d * s &&
+    Math.abs(dx * b + dz * a) < obstacle.d + w * s + d * c &&
+    Math.abs(dx * u + dz * v) < w + obstacle.w * c + obstacle.d * s &&
+    Math.abs(dz * u - dx * v) < d + obstacle.w * s + obstacle.d * c
   );
+}
+
+// On a bend the ends of the two rigid cars leave a wedge between them.
+// Anchor the flexible gangway at the same two points as the rendered mesh.
+function gangway(front: ReturnType<typeof trainAt>, rear: ReturnType<typeof trainAt>) {
+  const end = (p: typeof front, z: number) => {
+    const offset = z * Math.cos(p.pitch) + 2.42 * Math.sin(p.pitch);
+    return { x: p.x + Math.sin(p.yaw) * offset, z: p.z + Math.cos(p.yaw) * offset };
+  };
+  const a = end(front, 5.73),
+    b = end(rear, -5.73);
+  return {
+    x: (a.x + b.x) / 2,
+    z: (a.z + b.z) / 2,
+    yaw: Math.atan2(b.x - a.x, b.z - a.z),
+    w: 1.02,
+    d: distance(a, b) / 2 + 0.15,
+  };
+}
+
+// Lift the chase camera when its sightline crosses a coach. Begin before
+// the train reaches the car so the view moves smoothly over the roof.
+export function trainLift(eye: Vector3, focus: Vector3, coaches: ReturnType<typeof trainAt>[]) {
+  let lift = 0;
+  for (const p of coaches) {
+    if (distance(focus, p) > distance(eye, focus) + 11) continue;
+    const c = Math.cos(p.yaw),
+      s = Math.sin(p.yaw);
+    for (let i = 1; i <= 32; i++) {
+      const t = i / 32;
+      const x = focus.x + (eye.x - focus.x) * t - p.x,
+        z = focus.z + (eye.z - focus.z) * t - p.z;
+      const border = Math.max(Math.abs(x * c - z * s) - p.w, Math.abs(x * s + z * c) - p.d);
+      if (border >= 2) continue;
+      const top = p.y + 5.03 - (x * s + z * c) * Math.tan(p.pitch);
+      const rise = (top - focus.y) / t - (eye.y - focus.y);
+      lift = Math.max(lift, Math.min(22, rise) * clamp(1 - border / 2, 0, 1));
+    }
+  }
+  return lift;
 }
 
 export const places = [
   { name: "Station", section: "Experience", x: 18, z: 20, arrive: [1, 20, 1.57], color: "#d75131" },
   { name: "Lighthouse", section: "About me", x: -31, z: -23, arrive: [-21, -18, -1.1], color: "#14857d" },
-  { name: "Workshop", section: "Projects", x: 56, z: -85, arrive: [55, -73, 0.09], color: "#c47516" },
-  { name: "Cinema", section: "YouTube", x: 115, z: 9, arrive: [105, 11, 1.4], color: "#a34c79" },
+  { name: "Joel’s room", section: "Projects", x: 56, z: -85, arrive: [55, -73, 0.09], color: "#c47516" },
+  { name: "Outdoor cinema", section: "YouTube", x: 115, z: 9, arrive: [105, 11, 1.4], color: "#a34c79" },
   { name: "Post Office", section: "Links", x: 54, z: 94, arrive: [53, 83, 3.05], color: "#387eae" },
 ] as const;
 export const spawn = { x: -0.6, z: 65, yaw: -0.005 };
-// The market lines both sides of the station road.
+// OpenJio shares the projects stamp with the builds on the desk.
+export const supperTable = { x: 394, z: 24.95 };
+export const atSupper = (p: Point) => distance(p, supperTable) < 12 && p.z > 22;
 export const nearPlace = (p: Point) =>
-  p.x >= -11 && p.x <= 7 && p.z > 5 && p.z < 60 ? 0 : places.findIndex((q) => distance(p, q) < 19);
+  atSupper(p) ? 2 : p.x >= -11 && p.x <= 7 && p.z > 5 && p.z < 60 ? 0 : places.findIndex((q) => distance(p, q) < 19);
 
 export const pierRoad = curve([
   [96, 42],
@@ -254,32 +303,45 @@ export class Trip {
   steering = 0;
   trainDistance = 0;
   readonly coaches = [trainAt(0), trainAt(-coachSpacing)];
+  readonly connector = gangway(this.coaches[0], this.coaches[1]);
+  readonly trainObstacles = [...this.coaches, this.connector];
   private trainSpeed = 0;
   private positionTrain(d: number) {
     this.trainDistance = d;
     this.coaches.forEach((coach, i) => Object.assign(coach, trainAt(d - i * coachSpacing)));
+    Object.assign(this.connector, gangway(this.coaches[0], this.coaches[1]));
   }
   moveTrain(dt: number, walker?: Point) {
+    if (dt > 0.01) {
+      const n = Math.ceil(dt / 0.01);
+      for (let i = 0; i < n; i++) this.moveTrain(dt / n, walker);
+      return;
+    }
     if (!this.departed && !walker) return;
     this.departed = true;
-    const blocked = (coach: ReturnType<typeof trainAt>) =>
-      touchesCoach(this.car, coach) || (walker && insideObstacle(walker.x, walker.z, coach, 0.24));
+    const blocked = (coach: Obstacle) =>
+      carOverlaps(this.car, coach) || (walker && insideObstacle(walker.x, walker.z, coach, 0.2));
     // Brake on approach. Recheck both swept ends each physics step in case
     // somebody steps onto the track while the train is already braking.
     const ahead = this.trainSpeed ** 2 / 8 + 0.35;
-    const brake = blocked(trainAt(this.trainDistance + ahead));
-    this.trainSpeed = clamp(this.trainSpeed + (brake ? -4 : 1.85) * dt, 0, 6.5);
+    const lead = trainAt(this.trainDistance + ahead);
+    const bend = Math.abs(Math.sin(lead.yaw - this.coaches[1].yaw));
+    const target =
+      blocked(lead) || blocked(trainAt(this.trainDistance + ahead - coachSpacing)) ? 0 : 6.5 - 1.75 * bend * bend;
+    this.trainSpeed += clamp(target - this.trainSpeed, -4 * dt, 2.05 * dt);
     if (!this.trainSpeed) return;
     const next = this.trainDistance + dt * this.trainSpeed;
     const front = trainAt(next),
       rear = trainAt(next - coachSpacing);
-    if (blocked(front) || blocked(rear)) {
+    const joint = gangway(front, rear);
+    if (blocked(front) || blocked(rear) || blocked(joint)) {
       this.trainSpeed = 0;
       return;
     }
     this.trainDistance = next;
     Object.assign(this.coaches[0], front);
     Object.assign(this.coaches[1], rear);
+    Object.assign(this.connector, joint);
   }
 
   departed = false;
@@ -299,6 +361,12 @@ export class Trip {
     this.speed = this.steering = 0;
   }
   step(dt: number, input: Controls) {
+    // Bound integration even for slow frames and callers outside the render loop.
+    if (dt > 0.01) {
+      const n = Math.ceil(dt / 0.01);
+      for (let i = 0; i < n; i++) this.step(dt / n, input);
+      return;
+    }
     const throttle = Number(input.gas) - Number(input.brake);
     const braking = throttle * this.speed < 0;
     if (throttle) this.departed = true;
@@ -310,27 +378,29 @@ export class Trip {
     this.speed = Math.max(-6, this.speed);
     if (!throttle && Math.abs(this.speed) < 0.07) this.speed = 0;
     this.steering += (Number(input.right) - Number(input.left) - this.steering) * (1 - Math.exp(-dt * 10));
-    const prevYaw = v.yaw;
-    v.yaw += this.steering * clamp(this.speed * 0.31, -1.78, 1.78) * dt;
-    const x = v.x + Math.sin(v.yaw) * this.speed * dt,
-      z = v.z - Math.cos(v.yaw) * this.speed * dt;
-    if (this.coaches.some((coach) => touchesCoach({ x, z, yaw: v.yaw }, coach))) {
-      v.yaw = prevYaw;
+    // Integrate around the rear axle. Wheel angle falls with speed and
+    // reversing follows the same arc backwards. Never slide along world axes.
+    const travel = this.speed * dt;
+    if (!travel) return;
+    const turn = (travel * Math.tan(this.wheelAngle)) / wheelbase;
+    const mid = v.yaw + turn / 2;
+    const next = {
+      x: v.x + Math.sin(mid) * travel + Math.cos(mid) * wheelbase * Math.sin(turn / 2),
+      z: v.z - Math.cos(mid) * travel + Math.sin(mid) * wheelbase * Math.sin(turn / 2),
+      yaw: v.yaw + turn,
+    };
+    if (
+      this.trainObstacles.some((o) => carOverlaps(next, o)) ||
+      !land(next.x, next.z) ||
+      ramp(next.x, next.z) ||
+      this.obstacles.some((o) => carOverlaps(next, o))
+    ) {
       this.speed = 0;
       return;
     }
-    if (clear({ x, z }, this.obstacles)) {
-      v.x = x;
-      v.z = z;
-    } else if (clear({ x: v.x, z }, this.obstacles) && !this.coaches.some((c) => touchesCoach({ ...v, z }, c))) {
-      v.z = z;
-      this.speed *= Math.exp(-dt * 4);
-    } else if (clear({ x, z: v.z }, this.obstacles) && !this.coaches.some((c) => touchesCoach({ ...v, x }, c))) {
-      v.x = x;
-      this.speed *= Math.exp(-dt * 4);
-    } else {
-      v.yaw = prevYaw;
-      this.speed = 0;
-    }
+    Object.assign(v, next);
+  }
+  get wheelAngle() {
+    return this.steering * Math.atan(wheelbase / (5.45 + 0.037 * this.speed ** 2));
   }
 }

@@ -5,13 +5,13 @@ Open a scene in Blender 4.5 LTS to edit its models.
 | Scene | Contents |
 | --- | --- |
 | Bay | Post office, coffee house, hotel and boat rental |
-| Coast | Station, beacon, workshop, outdoor cinema, tents and sailboat |
+| Coast | Station, beacon, cutaway bedroom, outdoor cinema, tents and sailboat |
 | Streets | Fifteen homes and storefronts along the island roads |
-| Pier | Main Street arch, Music Hall, palm and fourteen individual storefronts |
+| Pier | Supper Lane arch, After Hours rehearsal studio, palm, OpenJio and thirteen neighboring buildings |
 | Transit | Six building styles for the monorail route |
 | Grove | Four trees and three shoreline rocks |
 | RollingStock | Shōnan suspension and cab, park express cab and coach |
-| Exhibits | Eight market stalls, vendors, moving props, produce, gate and workshop builds |
+| Exhibits | Eight market stalls, vendors, moving props, produce, gate, desk props and noodle bowls |
 | Tomorrowland | Spaceport, coaster car, suspended research vessel, yellow submarine, lagoon station canopy and pylon, JetTower, rotating jets and PeopleMover cars |
 
 Each collection holds one model. Keep the named empty as its placement anchor and edit the mesh children. One unit is one metre. The front faces negative Y and Z is up. You can move the anchors around the Blender scene for editing. The game positions each model independently.
@@ -35,7 +35,7 @@ Use M in the game to jump to a landmark. Follow the roads for the street frontag
 
 Keep the suspended car centred on its floor. The driving end faces positive Z and is turned around for the opposite cab. Park express cars face negative Z. The game supplies glazing, the working doors, seats and controls. Keep both cabs hollow and check sightlines in pilot and passenger views after exporting.
 
-Use the Monorail interchange entry on either map to walk between the platforms. Follow the gold tickets through the farmers’ market or visit the Workshop to inspect the projects. Keep the delivery load, fan, barrier and gulls separate for animation. Market logos use the original files in `public` and are applied in `market.ts`.
+Use the Monorail interchange entry on either map to walk between the platforms. Follow the gold tickets through the farmers’ market or visit Joel’s room and OpenJio to try the projects. Keep the delivery load, fan, barrier and gulls separate for animation. Market logos use the original files in `public` and are applied in `market.ts`.
 
 The lagoon canopy follows the curved platform one bay at a time. OrbitJets rotates around the central mast. Keep its origin on the axis. PeopleMover cars have a common origin on the guideway, facing negative Z in the game.
 

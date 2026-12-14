@@ -86,7 +86,7 @@ export const shops = [
     label: "STATION",
     model: "Seaside",
   },
-  { wall: "#62afb1", roof: "#dd4226", x: places[2].x, z: places[2].z, yaw: 0, label: "WORKSHOP", model: "PineWorks" },
+  { wall: "#62afb1", roof: "#dd4226", x: places[2].x, z: places[2].z, yaw: 0, label: "ROOM", model: "PineWorks" },
   {
     wall: "#e65732",
     roof: "#1b7774",

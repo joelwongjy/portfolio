@@ -123,6 +123,13 @@ export class Sound {
     this.note(on ? 88 : 58, 0, 0.18, 0.045);
     if (on) this.note(133, 0.106, 0.21, 0.026);
   }
+  drum(part: "kick" | "snare" | "hat") {
+    if (part === "snare") this.snare();
+    else if (part === "kick") {
+      this.note(67, 0, 0.24, 0.17);
+      this.burst(140, 0.13, 2.8);
+    } else this.burst(5200, 0.11, 5);
+  }
   snare() {
     this.burst(875, 0.27, 9);
     this.note(181, 0, 0.162, 0.116);

@@ -15,6 +15,15 @@ const half = Math.PI / 2;
 function cabin(k: Palette, label: string, paint: string, roof: string) {
   const b = new Batch(k);
   b.box("#9d7555", 0, -0.345, 0, 10.48, 1.91, 6.51);
+  if (label === "ROOM") {
+    b.box("#315664", 0, 2, -2.93, 9.71, 4, 0.2);
+    for (const side of [-1, 1]) b.box("#315664", side * 4.76, 2, 0, 0.19, 4, 5.98);
+    b.box(wood, 0, 4, 0, 9.71, 0.27, 6.1);
+    b.box("#bd7950", -1, 1.129, 1.598, 6.95, 0.179, 1.427);
+    b.box(ivory, 3.5, 0.78, -0.59, 1.9, 0.75, 3.7);
+    b.box(teal, 3.5, 1.127, 0.045, 1.95, 0.23, 2.61);
+    return b.finish();
+  }
   b.box(paint, 0, 2.548, 0, 10, 4.017, 6);
   for (let j = 0; j < 12; j++) b.box("#b26b3e", 0, 0.638 + j * 0.328, 3, 10.029, 0.026, 0.024);
   for (const s of [-1, 1]) {
@@ -161,9 +170,9 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
         ? height(x, z - 4.3) + 0.24
         : height(x - 3, z) + 0.28;
     const old = cabin(k, label, wall, roof);
-    old.position.y = height(x, z) - y;
+    old.position.y = model === "PineWorks" ? 0 : height(x, z) - y;
     building(scenery.site(model === "PostOffice" ? "bay" : "coast", model, old), x, z, yaw, 5, 3, y);
-    if (label === "WORKSHOP" || label === "POST OFFICE") {
+    if (label === "ROOM" || label === "POST OFFICE") {
       const dir = Math.cos(yaw);
       for (let i = 0; i < 5; i++) {
         const f = z + dir * (5.44 + i * 0.49);
@@ -174,10 +183,10 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   const tower = beacon(k);
   tower.scale.setScalar(0.81);
   building(scenery.site("coast", "Beacon", tower), places[1].x, places[1].z, 1.122, 2.6, 2.6);
-  const workshop = places[2],
+  const room = places[2],
     mailBox = places[4];
   obstacles.push(
-    { x: workshop.x, z: workshop.z + 3.73, w: 4.84, d: 0.86 },
+    { x: room.x, z: room.z + 3.73, w: 4.84, d: 0.86 },
     { x: mailBox.x, z: mailBox.z - 3.79, w: 4.84, d: 0.94 }
   );
   const cinema = places[3],

@@ -9,60 +9,27 @@ import { mountain } from "./mountain";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 
-const pink = "#fd5363",
-  aqua = "#3ce0d0",
-  blue = "#294c64",
+const blue = "#294c64",
   red = "#e74028",
   gold = "#ffb337",
   half = Math.PI / 2;
-function diner(k: Palette) {
-  const b = new Batch(k),
-    light = new T.MeshBasicMaterial({ color: "#fff895" }),
-    neon = new T.MeshBasicMaterial({ color: "#ffcd80" });
-  b.box("#a84c35", 0, 4.146, 0, 19.81, 8.29, 10.2);
-  b.round(blue, 0, 3.269, 0, 20.176, 3.507, 10.127, 1.249);
-  b.round(pink, 0, 5.65, 0, 22.247, 0.768, 12.832, 0.375);
-  b.round(neon, 0, 5.678, 0, 22.341, 0.144, 12.924, 0.07);
-  b.round(aqua, 0, 6.322, 0, 18.806, 0.901, 9.606, 0.441);
-  for (const a of [-1, 1]) {
-    for (let j = 0; j < 5; j++) {
-      const x = a * (2.124 + j * 1.611);
-      b.box(k.window, x, 3.286, 5.081, 1.552, 3.197, 0.096);
-      b.box(metal, x + a * 0.774, 3.265, 5.182, 0.091, 3.241, 0.136);
-      b.box(ivory, x, 4.181, 5.162, 1.587, 0.086, 0.104);
-      b.box(orangeGlow(j), x, 2.24, 5.219, 1.406, 0.516, 0.161);
-    }
-    for (let j = 0; j < 12; j++) b.box(j % 2 ? ink : ivory, a * (0.423 + j * 0.802), 1.064, 5.009, 0.803, 0.596, 0.156);
-    for (let j = 0; j < 24; j++) b.ball(light, a * (0.194 + j * 0.427), 5.239, 6.192, 0.162);
-    b.box(pink, a * 0.618, 2.344, 5.207, 1.207, 4.603, 0.163);
-    b.box(k.window, a * 0.613, 2.907, 5.307, 1.066, 2.846, 0.067);
-    b.box(metal, a * 0.162, 2.023, 5.426, 0.087, 0.883, 0.138);
-    for (let j = 0; j < 3; j++) {
-      const x = a * (3.706 + j * 2.74);
-      b.cylinder(metal, x, 0.652, 7.519, 0.125, 1.265);
-      b.cylinder(pink, x, 1.327, 7.519, 1.697, 0.126);
-      b.cylinder(ivory, x, 1.414, 7.519, 1.643, 0.052);
-      for (const q of [-1, 1]) {
-        b.cylinder(blue, x + q * 0.873, 0.427, 7.995, 0.134, 0.862);
-        b.cylinder(aqua, x + q * 0.873, 0.866, 7.995, 0.713, 0.138);
-        b.cylinder(q > 0 ? red : gold, x + q * 0.116, 1.615, 7.46, 0.16, 0.345);
-      }
+
+function rehearsalRoom(k: Palette) {
+  const b = new Batch(k);
+  b.box("#83422c", 0, 4.1, -2.15, 19.8, 8.2, 0.4);
+  b.box(ink, 0, 8.2, 0, 19.8, 0.25, 10.36);
+  b.box("#975336", 0, 0.07, 0, 19.8, 0.14, 10.36);
+  for (const side of [-1, 1]) {
+    b.box("#16615a", side * 8.43, 4.1, 5.08, 2.9, 8.2, 0.3);
+    for (const dx of [4.3, 6.06]) {
+      b.box(ink, side * dx, 1.751, 3.721, 1.49, 3.25, 1.39);
+      for (const h of [1.04, 2.44]) b.cylinder(blue, side * dx, h, 4.459, 1.24, 0.126, half);
     }
   }
-  b.box(blue, 0, 7.91, 4.3, 10.9, 2.87, 0.583);
-  b.sign("MUSIC HALL", 0, 7.934, 4.605, 10.656, 2.64, "#c63847", "#fff8c2");
-  // Curved jukebox shell, illuminated song selector and chrome speaker grille.
-  b.round(pink, 0, 1.439, 7.32, 1.92, 2.878, 1.161, 0.48);
-  b.cylinder(neon, 0, 2.359, 7.32, 1.901, 1.069, half);
-  b.cylinder(blue, 0, 2.36, 7.91, 1.472, 0.068, half);
-  b.cylinder(light, 0, 2.36, 7.964, 0.425, 0.061, half);
-  for (let j = -4; j <= 4; j++) b.box(metal, j * 0.155, 0.922, 7.933, 0.073, 1.17, 0.091);
-  for (const a of [-1, 1]) b.box(neon, a * 0.813, 1.41, 7.788, 0.097, 1.969, 0.138);
-  b.sign("45 RPM", 0, 1.669, 8.011, 1.436, 0.386, blue, ivory);
-  b.group.position.set(228, 0, 24);
+  b.box(ink, 0, 7.324, 5.04, 19.78, 1.854, 0.661);
+  b.sign("After Hours", 0, 7.33, 5.415, 7.465, 1.32, ink, ivory);
   return b.finish();
 }
-const orangeGlow = (n: number) => (n % 2 ? "#fa9262" : "#ffcd6b");
 
 export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
   const b = new Batch(k);
@@ -90,23 +57,57 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   interchange(b, obstacles);
   b.box("#da9256", 295, 0.012, 39, 55, 0.053, 10);
   b.box(teal, 117, height(117, 36) + 2.221, 36, 0.261, 4.466, 0.242);
-  b.sign("MAIN ST.  →", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
-  const original = diner(k);
-  const dinerSite = scenery.site("pier", "OrbitDiner", original);
-  dinerSite.position.copy(original.position);
-  original.position.setScalar(0);
-  scene.add(dinerSite);
-  // A street kit beside the diner jukebox.
+  b.sign("SUPPER  →", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
+  const studio = scenery.site("pier", "OrbitDiner", rehearsalRoom(k));
+  studio.position.set(228, 0, 24);
+  scene.add(studio);
+  // Floor kit at the front of the rehearsal space.
   visitor(b, 230.31, 0.046, 31.27, -0.24, 3);
-  b.cylinder(red, 230.31, 0.55, 32.09, 0.935, 0.653, half);
-  b.cylinder(ivory, 230.31, 0.55, 32.43, 0.877, 0.037, half);
-  b.cylinder(blue, 230.31, 0.55, 32.46, 0.71, 0.026, half);
-  b.sign("JOEL", 230.31, 0.55, 32.49, 0.571, 0.239, blue, ivory);
+  // Woven mat, cable and stage lip join the kit to the room.
+  b.box("#922e29", 229.925, 0.065, 31.224, 4.618, 0.052, 3.713);
+  for (const side of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      b.box(i === 1 ? blue : "#e4b771", 229.925, 0.096, 31.224 + side * (1.79 - i * 0.072), 4.483, 0.011, 0.051);
+      b.box(i === 1 ? blue : "#e4b771", 229.925 + side * (2.211 - i * 0.072), 0.098, 31.224, 0.051, 0.012, 3.613);
+    }
+  const kick = new Batch(k);
+  kick.cylinder(red, 0, 0, 0, 0.935, 0.653, half);
+  kick.cylinder(ivory, 0, 0, 0.34, 0.877, 0.037, half);
+  kick.cylinder(blue, 0, 0, 0.37, 0.71, 0.026, half);
+  kick.sign("JW", 0, 0, 0.4, 0.446, 0.245, blue, ivory);
+  kick.group.position.set(230.31, 0.579, 32.09);
+  scene.add(kick.finish());
+  for (const side of [-1, 1]) {
+    const x = 230.31 + side * 0.382;
+    b.cylinder(metal, x, 1.072, 32.032, 0.056, 0.673);
+    b.cylinder("#953b28", x, 1.211, 32.043, 0.517, 0.364);
+    for (const y of [1.043, 1.381]) b.cylinder(ivory, x, y, 32.043, 0.529, 0.041);
+    const cx = 230.31 + side * 1.166;
+    b.cylinder(metal, cx, 0.915, 31.582, 0.04, 1.822);
+    b.cylinder(gold, cx, 1.776, 31.582, 0.916, 0.047);
+    b.cylinder(gold, cx, 1.818, 31.582, 0.218, 0.059);
+    for (const dir of [-1, 1])
+      b.beam(metal, [cx, 0.383, 31.582], [cx + dir * 0.303, 0.046, 31.582 + dir * 0.235], 0.037);
+  }
+  // Floor monitors, mic and a coiled lead
+  b.cylinder(metal, 228.136, 1.094, 31.331, 0.046, 2.174);
+  b.cylinder(ink, 228.136, 0.078, 31.331, 0.595, 0.131);
+  b.beam(metal, [228.136, 2.121, 31.331], [228.916, 1.837, 31.256], 0.041);
+  b.ball(ink, 228.947, 1.817, 31.253, 0.184);
+  for (const x of [225.6, 226.98]) {
+    b.box(ink, x, 0.735, 30.937, 1.315, 1.399, 0.767);
+    b.cylinder("#516277", x, 0.611, 31.335, 1.015, 0.081, half);
+    b.cylinder(ink, x, 0.611, 31.383, 0.808, 0.073, half);
+    for (let i = 0; i < 5; i++) b.ball(ivory, x - 0.424 + 0.207 * i, 1.291, 31.352, 0.074);
+  }
   b.cylinder(metal, 229.649, 0.512, 32.062, 0.046, 1.014);
   b.cylinder(red, 229.649, 1.012, 32.062, 0.491, 0.19);
   b.cylinder(ivory, 229.649, 1.114, 32.062, 0.523, 0.032);
   b.cylinder(metal, 230.91, 0.76, 31.89, 0.048, 1.49);
-  b.cylinder(gold, 230.91, 1.54, 31.89, 0.736, 0.043);
+  const hat = new Batch(k);
+  for (const y of [-0.054, 0.054]) hat.cylinder(gold, 0, y, 0, 0.736, 0.043);
+  hat.group.position.set(230.91, 1.54, 31.89);
+  scene.add(hat.finish());
   const sticks = [-1, 1].map((side) => {
     const stick = new Batch(k);
     stick.beam(ivory, [0, 0, 0], [side * 0.28, 0.29, 0.52], 0.038);
@@ -114,10 +115,10 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     scene.add(stick.finish());
     return stick.group;
   });
-  obstacles.push({ x: 230.28, z: 31.93, w: 1, d: 0.72 });
+  obstacles.push({ x: 230.28, z: 31.93, w: 1.38, d: 0.78 });
   obstacles.push({ x: 228, z: 24, w: 10, d: 5.32 }, { x: 228, z: 31.32, w: 0.966, d: 0.8 });
-  for (const side of [-1, 1])
-    for (let j = 0; j < 3; j++) obstacles.push({ x: 228 + side * (3.62 + j * 2.74), z: 31.61, w: 1.134, d: 1.068 });
+  obstacles.push({ x: 226.29, z: 30.937, w: 1.35, d: 0.465 });
+  for (const side of [-1, 1]) obstacles.push({ x: 228 + side * 5.112, z: 29.739, w: 0.922, d: 0.47 });
   mountain(scene, k, obstacles, scenery);
   boulevard(b, obstacles, scenery);
   const palms = [
@@ -165,10 +166,15 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     ...park,
     update: (...args: Parameters<typeof park.update>) => {
       const state = args[0];
+      const age = state.elapsed - state.drumAt;
+      const hit = state.record ? Math.exp(-12 * age) : 0;
+      kick.group.scale.z = 1 + (state.instrument === "kick" ? hit * 0.276 : 0);
+      hat.group.rotation.x = state.instrument === "hat" ? hit * 0.315 * Math.cos(age * 56) : 0;
       sticks.forEach((stick, i) => {
-        const age = state.elapsed - state.drumAt;
         stick.rotation.x = state.record
-          ? 0.37 + 0.34 * Math.cos(state.elapsed * 4 * Math.PI + i * Math.PI) + 0.47 * Math.exp(-12 * age)
+          ? 0.37 +
+            0.34 * Math.cos(state.elapsed * 4 * Math.PI + i * Math.PI) +
+            (state.instrument === "snare" ? 0.66 * hit : 0)
           : 0.32;
       });
       park.update(...args);

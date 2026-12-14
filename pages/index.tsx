@@ -17,7 +17,7 @@ import type { Game, Status } from "@/components/island/game";
 import { Chart, Dial, Journal, Panel, TrainIcon } from "@/components/island/Hud";
 import { capturePointer } from "@/components/island/input";
 import s from "@/components/island/Island.module.css";
-import { Controls, places, spawn } from "@/components/island/map";
+import { atSupper, Controls, places, spawn } from "@/components/island/map";
 import { careerSites } from "@/components/island/trail";
 import { projects } from "@/data/portfolio";
 import { hero } from "@/data/hero";
@@ -32,6 +32,7 @@ const keys: Record<string, keyof Controls> = {
   KeyS: "brake",
   ArrowDown: "brake",
 };
+const vlogId = "-n52B9jeIyI";
 const channel = projects.find((p) => p.title === "YouTube Channel")?.primaryLink;
 const initial: Status = { ...spawn, speed: 0, near: -1 };
 
@@ -51,12 +52,18 @@ export default function Home() {
     movie = state.park?.movie,
     near = state.near;
   const editor = useRef<HTMLInputElement>(null);
+  const audioChosen = useRef(false);
   const [cleanView, setCleanView] = useState(false);
   const clean = !!state.exhibit && cleanView;
   useEffect(() => {
     setCleanView(false);
   }, [state.exhibit]);
-  const atDiner = state.park?.diner;
+  const rehearsing = state.park?.rehearsing;
+  const [vlog, setVlog] = useState(false);
+  useEffect(() => {
+    if (!movie || panel !== null) setVlog(false);
+  }, [movie, panel]);
+  const supper = near === 2 && atSupper(state);
   const walkLabel = state.park?.platform
     ? "Exit station"
     : train
@@ -90,6 +97,16 @@ export default function Home() {
   const visit = useCallback(() => {
     const { near, train } = latest.current;
     if (near < 0 && latest.current.park?.action) {
+      if (
+        latest.current.park.atStudio &&
+        !latest.current.park.rehearsing &&
+        game.current &&
+        !game.current.sound.on &&
+        !audioChosen.current
+      ) {
+        game.current.sound.toggle();
+        setAudio(game.current.sound.on);
+      }
       game.current?.discover();
       return;
     }
@@ -159,6 +176,12 @@ export default function Home() {
         return;
       }
       if (document.hidden || panel !== null || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (latest.current.park?.rehearsing && ["KeyJ", "KeyK", "KeyL", "Escape"].includes(e.code)) {
+        if (e.repeat) return;
+        if (e.code === "Escape") g.discover();
+        else g.drum(e.code === "KeyJ" ? "kick" : e.code === "KeyK" ? "snare" : "hat");
+        return;
+      }
       if (latest.current.park?.movie && ["Escape", "KeyQ", "KeyE"].includes(e.code)) {
         if (!e.repeat) visit();
         return;
@@ -181,7 +204,7 @@ export default function Home() {
       }
       if (latest.current.park?.onboard && e.code === "KeyC") g.viewRide();
       if (e.code === "KeyQ" && latest.current.park?.action) {
-        if (latest.current.near === 3) visit();
+        if (latest.current.near === 3 || latest.current.park.atStudio) visit();
         else g.discover();
       }
       if (e.code === "KeyT") g.switchVehicle();
@@ -288,6 +311,7 @@ export default function Home() {
           <button
             aria-label={audio ? "Mute" : "Enable audio"}
             onClick={() => {
+              audioChosen.current = true;
               game.current?.sound.toggle();
               setAudio(!!game.current?.sound.on);
             }}
@@ -388,12 +412,22 @@ export default function Home() {
       {state.park?.destination && !state.park.result && (
         <div className={s.result}>Park line → {state.park.destination}</div>
       )}
-      {atDiner && <div className={s.result}>{audio ? "Hip-hop · Play the snare" : "Enable audio to play drums"}</div>}
+      {rehearsing && (
+        <div className={s.trail + " " + s.session}>
+          {(["kick", "snare", "hat"] as const).map((part, i) => (
+            <button key={part} onClick={() => game.current?.drum(part)}>
+              <kbd>{"JKL"[i]}</kbd>
+              {["Kick", "Snare", "Hi-hat"][i]}
+            </button>
+          ))}
+          <button onClick={() => game.current?.discover()}>Done</button>
+        </div>
+      )}
       {state.park?.result && <div className={s.result}>{state.park.result}</div>}
-      {near !== 3 && state.park?.action && !state.park.onboard && (
+      {!rehearsing && near !== 3 && state.park?.action && !state.park.onboard && (
         <button
           className={s.visit + (state.x > 310 ? " " + s.future : "") + " " + (near >= 0 ? s.extra : "")}
-          onClick={() => game.current?.discover()}
+          onClick={() => (near < 0 ? visit() : game.current?.discover())}
         >
           <kbd>{near >= 0 ? "Q" : "E"}</kbd>
           {state.park.action}
@@ -401,6 +435,7 @@ export default function Home() {
       )}
       {status &&
         !movie &&
+        !rehearsing &&
         !state.exhibit &&
         !state.park?.onboard &&
         (!train || state.walk ? (
@@ -432,7 +467,7 @@ export default function Home() {
                 <span>Drag to look</span>
               ) : (
                 <button onClick={() => game.current?.horn()}>
-                  <kbd>H</kbd> {atDiner ? "Snare" : state.walk ? "Wave" : "Honk"}
+                  <kbd>H</kbd> {state.walk ? "Wave" : "Honk"}
                 </button>
               )}
               <button onClick={() => game.current?.walk()}>
@@ -457,12 +492,8 @@ export default function Home() {
               </button>
             </div>
             {!train && (
-              <button
-                className={s.honk + (atDiner ? " " + s.snare : "")}
-                aria-label={atDiner ? "Snare" : state.walk ? "Wave" : "Honk"}
-                onClick={() => game.current?.horn()}
-              >
-                {atDiner ? "Snare" : <MusicalNoteIcon />}
+              <button className={s.honk} aria-label={state.walk ? "Wave" : "Honk"} onClick={() => game.current?.horn()}>
+                <MusicalNoteIcon />
               </button>
             )}
             {!state.walk && <Dial speed={state.speed} />}
@@ -543,16 +574,34 @@ export default function Home() {
           )}
         </div>
       )}
+      {movie && vlog && (
+        <div className={s.projection}>
+          <iframe
+            title="Joel Wong — Day in the Life of the Laziest Students in NUS"
+            src={`https://www.youtube-nocookie.com/embed/${vlogId}?autoplay=1&playsinline=1&rel=0`}
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          />
+        </div>
+      )}
       {near === 3 && !train && (
         <div className={s.trail + (movie ? " " + s.screening : "")}>
           <button onClick={visit}>
             <kbd>{movie ? "Esc" : "E"}</kbd>
             {movie ? "Back" : state.replay ? "Replay your drive" : "Watch the island"}
           </button>
-          {movie && channel && (
-            <a href={channel} target="_blank" rel="noreferrer">
-              Joel’s YouTube ↗
+          {movie && <button onClick={() => setVlog(!vlog)}>{vlog ? "Back to film" : "NUS vlog"}</button>}
+          {movie && vlog ? (
+            <a href={"https://www.youtube.com/watch?v=" + vlogId} target="_blank" rel="noreferrer">
+              YouTube ↗
             </a>
+          ) : (
+            movie &&
+            channel && (
+              <a href={channel} target="_blank" rel="noreferrer">
+                Joel’s YouTube ↗
+              </a>
+            )
           )}
         </div>
       )}
@@ -560,22 +609,28 @@ export default function Home() {
         <div className={s.trail}>
           {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 
-          <button onClick={visit}>
-            <kbd>E</kbd>
-            {near === 0
-              ? state.exhibit
-                ? "Next stall →"
-                : state.tickets
-                ? (state.vendor ?? "Market") + " · " + state.tickets + "/" + careerSites.length + " tickets"
-                : state.vendor
-                ? "Visit " + state.vendor
-                : "Explore market"
-              : near === 2
-              ? state.exhibit
-                ? "Next build →"
-                : "Explore builds"
-              : places[near].section + " ↗"}
-          </button>
+          {!(supper && state.exhibit) && (
+            <button onClick={visit}>
+              <kbd>E</kbd>
+              {near === 0
+                ? state.exhibit
+                  ? "Next stall →"
+                  : state.tickets
+                  ? (state.vendor ?? "Market") + " · " + state.tickets + "/" + careerSites.length + " tickets"
+                  : state.vendor
+                  ? "Visit " + state.vendor
+                  : "Explore market"
+                : near === 2
+                ? supper
+                  ? "Order supper"
+                  : state.exhibit === "Wadio"
+                  ? "Try PeerPrep →"
+                  : state.exhibit
+                  ? "Try Wadio →"
+                  : "Look at my desk"
+                : places[near].section + " ↗"}
+            </button>
+          )}
           {exhibitProject && (
             <a href={exhibitProject.primaryLink ?? exhibitProject.secondaryLink} target="_blank" rel="noreferrer">
               {exhibitProject.primaryMessage ?? exhibitProject.secondaryMessage} ↗

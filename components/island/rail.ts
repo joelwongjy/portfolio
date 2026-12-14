@@ -3,8 +3,27 @@ import route from "./route.json";
 
 // Japan MLIT N02-23. The route vertices are metres east and south of
 // 139.53155 E, 35.35310 N. Distances mark the centres of station segments.
-export const line = curve(route);
-line.arcLengthDivisions = 6500;
+// Survey vertices have very uneven spacing. Fit a single smooth centreline
+// for the guideway, platforms and train, keeping the end points fixed.
+function guideway() {
+  const survey = curve(route);
+  survey.arcLengthDivisions = 6500;
+  const points = survey.getSpacedPoints(Math.ceil(survey.getLength() / 2));
+  const path = curve(
+    points.map((p, i) => {
+      const radius = Math.min(8, i + 1, points.length - i);
+      const q = p.clone().multiplyScalar(radius);
+      for (let k = 1; k < radius; k++) {
+        q.addScaledVector(points[i - k], radius - k);
+        q.addScaledVector(points[i + k], radius - k);
+      }
+      return [q.x / (radius * radius), q.z / (radius * radius)];
+    })
+  );
+  path.arcLengthDivisions = points.length * 4;
+  return path;
+}
+export const line = guideway();
 export const length = line.getLength();
 export const stations = [
   { name: "Ōfuna", local: "大船", at: 72.8, place: 1 },

@@ -11,7 +11,7 @@ export const rides = [
 ];
 // Each facade faces its own sidewalk. Gaps between blocks are rail crossings.
 export const storefronts = [
-  "Soda",
+  "OpenJio",
   "Stationer",
   "Sundae",
   "Emporium",
@@ -49,7 +49,7 @@ export const discoveries = [
   { x: 475, z: 23, label: "Board Space Mountain", radius: 11 },
   { x: 334, z: 36, label: "Board park line", radius: 10 },
   { x: east(1773), z: south(598), label: "Drive Autopia", radius: 8 },
-  { x: 228, z: 33, label: "Play a record", radius: 8 },
+  { x: 228, z: 33, label: "Start rehearsal", radius: 8 },
   { x: places[3].x, z: places[3].z, label: "Watch film", radius: 19 },
   { x: places[4].x - 3.18, z: places[4].z - 6.5, label: "Send a postcard", radius: 6 },
   { x: east(1670), z: south(531), label: "Board park line", radius: 9 },
@@ -142,7 +142,8 @@ export type ParkStatus = {
   locked: boolean;
   power: boolean;
   closing: boolean;
-  diner: boolean;
+  atStudio: boolean;
+  rehearsing: boolean;
   movie: boolean;
   destination?: string;
 };
@@ -214,6 +215,7 @@ export class Park {
   elapsed = 0;
   movie = false;
   record = false;
+  instrument: "kick" | "snare" | "hat" = "snare";
   drumAt = -10;
   mail = false;
   result = "";
@@ -242,7 +244,7 @@ export class Park {
     let action = discoveries[i]?.label ?? "";
     if ((i === 2 || i === 7) && onFoot) action = "Enter platform";
     if (transferring) action = "";
-    if (i === 4 && this.record) action = "Stop record";
+    if (i === 4 && this.record) action = "End rehearsal";
     if (i === 5 && this.movie) action = "Leave drive-in";
     if (i === 6 && this.mail) action = "Check mailbox";
     if (this.aboard)
@@ -277,7 +279,8 @@ export class Park {
       power: this.handle > 0,
       closing: !!this.restraint && this.doorOpen > 0,
       movie: this.movie,
-      diner: i === 4 && this.record && !this.aboard,
+      atStudio: i === 4,
+      rehearsing: i === 4 && this.record && !this.aboard,
       destination: this.id === 2 || this.platform ? (this.dock ? "Downtown" : "Tomorrowland") : undefined,
     };
   }
@@ -380,7 +383,7 @@ export class Park {
   }
   step(dt: number, input: Controls) {
     this.elapsed += dt;
-    if (input.gas || input.brake || input.left || input.right) this.movie = false;
+    if (input.gas || input.brake || input.left || input.right) this.movie = this.record = false;
     const phase = this.belt + (this.boarded * moverLength) / moverTrains;
     const advance = dt * rides[0].speed;
     this.belt = (this.belt + advance) % moverLength;

@@ -3,12 +3,13 @@ import * as T from "three";
 import { jobs, orgName, projects } from "@/data/portfolio";
 import { teachingExperience } from "@/data/teachingExperience";
 
-import { clamp, distance, height, Obstacle, Point } from "./map";
+import { atSupper, clamp, distance, height, Obstacle, places, Point, supperTable } from "./map";
 import { marketEntry, marketSign } from "./market";
 import { print } from "./prints";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 
+import { visitor } from "./visitors";
 import { Demos } from "./demos";
 import { marketProp, terminals } from "./props";
 import { careerSites, ticketRadius, ticketX } from "./trail";
@@ -71,8 +72,14 @@ export function stationChapter(b: Batch, index: number, side: number) {
 
 const builds = [
   ["PeerPrep", "Pair", "Two people, one live editor", "Mock technical interviews", "#235d7c"],
-  ["Wadio", "Calendar", "My first app • 10,000+ downloads", "A countdown to the end of National Service", "#b8442c"],
-  ["OpenJio", "Supper", "A supper order friends can join", "Built for NUS Orbital", "#117662"],
+  [
+    "Wadio",
+    "Calendar",
+    "My first app",
+    "I spent four months building an ORD countdown. Over 10,000 downloads.",
+    "#b8442c",
+  ],
+  ["OpenJio", "Supper", "NUS Orbital", "I built OpenJio so friends could join a late-night supper order.", "#117662"],
 ].map(([title, model, sub, detail, color]) => ({
   title,
   model,
@@ -207,40 +214,44 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       },
     };
   });
-  const workshop = builds.map((info, i) => {
-    const x = [49.74, 61.29, 65.75][i],
-      z = [-80.84, -79.57, -78.91][i],
-      yaw = [0.21, -0.18, -0.18][i],
-      y = height(x, z);
+  // The two computers share the desk in the cutaway bedroom. Supper is
+  // served in front of the shophouse on the other side of the causeway.
+  const home = places[2];
+  const deskY = height(home.x, home.z + 4) + 0.21;
+  const projectsInTown = builds.map((info, i) => {
+    const supper = i === 2;
+    const x = supper ? supperTable.x : home.x + (i === 0 ? -2.163 : 1.371);
+    const z = supper ? supperTable.z : home.z + 1.765;
+    const y = supper ? 0.08 : deskY;
     const b = new Batch(k);
     b.group.position.set(x, y, z);
-    b.group.rotation.y = yaw;
-    // Place the builds on workshop furniture, at a scale a visitor can use.
-    const width = [3.31, 2.48, 3.08][i];
-    for (const side of [-1, 1]) {
-      for (const dz of [-0.48, 0.48]) b.box(wood, side * (width / 2 - 0.21), 0.433, dz, 0.142, 1.2, 0.144);
-      b.box(ink, side * (width / 2 - 0.21), 0.336, 0, 0.149, 0.118, 1.12);
-    }
-    b.box(wood, 0, 0.98, 0, width, 0.185, 1.34);
-    b.box("#d7955c", 0, 1.094, 0, width + 0.08, 0.081, 1.43);
-    b.box(info.color, 0, 0.667, 0.56, width - 0.22, 0.624, 0.092);
-    b.sign(info.title, 0, 0.686, 0.611, width - 0.32, 0.516, info.color);
-    b.shadow(0, 0.081, 0, width * 1.53, 2.7);
-    if (i === 2) {
-      for (const side of [-1, 1]) b.cylinder(wood, side * 1.44, 1.737, -0.38, 0.113, 3.55);
-      for (let j = -4; j <= 4; j++)
-        b.box(j % 2 ? ivory : "#d45239", j * 0.39, 3.501, -0.11, 0.394, 0.11, 2.03, 0, 0.24);
+    if (supper) {
+      b.cylinder(ink, 0, 0.433, 0, 0.207, 0.879);
+      b.cylinder(ink, 0, 0.087, 0, 0.786, 0.124);
+      b.cylinder("#b73423", 0, 0.896, 0, 2.338, 0.152);
+      b.cylinder("#fff0ce", 0, 0.978, 0, 2.297, 0.05);
+      for (const side of [-1, 1]) {
+        const dx = 1.46 * side;
+        b.cylinder("#c9422b", dx, 0.304, 0, 0.563, 0.582);
+        b.cylinder("#de4936", dx, 0.599, 0, 0.659, 0.092);
+        for (let j = 0; j < 2; j++) {
+          b.cylinder(j ? "#dfad65" : "#914b32", 0.476 * side + j * 0.214, 1.141, -0.697, 0.163, 0.274);
+          b.cylinder(ivory, 0.476 * side + j * 0.214, 1.287, -0.697, 0.171, 0.036);
+        }
+      }
+      obstacles.push({ x, z, w: 1.823, d: 1.17 });
     }
     if (i === 0) {
       for (const side of [-1, 1]) {
-        b.box(ink, side * 0.68, 1.177, 0.43, 1.03, 0.067, 0.332);
+        b.box(ink, side * 0.68, 1.25, 0.43, 1.03, 0.067, 0.332);
         for (let n = -4; n <= 4; n++)
           for (let row = -1; row <= 1; row++)
-            b.box(ivory, side * 0.68 + n * 0.1, 1.222, 0.43 + 0.084 * row, 0.088, 0.041, 0.066);
+            b.box(ivory, side * 0.68 + n * 0.1, 1.296, 0.43 + 0.084 * row, 0.088, 0.041, 0.066);
       }
     }
     const model = scenery.site("exhibits", info.model);
-    model.position.set(0, [1.672, 2.007, 1.627][i], -0.117);
+    model.scale.setScalar([0.932, 0.676, 0.541][i]);
+    model.position.set(0, [1.72, 1.802, 1.267][i], supper ? 0.124 : -0.101);
     b.group.add(model);
     const steam = new Batch(k, false);
     if (i === 2) {
@@ -252,42 +263,48 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       i === 2
         ? [-1, 1].map((sign) => {
             const bowl = scenery.site("exhibits", "Supper");
-            bowl.scale.setScalar(0.458);
-            bowl.position.set(sign * 1.157, 1.366, 0.224);
+            bowl.scale.setScalar(0.344);
+            bowl.position.set(sign * 0.814, 1.171, 0.108);
             bowl.rotation.y = sign * 0.7;
             b.group.add(bowl);
-            return bowl;
+            const friend = new Batch(k);
+            visitor(friend, sign * 1.46, 0.695, 0, (-sign * Math.PI) / 2, sign + 2, true);
+            b.group.add(friend.finish());
+            return { bowl, friend: friend.group };
           })
         : [];
     const days = i === 1 ? print(512, 256, () => {}) : undefined;
-    if (days) {
+    // A live preview of Wadio on the desktop beside the paper countdown.
+    const desktop = i === 1 ? print(864, 488, () => {}) : undefined;
+    if (days && desktop) {
       const numbers = new T.Mesh(k.plane, days);
       numbers.scale.set(1.5, 0.792, 1);
       numbers.position.set(0, -0.224, 0.322);
       model.add(numbers);
+      b.add(k.plane, desktop, -1.305, 2.081, -0.021, 1.568, 0.894);
     }
     scene.add(b.finish());
-    obstacles.push({ x, z, w: width * 0.5, d: 0.68, yaw });
+
     let last = -1;
     return {
       x,
       z,
       y,
-      yaw: yaw + 0.13,
+      yaw: [0.084, 0.128, 0.061][i],
       info,
-      center: [1.43, 1.62, 1.75][i],
-      width: 2.19,
+      center: [1.75, 1.87, 1.57][i],
+      width: [1.641, 1.322, 2.556][i],
       update(t: number, dt: number, p: Point, viewing: boolean) {
         if (i === 2) {
           const phase = (t * 1.45) % 1;
           steam.group.position.y = phase * 0.53;
           steam.group.scale.setScalar(1 - phase * 0.38);
         }
-        bowls.forEach((bowl, n) => (bowl.visible = n + 1 < demo.diners));
+        bowls.forEach(({ bowl, friend }, n) => (friend.visible = bowl.visible = n + 1 < demo.diners));
         sync?.();
         if (!days || (!viewing && distance(p, { x, z }) > 12)) return;
         const remaining = demo.days();
-        if (days && last !== remaining) {
+        if (desktop && last !== remaining) {
           last = remaining;
           const c = (days.map!.image as HTMLCanvasElement).getContext("2d")!;
           c.fillStyle = "#ffefc9";
@@ -297,11 +314,45 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
           c.fillStyle = ink;
           c.fillText(String(remaining).padStart(2, "0"), 256, 217, 486);
           days.map!.needsUpdate = true;
+          const ui = (desktop.map!.image as HTMLCanvasElement).getContext("2d")!;
+          ui.fillStyle = "#162636";
+          ui.fillRect(0, 0, 864, 488);
+          ui.fillStyle = "#eef5f2";
+          ui.textAlign = "left";
+          ui.font = "700 68px Outfit";
+          ui.fillText("Wadio", 62, 128);
+          ui.font = "500 36px Outfit";
+          ui.fillStyle = "#ff956e";
+          ui.fillText("Days to ORD", 64, 194);
+          ui.font = "bold 24px monospace";
+          for (let row = 0; row < 5; row++) {
+            ui.fillStyle = ["#83debb", "#adc6ed", "#ffd58b"][row % 3];
+            ui.fillRect(66 + (row % 3) * 28, 274 + row * 29, [185, 249, 131, 218, 97][row], 10);
+          }
+          ui.fillStyle = "#fffafa";
+          ui.beginPath();
+          ui.roundRect(513, 18, 246, 452, 34);
+          ui.fill();
+          ui.fillStyle = "#142535";
+          ui.beginPath();
+          ui.roundRect(586, 27, 100, 19, 12);
+          ui.fill();
+          ui.strokeStyle = "#e13f52";
+          ui.lineWidth = 15;
+          ui.beginPath();
+          ui.arc(636, 210, 95, -Math.PI / 2, Math.PI * 1.34);
+          ui.stroke();
+          ui.font = "700 74px Outfit";
+          ui.textAlign = "center";
+          ui.fillText(String(remaining), 636, 233, 148);
+          ui.fillStyle = "#cfdae3";
+          for (let i = 0; i < 3; i++) ui.fillRect(536, 353 + i * 31, 200, 13);
+          desktop.map!.needsUpdate = true;
         }
       },
     };
   });
-  let selection: (typeof coast)[number] | (typeof workshop)[number] | undefined;
+  let selection: (typeof coast)[number] | (typeof projectsInTown)[number] | undefined;
   return {
     get controls() {
       return selection ? demo.status(selection.info.model) : undefined;
@@ -316,7 +367,15 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       selection = undefined;
     },
     next(place: number, p: Point) {
-      const list = place === 0 ? coast : workshop;
+      if (place === 2 && atSupper(p)) {
+        selection = projectsInTown[2];
+        return;
+      }
+      const list = place === 0 ? coast : [projectsInTown[1], projectsInTown[0]];
+      if (place === 2 && !selection) {
+        selection = list[0];
+        return;
+      }
       if (!selection) selection = list.reduce((best, item) => (distance(item, p) < distance(best, p) ? item : best));
       else selection = list[(list.findIndex((item) => item === selection) + 1) % list.length];
     },
@@ -336,17 +395,21 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     },
     update(t: number, dt: number, p: Point, camera: T.PerspectiveCamera) {
       for (const item of coast) item.update(t, dt, p, item === selection);
-      for (const item of workshop) item.update(t, dt, p, item === selection);
+      for (const item of projectsInTown) item.update(t, dt, p, item === selection);
       if (!selection) return;
-      const { x, y, z, yaw, width, center } = selection;
+      const { x, y, z, yaw, center } = selection;
+      const portrait = camera.aspect < 0.8;
+      const wadio = selection === projectsInTown[1];
+      // Keep the monitor and the calendar in frame together.
+      const width = wadio && portrait ? 1.67 : selection.width;
       const tan = Math.tan((camera.fov * Math.PI) / 360);
-      const project = workshop.some((item) => selection === item);
+      const project = projectsInTown.some((item) => selection === item);
       const d = Math.max(
-        project ? 3.29 : 4.25,
+        project ? 2.19 : 4.25,
         Math.max(width * (project ? 1.04 : 1.25), (width * (project ? 0.91 : 1.035)) / camera.aspect) / tan
       );
       camera.position.set(x + Math.sin(yaw) * d, y + center + d * 0.159, z + Math.cos(yaw) * d);
-      camera.lookAt(x, y + center - d * tan * (camera.aspect < 0.8 ? 0.198 : 0.174), z);
+      camera.lookAt(x - (wadio ? (portrait ? 0.7 : 0.628) : 0), y + center - d * tan * (portrait ? 0.198 : 0.174), z);
     },
   };
 }

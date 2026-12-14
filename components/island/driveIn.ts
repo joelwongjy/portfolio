@@ -79,8 +79,8 @@ export function driveIn(scene: T.Scene, k: Palette, mobile: boolean) {
     // convertible and the road in the foreground.
     view(camera: T.PerspectiveCamera) {
       const distance = 18;
-      camera.position.set(center.x - distance, center.y - 1.87, center.z);
-      camera.lookAt(center.x, center.y - 0.67, center.z);
+      camera.position.set(center.x - distance, center.y, center.z);
+      camera.lookAt(center.x, center.y, center.z);
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(6.72, 9.32 / camera.aspect) / distance));
       camera.updateProjectionMatrix();
     },

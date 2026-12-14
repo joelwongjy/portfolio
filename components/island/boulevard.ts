@@ -82,9 +82,9 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
         b.box("#b99c81", start + i, 0.081, edge + (side * depth) / 2, 0.021, 0.006, depth);
       for (let i = 1; i < depth; i += 2) b.box("#b99c81", center, 0.081, edge + side * i, width, 0.006, 0.021);
       for (let i = 0; i < width; i += 14) {
-        const x = start + i + 0.8,
-          z = edge + side * 1.364,
-          clock = i === 42 && street === 36 && side < 0;
+        const clock = i === 42 && street === 36 && side < 0,
+          x = start + i + (clock ? 5.42 : 0.8),
+          z = edge + side * 1.364;
         if (clock) streetClock(b, x, z);
         else streetLamp(b, x, z, side === 1 ? "#cf3d32" : "#f18566");
         const radius = clock ? 0.51 : 0.19;
@@ -124,11 +124,17 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       shop.position.set(x, 0, z);
       shop.rotation.y = side < 0 ? Math.PI : 0;
       obstacles.push({ x, z, w: 6.79, d: 4.56 });
-      if (name === "Arcade" || name === "Mercantile") {
+      if (name === "Arcade") {
         for (const dx of [-6.37, -1.157, 1.157, 6.37])
           obstacles.push({ x: x + dx, z: z + side * 5.634, w: 0.145, d: 0.145 });
       }
-      if (j % 3 !== 2) {
+      if (name === "OpenJio") {
+        for (const s of [-1, 1]) {
+          obstacles.push({ x: x + s * 3.791, z: z + 5.34, w: 1.26, d: 0.737 });
+          visitor(b, x + s * 4.75, 0.744, z + 5.378, (-s * Math.PI) / 2, s + 4, true);
+        }
+        visitor(b, x + 1.44, 0.146, z + 2.58, 0, 5, false, true);
+      } else if (j % 3 !== 2) {
         const dx = x + (j % 2 ? 3.1 : -3.1);
         visitor(b, dx, 0.081, z + side * 5.894, side > 0 ? 2.68 : 0.47, j);
         if (j % 2 === 0) visitor(b, dx + 0.91, 0.081, z + side * 6.17, side > 0 ? -2.31 : -0.82, j + 2);
@@ -150,7 +156,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
     gate.ball(gold, 161, 7.631, 42 + a * 6.251, 1.343);
   }
   gate.box(pink, 161, 6.82, 42, 0.716, 2.143, 13.419);
-  gate.sign("MAIN STREET", 160.611, 6.81, 42, 12.915, 1.906, teal, ivory, -Math.PI / 2);
+  gate.sign("SUPPER LANE", 160.611, 6.81, 42, 12.915, 1.906, teal, ivory, -Math.PI / 2);
   for (let j = -12; j <= 12; j++) gate.ball(ivory, 160.581, 5.89, 42 + j * 0.522, 0.158);
   const arch = scenery.site("pier", "TideGate", gate.finish(), b.group);
   arch.position.set(161, 0, 42);

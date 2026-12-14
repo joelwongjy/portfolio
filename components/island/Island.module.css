@@ -1007,13 +1007,6 @@
     font-size: 14px;
   }
 }
-@media (max-width: 820px), (pointer: coarse) {
-  .world:has(.visit) .honk.snare {
-    display: grid;
-    bottom: calc(var(--above-controls) + 58px);
-    padding: 12px 20px;
-  }
-}
 .trail.screening {
   bottom: max(var(--pad), calc(env(safe-area-inset-bottom) + 14px));
   gap: 12px;
@@ -1030,4 +1023,44 @@
 .screening button:hover,
 .screening a:hover {
   background: #1a4249;
+}
+
+.trail.session {
+  bottom: max(var(--pad), env(safe-area-inset-bottom));
+}
+.projection {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  /* Same 15.86 by 7.509 screen and field of view as the projector. */
+  width: min(85.1vw, 118dvh);
+  aspect-ratio: 15.86 / 7.509;
+  background: black;
+  display: grid;
+  place-items: center;
+}
+.projection iframe {
+  border: 0;
+  height: 100%;
+  width: 100%;
+}
+@media (max-width: 680px) {
+  .trail.screening,
+  .trail.session {
+    gap: 5px;
+  }
+  .trail.screening button,
+  .trail.screening a,
+  .trail.session button {
+    font-size: 13px;
+    padding: 0 9px;
+  }
+  .trail.screening a {
+    font-size: 0;
+  }
+  .trail.screening a::after {
+    content: "YouTube ↗";
+    font-size: 13px;
+  }
 }
