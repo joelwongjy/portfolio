@@ -2,12 +2,16 @@ import * as T from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+import { parkFinish } from "./surfaces";
+
 type Pack = "bay" | "coast" | "streets" | "pier" | "transit" | "grove" | "exhibits" | "rollingstock" | "tomorrowland";
 type Site = { name: string; parent: T.Group; fallback?: T.Group; placements?: T.Matrix4[] };
 
 // Place the lightweight fallback immediately. Keep transforms, animations and
 // collision volumes on the site so they don't depend on download timing.
 export class Scenery {
+  private finish?: T.MeshStandardMaterial;
+  constructor(private horizon: T.Texture) {}
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private pending = new Map<Pack, Site[]>();
   private templates = new Map<Pack, T.Group>();
@@ -71,7 +75,7 @@ export class Scenery {
           if (this.disposed) o.geometry.dispose();
           else {
             o.castShadow = o.receiveShadow = true;
-            o.material = paint;
+            o.material = o.geometry.hasAttribute("uv1") ? (this.finish ??= parkFinish(this.horizon)) : paint;
           }
         });
         if (this.disposed) {
@@ -103,6 +107,7 @@ export class Scenery {
 
   dispose() {
     this.disposed = true;
+    this.finish?.roughnessMap?.dispose();
     this.pending.clear();
     // Scene cleanup deduplicates the buffers shared by templates and clones.
     return Array.from(this.templates.values());

@@ -1,6 +1,6 @@
 import * as T from "three";
 
-import { postcard, print } from "./prints";
+import { postcard, parkPrint } from "./prints";
 import { Batch, ink, ivory, wood } from "./shapes";
 
 const red = "#e54526",
@@ -19,29 +19,8 @@ function flowers(b: Batch, x: number, y: number, z: number) {
   }
 }
 
-function parcels(b: Batch) {
-  for (let j = 0; j < 4; j++) {
-    const x = j < 2 ? -1.963 : -2.859,
-      y = 0.819 + (j % 2) * 0.504,
-      z = 3.928;
-    b.box(j % 2 ? "#ebb762" : "#d08949", x, y, z, 0.858, 0.497, 0.681);
-    b.box("#ffdfa2", x, y, z, 0.118, 0.508, 0.697);
-    b.box(ivory, x + 0.216, y + 0.041, z + 0.349, 0.223, 0.145, 0.009);
-    for (let q = 0; q < 3; q++) b.box(ink, x + 0.215, y + 0.009 + q * 0.031, z + 0.358, 0.156, 0.011, 0.006);
-  }
-  b.cylinder("#92281d", 3.18, 0.728, 4.272, 0.972, 0.319);
-  b.cylinder(red, 3.18, 1.452, 4.272, 0.782, 1.388);
-  b.cylinder("#b33123", 3.18, 2.157, 4.272, 0.927, 0.137);
-  b.ball(red, 3.18, 2.214, 4.272, 0.895, 0.341, 0.895);
-  b.box(ink, 3.18, 1.928, 4.655, 0.453, 0.102, 0.081);
-  b.box(ivory, 3.18, 1.472, 4.659, 0.444, 0.451, 0.071);
-  b.sign("〒", 3.18, 1.714, 4.703, 0.329, 0.24, red);
-  for (let j = 0; j < 4; j++) b.box(ink, 3.18, 1.351 + j * 0.067, 4.711, 0.296, 0.019, 0.009);
-}
-
 export function shopfront(b: Batch, label: string) {
   const k = b.kit;
-  const mail = label === "POST OFFICE";
   for (const a of [-1, 1]) {
     b.box(wood, a * 1.233, 2.79, 3.217, 0.104, 0.493, 0.209);
     b.box(ink, a * 1.233, 3.108, 3.362, 0.343, 0.071, 0.369);
@@ -63,10 +42,9 @@ export function shopfront(b: Batch, label: string) {
   b.box(ink, 0, 0.58, 3.81, 1.877, 0.025, 0.765);
   for (let j = -7; j <= 7; j++) b.box("#936448", j * 0.119, 0.598, 3.81, 0.068, 0.011, 0.696);
   b.box(wood, 0, 2.466, 3.366, 0.924, 0.399, 0.041);
-  b.sign(mail ? "郵便局" : label === "STATION" ? "RAIL" : "TICKETS", 0, 2.466, 3.391, 0.88, 0.347, mail ? red : teal);
+  b.sign(label === "STATION" ? "RAIL" : "TICKETS", 0, 2.466, 3.391, 0.88, 0.347, teal);
   for (const a of [-1, 1]) b.beam(ink, [0, 2.979, 3.373], [0.361 * a, 2.605, 3.373], 0.016);
-  if (mail) parcels(b);
-  if (!mail && label !== "STATION") {
+  if (label === "BOX OFFICE") {
     for (const a of [-1, 1]) b.add(k.plane, postcard(a > 0 ? 1 : 3), a * 2.322, 2.302, 3.242, 0.693, 0.923, 1, 0);
     b.box(wood, -2.831, 1.914, 3.543, 2.598, 0.156, 0.689);
     b.box("#0e3b42", -3.459, 2.276, 3.532, 0.789, 0.661, 0.257);
@@ -77,75 +55,7 @@ export function shopfront(b: Batch, label: string) {
 
 export function marquee(b: Batch, cy: number) {
   const k = b.kit;
-  const art = print(1152, 500, (c) => {
-    c.fillStyle = "#183646";
-    c.fillRect(0, 0, 1152, 500);
-    const g = c.createLinearGradient(0, 0, 0, 436);
-    g.addColorStop(0, "#343666");
-    g.addColorStop(0.52, "#e36455");
-    g.addColorStop(1, "#ffce78");
-    c.fillStyle = g;
-    c.fillRect(14, 14, 1124, 457);
-    c.fillStyle = "#ffd47e";
-    c.beginPath();
-    c.arc(400, 258, 164, 0, 7);
-    c.fill();
-    for (let j = 0; j < 44; j++) {
-      c.fillStyle = ivory;
-      c.fillRect(21 + ((j * 313) % 1100), 19 + ((j * 47) % 126), 4, 4);
-    }
-    c.fillStyle = "#193d55";
-    c.beginPath();
-    c.moveTo(14, 439);
-    for (let j = 0; j <= 1124; j += 4)
-      c.lineTo(14 + j, 368 + 26 * Math.sin(j * 0.011) - 157 * Math.exp(-(((j - 881) / 99) ** 2)));
-    c.lineTo(1138, 489);
-    c.lineTo(14, 489);
-    c.fill();
-    c.fillStyle = ivory;
-    // A sail on the last stretch of sunlit water.
-    c.fillStyle = "#ffcf83";
-    for (let j = 0; j < 7; j++) c.fillRect(368 + j * 8, 401 + j * 9, 156 - j * 18, 3);
-    c.fillStyle = "#0d2535";
-    c.beginPath();
-    c.moveTo(357, 402);
-    c.lineTo(506, 402);
-    c.lineTo(487, 420);
-    c.lineTo(378, 420);
-    c.fill();
-    c.fillRect(430, 246, 4, 155);
-    c.fillStyle = ivory;
-    c.beginPath();
-    c.moveTo(424, 251);
-    c.quadraticCurveTo(368, 324, 363, 389);
-    c.lineTo(424, 389);
-    c.fill();
-    c.beginPath();
-    c.moveTo(442, 271);
-    c.lineTo(498, 388);
-    c.lineTo(442, 388);
-    c.fill();
-    for (let j = 0; j < 19; j++) {
-      c.fillStyle = j % 3 ? "#57a6b3" : "#fabb69";
-      c.fillRect(59 + ((j * 203) % 1036), 399 + ((j * 29) % 75), 16 + ((j * 28) % 90), 4);
-    }
-    // Light from the headland.
-    c.fillStyle = "#ffefab91";
-    c.beginPath();
-    c.moveTo(1002, 216);
-    c.lineTo(754, 132);
-    c.lineTo(713, 211);
-    c.fill();
-    for (let j = 0; j < 5; j++) {
-      c.fillStyle = j % 2 ? ivory : red;
-      c.fillRect(977 - j * 3, 232 + j * 27, 43 + j * 6, 28);
-    }
-    c.fillStyle = ink;
-    c.fillRect(964, 225, 69, 9);
-    c.fillRect(970, 192, 58, 9);
-    c.fillStyle = ivory;
-    c.fillRect(979, 199, 39, 26);
-  });
+  const art = parkPrint();
   b.add(k.plane, art, 114.544, cy + 5.115, 9, 15.88, 7.529, 1, -half);
   const lamp = new T.MeshBasicMaterial({ color: "#ffefaf" });
   for (const a of [-1, 1]) {

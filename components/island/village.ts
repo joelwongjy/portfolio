@@ -3,7 +3,8 @@ import * as T from "three";
 import { streetClock } from "./boulevard";
 import { residences } from "./houses";
 import { height, Obstacle, places, randomSequence } from "./map";
-import { bayLamps, bayRail, camps, shops } from "./neighborhoods";
+import { bayLamps, bayRail, baySeating, camps, shops } from "./neighborhoods";
+import { parkPrint } from "./prints";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 import { marquee, shopfront } from "./shopfronts";
@@ -162,18 +163,11 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     obstacles.push({ x, z, w, d, yaw });
   }
   for (const { label, x, z, yaw, wall, roof, model } of shops) {
-    const y =
-      model === "Seaside"
-        ? 0.49
-        : model === "PineWorks"
-        ? height(x, z + 4) + 0.21
-        : model === "PostOffice"
-        ? height(x, z - 4.3) + 0.24
-        : height(x - 3, z) + 0.28;
+    const y = model === "Seaside" ? 0.49 : model === "PineWorks" ? height(x, z + 4) + 0.21 : height(x - 3, z) + 0.28;
     const old = cabin(k, label, wall, roof);
     old.position.y = model === "PineWorks" ? 0 : height(x, z) - y;
-    building(scenery.site(model === "PostOffice" ? "bay" : "coast", model, old), x, z, yaw, 5, 3, y);
-    if (label === "ROOM" || label === "POST OFFICE") {
+    building(scenery.site("coast", model, old), x, z, yaw, 5, 3, y);
+    if (label === "ROOM") {
       const dir = Math.cos(yaw);
       for (let i = 0; i < 5; i++) {
         const f = z + dir * (5.44 + i * 0.49);
@@ -184,12 +178,22 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   const tower = beacon(k);
   tower.scale.setScalar(0.81);
   building(scenery.site("coast", "Beacon", tower), places[1].x, places[1].z, 1.122, 2.6, 2.6);
-  const room = places[2],
-    mailBox = places[4];
-  obstacles.push(
-    { x: room.x, z: room.z + 3.73, w: 4.84, d: 0.86 },
-    { x: mailBox.x, z: mailBox.z - 3.79, w: 4.84, d: 0.94 }
-  );
+  const room = places[2];
+  obstacles.push({ x: room.x, z: room.z + 3.73, w: 4.84, d: 0.86 });
+  const bay = places[4];
+  const benches = new Batch(k);
+  for (const side of [-1, 1]) {
+    const x = side * 3.17;
+    benches.box(wood, x, 0.55, 0, 2.67, 0.09, 0.74);
+    benches.box(wood, x, 0.92, -0.33, 2.67, 0.53, 0.084);
+    for (const dx of [-1, 1]) benches.box(ink, x + dx, 0.26, 0, 0.116, 0.62, 0.52);
+  }
+  for (let j = -3; j <= 3; j++) benches.cylinder(wood, j * 2.1, 0.14, 4.33, 0.23, 0.97);
+  benches.box(ivory, 0, 0.34, 4.33, 12.6, 0.04, 0.04);
+  const seating = scenery.site("bay", "SeaBenches", benches.finish());
+  seating.position.set(bay.x, height(bay.x, bay.z), bay.z);
+  scene.add(seating);
+  obstacles.push(...baySeating);
   const cinema = places[3],
     cy = height(cinema.x, cinema.z);
   b.box(wood, 115, cy + 5.113, 9, 0.548, 8.521, 16.7);
@@ -213,6 +217,19 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   const clock = new Batch(k);
   const updateClock = streetClock(clock, 0, 0);
   building(clock.finish(), 13.79, 32, half, 0.51, 0.51, 0.42);
+  const board = new Batch(k);
+  const boardX = 5.28,
+    boardZ = 36.64;
+  board.round("#163444", 0, 2.288, 0, 3.96, 2.56, 0.164, 0.079);
+  board.add(k.plane, parkPrint(true), 0, 2.288, 0.086, 3.9, 2.478);
+  for (const side of [-1, 1]) {
+    board.cylinder(teal, side * 1.485, 0.474, 0, 0.14, 1.28);
+    board.cylinder(gold, side * 1.485, 0.834, 0, 0.17, 0.1);
+  }
+  board.group.rotation.y = -0.245;
+  board.group.position.set(boardX, height(boardX, boardZ), boardZ);
+  scene.add(board.finish());
+  obstacles.push({ x: boardX, z: boardZ, w: 1.98, d: 0.11, yaw: -0.245 });
   // Painted timber fencing, with gaps at the paths down to the water.
   for (let i = 0; i < 19; i++) {
     const z = 84 - i * 3.125,
@@ -300,11 +317,16 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     [86, 118],
     [150, 29],
     [0, -95],
+    [183, 60],
+    [161, 73],
+    [264, 63],
+    [283, 72],
+    [297, 59],
   ].map(([x, z], i) => {
     const g = scenery.site("coast", "Cutter", sailingBoat(k, i));
     g.position.set(x, -1.066, z);
     g.rotation.y = i === 0 ? 1.23 : 0.7 + rand() * 1.63;
-    if (i === 0) g.scale.setScalar(0.8);
+    if (i === 0 || i === 11 || i === 8) g.scale.setScalar(0.8);
     scene.add(g);
     return g;
   });

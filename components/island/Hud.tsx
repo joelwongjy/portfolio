@@ -14,7 +14,6 @@ import { organisationToLogo } from "@/constants/logos";
 import { aboutMe } from "@/data/aboutMe";
 import { hero } from "@/data/hero";
 import { GITHUB, jobs, orgName, projects } from "@/data/portfolio";
-import { teachingExperience } from "@/data/teachingExperience";
 import portrait from "@/public/hero.jpg";
 
 import { district, stopBits } from "./discovery";
@@ -46,14 +45,14 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
     [-65, -17, "Lighthouse"],
     [63, -107, "Joel’s room"],
     [135, -7, "Cinema"],
-    [53, 116, "Post office"],
+    [53, 116, "Bay walk"],
     [-39, 43, "Market"],
     [162, -12, "Pier"],
   ];
   if (seen & district.tutorial) labels.push([174, 13, "NUS"]);
   if (seen & district.van) labels.push([227, 71, "Film van"]);
   if (seen & district.studio) labels.push([229, 6, "After Hours"]);
-  if (seen & district.supper) labels.push([391, 74, "Supper Lane"]);
+  if (seen & district.downtown) labels.push([391, 74, "Downtown"]);
   if (seen & district.openJio) labels.push([396, 4, "OpenJio"]);
   if (station) labels.push([301, -9, "Ōfuna"]);
   if (park) labels.push([467, -105, "Tomorrowland"]);
@@ -63,13 +62,11 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
     <svg viewBox={big ? left + " -135 390 268" : x - 70 + " " + (z - 70) + " 140 140"} aria-hidden="true">
       <rect x="-200" y="-200" width="950" height="500" fill="#63bec9" />
       <polygon points={outline} stroke="#9dded7" strokeWidth="14" fill="#b8cb78" />
-      <path d="M157 -85H312V-122H574V85H157Z" fill="#deb88a" stroke="#fff4cf" strokeWidth="4" />
+      <path d="M157 -85H312V-122H574V85H306V52H242V85H197V52H157Z" fill="#deb88a" stroke="#fff4cf" strokeWidth="4" />
       <rect x="312" y="-122" width="262" height="207" fill="#97c17b" />
       <g fill="#88b85f">
         <rect x="163" y="-77" width="34" height="87" rx="9" />
         <rect x="225" y="-44" width="78" height="56" rx="12" />
-        <rect x="164" y="54" width="31" height="19" rx="5" />
-        <rect x="241" y="61" width="62" height="18" rx="6" />
       </g>
       <path d="M317 77V28H332V36M350 36H475L554 30V-42H346V36" fill="none" stroke="#fff3cb" strokeWidth="8" />
       {parkRoads.map((line, i) => (
@@ -218,9 +215,9 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
 
 function CoastNote({ seen }: { seen: number }) {
   if (seen & district.park) return null;
-  if (seen & district.supper) return <p>Follow the red train past the clock.</p>;
-  if (seen & district.pier) return <p>There’s a row of supper stalls past the station.</p>;
-  return <p>The bridge by the cinema goes to the pier.</p>;
+  if (seen & district.downtown) return <p>Follow the red train past the clock.</p>;
+  if (seen & district.pier) return <p>The red monorail stops just past the footbridge.</p>;
+  return <p>From the market, cross the tracks toward the red monorail.</p>;
 }
 
 export function Dial({ speed }: { speed: number }) {
@@ -239,7 +236,7 @@ export function Dial({ speed }: { speed: number }) {
         <path
           d="M60 26l-4 -16 4 -6 4 6z"
           fill="#e23f27"
-          transform={"rotate(" + (Math.min(80, Math.abs(speed)) * 3.3 - 132) + " 60 60)"}
+          transform={"rotate(" + (Math.min(110, Math.abs(speed)) * 2.4 - 132) + " 60 60)"}
         />
       </svg>
       <strong>{Math.abs(speed)}</strong>
@@ -272,7 +269,7 @@ function Details({ id }: { id: number }) {
   if (id === 0)
     return (
       <>
-        {[...jobs, teachingExperience].map((job) => (
+        {jobs.map((job) => (
           <article className={s.job} key={job.start + job.organisation}>
             <Image src={organisationToLogo[job.organisation]} alt={orgName(job.organisation)} unoptimized />
             <h3>{job.title}</h3>
@@ -284,17 +281,6 @@ function Details({ id }: { id: number }) {
             ))}
           </article>
         ))}
-      </>
-    );
-  if (id === 4)
-    return (
-      <>
-        <h3>Joel Wong</h3>
-        <div className={s.links}>
-          <a href={GITHUB}>GitHub ↗</a>
-          <a href={hero.resumeLink}>Résumé ↗</a>
-          <a href={projects[3].primaryLink}>YouTube ↗</a>
-        </div>
       </>
     );
   return (
@@ -395,6 +381,9 @@ export function Journal({
               <a href={GITHUB}>
                 GitHub <ArrowTopRightOnSquareIcon />
               </a>
+              <a href={projects.find((p) => p.title === "YouTube Channel")?.primaryLink}>
+                YouTube <ArrowTopRightOnSquareIcon />
+              </a>
               <Link href="/classic">Text version</Link>
             </div>
           </>
@@ -414,24 +403,27 @@ export function Journal({
         )}
         {(panel === "portfolio" || panel === "map") && (
           <>
-            {places.map((p, i) => (
-              <button
-                className={s.row}
-                key={p.name}
-                onClick={() => {
-                  if (panel === "map") {
-                    if (i === 0) game?.market();
-                    else game?.jump(i);
-                    show(null);
-                  } else show(i);
-                }}
-              >
-                <b style={{ background: p.color }}>{stamps.includes(i) ? "✓" : i + 1}</b>
-                <strong>{panel === "map" ? (i === 0 ? "Farmers’ Market" : p.name) : p.section}</strong>
-                <span>{panel === "map" ? p.section : i === 0 ? "Farmers’ Market" : p.name}</span>
-                <ChevronRightIcon />
-              </button>
-            ))}
+            {places.map(
+              (p, i) =>
+                (panel === "map" || i !== 4) && (
+                  <button
+                    className={s.row}
+                    key={p.name}
+                    onClick={() => {
+                      if (panel === "map") {
+                        if (i === 0) game?.market();
+                        else game?.jump(i);
+                        show(null);
+                      } else show(i);
+                    }}
+                  >
+                    <b style={{ background: p.color }}>{stamps.includes(i) ? "✓" : i + 1}</b>
+                    <strong>{panel === "map" ? (i === 0 ? "Farmers’ Market" : p.name) : p.section}</strong>
+                    <span>{panel === "map" ? p.section : i === 0 ? "Farmers’ Market" : p.name}</span>
+                    <ChevronRightIcon />
+                  </button>
+                )
+            )}
             {panel === "map" && !!(seen & district.studio) && (
               <button
                 className={s.row}
@@ -456,7 +448,7 @@ export function Journal({
               >
                 <MapIcon />
                 <strong>OpenJio</strong>
-                <span>Supper Lane</span>
+                <span>Downtown</span>
                 <ChevronRightIcon />
               </button>
             )}

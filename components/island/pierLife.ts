@@ -281,21 +281,23 @@ export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles:
     [248, 296, 49],
   ]) {
     for (let x = start; x <= end; x += 12) {
-      pool(x, z, 0.144, 10.39);
-      b.cylinder(blue, x, 2.858, z, 0.13, 5.716);
-      b.cylinder(blue, x, 0.594, z, 0.291, 1.2);
-      b.ball(glow, x, 5.821, z, 0.432);
-      bulbs.push(x, 5.821, z);
-      obstacles.push({ x, z, w: 0.159, d: 0.159 });
+      const edge = (u: number) => z - (start === 248 ? 1.82 * T.MathUtils.smoothstep(u, 266, 288) : 0);
+      const poleZ = edge(x);
+      pool(x, poleZ, 0.144, 10.39);
+      b.cylinder(blue, x, 2.858, poleZ, 0.13, 5.716);
+      b.cylinder(blue, x, 0.594, poleZ, 0.291, 1.2);
+      b.ball(glow, x, 5.821, poleZ, 0.432);
+      bulbs.push(x, 5.821, poleZ);
+      obstacles.push({ x, z: poleZ, w: 0.159, d: 0.159 });
       if (x === end) continue;
-      const point = (i: number) => [x + i, 4.476 + 0.03 * (i - 6) ** 2, z];
+      const point = (i: number) => [x + i, 4.476 + 0.03 * (i - 6) ** 2, edge(x + i)];
       for (let i = 0; i < 12; i++) {
         b.beam(ink, point(i), point(i + 1), 0.04);
         if (!i) continue;
-        const [u, y] = point(i);
-        b.cylinder(blue, u, y - 0.069, z, 0.094, 0.156);
-        b.ball(glow, u, y - 0.22, z, 0.169, 0.233, 0.169);
-        bulbs.push(u, y - 0.22, z);
+        const [u, y, wireZ] = point(i);
+        b.cylinder(blue, u, y - 0.069, wireZ, 0.094, 0.156);
+        b.ball(glow, u, y - 0.22, wireZ, 0.169, 0.233, 0.169);
+        bulbs.push(u, y - 0.22, wireZ);
       }
     }
   }

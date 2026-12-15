@@ -88,9 +88,13 @@ export const roads = [
     [37, 83],
   ]),
   curve([
-    [55, 31],
-    [77, 44],
-    [95, 44],
+    [0, 42],
+    [14, 42],
+    [30, 42],
+    [47, 43],
+    [64, 43],
+    [80, 42],
+    [96, 42],
   ]),
 ];
 export const rail = curve(
@@ -209,7 +213,7 @@ export const places = [
   { name: "Lighthouse", section: "About me", x: -31, z: -23, arrive: [-21, -18, -1.1], color: "#14857d" },
   { name: "Joel’s room", section: "Projects", x: 56, z: -85, arrive: [55, -73, 0.09], color: "#c47516" },
   { name: "Outdoor cinema", section: "YouTube", x: 115, z: 9, arrive: [105, 11, 1.4], color: "#a34c79" },
-  { name: "Post Office", section: "Links", x: 54, z: 94, arrive: [53, 83, 3.05], color: "#387eae" },
+  { name: "Bay walk", section: "Waterfront", x: 54, z: 94, arrive: [54, 83, Math.PI], color: "#387eae" },
 ] as const;
 export const spawn = { x: -0.6, z: 65, yaw: -0.005 };
 // OpenJio shares the projects stamp with the builds on the desk.
@@ -256,8 +260,14 @@ export const onConcourse = (x: number, z: number) =>
   (x > 315 && x < 319 && z >= 24 && z <= 47.1) ||
   (z > 25.35 && z < 30.65 && x > 315 && x < 333.2) ||
   (x > 330.14 && x < 333.2 && z >= 30 && z < 32.1);
+// Keep the central wharf and the foot of the station ramp on land.
+export const inlets = [
+  [157, 197],
+  [242, 306],
+] as const;
+export const quayEdge = 52;
 export const onPier = (x: number, z: number) =>
-  (x >= 157 && x <= 312 && z >= -85 && z <= 85) ||
+  (x >= 157 && x <= 312 && z >= -85 && z <= 85 && !(z > quayEdge && inlets.some(([a, b]) => x >= a && x < b))) ||
   (x >= 108 && x < 157 && Math.abs(z - 42) < 5.25) ||
   (x > 312 && x < 574 && z >= -122 && z <= 85);
 
@@ -393,11 +403,16 @@ export class Trip {
     this.moveTrain(dt);
     const v = this.car;
     const lane =
-      v.x > 110
-        ? Math.abs(v.z - (42 - 6 * clamp((v.x - 271) / 40, 0, 1))) < 5.45 || Math.abs(v.x - 208) < 6
-        : closest(v, roadPoints) < 4.6;
-    this.speed += throttle * (braking ? 14 : 9) * dt;
-    this.speed *= Math.exp(-dt * (throttle ? (lane ? 0.49 : 0.88) : 1.55));
+      (v.x >= 96 && Math.abs(v.z - (42 - 6 * clamp((v.x - 271) / 40, 0, 1))) < 5.45) ||
+      Math.abs(v.x - 208) < 6 ||
+      (v.x <= 110 && closest(v, roadPoints) < 4.6);
+    // Let the Chevy open up on the causeway, easing off before the station curve.
+    const openRoad =
+      lane && throttle > 0 && !braking && Math.abs(v.z - 42) < 5.3
+        ? clamp(Math.min((v.x - 92) / 32, (300 - v.x) / 42), 0, 1)
+        : 0;
+    this.speed += throttle * (braking ? 14 : 9 + 4 * openRoad) * dt;
+    this.speed *= Math.exp(-dt * (throttle ? (lane ? 0.49 - 0.055 * openRoad : 0.88) : 1.55));
     this.speed = Math.max(-6, this.speed);
     if (!throttle && Math.abs(this.speed) < 0.07) this.speed = 0;
     this.steering += (Number(input.right) - Number(input.left) - this.steering) * (1 - Math.exp(-dt * 10));

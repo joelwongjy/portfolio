@@ -27,9 +27,30 @@ for i in range(20):
     rays.append(Vector((r*cos(i*2.4), r*sin(i*2.4), z)))
 
 
+textured = source in {"Tomorrowland", "Pier", "RollingStock"}
+
+
+def finish(part, paint):
+    # UV1 addresses the shared material table (roughness, metalness).
+    # UV0 repeats in metres. Keep the grain fine on the coachwork.
+    if paint in {"274657", "2b6884", "284057"}:
+        return .17, .18, .48
+    if paint in {"91abb9", "d7a346", "f5b650"} or "stanchion" in part or "rails and mast" in part:
+        return .31, .54, .56
+    if "lettering" in part or "lightbox" in part:
+        return .38, .04, .4
+    if any(name in part for name in ("footing", "plaster", "concrete", "galleries", "concourse", "flutes")):
+        return .81, 0, 3.6
+    if source == "Pier" and not any(name in part for name in ("enamel", "aluminium", "finial")):
+        return .73, 0, 1.6
+    if "decking" in part or "footwell" in part or "benches" in part:
+        return .65, .03, 1.2
+    return .36, .09, .72
+
+
 def bake(root):
     graph = bpy.context.evaluated_depsgraph_get()
-    verts, faces, colors = [], [], []
+    verts, faces, colors, finishes = [], [], [], []
     for child in root.children:
         if child.type != "MESH":
             continue
@@ -40,17 +61,32 @@ def bake(root):
         verts.extend(transform @ v.co for v in mesh.vertices)
         for p in mesh.polygons:
             faces.append([base + n for n in p.vertices])
-            colors.append(mesh.materials[p.material_index].diffuse_color[:3])
+            material = mesh.materials[p.material_index]
+            colors.append(material.diffuse_color[:3])
+            if textured:
+                finishes.append(finish(child.name.lower(), material.name.split(".")[0]))
         obj.to_mesh_clear()
     result = bpy.data.meshes.new(root.name)
     result.from_pydata(verts, [], faces)
     tree = BVHTree.FromPolygons(verts, faces)
     layer = result.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="CORNER")
+    if textured:
+        result.uv_layers.new(name="Surface")
+        result.uv_layers.new(name="Finish")
+        surface, table = result.uv_layers
     for poly, color in zip(result.polygons, colors):
         normal = poly.normal
+        if textured:
+            rough, metal, repeat = finishes[poly.index]
+            # Box project in anchor space so adjacent faces share grain.
+            axis = max(range(3), key=lambda a: abs(normal[a]))
+            u, v_axis = ((1, 2), (0, 2), (0, 1))[axis]
         visible = [d for d in rays if d.dot(normal) > 0.18]
         for i in poly.loop_indices:
             v = verts[result.loops[i].vertex_index]
+            if textured:
+                surface.data[i].uv = (v[u]/repeat, v[v_axis]/repeat)
+                table.data[i].uv = (rough, 1-metal)
             origin = v.lerp(poly.center, 0.036) + normal * 0.009
             hits = [tree.ray_cast(origin, d, 0.76)[3] for d in visible]
             shade = sum(1 - t/0.76 for t in hits if t is not None) / max(len(hits), 1)
@@ -70,7 +106,7 @@ with tempfile.TemporaryDirectory() as temp:
     raw = Path(temp) / "scene.glb"
     bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_materials="NONE",
                               export_vertex_color="ACTIVE", export_active_vertex_color_when_no_material=True,
-                              export_animations=False, export_texcoords=False)
+                              export_animations=False, export_texcoords=textured)
     target = ROOT / "public/models" / f"{source.lower()}.glb"
-    subprocess.run([PACK, "-i", raw, "-o", target, "-kn", "-c", "-ce", "ext", "-vp", "16"], check=True)
+    subprocess.run([PACK, "-i", raw, "-o", target, "-kn", "-c", "-ce", "ext", "-vp", "16", *(["-kv", "-vtf"] if textured else [])], check=True)
     print(f"{len(blocks)} models, {target.stat().st_size:,} bytes")

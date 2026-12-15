@@ -188,3 +188,117 @@ export function notices() {
     },
   };
 }
+
+// Two crops of the same screen print. The market edition points through
+// the level crossing, the wider one fills the drive-in between films.
+export function parkPrint(arrow = false) {
+  return print(1536, arrow ? 976 : 728, (c) => {
+    const navy = "#112d48",
+      paper = "#fff2cd",
+      sun = "#ffbd54",
+      sky = "#2694ae";
+    c.fillStyle = navy;
+    c.fillRect(0, 0, 1536, 976);
+    c.fillStyle = paper;
+    c.fillRect(12, 12, 1512, arrow ? 952 : 704);
+    c.save();
+    c.beginPath();
+    c.rect(25, 25, 1486, 678);
+    c.clip();
+    c.fillStyle = sky;
+    c.fillRect(0, 0, 1536, 728);
+    dot(c, 1034, 399, 323, sun);
+    for (const [x, y, s] of [
+      [241, 176, 43],
+      [1314, 136, 31],
+      [646, 182, 17],
+      [707, 103, 24],
+      [345, 115, 13],
+      [117, 281, 19],
+    ]) {
+      polygon(
+        c,
+        paper,
+        x,
+        y - s * 1.5,
+        x + s * 0.18,
+        y - s * 0.16,
+        x + s,
+        y,
+        x + s * 0.18,
+        y + s * 0.16,
+        x,
+        y + s * 1.5,
+        x - s * 0.18,
+        y + s * 0.16,
+        x - s,
+        y,
+        x - s * 0.18,
+        y - s * 0.16
+      );
+    }
+    // The fluted roof behind the outbound beam.
+    c.fillStyle = navy;
+    c.fillRect(0, 523, 1536, 200);
+    polygon(c, paper, 647, 525, 947, 294, 1075, 294, 1419, 525);
+    for (let j = -6; j <= 6; j++) {
+      const x = 1014 + j * 55;
+      polygon(c, "#aed9da", 1014 + j * 10, 297, x, 524, x + 29, 524);
+      polygon(c, paper, 1014 + j * 26, 333, 1014 + j * 26 + 3, 224 + Math.abs(j) * 11, 1027 + j * 26, 354);
+    }
+    c.fillStyle = paper;
+    c.fillRect(907, 280, 208, 18);
+    c.fillRect(949, 257, 126, 14);
+    polygon(c, paper, 935, 280, 975, 247, 1054, 247, 1097, 280);
+    polygon(c, paper, 997, 252, 1014, 112, 1033, 252);
+    c.fillStyle = navy;
+    c.fillRect(905, 288, 213, 7);
+    c.translate(-20, 486);
+    c.rotate(-0.12);
+    c.fillStyle = navy;
+    c.fillRect(0, 94, 1666, 65);
+    c.fillStyle = "#a0d5dc";
+    c.fillRect(0, 112, 1666, 28);
+    for (const x of [285, 1209])
+      polygon(c, navy, x - 87, 145, x + 87, 145, x + 29, 212, x + 29, 472, x - 29, 472, x - 29, 212);
+    c.fillStyle = paper;
+    c.beginPath();
+    c.moveTo(0, -92);
+    c.lineTo(641, -92);
+    c.bezierCurveTo(736, -92, 792, 8, 886, 33);
+    c.bezierCurveTo(942, 52, 882, 96, 741, 96);
+    c.lineTo(0, 96);
+    c.fill();
+    c.fillStyle = vermilion;
+    c.beginPath();
+    c.moveTo(0, -83);
+    c.lineTo(642, -83);
+    c.bezierCurveTo(734, -83, 781, 15, 882, 38);
+    c.bezierCurveTo(941, 58, 823, 74, 704, 72);
+    c.lineTo(0, 72);
+    c.fill();
+    polygon(c, navy, 602, -66, 660, -66, 705, -49, 799, 19, 638, 19);
+    for (let i = 0; i < 8; i++) {
+      const x = 7 + i * 73 + (i > 3 ? 13 : 0);
+      c.fillStyle = navy;
+      c.beginPath();
+      c.roundRect(x, -65, 61, 86, 10);
+      c.fill();
+      polygon(c, "#4c7486", x + 7, -59, x + 30, -59, x + 13, 13, x + 7, 13);
+    }
+    c.fillStyle = navy;
+    c.fillRect(286, -91, 19, 187);
+    c.fillStyle = paper;
+    c.fillRect(0, 35, 821, 8);
+    dot(c, 826, 53, 9, paper);
+    c.restore();
+    if (arrow) {
+      c.fillStyle = navy;
+      c.fillRect(25, 716, 1486, 235);
+      c.font = "400 161px Audiowide, sans-serif";
+      c.fillStyle = paper;
+      c.fillText("MONORAIL", 79, 892, 1089);
+      polygon(c, sun, 1228, 806, 1341, 806, 1341, 754, 1464, 833, 1341, 911, 1341, 858, 1228, 858);
+    }
+  });
+}

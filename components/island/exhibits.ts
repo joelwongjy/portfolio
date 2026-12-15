@@ -1,7 +1,6 @@
 import * as T from "three";
 
 import { jobs, orgName } from "@/data/portfolio";
-import { teachingExperience } from "@/data/teachingExperience";
 
 import { atSupper, clamp, distance, height, Obstacle, places, Point, supperTable } from "./map";
 import { marketEntry, marketSign } from "./market";
@@ -14,29 +13,22 @@ import { Demos } from "./demos";
 import { marketProp, terminals, wadioMonitor } from "./props";
 import { careerSites } from "./trail";
 
-// The stalls follow the order of the roles along the market street.
-const roles = [
-  ["gdsc", "Software Engineer", "Six of us built a survey tool for CampusImpact teachers.", "#235b97", "Orchard"],
-  ["bantu", "", "It took me a month to redesign and rebuild bantu.life.", "#117961", "Volunteer"],
-  [
+// Keep each role tied to its own counter, vendor, props and camera.
+const captions = {
+  ShopBag: ["tiktok", "", "I work on the frontend of TikTok Shop in Singapore.", "#1c3441"],
+  Lock: ["kisi", "", "My code let other apps unlock doors through Kisi.", "#254f9a"],
+  Assembly: ["propel", "", "At Propel I moved screens from React to Salesforce Lightning.", "#155c79"],
+  Parcel: ["shopee", "", "I worked on Shopee’s product pages on the web.", "#be4121"],
+  Florist: [
     "gdsc",
     "Lead (President)",
     "Our club at NUS had 74 members. We built apps for local charities.",
     "#31569a",
-    "Florist",
   ],
-  ["nus", "", "I taught Java tutorials for CS2030S and CS2030.", "#315276", "Java"],
-  ["shopee", "", "I worked on Shopee’s product pages on the web.", "#be4121", "Parcel"],
-  ["propel", "", "At Propel I moved screens from React to Salesforce Lightning.", "#155c79", "Assembly"],
-  ["kisi", "", "My code let other apps unlock doors through Kisi.", "#254f9a", "Lock"],
-  ["tiktok", "", "I work on the frontend of TikTok Shop in Singapore.", "#1c3441", "ShopBag"],
-]
-  .map(([org, role, detail, color, model]) => {
-    const job = [...jobs, teachingExperience].find((j) => j.organisation === org && (!role || j.title === role));
-    if (!job) return undefined;
-    return { title: orgName(org), sub: job.title, dates: job.start + " – " + job.end, detail, color, model };
-  })
-  .filter((r): r is NonNullable<typeof r> => !!r);
+  Java: ["nus", "", "I taught Java tutorials for CS2030S and CS2030.", "#315276"],
+  Orchard: ["gdsc", "Software Engineer", "Six of us built a survey tool for CampusImpact teachers.", "#235b97"],
+  Volunteer: ["bantu", "", "It took me a month to redesign and rebuild bantu.life.", "#117961"],
+};
 
 const builds = [
   [
@@ -74,8 +66,12 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
   const entry = new Batch(k);
   marketEntry(entry, scenery, obstacles);
   scene.add(entry.finish());
-  const coast = roles.map((info, i) => {
-    const site = careerSites[i];
+  const coast = careerSites.flatMap((site, i) => {
+    const { model } = site;
+    const [org, role, detail, color] = captions[model];
+    const job = jobs.find((j) => j.organisation === org && (!role || j.title === role));
+    if (!job) return [];
+    const info = { title: orgName(org), sub: job.title, dates: job.start + " – " + job.end, detail, color, model };
     const { x, z, yaw, w, d, perch, scale } = site;
     const y = height(x, z);
     const b = new Batch(k);

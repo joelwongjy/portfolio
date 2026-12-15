@@ -117,6 +117,11 @@ export default function Home() {
     },
     [stamps]
   );
+  // The waterfront is a walk, with no modal or pickup sound.
+  useEffect(() => {
+    if (state.walk === "coast" && !state.park?.onboard && Math.hypot(state.x - places[4].x, state.z - places[4].z) < 6)
+      stamp(4);
+  }, [state.x, state.z, state.walk, state.park?.onboard, stamp]);
   const visit = useCallback(() => {
     const { near, train } = latest.current;
     if (near < 0 && latest.current.park?.action) {
@@ -133,7 +138,7 @@ export default function Home() {
       game.current?.discover();
       return;
     }
-    if (near < 0) return;
+    if (near < 0 || near === 4) return;
     if (!train && !stamps.includes(near)) {
       stamp(near);
       if (near !== 3) game.current?.sound.stamp();
@@ -518,8 +523,8 @@ export default function Home() {
               )}
             </div>
           )}
-          {state.park?.destination && !state.park.result && (
-            <div className={s.result}>Park line → {state.park.destination}</div>
+          {state.park?.destination && !state.park.dispatch && !state.park.result && (
+            <div className={s.result}>To {state.park.destination}</div>
           )}
           {rehearsing && (
             <div className={s.trail + " " + s.session}>
@@ -742,7 +747,7 @@ export default function Home() {
               )}
             </div>
           )}
-          {near >= 0 && near !== 3 && !train && !clean && !passing && (
+          {near >= 0 && near !== 3 && near !== 4 && !train && !clean && !passing && (
             <div className={s.trail}>
               {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 
@@ -763,8 +768,6 @@ export default function Home() {
                       : state.exhibit
                       ? "Try Wadio →"
                       : "Look at my desk"
-                    : near === 4
-                    ? "GitHub & résumé"
                     : places[near].section}
                 </button>
               )}

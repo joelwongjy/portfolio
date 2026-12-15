@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { Vector3 } from "three";
+import { Object3D, Vector3 } from "three";
+import { alignExpress, gangways } from "../components/island/express";
 import { flightFrame, sample } from "../components/island/flight";
-import { flight, cues, mover } from "../components/island/anaheim";
+import { flight, cues, mover, monorail } from "../components/island/anaheim";
 import { careerSites } from "../components/island/trail";
 import { DriveReel } from "../components/island/driveIn";
 import { DriveInput } from "../components/island/input";
@@ -37,6 +38,7 @@ import {
   bayLamps,
   homeModel,
   bayRail,
+  baySeating,
   bayWalk,
   camps,
   gardenEdges,
@@ -220,6 +222,34 @@ test("Both platforms allow walking to a carriage or taking the pilot seat", () =
       assert.equal(park.platform, undefined);
       park.leave(trip);
       assert.ok(!park.aboard && !park.passenger);
+    }
+  }
+});
+
+test("Park monorail end walls and bellows stay outside the next cabin around the entire beam", () => {
+  const cars = Array.from({ length: 5 }, () => new Object3D());
+  const joint = gangways(cars);
+  const positions = joint.mesh.geometry.getAttribute("position");
+  const n = positions.count / 4;
+  const pin = new Vector3();
+  for (let d = 0; d < monorail.getLength(); d += 0.25) {
+    if (Number.isInteger(d)) joint.update(d);
+    else alignExpress(cars, d);
+    for (let i = 0; i < 4; i++) {
+      const lead = cars[i],
+        rear = cars[i + 1];
+      for (const side of [-1, 1])
+        for (const h of [-0.43, 2.08]) {
+          pin.set(side * 1.05, h, -3.164);
+          assert.ok(lead.worldToLocal(rear.localToWorld(pin)).z > 3.24, `lead wall at ${d}`);
+          pin.set(side * 1.05, h, 3.164);
+          assert.ok(rear.worldToLocal(lead.localToWorld(pin)).z < -3.24, `rear wall at ${d}`);
+        }
+      if (!Number.isInteger(d)) continue;
+      for (let j = i * n; j < (i + 1) * n; j++) {
+        assert.ok(lead.worldToLocal(pin.fromBufferAttribute(positions, j)).z > 3.115, `lead joint at ${d}`);
+        assert.ok(rear.worldToLocal(pin.fromBufferAttribute(positions, j)).z < -3.115, `rear joint at ${d}`);
+      }
     }
   }
 });
@@ -458,6 +488,7 @@ test("Buildings, porches and camps clear the entire road and railway width", () 
   const lots: Obstacle[] = [
     ...bayLamps,
     bayRail,
+    ...baySeating,
     ...exportedFootprints(),
     ...homes.flatMap(gardenEdges),
     ...homes.map((h) => ({ ...h, w: 4, d: 3.85 })),
@@ -585,7 +616,7 @@ test("Leaving the rehearsal room stops the backing track and restores daylight",
   park.updateVenue({ x: 388, z: 38 });
   assert.ok(!park.record && !park.dusk);
 });
-test("Fast travel keeps the station visible and the post office has one prompt", () => {
+test("Fast travel keeps the station visible and the bay walk is clear of ride prompts", () => {
   const trip = new Trip([]);
   trip.jump(0);
   for (const offset of [0, coachSpacing]) assert.ok(distance(trainAt(trip.trainDistance - offset), places[0]) > 22);
@@ -621,7 +652,7 @@ function exportedFootprints() {
   const packs = { bay: readPack("bay"), coast: readPack("coast"), streets: readPack("streets") };
   const plots = [
     ...homes.map((h) => ({ ...h, name: homeModel(h), pack: h.district === "bay" ? packs.bay : packs.streets })),
-    ...shops.map((s) => ({ ...s, name: s.model, pack: s.model === "PostOffice" ? packs.bay : packs.coast })),
+    ...shops.map((s) => ({ ...s, name: s.model, pack: packs.coast })),
     { ...places[1], name: "Beacon", yaw: 1.122, pack: packs.coast },
     { ...places[3], name: "CinemaCrown", yaw: -Math.PI / 2, pack: packs.coast },
     ...camps.map((p, i) => ({ ...p, name: i === 0 || i === 3 ? "RidgeTent" : "BellTent", yaw: 0, pack: packs.coast })),
@@ -684,7 +715,8 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
       "Supper",
     ],
     grove: ["Cedar", "Spruce", "Maple", "CloudPine", "Basalt", "Ochre", "Shale"],
-    pier: ["Tutorial", "SpireGate", "FilmVan", "OrbitDiner", "TideGate", ...storefronts, "Palm"],
+    bay: ["SeaBenches", "BayHouse", "Boatworks", "Ryokan"],
+    pier: ["Tutorial", "SpireGate", "FilmVan", "OrbitDiner", ...storefronts, "Palm"],
     transit: ["Books", "Bakery", "Radio", "TeaHouse", "Villa", "Studio"],
   })) {
     const data = readPack(pack);
@@ -697,7 +729,7 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
   }
 });
 
-test("Each Supper Lane building fits its lot with room for the sidewalk and monorail", () => {
+test("Each downtown building fits its lot with room for the sidewalk and monorail", () => {
   const pack = readPack("pier");
   const tracks = rides.flatMap(({ path }) => path.getSpacedPoints(Math.ceil(path.getLength() * 2)));
   const sites = shopRows.flatMap(({ z, street, doors }) => doors.map((x) => ({ x, z, street })));
@@ -724,9 +756,9 @@ test("Each Supper Lane building fits its lot with room for the sidewalk and mono
   }
 });
 
-test("The bay promenade has a clear walk from the post office to the lookout", () => {
+test("The bay promenade has a clear walk from the benches to the lookout", () => {
   const walker = new Walker();
-  const obstacles = [...homes, ...homes.flatMap(gardenEdges), ...bayLamps, bayRail];
+  const obstacles = [...homes, ...homes.flatMap(gardenEdges), ...bayLamps, ...baySeating, bayRail];
   for (const p of bayWalk.getSpacedPoints(300)) {
     assert.ok(walker.canMove(p.x, p.z, obstacles), "Blocked promenade at " + p.x + ", " + p.z);
   }
@@ -735,7 +767,10 @@ test("The bay promenade has a clear walk from the post office to the lookout", (
 
 test("Driving straight through the market passes all eight stalls within visiting range", () => {
   const trip = new Trip(careerSites);
-  assert.equal(careerSites.length, 8);
+  assert.deepEqual(
+    careerSites.map((site) => site.model),
+    ["ShopBag", "Lock", "Assembly", "Parcel", "Florist", "Java", "Orchard", "Volunteer"]
+  );
   for (const { z } of careerSites) {
     for (let i = 0; i < 240 && trip.car.z > z; i++) trip.step(0.01, { ...released, gas: true });
     assert.ok(trip.car.z <= z && z - trip.car.z < 0.3);
@@ -1039,7 +1074,7 @@ test("The map learns the two lines separately and keeps past discoveries", () =>
   const bridge = explore(0, { x: 167, z: 42 });
   const station = explore(bridge, { x: 331, z: 35 });
   const dinner = explore(station, { x: 394, z: 32 });
-  assert.equal(dinner, district.pier | district.supper | district.station | district.openJio);
+  assert.equal(dinner, district.pier | district.downtown | district.station | district.openJio);
   assert.equal(explore(dinner, { x: 441, z: 36 }), dinner);
   const all = explore(dinner, { x: 443, z: 36 });
   assert.equal(explore(all, spawn), dinner | district.park);
@@ -1147,7 +1182,7 @@ test("Evening falls gradually, peaks for the show and wraps to daylight", () => 
     if (t >= 230 && t <= 271) assert.equal(value, 1);
   }
 });
-test("Supper Lane has a passing express, but never takes an occupied train", () => {
+test("Downtown has a passing express, but never takes an occupied train", () => {
   const p = new Park(),
     trip = new Trip([]),
     street = { x: 394, z: 32 };
@@ -1280,4 +1315,50 @@ test("A dog beside a crossing holds the tram until it is clear", () => {
   for (const o of trip.trainObstacles) assert.ok(!insideObstacle(p.x, p.z, o, 0.49));
   for (let i = 0; i < 600; i++) trip.moveTrain(0.01);
   assert.ok(trip.trainDistance > 16);
+});
+
+test("The road from the market meets the bridge and clears both moorings", () => {
+  const exit = roads[4];
+  assert.ok(distance(exit.getPointAt(0), roads[0].getPointAt(0)) < 0.01);
+  assert.ok(distance(exit.getPointAt(1), pierRoad.getPointAt(0)) < 0.01);
+  assert.ok(exit.getTangentAt(1).dot(pierRoad.getTangentAt(0)) > 0.99);
+  for (const x of [169, 195, 252, 279, 301]) {
+    assert.equal(land(x, 51), true);
+    assert.equal(land(x, 54), false);
+  }
+  for (const x of [202, 228, 238, 308, 317]) assert.equal(land(x, 73), true);
+  const trip = new Trip([]);
+  trip.car = { x: 96, z: 42, yaw: Math.PI / 2 };
+  let elapsed = 0;
+  while (trip.car.x < 270 && elapsed < 15) {
+    trip.step(1 / 60, { ...released, gas: true });
+    elapsed += 1 / 60;
+  }
+  assert.ok(elapsed < 9);
+  assert.ok(trip.speed > 20 && trip.speed < 30);
+  trip.step(2, { ...released, brake: true });
+  assert.ok(trip.speed <= 0);
+});
+
+test("The textured Blender exports retain both grain and finish UVs on every mesh", () => {
+  for (const pack of ["tomorrowland", "pier", "rollingstock"]) {
+    const { meshes, accessors } = readPack(pack);
+    for (const mesh of meshes)
+      for (const { attributes } of mesh.primitives) {
+        for (const key of ["TEXCOORD_0", "TEXCOORD_1"]) {
+          const uv = accessors[attributes[key]];
+          assert.equal(uv?.type, "VEC2", pack + " " + key);
+          assert.equal(uv.count, accessors[attributes.POSITION].count);
+        }
+      }
+  }
+});
+test("The chase camera passes below the market flags and PeopleMover guideway", () => {
+  for (const [x, z, limit] of [
+    [0, 59.65, 3.5],
+    [514, -34, 3],
+  ]) {
+    for (const direction of [-1, 1])
+      assert.ok(driveCeiling({ x, y: 8, z: z + direction * 7 }, { x, z: z - direction * 6 }) < limit);
+  }
 });

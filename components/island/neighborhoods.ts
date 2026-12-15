@@ -1,14 +1,14 @@
 import { curve, height, insideObstacle, Obstacle, places, roadHalfWidth, roads } from "./map";
 
 // Frontages are measured along the road centreline in metres. Gaps leave the
-// workshop, platform, cinema junction and post office their own forecourts.
+// workshop, platform, cinema junction and bay walk their own forecourts.
 export const streets = [
   { district: "pine", road: 0, side: 1, doors: [113, 125, 137, 161, 173, 185] },
   { district: "hill", road: 0, side: 1, doors: [214, 226, 238] },
   { district: "bay", road: 0, side: 1, doors: [381, 397, 409] },
   { district: "station", road: 2, side: 1, doors: [22, 36] },
   { district: "station", road: 2, side: -1, doors: [27] },
-  { district: "garden", road: 3, side: -1, doors: [97, 118, 134] },
+  { district: "garden", road: 3, side: -1, doors: [92, 111, 140] },
 ] as const;
 
 export const homes = streets.flatMap(({ district, road, side, doors }) => {
@@ -33,12 +33,13 @@ export function atLot(p: Home, across: number, forward: number) {
 }
 
 export function homeModel(h: Home) {
-  if (h.district === "bay") return ["Kissa", "Ryokan", "Boatworks"][h.index];
+  if (h.district === "bay") return ["BayHouse", "Ryokan", "Boatworks"][h.index];
+  if (h.district === "garden") return ["Garden97", "Garden118", "Garden134"][h.index];
   return h.district[0].toUpperCase() + h.district.slice(1) + h.metres;
 }
 
 // Stay parallel to the street through bends so the individual paths meet
-// one continuous pavement. Extend the bay walk to the post office.
+// one continuous pavement. Continue to the rail at the water’s edge.
 export const sidewalks = streets.map(({ road, side, district, doors }) => {
   const street = roads[road];
   const start = district === "bay" ? 360 : doors[0] - 4;
@@ -55,6 +56,11 @@ export const sidewalks = streets.map(({ road, side, district, doors }) => {
 });
 export const bayWalk = sidewalks[streets.findIndex((s) => s.district === "bay")];
 export const bayRail = { x: 8, z: 102.42, w: 2.52, d: 0.13 };
+export const baySeating: Obstacle[] = [
+  { x: 50.83, z: 94, w: 1.34, d: 0.45 },
+  { x: 57.17, z: 93.65, w: 1.34, d: 0.8 },
+  { x: 54, z: 98.33, w: 6.42, d: 0.13 },
+];
 export const bayLamps = [
   { x: 48.03, z: 88.72 },
   { x: 35.15, z: 89.98 },
@@ -71,10 +77,10 @@ export const gardenEdges = (lot: Home) =>
   }));
 
 export const camps = [
-  { x: 24, z: 34 },
-  { x: 33, z: 34 },
-  { x: 23, z: 47 },
-  { x: 31, z: 47 },
+  { x: 24, z: 31 },
+  { x: 33, z: 31 },
+  { x: 19, z: 50 },
+  { x: 26, z: 50 },
 ];
 export const shops = [
   {
@@ -87,21 +93,13 @@ export const shops = [
     model: "Seaside",
   },
   { wall: "#62afb1", roof: "#dd4226", x: places[2].x, z: places[2].z, yaw: 0, label: "ROOM", model: "PineWorks" },
-  {
-    wall: "#e65732",
-    roof: "#1b7774",
-    x: places[4].x,
-    z: places[4].z,
-    yaw: Math.PI,
-    label: "POST OFFICE",
-    model: "PostOffice",
-  },
   { wall: "#fff1cd", roof: "#dd4226", x: 116, z: 22, yaw: -Math.PI / 2, label: "BOX OFFICE", model: "Tickets" },
 ];
 
 const yards: Obstacle[] = [
   { x: 8, z: 100.43, w: 2.64, d: 2.25 },
   ...bayLamps,
+  { x: 54, z: 94, w: 6.1, d: 5.8 },
   ...homes.map((h) => ({ ...atLot(h, 0, 1.4), yaw: h.yaw, w: 4.4, d: 5.4 })),
   ...shops.map((s) => ({ ...s, w: 6.1, d: 5.8 })),
   { x: 28, z: 42, w: 9, d: 12 },

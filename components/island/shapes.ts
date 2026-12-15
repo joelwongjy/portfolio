@@ -188,7 +188,7 @@ export class Batch {
       c.fillStyle = bg;
       c.fillRect(0, 0, W, H);
       c.fillStyle = fg;
-      const transit = /ŌFUNA|SHŌNAN|EXIT|STATION|PARK|SUPPER|MARKET/i.test(text);
+      const transit = /ŌFUNA|SHŌNAN|EXIT|STATION|PARK|MARKET/i.test(text);
       const park = /MONORAIL|TOMORROWLAND|DOWNTOWN|AUTOPIA|PEOPLEMOVER|SPACE MOUNTAIN/.test(text);
       const face = transit
         ? "700 100px Barlow, sans-serif"

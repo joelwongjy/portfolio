@@ -6,7 +6,8 @@ import { pierLife } from "./pierLife";
 import { boulevard } from "./boulevard";
 import { ribbon } from "./land";
 import { interchangeBoards } from "./clearance";
-import { deckHeight, height, Obstacle, pierRoad, promenade, rampSlab } from "./map";
+import { paving } from "./surfaces";
+import { curve, inlets, quayEdge, deckHeight, height, Obstacle, pierRoad, promenade, rampSlab } from "./map";
 import { mountain } from "./mountain";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
@@ -33,11 +34,165 @@ function rehearsalRoom(k: Palette) {
   return b.finish();
 }
 
+// Every stripe, kerb and walk uses the same normals as the road surface.
+// The section at the studio stays open for the crossing street.
+function approach(scene: T.Scene, b: Batch) {
+  const stone = paving(false),
+    brick = paving(true);
+  ribbon(scene, pierRoad, 5.344, 0.09, "#dd9f6b", 0, 0, stone, 10);
+  const surface = (from: number[], to: number[], width: number, y: number, color: string, pavers: boolean) =>
+    ribbon(scene, curve([from, to]), width, y, color, 0, 0, pavers ? brick : stone, pavers ? 5.6 : 6.8);
+  surface([352, 36], [450, 36], 5.69, 0.073, "#cb8a70", true);
+  surface([352, -42], [436, -42], 5.69, 0.073, "#cb8a70", true);
+  surface([450, 36], [466, 36], 5.6, 0.073, "#f6c88a", true);
+  surface([487, 30], [554, 30], 5.6, 0.073, "#f6c88a", true);
+  surface([475, 21], [475, 64], 6.54, 0.048, "#f6c88a", true);
+  // Terrazzo joints and twin tile borders continue under the elevated rides.
+  surface([514, 25], [514, -32], 6.5, 0.06, "#f2d6ac", false);
+  surface([521, -43], [551, -43], 4.78, 0.075, "#f0cea1", false);
+  surface([447, -42], [502, -42], 5.02, 0.051, "#ecc492", false);
+  for (const side of [-1, 1]) {
+    for (const [d, w, color] of [
+      [6.21, 0.42, teal],
+      [5.84, 0.16, ivory],
+    ] as const) {
+      b.box(color, 514 + side * d, 0.07, -4, w, 0.015, 52);
+      b.box(color, 475 + side * d, 0.057, 26, w, 0.013, 10);
+      b.box(color, 457.52, 0.081, 36 + side * (d - 0.83), 18, 0.011, w);
+    }
+    for (let i = 0; i < 10; i++) {
+      const x = 514 + side * 6.2,
+        z = 18 - i * 5;
+      b.box(ivory, x, 0.082, z, 0.295, 0.014, 0.295, Math.PI / 4);
+    }
+  }
+  // Recessed concentric bands around the revolving loading floor.
+  for (const r of [7.23, 7.6, 10.19, 10.79, 12.75]) {
+    b.add(
+      new T.RingGeometry(r - 0.074, r + 0.074, 96),
+      r === 10.79 ? ivory : teal,
+      514.72,
+      r < 10.5 ? 0.098 : 0.079,
+      -42.12,
+      1,
+      1,
+      1,
+      0,
+      -Math.PI / 2
+    );
+  }
+  const length = pierRoad.getLength();
+  const pt = (d: number) => pierRoad.getPointAt(d / length);
+  for (let d = 18; d < length - 3; d += 7.5) {
+    const p = pt(d);
+    if (Math.abs(p.x - 208) < 8 || Math.abs(p.x - 310) < 4 || Math.abs(p.x - 347) < 5) continue;
+    const a = pt(d - 1.74),
+      e = pt(d + 1.74);
+    b.box(
+      ivory,
+      p.x,
+      height(p.x, p.z) + 0.111,
+      p.z,
+      3.48,
+      0.017,
+      0.135,
+      -Math.atan2(e.z - a.z, e.x - a.x),
+      0,
+      Math.atan2(height(e.x, e.z) - height(a.x, a.z), 3.48)
+    );
+  }
+  for (const s of [-1, 1]) {
+    for (const [a, end] of [
+      [61, 106],
+      [118, length],
+    ]) {
+      const section = curve(
+        Array.from({ length: Math.ceil(end - a) + 1 }, (_, i) => {
+          const p = pt(Math.min(end, a + i));
+          return [p.x, p.z];
+        })
+      );
+      const edge = (w: number, y: number, tint: string, d: number, map: T.Texture | null = null) =>
+        ribbon(scene, section, w, y, tint, s * d, 0, map, 5.6);
+      edge(2.21, 0.055, "#eacba4", 7.46, brick);
+      edge(0.19, 0.131, "#ffe4bd", 5.33);
+      edge(0.125, 0.079, "#be6445", 5.76);
+      edge(0.064, 0.102, "#ffc753", 4.81);
+      edge(0.065, 0.078, "#b98369", 9.43);
+      if (a > 100) {
+        // Outer planting strip curves around the open station forecourt.
+        const verge = curve(
+          section
+            .getSpacedPoints(140)
+            .slice(68, 96)
+            .map((p) => [p.x, p.z])
+        );
+        ribbon(scene, verge, 2.19, 0.061, "#82ac51", s * 11.79);
+        ribbon(scene, verge, 0.129, 0.105, "#ffdbac", s * 9.78);
+        for (let i = 0; i < 33; i++) {
+          const t = i / 32,
+            p = verge.getPointAt(t),
+            v = verge.getTangentAt(t);
+          const r = s * (10.8 + 0.25 * Math.sin(i * 1.55));
+          const x = p.x + v.z * r,
+            z = p.z - v.x * r;
+          const h = 0.65 + 0.31 * Math.cos(0.38 * i + s);
+          b.add(b.kit.rock, i % 3 ? "#488448" : "#679c48", x, 0.34, z, 1.37, h, 1.52, i);
+          for (let j = 0; j < 3; j++)
+            b.ball(
+              j === 1 ? "#ffe1a1" : i % 9 < 4 ? "#dc5638" : "#ffac34",
+              x + 0.32 * Math.cos(i + j * 2),
+              0.32 + h * 0.46,
+              z + 0.31 * Math.sin(i + j * 2),
+              0.175
+            );
+        }
+      }
+    }
+  }
+  for (const d of [214, 251]) {
+    const p = pt(d),
+      v = pierRoad.getTangentAt(d / length);
+    for (let i = -5; i <= 5; i++)
+      b.box(ivory, p.x - v.z * i * 0.84, 0.11, p.z + v.x * i * 0.84, 2.55, 0.013, 0.432, -Math.atan2(v.z, v.x));
+  }
+}
+
 export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
   const practice = pierLife(scene, k, scenery, obstacles);
   const b = new Batch(k);
   const lamp = new T.MeshBasicMaterial({ color: "#fff3af" });
-  b.box("#bda38a", 234.5, -1.236, 0, 155, 2.46, 170);
+  b.box("#bda38a", 234.5, -1.236, (quayEdge - 85) / 2, 155, 2.46, quayEdge + 85);
+  for (const [a, d] of [
+    [197, 242],
+    [306, 312],
+  ])
+    b.box("#bda38a", (a + d) / 2, -1.236, (quayEdge + 85) / 2, d - a, 2.46, 85 - quayEdge);
+  for (const [a, d] of inlets) {
+    // Timber rubbing strakes on the exposed sides of each jetty.
+    for (const x of a === 157 ? [d] : [a, d]) {
+      for (const y of [-0.27, -0.74]) b.box(wood, x, y, 68.5, 0.23, 0.17, 33);
+      for (let j = 0; j < 11; j++) {
+        const z = 53.5 + 3 * j;
+        b.cylinder(wood, x, -0.56, z, 0.42, 2.25);
+        b.cylinder(ivory, x, 0.51, z, 0.442, 0.145);
+      }
+      obstacles.push({ x, z: 68.5, w: 0.19, d: 16.5 });
+    }
+    const count = Math.ceil((d - a) / 2.8);
+    for (let i = 0; i <= count; i++) {
+      const x = a + ((d - a) * i) / count;
+      b.cylinder(wood, x, -0.37, quayEdge, 0.28, 2.55);
+      b.cylinder(ivory, x, 0.899, quayEdge, 0.293, 0.12);
+      if (i === count) continue;
+      for (const y of [0.48, 0.82]) {
+        const dx = (d - a) / count;
+        b.beam(ivory, [x, y, quayEdge], [x + dx / 2, y - 0.124, quayEdge], 0.052);
+        b.beam(ivory, [x + dx / 2, y - 0.124, quayEdge], [x + dx, y, quayEdge], 0.052);
+      }
+    }
+    obstacles.push({ x: (a + d) / 2, z: quayEdge, w: (d - a) / 2, d: 0.14 });
+  }
   b.box("#92bb61", 443, -1.25, -18.5, 262, 2.48, 207);
   b.box("#f5c88b", 396, 0.006, 36, 169, 0.06, 13);
   b.box("#eda971", 475, 0.004, 29, 25, 0.046, 20);
@@ -45,7 +200,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   b.box("#edbc85", 554, 0.004, -7, 12, 0.054, 82);
   b.box("#dfb979", 447, 0.004, -42, 216, 0.043, 10);
   b.box("#e6b775", 346, 0.004, 0.5, 14, 0.045, 75);
-  ribbon(scene, pierRoad, 5.344, 0.09, "#df9f63");
+  approach(scene, b);
   ribbon(scene, promenade, 5.013, 0.066, "#e2bc85");
   for (const a of [-1, 1]) {
     for (let j = 0; j <= 13; j++) {
@@ -58,15 +213,10 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     }
   }
   interchange(b, obstacles);
-  for (let i = 0; i < 9; i++) {
-    const x = 272.5 + 9 * i,
-      z = 42 - 6 * T.MathUtils.smoothstep(x, 272, 317);
-    b.box(ivory, x, 0.116, z, 3.75, 0.021, 0.133, x > 272 && x < 317 ? 0.169 : 0);
-  }
   const shoulder = height(117, 36);
   b.box(teal, 117, shoulder + 2.221, 36, 0.261, 4.466, 0.242);
   b.box(ink, 117, shoulder + 3.976, 36, 0.314, 1.132, 4.21);
-  b.sign("SUPPER LANE  ↑", 116.838, shoulder + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
+  b.sign("MONORAIL  ↑", 116.838, shoulder + 3.976, 36, 4.134, 1.067, blue, ivory, -half);
   b.sign("TOWN  ↑", 117.162, shoulder + 3.976, 36, 4.134, 1.067, teal, ivory, half);
   obstacles.push({ x: 117, z: 36, w: 0.131, d: 0.121 });
   for (const s of [-1, 1]) obstacles.push({ x: 137.5, z: 42 + s * 5.314, w: 19.5, d: 0.13 });
@@ -134,7 +284,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   mountain(scene, k, obstacles, scenery);
   const updateClock = boulevard(b, obstacles, scenery);
   const palms = [
-    [165, 52],
+    [162, 49.7],
     [165, 32],
     [216, 34],
     [240, 35],
@@ -143,14 +293,17 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     [173, 31],
     [199, 55],
     [194, 18],
-    [169, 54],
+
     [213, 57],
     [239, 57],
     [254, 25],
-    [260, 59],
+
     [275, 26],
-    [282, 56],
-    [299, 49],
+    [282, 50.4],
+    [299, 46.3],
+    [294, 29.5],
+    [307, 45.6],
+    [305, 26],
     [246, 34],
     [263, 34],
     [321, 46],

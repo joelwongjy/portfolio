@@ -89,6 +89,6 @@ export function nightShow(scene: T.Scene) {
   return (time: number, x: number) => {
     const t = time % dayLength;
     material.uniforms.clock.value = t;
-    stars.visible = !reduced.matches && x > 267 && t >= 230 && t < 271;
+    stars.visible = !reduced.matches && x > 0 && t >= 230 && t < 271;
   };
 }

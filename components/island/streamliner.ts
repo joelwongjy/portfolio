@@ -203,7 +203,68 @@ function coachInterior(k: Palette, b: Batch) {
     slate = "#516379",
     edge = "#7e8fa3";
   const light = new T.MeshBasicMaterial({ color: "#7ebfff" });
-  const wash = new T.MeshBasicMaterial({ color: "#515cda" });
+  // Lightbox set into the tapered casting over the end bench.
+  const badge = new T.MeshBasicMaterial({
+    map: texture(960, 360, (c) => {
+      for (const [inset, paint] of [
+        [0, "#8693aa"],
+        [18, "#455368"],
+        [39, "#17345d"],
+        [56, "#97e6ff"],
+        [62, "#223d74"],
+      ] as const) {
+        c.fillStyle = paint;
+        c.beginPath();
+        c.moveTo(200 + inset, inset);
+        c.lineTo(760 - inset, inset);
+        c.lineTo(960 - inset * 1.8, 360 - inset);
+        c.lineTo(inset * 1.8, 360 - inset);
+        c.fill();
+      }
+      c.strokeStyle = c.fillStyle = "#abeaff";
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(337, 110);
+      c.bezierCurveTo(520, 97, 580, 109, 649, 159);
+      c.lineTo(329, 159);
+      c.moveTo(414, 108);
+      c.lineTo(455, 158);
+      c.moveTo(462, 110);
+      c.lineTo(506, 158);
+      c.moveTo(376, 180);
+      c.lineTo(601, 180);
+      c.stroke();
+      c.font = "400 69px Audiowide, sans-serif";
+      c.textAlign = "center";
+      c.fillText("MONORAIL", 480, 267, 494);
+    }),
+    alphaTest: 0.5,
+  });
+  const cast = new T.ShapeGeometry(
+    new T.Shape(
+      [
+        [-0.702, 1.946],
+        [0.702, 1.946],
+        [0.758, 1.671],
+        [0.451, 1.402],
+        [-0.451, 1.402],
+        [-0.758, 1.671],
+      ].map(([x, y]) => new T.Vector2(x, y))
+    )
+  );
+  const wash = new T.MeshBasicMaterial({
+    map: texture(8, 128, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, "#263cff00");
+      g.addColorStop(0.51, "#3456ffdc");
+      g.addColorStop(1, "#263cff00");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 8, 128);
+    }),
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  });
   b.box("#344664", 0, 0.102, 0, 2.018, 0.104, 6.317);
   b.box(pearl, 0, 1.992, 0, 1.571, 0.074, 6.324);
   b.box(slate, 0, 1.946, 0, 0.091, 0.013, 6.312);
@@ -213,19 +274,19 @@ function coachInterior(k: Palette, b: Batch) {
   b.round(k.chrome, 0, 0.955, 0, 0.127, 0.037, 3.367, 0.018);
   for (const side of [-1, 1]) {
     const s = side;
-    b.box(wash, s * 0.063, 0.573, 0, 0.013, 0.082, 3.26);
-    b.box(light, s * 0.071, 0.572, 0, 0.011, 0.028, 3.193);
-    b.box(edge, 0, 1.029, s * 3.104, 1.995, 1.881, 0.092);
-    b.box(slate, 0, 1.466, s * 3.03, 1.425, 0.897, 0.08);
+    const facing = s > 0 ? Math.PI : 0;
+    b.add(k.plane, wash, s * 0.289, 0.349, 0, 3.09, 0.164, 1, (s * Math.PI) / 2);
+    b.box(light, s * 0.29, 0.354, 0, 0.009, 0.012, 2.988);
+    b.box("#b1bed1", 0, 1.029, s * 3.104, 1.995, 1.881, 0.092);
+    b.add(cast, "#344158", 0, 0, s * 3.053, 1, 1, 1, facing);
+    b.round(k.chrome, 0, 1.053, s * 2.969, 1.869, 0.037, 0.087, 0.017);
+    b.add(k.plane, badge, 0, 1.236, s * 3.049, 0.935, 0.35, 1, facing);
     b.round(pearl, 0, 0.481, s * 2.816, 1.977, 0.14, 0.448, 0.068);
     b.box(pearl, 0, 0.849, s * 2.994, 1.979, 0.407, 0.118);
-    b.box(wash, 0, 0.609, s * 2.985, 1.941, 0.119, 0.085);
+    b.add(k.plane, wash, 0, 0.61, s * 2.927, 1.865, 0.162, 1, facing);
     for (let j = -2; j <= 2; j++) b.box(light, j * 0.349, 0.609, s * 2.931, 0.29, 0.028, 0.017);
     b.box(ink, 0, 0.309, s * 2.881, 1.735, 0.226, 0.239);
     for (let j = 0; j < 5; j++) b.box(slate, 0, 0.226 + j * 0.033, s * 2.751, 1.671, 0.011, 0.035);
-    b.box(pearl, 0, 1.198, s * 2.956, 0.781, 0.311, 0.079);
-    for (const a of [-1, 1]) b.box(pearl, a * 0.403, 1.196, s * 2.956, 0.159, 0.312, 0.08, 0, 0, a * 0.522);
-    b.sign("MONORAIL   VII", 0, 1.197, s * 2.91, 0.709, 0.217, "#253765", "#a1d7ff", s > 0 ? Math.PI : 0);
     b.box(pearl, s * 0.955, 0.584, 0, 0.087, 0.882, 1.819);
     b.box(slate, s * 0.938, 1.034, 0, 0.104, 0.077, 1.843);
     b.box(pearl, s * 0.834, 1.878, 0, 0.225, 0.191, 6.311, 0, 0, s * 0.328);
@@ -299,11 +360,6 @@ export function markSeven(k: Palette, scenery: Scenery) {
     for (const s of [-1, 1]) {
       b.beam("#bd2c23", [s * 0.521, 2.069, -1.783], [s * 0.521, 2.069, 1.783], 0.053);
       for (let j = -1; j <= 1; j++) b.box("#862129", s * 0.521, 2.028, j * 1.702, 0.051, 0.136, 0.071);
-    }
-    if (i < 4) {
-      b.round("#1a2434", 0, 0.773, 3.346, 1.945, 2.319, 1.032, 0.133);
-      for (let j = 0; j < 6; j++)
-        b.round(j % 2 ? ink : "#141e28", 0, 0.787, 3.103 + j * 0.093, 1.991, 2.39, 0.127, 0.051);
     }
     if (!i) {
       for (const s of [-1, 1]) {

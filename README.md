@@ -1,6 +1,6 @@
 # Coast Drive
 
-Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shōnan Monorail, Supper Lane and Tomorrowland share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
+Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shōnan Monorail, downtown and Tomorrowland share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
 
 ## Run
 
@@ -17,22 +17,22 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 
 - Use WASD, arrow keys or touch buttons. Drag to look around and scroll or pinch to zoom. H honks and R resets the car.
 - Press F or tap Walk for a third-person stroll. Press F again to return to the parked car. When the dog comes along, face an open stretch of ground and press H or tap the tennis ball to play fetch. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. Visiting all five stops unlocks a second car color.
-- Each Farmers’ Market stall represents a job. Press E to see the nearest one and E again to move along the row. Opening a stall counts as visiting the market.
+- The Farmers’ Market starts with TikTok by the entrance and runs from the most recent role to the earliest by end date. Press E to see the nearest one and E again to move along the row. Opening a stall counts as visiting the market.
 - At the outdoor cinema, press E to replay your recent drive or see a short film of the island. The replay uses positions held in memory during this visit. Choose NUS vlog to load [Joel’s film](https://www.youtube.com/watch?v=-n52B9jeIyI) from YouTube. Press Escape or drive away to leave.
 - In Joel’s room, press E to set Wadio’s ORD date, then E again to type in the two PeerPrep editors.
-- At OpenJio on Supper Lane, press E to take the empty seat at the supper table. This stop and the desk share the projects stamp.
+- At OpenJio downtown, press E to take the empty seat at the supper table. This stop and the desk share the projects stamp.
 - At After Hours, start rehearsal and play the kick, snare and hi-hat with J, K and L or tap the pads. Choose Record loop to build two bars of drums. Stop keeps the take playing, Overdub adds hits and Clear erases the take. Press Escape or Done to leave. The cassette button in the convertible plays your loop. Only the pattern is saved in local storage.
 - On foot, press C or tap the camera to frame a photo. Drag to aim, scroll or pinch to zoom, or press Z to change lenses. Press Space or tap the shutter. C or Escape puts the camera away. The film van displays the last three photos on a drying line for this visit. Reloading clears them.
-- Follow the waterfront path from the post office to the rope rail. Look out to sea and try H.
+- Walk between the benches at Bay walk for the waterfront stamp. Follow the shore path west to the rope rail. Look out to sea and try H.
 - Escape opens the portfolio. The Portfolio menu includes a plain version, projects, employers, résumé and external profiles.
 
-## Explore Supper Lane and Tomorrowland
+## Explore downtown and Tomorrowland
 
-- Go east over the bridge near the cinema. Pass After Hours to reach Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
+- From the Farmers’ Market, turn right at the red monorail print. Cross the tracks, pass the tents and follow the waterfront road under the footbridge to Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
 - In the Mark VII cab, tap the yellow DOORS switch. Wait for green, then push the right joystick away from you for power and pull it back to brake. W and S step through notches. Space applies full braking. The game assists with curves and station stops. C cycles through the cab, cabin and exterior. F exits.
 - M opens a map with five island stops. Visiting the studio, supper stall or a park attraction adds its shortcut to the map. The classroom and film van appear as landmarks. These discoveries persist in local storage when available. Follow the road past the clock or take the park line to reach Tomorrowland.
-- The NUS classroom and the photo trailer along the pier are open to view without a prompt. With audio on, music from the rehearsal carries to the road. The Supper Lane clock shows Singapore time and the Shōnan platform clocks show Japan time.
-- The express runs while you explore Supper Lane. If it is already moving, you can enter the platform to wait for its arrival.
+- The NUS classroom and the photo trailer along the pier are open to view without a prompt. With audio on, music from the rehearsal carries to the road. The downtown clock shows Singapore time and the Shōnan platform clocks show Japan time.
+- The express runs while you explore downtown. If it is already moving, you can enter the platform to wait for its arrival.
 - The town cycles through daylight and dusk every six minutes of play. Watch the sky over the lagoon during the fourth and fifth minutes. The show respects reduced motion.
 - Press E by the PeopleMover tower to catch the next four-car train for one loop. The loop takes about two minutes. Drag to look around from the rear bench, press C to switch views and V to hide or restore controls.
 - Press E to board Space Mountain and E again to dispatch. The train runs automatically for about 99 seconds. Tap the speaker for the original score. Use F or Exit to leave a ride.

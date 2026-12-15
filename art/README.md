@@ -4,10 +4,10 @@ Open a scene in Blender 4.5 LTS to edit its models.
 
 | Scene | Contents |
 | --- | --- |
-| Bay | Post office, coffee house, hotel and boat rental |
+| Bay | Waterfront benches and bicycle, bay house, hotel and boat rental |
 | Coast | Station, beacon, cutaway bedroom, outdoor cinema, tents and sailboat |
 | Streets | Fifteen homes and storefronts along the island roads |
-| Pier | Supper Lane arch, NUS tutorial room, photo trailer, After Hours rehearsal studio, palm, OpenJio, thirteen neighboring buildings and Tomorrowland gateway |
+| Pier | NUS tutorial room, photo trailer, After Hours rehearsal studio, palm, OpenJio, thirteen neighboring buildings and Tomorrowland gateway |
 | Transit | Six building styles for the monorail route |
 | Grove | Four trees and three shoreline rocks |
 | RollingStock | Shōnan suspension and cab, park express cab and coach |
@@ -17,6 +17,8 @@ Open a scene in Blender 4.5 LTS to edit its models.
 Each collection holds one model. Keep the named empty as its placement anchor and edit the mesh children. One unit is one metre. The front faces negative Y and Z is up. You can move the anchors around the Blender scene for editing. The game positions each model independently.
 
 Use materials' viewport colors. Lettering is already geometry. The exporter applies modifiers, bakes short-range ambient occlusion into vertex colors and packs one mesh per anchor. The game supplies lighting, shadows, paths, collisions and animation. Renaming an anchor requires updating the game and its tests.
+
+The Pier, RollingStock and Tomorrowland exports use two UV sets. The first projects grain at a fixed scale in model space. The second selects roughness and metalness per face. The exporter assigns finishes using the Blender part and paint names in `finish()`. Check this mapping when renaming parts. Keep both sets in gltfpack. The renderer shares the surface maps and horizon reflection across the three packs.
 
 ## Rebuild a scene
 

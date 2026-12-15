@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Obstacle, randomSequence } from "./map";
+import { inlets, quayEdge, Obstacle, randomSequence } from "./map";
 import { townGate } from "./clearance";
 import { print } from "./prints";
 import { visitor } from "./visitors";
@@ -173,42 +173,27 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
 export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
   const k = b.kit,
     rand = randomSequence(996);
-  const gate = new Batch(k);
-  // Ornament and gateway on the drive from the coast.
-  for (const a of [-1, 1]) {
-    gate.box(teal, 161, 3.433, 42 + a * 6.251, 0.769, 6.871, 0.851);
-    gate.box(ivory, 161, 1.097, 42 + a * 6.251, 1.561, 2.174, 1.554);
-    for (let j = 0; j < 5; j++) gate.box(gold, 161, 3.4 + j * 0.52, 42 + a * 6.251, 0.811, 0.136, 0.935);
-    gate.ball(gold, 161, 7.631, 42 + a * 6.251, 1.343);
+  // Waterfront paving ends at the seawall, including the grid of joints.
+  for (let j = 0; j < 31; j++) {
+    const x = 159 + j * 5;
+    const end = inlets.some(([a, b]) => x >= a && x < b) ? quayEdge : 85;
+    b.box("#ab9382", x, 0.001, (end - 85) / 2, 0.032, 0.011, end + 85);
   }
-  gate.box(pink, 161, 6.82, 42, 0.716, 2.143, 13.419);
-  gate.sign("SUPPER LANE", 160.611, 6.81, 42, 12.915, 1.906, teal, ivory, -Math.PI / 2);
-  for (let j = -12; j <= 12; j++) gate.ball(ivory, 160.581, 5.89, 42 + j * 0.522, 0.158);
-  const arch = scenery.site("pier", "TideGate", gate.finish(), b.group);
-  arch.position.set(161, 0, 42);
-  arch.rotation.y = -Math.PI / 2;
-  for (const side of [-1, 1]) obstacles.push({ x: 161, z: 42 + side * 6.378, w: 0.79, d: 0.79 });
-  for (let j = 0; j < 15; j++) {
-    const x = 161 + j * 7.5;
-    b.box(ivory, x, 0.108, 42, 3.629, 0.018, 0.127);
-    for (const a of [-1, 1]) {
-      if (Math.abs(x - 208) < 9) continue;
-      b.box("#f7ddba", x, 0.084, 42 + a * 5.373, 7.504, 0.151, 0.433);
-      b.box(gold, x, 0.107, 42 + a * 4.693, 7.504, 0.019, 0.116);
-    }
+  for (let j = -16; j <= 16; j++) {
+    if (j * 5 < quayEdge) b.box("#ab9382", 234.5, 0.002, j * 5, 154.893, 0.011, 0.034);
+    else
+      for (const [a, d] of [
+        [197, 242],
+        [306, 312],
+      ])
+        b.box("#ab9382", (a + d) / 2, 0.002, j * 5, d - a, 0.011, 0.034);
   }
-  // Tile seams, plaza paving, grass islands and palms keep the centre drivable.
-  for (let j = 0; j < 31; j++) b.box("#ab9382", 159 + j * 5, 0.001, 0, 0.032, 0.011, 169.982);
-  for (let j = -16; j <= 16; j++) b.box("#ab9382", 234.5, 0.002, j * 5, 154.893, 0.011, 0.034);
   for (const [x, z, w, d] of [
     [179, -11, 26, 67],
-    [180, 63, 32, 20],
-    [273, 70, 66, 17],
     [297, -12, 19, 61],
     [235, -65, 48, 23],
     [196, -19, 12, 45],
     [229, -14, 17, 45],
-    [258, 57, 32, 5],
     [274, -13, 21, 48],
     [172, -68, 23, 16],
     [299, -60, 15, 19],
@@ -226,6 +211,23 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       b.add(k.pole, wood, xx, h * 0.33, zz, 0.37, h * 0.68, 0.37);
       b.add(k.rock, j % 3 ? "#419449" : "#129375", xx, h * 0.741, zz, h * 0.661, h * 0.814, h * 0.627, j);
       obstacles.push({ x: xx, z: zz, w: 0.244, d: 0.244 });
+    }
+  }
+  // A planted edge around the end of the wharf replaces the exposed concrete apron.
+  for (const [x, z, w, d] of [
+    [226, 73, 28, 20],
+    [202, 76, 8, 14],
+    [238, 61, 6, 8],
+    [291, 21, 31, 7],
+    [256, 20, 26, 8],
+    [178, 15, 40, 8],
+  ]) {
+    b.box("#88ac59", x, 0.017, z, w, 0.047, d);
+    for (let j = 0; j < w; j++) {
+      const xx = x - w / 2 + j + 0.5,
+        zz = z + d * 0.39 + 0.257 * Math.sin(j * 1.6);
+      b.add(k.rock, j % 3 ? "#507e3e" : "#3c7656", xx, 0.38, zz, 1.62, 1.12 + 0.404 * Math.sin(j * 0.7), 1.38, j);
+      if (j % 3) b.ball(j % 2 ? ivory : gold, xx, 0.86, zz, 0.219);
     }
   }
   const updateClock = mainStreet(b, obstacles, scenery);

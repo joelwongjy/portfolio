@@ -157,7 +157,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(46, 1, 0.15, 510);
-  scene.fog = new T.FogExp2("#e8d8c7", 0.0071);
+  const hazeDepth = new T.FogExp2("#e8d8c7", 0.0071);
+  scene.fog = hazeDepth;
   const sun = new T.DirectionalLight("#ffdda5", 4.15);
   const size = mobile ? 36 : 49;
   Object.assign(sun.shadow.camera, { top: size, left: -size, right: size, bottom: -size, near: 1, far: 224 });
@@ -186,7 +187,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     obstacles: Obstacle[] = [];
   const depths = landscape(scene, k);
   const sky = atmosphere(scene, depths);
-  const scenery = new Scenery();
+  const scenery = new Scenery(k.horizon);
   const exposeFilm = filmLine(scene, k, obstacles);
   let lens = 0,
     shutter = false,
@@ -363,6 +364,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     }
     const fov = lens
       ? 2 * T.MathUtils.radToDeg(Math.atan((camera.aspect < 1 ? 0.94 : 0.57) / lens))
+      : park.id === 2 && park.passenger
+      ? clamp(69 / Math.pow(camera.aspect, 0.28), 58, 87)
       : park.id === 2
       ? clamp((2 * Math.atan(0.704 / camera.aspect) * 180) / Math.PI, 64, 135)
       : park.id === 0 && park.guest
@@ -380,6 +383,14 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
+    // The mountain should resolve through the haze as the road crests the bridge.
+    hazeDepth.density =
+      0.0071 -
+      (riding
+        ? 0
+        : 0.0036 *
+          T.MathUtils.smoothstep(camera.position.x, 65, 150) *
+          (1 - T.MathUtils.smoothstep(camera.position.x, 295, 386)));
     scenery.update(camera.position.x, camera.position.z, riding);
     const steps = Math.ceil(dt * 100);
     if (riding) {
@@ -900,7 +911,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         walker.coast(p, p.yaw + Math.PI + (park.dock ? 0.72 : -0.72));
       }
       if (!was && park.aboard) {
-        look = park.passenger ? -0.58 : 0;
+        look = park.passenger ? -Math.PI / 2 : 0;
         lookUp = park.id === 2 && !park.passenger ? -0.364 : -0.129;
       }
       if (park.id === 1) {
@@ -915,7 +926,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     },
     viewRide() {
       park.cycleView();
-      look = park.passenger ? -0.58 : 0;
+      look = park.passenger ? -Math.PI / 2 : 0;
       lookUp = park.id === 2 && park.guest && !park.passenger ? -0.364 : -0.129;
       updated = -1;
     },
@@ -977,6 +988,15 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     },
     jump(id: number) {
       park.leave(trip);
+      if (id === 4) {
+        riding = false;
+        walking = true;
+        walker.coast({ x: 54, z: 91.3 }, Math.PI);
+        walker.pitch = -0.095;
+        zoom = 1;
+        resetInput();
+        return;
+      }
       riding = false;
       walking = false;
       resetInput();

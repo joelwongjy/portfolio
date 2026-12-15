@@ -9,14 +9,17 @@ export const interchangeBoards = [
 // Bring the camera down before the lens reaches a low beam. Use the
 // whole sightline so a long zoom cannot put the deck in front of the car.
 const overhead = [
-  [160, 162, 34, 50, 4.36],
+  [505, 540, -60, -24, 2.94],
   [313, 343, 20, 69, 3.27],
   [344, 389, 24, 43, 3.61],
   [townGate.x - 1, townGate.x + 1, 27, 45, 3.53],
 ];
 export function driveCeiling(eye: Point & { y: number }, focus: Point) {
-  let y = eye.y;
-  if (Math.max(eye.x, focus.x) < 145) return y;
+  // Only the lens passes close to the bunting. Leave the long opening
+  // shot alone until the lens itself approaches the market entrance.
+  const gate = clamp((Math.hypot(eye.x + 0.57, eye.z - 59.65) - 7.5) / 8, 0, 1);
+  let y = Math.min(eye.y, 3.48 + (eye.y - 3.48) * gate * gate * (3 - 2 * gate));
+
   for (const [west, east, north, south, limit] of overhead) {
     const gap = Math.max(
       0,

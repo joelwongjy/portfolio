@@ -7,7 +7,6 @@ import { aboutMe } from "@/data/aboutMe";
 import { hero } from "@/data/hero";
 import { GITHUB, jobs, orgName, projects } from "@/data/portfolio";
 import { skills } from "@/data/skills";
-import { teachingExperience } from "@/data/teachingExperience";
 import portrait from "@/public/hero.jpg";
 
 export default function Classic() {
@@ -33,7 +32,7 @@ export default function Classic() {
       </header>
       <section>
         <h2>Experience</h2>
-        {[...jobs, teachingExperience].map((job) => (
+        {jobs.map((job) => (
           <article className="space-y-1 border-t py-4" key={job.organisation + job.start}>
             <Image src={organisationToLogo[job.organisation]} alt="" className="mb-3 h-6 w-auto" unoptimized />
             <h3 className="font-bold">

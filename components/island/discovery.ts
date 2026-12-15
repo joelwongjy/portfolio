@@ -6,7 +6,7 @@ import { discoveries, parkStops } from "./park";
 export const district = {
   pier: 1,
   station: 2,
-  supper: 4,
+  downtown: 4,
   park: 8,
   studio: 16,
   tutorial: 32,
@@ -24,7 +24,7 @@ export function explore(seen: number, p: Point & { train?: unknown; park?: { onb
   if (p.train) return seen | district.station;
   if (p.x >= 156) seen |= district.pier;
   if (p.x >= 293 && p.x < 352 && p.z >= -16 && p.z <= 81) seen |= district.station;
-  if (p.x >= 350 && p.x <= 440 && Math.abs(p.z - 36) < 21) seen |= district.supper;
+  if (p.x >= 350 && p.x <= 440 && Math.abs(p.z - 36) < 21) seen |= district.downtown;
   if (p.x >= 442 || (p.x >= 425 && p.z < -21)) seen |= district.park;
   // A passing train can reveal a district without counting as a visit
   // to every venue under its beam. Only learn shortcuts at street level.

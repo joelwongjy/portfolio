@@ -7,7 +7,6 @@ import { ribbon } from "./land";
 import { Obstacle, randomSequence } from "./map";
 import { darkRide } from "./mountain";
 import {
-  carPitch,
   autopiaPosts,
   discoveries,
   moverColors,
@@ -24,6 +23,7 @@ import { pilot } from "./pilot";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
 import { visitor } from "./visitors";
+import { gangways } from "./express";
 import { markSeven } from "./streamliner";
 
 const orange = "#f05327",
@@ -253,6 +253,15 @@ function showTunnel(b: Batch) {
 }
 
 function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
+  const glazing = new T.MeshPhongMaterial({
+    map: b.kit.window.map,
+    envMap: b.kit.horizon,
+    combine: T.MixOperation,
+    reflectivity: 0.28,
+    specular: "#abc5d3",
+    shininess: 58,
+  });
+  const drum = new T.CylinderGeometry(0.5, 0.5, 1, 96);
   // Open-sided show buildings straddle the elevated PeopleMover.
   for (const [u, v, r, color] of [
     [1534, 702, 5.15, "#417ec0"],
@@ -261,7 +270,16 @@ function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
     const x = east(u),
       z = south(v);
     const raise = u === 1698 ? 3.986 : 0;
-    b.cylinder(blue, x, 2.001, z, r * 2, 3.99);
+    b.add(drum, glazing, x, 2.001, z, r * 2, 3.99, r * 2);
+    for (const [y, h, tint] of [
+      [0.18, 0.36, metal],
+      [1.1, 0.061, ivory],
+      [3.37, 0.095, ivory],
+      [3.76, 0.461, color],
+      [3.965, 0.129, ivory],
+    ] as const) {
+      b.add(drum, tint, x, y, z, 2 * r + 0.086, h, 2 * r + 0.086);
+    }
     b.cylinder(color, x, 8.138 + raise, z, r * 2.13, 0.731);
     b.cylinder(ivory, x, 8.729 + raise, z, r * 1.978, 0.463);
     b.cylinder(blue, x, 9.319 + raise, z, r * 1.495, 0.715);
@@ -276,7 +294,13 @@ function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
       b.cylinder(metal, x + dx, 5.86 + raise / 2, z + dz, 0.16, 3.95 + raise);
       b.beam(ivory, [x + dx, 6.69 + raise, z + dz], [x + dx * 1.51, 7.81 + raise, z + dz * 1.51], 0.14);
     }
-    obstacles.push({ x, z, w: r * 0.8, d: r * 0.8 });
+    // The vehicle can pass close to a curved facade without hitting an
+    // invisible corner. Include the mullions in the collision envelope.
+    for (let i = -6; i <= 6; i++) {
+      const depth = r / 13;
+      const w = Math.sqrt(r * r - (Math.max(0, 2 * Math.abs(i) - 1) * depth) ** 2);
+      obstacles.push({ x, z: z + i * depth * 2, w: w + 0.1, d: depth + 0.095 });
+    }
     for (let j = 0; j < 24; j++) {
       const a = (j * Math.PI) / 12,
         xx = x + Math.sin(a) * r,
@@ -334,11 +358,14 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   const samples = rides.flatMap(({ path }, id) =>
     id === 1 ? [] : path.getSpacedPoints(Math.ceil(path.getLength() / 2))
   );
+  const canopy = new Batch(k);
+  const pine: T.Matrix4[] = [];
   for (let j = 0; j < 485; j++) {
     const x = 325 + rand() * 244,
       z = -114 + rand() * 192;
     if (
       x < 329 ||
+      (Math.abs(x - 514) < 10 && z >= -22 && z < 28) ||
       (x > 489 && x < 550 && z > -65 && z < -22) ||
       (x < 338 && z > 13 && z < 33) ||
       onShopWalk(x, z) ||
@@ -354,8 +381,14 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
     )
       continue;
     const h = 3 + rand() * 6;
-    b.add(k.pole, wood, x, h * 0.38, z, 0.355, h * 0.76, 0.355);
-    b.add(
+    pine.push(
+      new T.Matrix4()
+        .makeRotationY(j)
+        .scale(new T.Vector3(h / 13, h / 11, h / 13))
+        .setPosition(x, 0, z)
+    );
+    canopy.add(k.pole, wood, x, h * 0.38, z, 0.355, h * 0.76, 0.355);
+    canopy.add(
       k.rock,
       ["#3c9460", "#7eb749", "#38824a", "#4a9943"][j % 4],
       x,
@@ -369,9 +402,12 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
     b.shadow(x, 0.059, z, 4.64);
     obstacles.push({ x, z, w: 0.213, d: 0.213 });
   }
+  models.grove(b.group, canopy.finish(), new Map([["CloudPine", pine]]));
   const scenery = b.finish();
   scene.add(scenery);
   const express = markSeven(k, models);
+  const joints = gangways(express.cars);
+  scene.add(joints.mesh);
   const interior = new T.Scene();
   let animateRide: ReturnType<typeof darkRide> | undefined;
   const fleets = rides.map((_, id) =>
@@ -448,41 +484,41 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
         if (!riding && id !== 0 && id !== 2 && previous !== id && previous !== -2) return;
         if (id === 0 && previous !== -2 && !riding && camera.position.x < 175) return;
         const d = riding ? state.dock * length + state.travel : id === 2 ? state.expressDistance : 0;
+        if (id === 2) joints.update(d);
         fleets[id].forEach((g, i) => {
-          const t = (id === 0 ? moverDistance(state.belt, i) : d - i * (id === 2 ? carPitch : 4.04)) / length;
-          const p = point(path, t),
-            q = point(path, t + 1.39 / length);
-          g.position.copy(p);
-          view.position.copy(p);
-          if (id === 0) {
-            if (i % 4) {
-              const front = fleets[0][i - 1].position;
-              bar.position.lerpVectors(front, p, 0.5);
-              bar.lookAt(front);
-              bar.position.y += 0.22;
-              bar.scale.set(0.173, 0.143, front.distanceTo(p));
-              bar.updateMatrix();
-              drawbars.setMatrixAt(i - 1 - Math.floor(i / 4), bar.matrix);
+          const t = (id === 0 ? moverDistance(state.belt, i) : id === 2 ? d : d - i * 4.04) / length;
+          if (id !== 2) {
+            const p = point(path, t),
+              q = point(path, t + 1.39 / length);
+            g.position.copy(p);
+            view.position.copy(p);
+            if (id === 0) {
+              if (i % 4) {
+                const front = fleets[0][i - 1].position;
+                bar.position.lerpVectors(front, p, 0.5);
+                bar.lookAt(front);
+                bar.position.y += 0.22;
+                bar.scale.set(0.173, 0.143, front.distanceTo(p));
+                bar.updateMatrix();
+                drawbars.setMatrixAt(i - 1 - Math.floor(i / 4), bar.matrix);
+              }
+              view.lookAt(
+                point(path, t + 1.04 / length)
+                  .sub(point(path, t - 1.04 / length))
+                  .add(p)
+              );
+            } else view.lookAt(q);
+            view.rotateY(Math.PI);
+            if (id === 3 && riding) {
+              const dir = path.getTangentAt((t + 1) % 1);
+              g.position.x -= state.offset * dir.z;
+              g.position.z += state.offset * dir.x;
+              view.rotateY(-state.steering * 0.106);
+              g.getObjectByName("wheel")!.rotation.z = -state.steering * 0.881;
             }
-            view.lookAt(
-              point(path, t + 1.04 / length)
-                .sub(point(path, t - 1.04 / length))
-                .add(p)
-            );
-          } else if (id === 2) {
-            const back = point(path, t - 2.9 / length),
-              front = point(path, t + 2.9 / length);
-            view.lookAt(front.sub(back).add(p));
-          } else view.lookAt(q);
-          view.rotateY(Math.PI);
-          if (id === 3 && riding) {
-            const dir = path.getTangentAt((t + 1) % 1);
-            g.position.x -= state.offset * dir.z;
-            g.position.z += state.offset * dir.x;
-            view.rotateY(-state.steering * 0.106);
-            g.getObjectByName("wheel")!.rotation.z = -state.steering * 0.881;
+            g.quaternion.copy(view.quaternion);
           }
-          g.quaternion.copy(view.quaternion);
+          const p = g.position;
           if (id === 0) {
             const open = moverDoor(t * length);
             for (let j = 0; j < 4; j++) {
@@ -512,7 +548,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
               .set(
                 id === 2 ? (state.passenger ? 0.235 : 0.057) : id === 0 ? -0.32 : 0,
                 id === 2 ? (state.passenger ? 1.329 : 1.519) : id === 3 ? 1.163 : 1.565,
-                id === 2 ? (state.passenger ? 1.173 : -1.216) : id === 0 ? 0.8 * moverScale : 0.292
+                id === 2 ? (state.passenger ? 0.12 : -1.216) : id === 0 ? 0.8 * moverScale : 0.292
               )
               .applyQuaternion(g.quaternion)
               .add(g.position);

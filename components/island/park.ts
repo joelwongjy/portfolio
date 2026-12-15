@@ -258,7 +258,7 @@ export class Park {
   private nextDeparture = 0;
   updateVenue(p: Point) {
     // The empty express runs between stops while the player is out on
-    // Supper Lane. Never take a train away from someone on the platform.
+    // downtown. Never take a train away from someone on the platform.
     if (
       !this.aboard &&
       !this.platform &&

@@ -38,6 +38,7 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     }
   };
   function tree(x: number, z: number, h: number) {
+    if (Math.abs(x - 514) < 10 && z >= -22 && z < 28) return;
     if (x < 565 && z > -113) h = Math.min(h, (closest({ x, z }, paths) - 1.62) * 2.65);
     if (h < 3.2) return;
     const r = h * 0.294;

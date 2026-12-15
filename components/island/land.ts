@@ -64,7 +64,8 @@ export function ribbon(
   tint: string,
   offset = 0,
   rough = 0,
-  map: T.Texture | null = null
+  map: T.Texture | null = null,
+  repeat = 9
 ) {
   const uvs: number[] = [];
   const verts: number[] = [],
@@ -82,7 +83,7 @@ export function ribbon(
       const x = point.x + dir.z * s,
         z = point.z - dir.x * s;
       const color = new T.Color(tint).multiplyScalar(0.98 + rand() * 0.04);
-      if (map) uvs.push(x / 9, z / 9);
+      if (map) uvs.push(x / repeat, z / repeat);
       verts.push(x, height(x, z) + y, z);
       colors.push(color.r, color.g, color.b);
       const j = i * (count + 1) + lane;
@@ -184,6 +185,22 @@ export function landscape(scene: T.Scene, k: Palette) {
       );
     }
   }
+  ribbon(
+    scene,
+    curve([
+      [54.5, 87],
+      [54.7, 90],
+      [54, 93],
+      [53.8, 96],
+      [54, 98.3],
+    ]),
+    0.84,
+    0.06,
+    "#ecd3a4",
+    0,
+    0.17,
+    grit
+  );
   for (const path of sidewalks) {
     if (path !== bayWalk) {
       ribbon(scene, path, 0.57, 0.079, "#e7c99b", 0, 0, grit);
@@ -194,8 +211,11 @@ export function landscape(scene: T.Scene, k: Palette) {
     ribbon(scene, path, 0.11, 0.098, "#ffddaf", 0.53);
     const count = Math.floor(path.getLength() / 1.36);
     for (let i = 1; i < count; i++) {
-      const t = i / count, p = path.getPointAt(t), v = path.getTangentAt(t);
-      const x = p.x - v.z * 0.19, z = p.z + v.x * 0.19;
+      const t = i / count,
+        p = path.getPointAt(t),
+        v = path.getTangentAt(t);
+      const x = p.x - v.z * 0.19,
+        z = p.z + v.x * 0.19;
       const slope = height(x + v.z * 0.5, z - v.x * 0.5) - height(x - v.z * 0.5, z + v.x * 0.5);
       details.box("#ac907a", x, height(x, z) + 0.079, z, 1.62, 0.03, 0.024, Math.atan2(v.x, v.z), 0, slope);
     }
@@ -207,8 +227,9 @@ export function landscape(scene: T.Scene, k: Palette) {
       [21, 29],
       [28, 29],
       [28, 40],
-      [27, 44],
-      [27, 53],
+      [25, 44],
+      [22.5, 48],
+      [22.5, 54],
     ]),
     0.81,
     0.068,
@@ -317,7 +338,7 @@ export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
   // Distant ridges stay beyond the playable coast. A low-contrast base fades
   // into the sea haze, with progressively paler layers towards the horizon.
   const rand = randomSequence(77);
-  const ridges:T.MeshBasicMaterial[]=[];
+  const ridges: T.MeshBasicMaterial[] = [];
   for (let layer = 0; layer < 3; layer++) {
     const ridge = new T.PlaneGeometry(1, 1, 220, 1);
     const pos = ridge.getAttribute("position");
@@ -339,13 +360,13 @@ export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
     }
     for (let i = 0; i <= 220; i++) colors.push(base.r, base.g, base.b);
     ridge.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    const material=new T.MeshBasicMaterial({ vertexColors:true,side:T.DoubleSide,fog:false });
+    const material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
     ridges.push(material);
-    scene.add(new T.Mesh(ridge,material));
+    scene.add(new T.Mesh(ridge, material));
   }
   return {
     update(time: number, camera: T.Camera, dusk = 0) {
-      for(const mat of ridges)mat.color.setRGB(1-.68*dusk,1-.81*dusk,1-.48*dusk);
+      for (const mat of ridges) mat.color.setRGB(1 - 0.68 * dusk, 1 - 0.81 * dusk, 1 - 0.48 * dusk);
       uniforms.dusk.value = dusk;
       uniforms.time.value = time;
       sea.position.x = Math.max(0, camera.position.x - 40);
