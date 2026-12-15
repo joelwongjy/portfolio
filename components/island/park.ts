@@ -1,29 +1,31 @@
 import { autopia, east, flight, monorail, mover, south } from "./anaheim";
-import { loading } from "./peopleMover";
+import { loading, mountainCenter, tour } from "./peopleMover";
 import { flightSpeed } from "./flight";
 import { clamp, Controls, distance, places, Point, Trip } from "./map";
 
 export const carPitch = 6.692;
+export const driveTires = 517;
+export const moverDuration = 16 * 60;
 export const rides = [
-  { name: "PeopleMover", speed: 2.96, path: mover },
+  { name: "PeopleMover", speed: mover.getLength() / moverDuration, path: mover },
   { name: "Space Mountain", speed: 14.3, path: flight },
   { name: "Monorail", speed: 18, path: monorail },
   { name: "Autopia", speed: 7, path: autopia },
 ];
+export const rampEntry = { x: loading.x - 24, z: loading.z };
 export const discoveries = [
-  { ...loading, label: "Board PeopleMover", radius: 9 },
-  { x: 387, z: 26, label: "Board Space Mountain", radius: 11 },
+  { ...loading, label: "Board PeopleMover", radius: 20 },
+  { x: mountainCenter.x, z: 206, label: "Board Space Mountain", radius: 14 },
   { x: 334, z: 36, label: "Disneyland Monorail", radius: 10 },
   { x: east(1773), z: south(598), label: "Drive Autopia", radius: 8 },
   { x: 228, z: 33, label: "Start rehearsal", radius: 8 },
   { x: places[3].x, z: places[3].z, label: "Watch film", radius: 19 },
-  { x: 439.15, z: -54, label: "Disneyland Monorail", radius: 8.5 },
+  { x: 514, z: -20, label: "Disneyland Monorail", radius: 8.5 },
 ];
-// The return lane curves through the northwest corner of the canopy.
-// Its support sits between the inbound and outbound lanes.
+// Leave the northeast corner cantilevered over the exit bend.
 export const autopiaPosts = [
-  [-1.2, -2.91],
-  [4.2, -2.91],
+  [-3.2, -3.15],
+  [0, -3.15],
   [-4.2, 2.91],
   [4.2, 2.91],
 ].map(([dx, dz]) => ({ x: discoveries[3].x + dx, z: discoveries[3].z + dz }));
@@ -71,32 +73,67 @@ export class PlatformWalk {
   }
 }
 export const parkStops = [
-  { name: "PeopleMover", x: loading.x, z: loading.z + 8.46, yaw: 0 },
-  { name: "Space Mountain", x: 387, z: 33, yaw: 0 },
-  { name: "Tomorrowland Monorail", x: 439.15, z: -49.35, yaw: 0 },
-  { name: "Submarine Lagoon", x: 427.7, z: -56.5, yaw: 0.515 },
+  { name: "PeopleMover", x: loading.x, z: loading.z + 18, yaw: 0 },
+  { name: "Space Mountain", x: mountainCenter.x, z: 215, yaw: 0 },
+  { name: "Tomorrowland Monorail", x: 514, z: -15, yaw: 0 },
+  { name: "Submarine Lagoon", x: 496, z: -24, yaw: 0.515 },
 ] as const;
 export const moverColors = ["Lemon", "Sky", "Poppy", "Mint"] as const;
 export const moverPaint = ["#f8c72e", "#2879ba", "#db3a32", "#5cbb9e"] as const;
-export const moverTrains = 12;
+export const moverTrains = 62;
 // Longitudinal spacing includes the inside overhang of the roofs on bends.
-export const moverPitch = 4.0;
-export const moverScale = 0.94;
+export const moverPitch = 3.06;
+export const moverScale = 0.83;
+export const moverWidth = 0.71;
+export const platformSpeed = (4 * moverPitch * moverTrains) / moverDuration;
 export const rocketPitch = 4.42;
 export const moverLength = mover.getLength();
 // The platform is on the right of the moving train. Slide the leaves apart
 // for each car as it reaches the platform, not for the whole train at once.
 export function moverDoor(distance: number) {
   const gap = Math.abs(distance - Math.round(distance / moverLength) * moverLength);
-  const t = clamp((4.4 - gap) / 1.65, 0, 1);
+  const t = clamp((15 - gap) / 3, 0, 1);
   return t * t * (3 - 2 * t);
 }
+// Estimate the undocumented drive zones. Solve for cruise speed once so the
+// timetable closes exactly and adjacent trains match speed on the turntable.
+const intervals = 4096;
+const spacing = moverLength / intervals;
+const times = new Float64Array(intervals + 1);
+const zones = Array.from({ length: intervals }, (_, i) => {
+  const d = (i + 0.5) * spacing;
+  const t = clamp((Math.min(d, moverLength - d) - 21) / 22, 0, 1);
+  const show = (a: number, b: number) => clamp(Math.min(d - a, b - d) / 14, 0, 1);
+  const indoor = Math.max(
+    show(tour.terminal - 8, tour.exit + 8),
+    show(tour.tunnel - 8, tour.daylight + 8),
+    show(tour.circle - 8, tour.avenue + 8)
+  );
+  return { blend: t * t * (3 - 2 * t), factor: 1 - 0.39 * indoor };
+});
+let slow = platformSpeed,
+  fast = 7 * 0.44704;
+for (let pass = 0; pass < 48; pass++) {
+  const cruise = (slow + fast) / 2;
+  zones.forEach(({ blend, factor }, i) => {
+    times[i + 1] = times[i] + spacing / (platformSpeed + (cruise * factor - platformSpeed) * blend);
+  });
+  if (times[intervals] > moverDuration) slow = cruise;
+  else fast = cruise;
+}
 function moverPhase(raw: number) {
-  const centered = raw - Math.round(raw / moverLength) * moverLength;
-  return raw - 8 * (Math.tanh(centered / 10) - (centered * 2) / moverLength);
+  const laps = Math.floor(raw / moverLength);
+  const seconds = (raw - laps * moverLength) / rides[0].speed;
+  let lo = 0,
+    hi = intervals;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] < seconds) lo = mid;
+    else hi = mid;
+  }
+  return laps * moverLength + spacing * (lo + (seconds - times[lo]) / (times[hi] - times[lo]));
 }
 export function moverDistance(phase: number, car: number) {
-  // Compress the time spent at cruise and stretch it beside the turntable.
   // Apply easing to the lead car only so the drawbars retain their pitch.
   const raw = phase + (Math.floor(car / 4) * moverLength) / moverTrains;
   return (moverPhase(raw) - (car % 4) * moverPitch + moverLength) % moverLength;
@@ -202,6 +239,7 @@ export class Park {
   speed = 0;
   // The same belt drives all trains, including the one the player boards.
   belt = 0;
+  beltSeconds = 0;
   boarded = 0;
   elapsed = 0;
   movie = false;
@@ -243,6 +281,7 @@ export class Park {
     if (this.movie && this.nearby(p) !== 5) this.movie = false;
   }
   nearby(p: Point) {
+    if (distance(p, rampEntry) < 6) return 0;
     return discoveries.findIndex((d) => distance(p, d) < d.radius);
   }
   status(p: Point, onFoot = false, transferring = false): ParkStatus {
@@ -399,16 +438,17 @@ export class Park {
     if (i === 4) this.record = !this.record;
     else if (i === 5) this.movie = true;
   }
-  step(dt: number, input: Controls) {
+  step(dt: number, input: Controls, beltDt = dt) {
     this.elapsed += dt;
     if (input.gas || input.brake || input.left || input.right) this.movie = this.record = false;
     const phase = this.belt + (this.boarded * moverLength) / moverTrains;
-    const advance = dt * rides[0].speed;
+    this.beltSeconds += beltDt;
+    const advance = beltDt * rides[0].speed;
     this.belt = (this.belt + advance) % moverLength;
     this.finishExpress(dt);
     if (this.id === 0) {
       const delta = moverPhase(phase + advance) - moverPhase(phase);
-      if (dt > 0) this.speed = delta / dt;
+      if (beltDt > 0) this.speed = delta / beltDt;
       this.travel += delta;
       if (this.travel >= moverLength - 1e-8) {
         this.id = -1;

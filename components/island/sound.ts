@@ -1,10 +1,13 @@
 import { cues } from "./anaheim";
+import { driveTires, moverLength } from "./park";
+import { tour } from "./peopleMover";
 export class Sound {
   private context?: AudioContext;
   private breeze?: GainNode;
   private noise?: AudioBuffer;
   private motor?: OscillatorNode;
   private volume?: GainNode;
+  private lastTire?: number;
   private nextBeat = 0;
   on = false;
   toggle() {
@@ -176,9 +179,27 @@ export class Sound {
   stamp() {
     [523, 659, 784, 1046].forEach((f, i) => this.note(f, i * 0.077, 0.55, 0.075));
   }
-  update(speed: number, train: boolean, flight = false) {
+  update(speed: number, train: boolean, flight = false, belt?: number) {
     const ctx = this.context;
     if (!ctx || !this.on || !this.volume || !this.motor) return;
+    // These cars coast over rubber drives in the track. Trigger the
+    // brief contact sound at the same distances as the visible tires.
+    if (belt !== undefined) {
+      const inside =
+        (belt > tour.terminal && belt < tour.exit) ||
+        (belt > tour.tunnel && belt < tour.daylight) ||
+        (belt > tour.circle && belt < tour.avenue);
+      this.breeze?.gain.setTargetAtTime(inside ? 0.065 : 0.32, ctx.currentTime, 0.35);
+      this.volume.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+      const tire = Math.floor((belt * driveTires) / moverLength - 0.25);
+      if (speed > 0 && this.lastTire !== undefined && tire !== this.lastTire) {
+        this.burst(176, 0.29, 0.034);
+        this.note(64, 0, 0.21, 0.018);
+      }
+      this.lastTire = tire;
+      return;
+    }
+    this.lastTire = undefined;
     this.breeze?.gain.setTargetAtTime(flight ? 0.23 + 1.65 * (speed / 14.3) ** 2 : 1, ctx.currentTime, 0.25);
     if (flight) speed = 0;
     this.motor.frequency.setTargetAtTime(41 + speed * (train ? 5 : 3.4), ctx.currentTime, 0.09);

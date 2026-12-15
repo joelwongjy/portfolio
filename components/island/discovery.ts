@@ -1,5 +1,5 @@
 import { distance, Point, supperTable } from "./map";
-import { discoveries, parkStops } from "./park";
+import { rampEntry, discoveries, parkStops } from "./park";
 
 // Learn the geography by passing through it. The train sim uses its own
 // coordinates, so a point on the Shōnan line is never a park visit.
@@ -31,6 +31,7 @@ export function explore(seen: number, p: Point & { train?: unknown; park?: { onb
   if (distance(p, supperTable) < 10) seen |= district.openJio;
   if (Math.hypot(p.x - 187, p.z - 31) < 16) seen |= district.tutorial;
   if (Math.hypot(p.x - 228, p.z - 51) < 14) seen |= district.van;
+  if (distance(p, rampEntry) < 6) seen |= district.mover;
   parkStops.forEach((stop, i) => {
     if (distance(p, stop) <= [12, 18, 11, 10][i]) seen |= stopBits[i];
   });

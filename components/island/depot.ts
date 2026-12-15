@@ -15,7 +15,7 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[], models: 
   const steel = park ? "#497898" : "#4079a1",
     roof = park ? "#183e72" : "#225781",
     white = "#e2e3da";
-  const lower = mover.getSpacedPoints(485);
+  const lower = mover.getSpacedPoints(2000);
   const lamps = new T.MeshBasicMaterial({ color: "#fff9c5" });
   const at = (d: number) => {
     const t = (stop + d / monorail.getLength() + 1) % 1;
@@ -50,7 +50,7 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[], models: 
           ? j !== -12 &&
             j !== -9 &&
             closest({ x, z }, lower) > 2.18 &&
-            Math.hypot(x - east(1648), z - south(489)) > 11.7
+            Math.hypot(x - east(1648), z - south(489)) > 32.7
           : Math.abs(z - 38) > 8.4
       ) {
         b.box(white, x, y * 0.5, z, 0.441, y, 0.48, a);
@@ -146,10 +146,10 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[], models: 
     const fallback = new Batch(k);
     fallback.sign("MONORAIL", 0, 4.5, 0, 7.3, 1.24, roof);
     const entrance = models.site("tomorrowland", "LagoonPylon", fallback.finish());
-    entrance.position.set(439.15, 0, -50.2);
+    entrance.position.set(514, 0, -18);
     entrance.scale.set(0.89, 0.795, 1);
     b.group.add(entrance);
-    for (const x of [436.89, 441.41]) obstacles.push({ x, z: -50.2, w: 0.26, d: 0.2 });
+    for (const x of [511.74, 516.26]) obstacles.push({ x, z: -18, w: 0.26, d: 0.2 });
   }
   // Two-aspect departure signal in the pilot's sightline.
   const signal = at(9);

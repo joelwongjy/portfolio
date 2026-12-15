@@ -38,12 +38,13 @@ export function mountain(scene: T.Scene, k: Palette, obstacles: Obstacle[], mode
   outline.sign("SPACE MOUNTAIN", 0, 3, 16.18, 11.3, 1.7);
   const shell = models.site("tomorrowland", "Spaceport", outline.finish());
   shell.position.set(x, 0, z);
+  shell.scale.set(2.24, 1, 2.24);
   scene.add(shell);
-  obstacles.push({ x, z: z + 15.4, w: 9.24, d: 3.13, overhang: 0.4 });
-  for (const dx of [-5, -2, 2, 5]) obstacles.push({ x: x + dx, z: z + 21.4, w: 0.07, d: 2.04 });
+  obstacles.push({ x, z: z + 34.5, w: 20.7, d: 7.02, overhang: 0.4 });
+  for (const dx of [-5, -2, 2, 5]) obstacles.push({ x: x + dx * 2.24, z: z + 47.94, w: 0.16, d: 4.57 });
   for (let i = -6; i <= 6; i++) {
-    const w = Math.sqrt(16.26 ** 2 - (i * 2.5) ** 2);
-    obstacles.push({ x, z: z + i * 2.5, w, d: 1.34, overhang: 0.29 });
+    const w = Math.sqrt(36.42 ** 2 - (i * 5.6) ** 2);
+    obstacles.push({ x, z: z + i * 5.6, w, d: 2.98, overhang: 0.29 });
   }
 }
 

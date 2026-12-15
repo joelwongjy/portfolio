@@ -19,7 +19,7 @@ import portrait from "@/public/hero.jpg";
 import { district, stopBits } from "./discovery";
 import type { Game, Status } from "./game";
 import s from "./Island.module.css";
-import { arcadeWalk, coast, quayOutline, pierRoad, places, promenade, rail, roads } from "./map";
+import { rampForks, arcadeWalk, motorWalk, coast, quayOutline, pierRoad, places, promenade, rail, roads } from "./map";
 import { homes } from "./neighborhoods";
 import { parkStops } from "./park";
 import { mover, monorail } from "./anaheim";
@@ -32,7 +32,7 @@ const moverLine = points(mover.getSpacedPoints(360));
 const outline = points(coast),
   routes = roads.map((c) => points(c.getSpacedPoints(170))),
   tracks = points(rail.getSpacedPoints(128)),
-  parkRoads = [pierRoad, promenade, arcadeWalk].map((c) => points(c.getSpacedPoints(180)));
+  parkRoads = [pierRoad, promenade, arcadeWalk, motorWalk, ...rampForks].map((c) => points(c.getSpacedPoints(180)));
 
 export function Chart({ status, seen, big = false }: { status: Status; seen: number; big?: boolean }) {
   const { x, z, yaw } = status;
@@ -40,7 +40,8 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
   const island = x < 133;
   const park = !!(seen & district.park);
   const station = !!(seen & district.station);
-  const left = island ? -100 : east ? 118 : 52;
+  const left = island ? -100 : east ? 98 : 52;
+  const expanded = x >= 353 || (east && (z < -100 || z > 105));
   const labels: [number, number, string][] = [
     [-65, -17, "Lighthouse"],
     [63, -107, "Joel’s room"],
@@ -54,27 +55,25 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
   if (seen & district.studio) labels.push([239, 4, "After Hours"]);
   if (seen & district.openJio) labels.push([23, -34, "OpenJio"]);
   if (station) labels.push([301, -9, "Shōnan"]);
-  if (park) labels.push([379, -105, "Tomorrowland"]);
-  if (seen & district.mountain) labels.push([382, -5, "Space Mtn"]);
-  if (seen & district.lagoon) labels.push([433, -74, "Lagoon"]);
+  if (park) labels.push([461, -198, "Tomorrowland"]);
+  if (seen & district.mountain) labels.push([447, 162, "Space Mtn"]);
+  if (seen & district.lagoon) labels.push([499, -67, "Lagoon"]);
   return (
-    <svg viewBox={big ? left + " -135 390 268" : x - 70 + " " + (z - 70) + " 140 140"} aria-hidden="true">
-      <rect x="-200" y="-200" width="950" height="500" fill="#63bec9" />
+    <svg
+      viewBox={big ? (expanded ? "99 -237 790 544" : left + " -135 390 268") : x - 70 + " " + (z - 70) + " 140 140"}
+      aria-hidden="true"
+    >
+      <rect x="-200" y="-310" width="1150" height="670" fill="#63bec9" />
       <polygon points={outline} stroke="#9dded7" strokeWidth="14" fill="#b8cb78" />
       <path
-        d={"M" + points(quayOutline) + "V-122H486V85H306V52H242V85H197V52H157Z"}
+        d={"M" + points(quayOutline) + "V-230H650V300H312V85H306V52H242V85H197V52H157Z"}
         fill="#deb88a"
         stroke="#fff4cf"
         strokeWidth="4"
       />
-      <rect x="312" y="-122" width="174" height="207" fill="#97c17b" />
-      <path d="M400 -33V-42H436L439 -55" fill="none" stroke="#fff3cb" strokeWidth="8" />
-      <path
-        d="M317 77V28H303M317 28H332V36M332 36H387L466 30V-42H346V36"
-        fill="none"
-        stroke="#fff3cb"
-        strokeWidth="8"
-      />
+      <rect x="312" y="-230" width="338" height="530" fill="#97c17b" />
+      <path d="M496 -31L514 -15" fill="none" stroke="#fff3cb" strokeWidth="8" />
+      <path d="M317 77V28H303M317 28H332V36M332 36H452" fill="none" stroke="#fff3cb" strokeWidth="8" />
       {parkRoads.map((line, i) => (
         <polyline key={i} fill="none" points={line} stroke="#fff2d1" strokeWidth="8" />
       ))}
@@ -86,13 +85,13 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
       {!!(seen & district.mover) && (
         <>
           <polyline points={moverLine} stroke="#126383" strokeWidth="1.9" fill="none" />
-          <circle cx="400" cy="-42" r="4.4" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
+          <circle cx="476" cy="36" r="11.6" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
         </>
       )}
       {!!(seen & district.mountain) && (
-        <circle cx="387" cy="6" r="16" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
+        <circle cx="446.7" cy="160.8" r="37" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
       )}
-      {!!(seen & district.lagoon) && <circle cx="434" cy="-69" r="13" fill="#5dbccb" />}
+      {!!(seen & district.lagoon) && <circle cx="499" cy="-67" r="33" fill="#5dbccb" />}
       {station && (
         <>
           <path d="M320.5 -159V25" stroke="#107a73" strokeWidth="2.6" />
@@ -105,7 +104,7 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
           <polyline points={beamLine} fill="none" stroke="#ac4435" strokeWidth="1.78" />
           {[
             [335, 36],
-            [438, -62],
+            [514, -40],
           ].map(([x, z]) => (
             <circle key={x} cx={x} cy={z} r="4.4" fill="#d64836" stroke="#fff7e3" strokeWidth="2" />
           ))}
@@ -168,7 +167,7 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
             [140, -64],
             [130, 99],
             [238, 105],
-            [548, 113],
+            [701, 113],
           ].map(([u, v]) => (
             <path
               key={u}
@@ -180,7 +179,10 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
             />
           ))}
           {labels
-            .filter(([u, , label]) => u - left > label.length * 3.32 && left + 390 - u > label.length * 3.32)
+            .filter(
+              ([u, , label]) =>
+                u - left > label.length * 3.32 && left + (expanded ? 790 : 390) - u > label.length * 3.32
+            )
             .map(([u, v, label]) => (
               <text
                 key={u}

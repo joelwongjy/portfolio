@@ -13,7 +13,7 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     rand = randomSequence(5917);
   const rail = monorail.getSpacedPoints(1070),
     tour = mover.getSpacedPoints(452),
-    road = autopia.getSpacedPoints(246);
+    road = autopia.getSpacedPoints(850);
   const paths = rail.concat(tour);
   const shrub = (x: number, z: number, scale: number, flowers = false) => {
     for (let j = 0; j < 4; j++) {
@@ -38,7 +38,7 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
   };
   function tree(x: number, z: number, h: number) {
     if (nearArcade(x, z)) return;
-    if (x < 477 && z > -113) h = Math.min(h, (closest({ x, z }, paths) - 1.62) * 2.65);
+    h = Math.min(h, (closest({ x, z }, paths) - 1.62) * 2.65);
     if (h < 3.2) return;
     const r = h * 0.294;
     b.add(k.pole, wood, x, h * 0.35, z, h * 0.042, h * 0.704, h * 0.042);
@@ -62,25 +62,49 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     b.shadow(x, 0.057, z, 1.16 * h);
   }
   // Framing treetops along Harbor Boulevard and behind the motor course.
-  for (let j = 0; j < 137; j++) {
-    const x = j < 55 ? 479 + rand() * 9 : 340 + rand() * 141,
-      z = j < 55 ? -121 + rand() * 197 : -121 + rand() * 7;
+  for (let j = 0; j < 405; j++) {
+    const x = j < 235 ? 637 + rand() * 9 : 340 + rand() * 301,
+      z = j < 235 ? -224 + rand() * 515 : -227 + rand() * 10;
     tree(x, z, 9 + rand() * 14);
     shrub(x, z, 2.733);
   }
-  for (let j = 0; j < 92; j++) {
-    const p = road[Math.floor((j / 92) * 245)],
-      v = autopia.getTangentAt(j / 92);
+  for (let j = 0; j < 305; j++) {
+    const p = road[Math.floor((j / 305) * 850)],
+      v = autopia.getTangentAt(j / 305);
     const s = (j % 2 ? 1 : -1) * (3.38 + rand() * 2.5),
       x = p.x + s * v.z,
       z = p.z - s * v.x;
-    if (closest({ x, z }, road) < 3.146 || z > -56 || Math.hypot(x - 434, z + 69) < 12.5) continue;
+    if (closest({ x, z }, road) < 3.146 || z > -9 || Math.hypot(x - east(1648), z - south(489)) < 35) continue;
     shrub(x, z, 0.78 + rand() * 0.66, j % 5 === 0);
     if (closest({ x, z }, paths) > 3.41 && j % 3) tree(x, z, 4.632 + rand() * 4.162);
   }
+  // Riverside lodge over the return beam, with timber gables and a clear portal.
+  for (let n = -2; n <= 2; n++) {
+    const x = 507 + n * 6.5,
+      h = 13 + (2 - Math.abs(n)) * 1.6;
+    const deck = 11.528;
+    b.box("#ab7050", x, deck + (h - deck) * 0.5, 283, 6.521, h - deck, 16.6);
+    for (const s of [-1, 1]) {
+      b.box("#835239", x, h + 0.887, 283 + s * 4.38, 6.517, 0.45, 9.563, 0, s * 0.285);
+      b.box("#f3bd81", x, 5.823, 283 + s * 6.246, 6.421, 11.61, 3.811);
+      for (let r = 0; r < 4; r++) {
+        b.box(k.window, x, 2.16 + r * 2.96, 283 + s * 8.159, 4.962, 1.729, 0.055);
+        b.box(wood, x, 1.239 + r * 2.96, 283 + s * 8.547, 6.396, 0.235, 1.051);
+        for (let u = -4; u <= 4; u++)
+          b.box(wood, x + u * 0.652, 1.762 + r * 2.96, 283 + s * 8.951, 0.081, 1.066, 0.082);
+        b.box(wood, x, 2.33 + r * 2.96, 283 + s * 8.951, 6.331, 0.115, 0.112);
+      }
+      b.box("#543c37", x + 3.022, 5.958, 283 + s * 4.276, 0.471, 11.923, 0.392);
+      b.beam(wood, [x + 3.022, 9.64, 283 + s * 4.254], [x + 3.022, 11.598, 283 + s * 1.77], 0.35);
+      b.box("#94a59c", x, 7.914, 283 + s * 4.297, 4.424, 2.389, 0.102);
+    }
+    b.box(wood, x + 3.019, 11.36, 283, 0.399, 0.385, 8.792);
+    b.cylinder("#ffda94", x, 11.26, 283, 0.658, 0.288);
+  }
+  for (const s of [-1, 1]) obstacles.push({ x: 507, z: 283 + s * 6.23, w: 16.342, d: 2.01 });
   // Landscaping along the outer edge of the railway. Keep the operating
   // envelope clear even on the inside of tight curves.
-  for (let j = 0; j < 340; j++) {
+  for (let j = 0; j < 830; j++) {
     const f = rand(),
       p = monorail.getPointAt(f),
       v = monorail.getTangentAt(f);
@@ -89,18 +113,11 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
       z = p.z - s * v.x;
     if (
       nearArcade(x, z) ||
-      (x > 401 && x < 462 && z > -65 && z < -22) ||
-      x < 327 ||
-      (x < 338 && z > 13 && z < 33) ||
-      Math.abs(z - 36) < 8 ||
-      Math.abs(z + 42) < 8 ||
-      Math.abs(x - 466) < 7 ||
-      x < 314 ||
-      x > 478 ||
-      Math.hypot(x - 434, z + 69) < 14 ||
-      Math.abs(x - 346) < 7 ||
-      Math.hypot(x - 387, z + 7) < 34 ||
-      (x > 363 && x < 407 && z > 17 && z < 61) ||
+      x < 350 ||
+      x > 642 ||
+      Math.abs(z - 36) < 9 ||
+      Math.hypot(x - east(1648), z - south(489)) < 36 ||
+      (x > 385 && x < 471 && z > 195 && z < 251) ||
       closest({ x, z }, paths) < 4.55 ||
       closest({ x, z }, road) < 4.1 ||
       obstacles.some((o) => Math.abs(o.x - x) < o.w + 2.6 && Math.abs(o.z - z) < o.d + 2.6)
@@ -132,29 +149,21 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     shrub(x, z, 1.635, true);
     if (j % 4 === 0 && closest({ x, z }, rail) > 4) tree(x, z, 6.72);
   }
-  // Riverside lodge over the return beam, with timber gables and a clear portal.
-  for (let n = -2; n <= 2; n++) {
-    const x = 401 + n * 6.5,
-      h = 13 + (2 - Math.abs(n)) * 1.6;
-    const deck = 11.528;
-    b.box("#ab7050", x, deck + (h - deck) * 0.5, 73, 6.521, h - deck, 16.6);
-    for (const s of [-1, 1]) {
-      b.box("#835239", x, h + 0.887, 73 + s * 4.38, 6.517, 0.45, 9.563, 0, s * 0.285);
-      b.box("#f3bd81", x, 5.823, 73 + s * 6.246, 6.421, 11.61, 3.811);
-      for (let r = 0; r < 4; r++) {
-        b.box(k.window, x, 2.16 + r * 2.96, 73 + s * 8.159, 4.962, 1.729, 0.055);
-        b.box(wood, x, 1.239 + r * 2.96, 73 + s * 8.547, 6.396, 0.235, 1.051);
-        for (let u = -4; u <= 4; u++) b.box(wood, x + u * 0.652, 1.762 + r * 2.96, 73 + s * 8.951, 0.081, 1.066, 0.082);
-        b.box(wood, x, 2.33 + r * 2.96, 73 + s * 8.951, 6.331, 0.115, 0.112);
-      }
-      b.box("#543c37", x + 3.022, 5.958, 73 + s * 4.276, 0.471, 11.923, 0.392);
-      b.beam(wood, [x + 3.022, 9.64, 73 + s * 4.254], [x + 3.022, 11.598, 73 + s * 1.77], 0.35);
-      b.box("#94a59c", x, 7.914, 73 + s * 4.297, 4.424, 2.389, 0.102);
-    }
-    b.box(wood, x + 3.019, 11.36, 73, 0.399, 0.385, 8.792);
-    b.cylinder("#ffda94", x, 11.26, 73, 0.658, 0.288);
+  // Plant the east bank in clusters so the view opens up at the
+  // theater bend. Leave a corridor around every elevated guideway.
+  for (let i = 0; i < 240; i++) {
+    const x = 513 + rand() * 104,
+      z = 79 + rand() * 141;
+    if (
+      nearArcade(x, z) ||
+      closest({ x, z }, paths) < 5 ||
+      obstacles.some((o) => Math.abs(o.x - x) < o.w + 3.5 && Math.abs(o.z - z) < o.d + 3.5)
+    )
+      continue;
+    tree(x, z, 6 + rand() * 8);
+    shrub(x, z, 2.1, i % 5 === 0);
+    obstacles.push({ x, z, w: 0.32, d: 0.32 });
   }
-  for (const s of [-1, 1]) obstacles.push({ x: 401, z: 73 + s * 6.23, w: 16.342, d: 2.01 });
   return lagoon(b, obstacles, models);
 }
 
@@ -165,7 +174,7 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
     cz = south(489);
   const time = { value: 0 };
   const water = new T.Mesh(
-    new T.CircleGeometry(12.8, 72),
+    new T.CircleGeometry(32.8, 124),
     new T.ShaderMaterial({
       uniforms: { time },
       vertexShader: `varying vec2 p;
@@ -173,11 +182,11 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
       fragmentShader: `varying vec2 p;
       uniform float time;
       void main(){
-        float shallows=smoothstep(3.,13.,length(p)+sin(p.x*1.5)+cos(p.y*1.7));
+        float shallows=smoothstep(12.,33.,length(p)+sin(p.x*1.5)+cos(p.y*1.7));
         vec3 c=mix(vec3(.012,.236,.358),vec3(.12,.76,.61),shallows);
         vec2 q=p+.19*vec2(sin(p.y*2.8+time),cos(p.x*3.3-time));
         float chop=sin(dot(q,vec2(3.,8.))+time*1.7)+sin(dot(q,vec2(-7.,4.))-time*.84);
-        float rings=sin(length(p+vec2(10.,0.))*10.-time*3.6);
+        float rings=sin(length(p+vec2(30.,0.))*10.-time*3.6);
         float glint=chop+.38*rings+.41*cos(q.x*11.-time);
         c+=vec3(.012,.047,.06)*glint+.4*smoothstep(2.26,2.69,glint);
         gl_FragColor=vec4(c,1.);
@@ -188,12 +197,12 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
   water.rotation.x = -Math.PI / 2;
   water.position.set(cx, 0.132, cz);
   b.group.add(water);
-  for (let j = 0; j < 90; j++) {
-    const a = (j * tau) / 90,
-      r = 12.469 + rand() * 0.624,
+  for (let j = 0; j < 220; j++) {
+    const a = (j * tau) / 220,
+      r = 32.469 + rand() * 0.624,
       x = cx + r * Math.sin(a),
       z = cz + r * Math.cos(a);
-    if (x > 426 && x < 443 && z > -60) continue;
+    if (Math.abs(x - cx) < 6 && z > cz + 25) continue;
     const h = a > 3.97 && a < 5.59 ? 2.81 + rand() * 2.2 : 0.493 + rand() * 0.687;
     b.add(
       k.rock,
@@ -209,7 +218,7 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
     if (j % 2) b.add(k.rock, "#568e38", x + Math.sin(a), h * 0.697, z + Math.cos(a), 1.623, 1.323, 1.745, j);
   }
   for (let j = 0; j < 14; j++) {
-    const x = cx - 10.836 + rand() * 0.569,
+    const x = cx - 30.836 + rand() * 0.569,
       z = cz - 1.862 + 0.217 * j,
       h = 2.771 + rand() * 0.523;
     b.box(j % 3 ? "#6fddd4" : "#c1f6ec", x, h * 0.5, z, 0.193, h, 0.283, 0, 0, 0.21);
@@ -217,19 +226,19 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
   }
   // The loading apron meets the promenade on the south bank.
   for (let i = -18; i <= 18; i++)
-    b.box(i % 3 ? "#ae704b" : "#bd8359", cx + i * 0.276, 0.297, cz + 10.77, 0.265, 0.269, 4.54);
+    b.box(i % 3 ? "#ae704b" : "#bd8359", cx + i * 0.276, 0.297, cz + 20 + 10.77, 0.265, 0.269, 4.54);
   for (const side of [-1, 1]) {
     for (let n = 0; n < 3; n++) {
-      b.cylinder("#364354", cx + side * 4.86, 0.606, cz + 8.66 + 2 * n, 0.234, 1.166);
-      b.cylinder("#fff2c7", cx + side * 4.86, 1.15, cz + 8.66 + 2 * n, 0.248, 0.186);
+      b.cylinder("#364354", cx + side * 4.86, 0.606, cz + 20 + 8.66 + 2 * n, 0.234, 1.166);
+      b.cylinder("#fff2c7", cx + side * 4.86, 1.15, cz + 20 + 8.66 + 2 * n, 0.248, 0.186);
     }
-    b.box("#f1e5be", cx + side * 4.86, 1.01, cz + 10.66, 0.109, 0.087, 4.054);
-    b.cylinder("#135975", cx + side * 2.49, 0.532, cz + 8.82, 0.19, 0.36);
-    b.cylinder("#135975", cx + side * 2.49, 0.726, cz + 8.82, 0.31, 0.08);
+    b.box("#f1e5be", cx + side * 4.86, 1.01, cz + 20 + 10.66, 0.109, 0.087, 4.054);
+    b.cylinder("#135975", cx + side * 2.49, 0.532, cz + 20 + 8.82, 0.19, 0.36);
+    b.cylinder("#135975", cx + side * 2.49, 0.726, cz + 20 + 8.82, 0.31, 0.08);
   }
-  visitor(b, cx - 1.55, 0.432, cz + 9.24, 2.83, 3, false, true);
-  visitor(b, cx + 1.31, 0.432, cz + 10.1, -2.48, 5);
-  visitor(b, cx + 0.55, 0.432, cz + 10.34, -2.79, 4);
+  visitor(b, cx - 1.55, 0.432, cz + 20 + 9.24, 2.83, 3, false, true);
+  visitor(b, cx + 1.31, 0.432, cz + 20 + 10.1, -2.48, 5);
+  visitor(b, cx + 0.55, 0.432, cz + 20 + 10.34, -2.79, 4);
   const boats = ["EXPLORER", "NAUTILUS", "VOYAGER"].map((name, index) => {
     const fallback = new Batch(k);
     fallback.round("#ffdb27", 0, 0.14, 0, 7.6, 0.77, 1.51, 0.38);
@@ -273,7 +282,7 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
     return { sub, wake, shadow };
   });
   for (let j = -5; j <= 5; j++)
-    obstacles.push({ x: cx, z: cz + j * 2.235, w: Math.sqrt(12.545 ** 2 - (j * 2.235) ** 2), d: 1.168 });
+    obstacles.push({ x: cx, z: cz + j * 5.89, w: Math.sqrt(32.76 ** 2 - (j * 5.89) ** 2), d: 3.02 });
   // Craggy alpine silhouette with a broken snow line. Keep the foot of the
   // peak away from the return bend into Tomorrowland.
   const mx = east(1512) + 2.09,
@@ -297,7 +306,7 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
       wake.visible = speed > 0.01;
       wake.scale.set(1, speed, Math.sqrt(speed));
       wake.position.set(0.127 * Math.sin(seconds * 6), -0.018, 0.061 * Math.sin(seconds * 4));
-      boat.position.set(cx - 7.42 * Math.sin(a), 0.15 + 0.014 * Math.sin(3 * seconds + j), cz + 7.42 * Math.cos(a));
+      boat.position.set(cx - 27.42 * Math.sin(a), 0.15 + 0.014 * Math.sin(3 * seconds + j), cz + 27.42 * Math.cos(a));
       boat.rotation.y = -a;
       shadow.position.y = 0.14 - boat.position.y;
       wake.position.y = 0.14 - boat.position.y;

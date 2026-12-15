@@ -2,11 +2,11 @@ import { CatmullRomCurve3, Vector3 } from "three";
 
 import beam from "./beam.json";
 
-// Local plan coordinates. Reference points are in the same 2048 × 1479 frame
-// over Anaheim, from (-117.929,33.816) to (-117.914,33.807). Tracks are
-// illustrated at park scale. Hidden sections and vertical profiles are inferred.
-export const east = (u: number) => 246 + (u - 604) * 0.18;
-export const south = (v: number) => 36 + (v - 1074) * 0.18;
+import { worldX, worldZ } from "./peopleMover";
+
+// Beam and motor course coordinates use a 2048 × 1479 reference frame.
+export const east = (u: number) => worldX(-117.929 + (u * 0.015) / 2048);
+export const south = (v: number) => worldZ(33.816 - (v * 0.009) / 1479);
 function alignment(points: number[][]) {
   const path = new CatmullRomCurve3(
     points.map(([u, v, h]) => new Vector3(east(u), h, south(v))),
@@ -16,45 +16,51 @@ function alignment(points: number[][]) {
   return path;
 }
 // © OpenStreetMap contributors (ODbL), via OpenFreeMap. Omit the maintenance spur.
-// Widen the two parallel beam clearances for the scaled vehicles.
-// Only the connecting legs change length. Keep the shared station,
-// the measured curves around the lagoon and the two boarding alignments.
-const mappedBeam = beam.map(([u, v], i) => {
-  const alongHarbor = i > beam.length / 2 && u >= 1830 && v >= 561 && v < 1020;
-  return new Vector3(east(alongHarbor ? u + 12 : u), 5 + 3 * Math.min(1, Math.max(0, (u - 720) / 350)), south(v));
-});
-const stationBeam = (p: Vector3) => p.clone().add(new Vector3(88, 0, 0));
+// Only the off-site connector goes to the island interchange.
+const mappedBeam = beam.map(([u, v]) => new Vector3(east(u), 8, south(v)));
+const stationBeam = ([u, v]: number[]) => new Vector3(334 + (u - 604) * 0.18, 5, 36 + (v - 1074) * 0.18);
 const plan = new CatmullRomCurve3(
   [
-    ...mappedBeam.slice(0, 7).map(stationBeam),
-    new Vector3(347, 5.7, 11.7),
-    new Vector3(353, 6.3, 13.8),
-    new Vector3(359, 7, 20.7),
-    new Vector3(365, 7.6, 29.9),
-    new Vector3(373, 8, 36),
-    ...mappedBeam.slice(27, 161),
-    ...mappedBeam.slice(170).map(stationBeam),
+    ...beam.slice(0, 7).map(stationBeam),
+    new Vector3(349, 5.6, 9),
+    new Vector3(359, 6.4, 13),
+    new Vector3(369, 7.7, 34),
+    new Vector3(380, 8, 130),
+    new Vector3(396, 8, 198),
+    new Vector3(430, 8, 236),
+    new Vector3(481, 8, 255),
+    ...mappedBeam.slice(36, 143),
+    new Vector3(631, 8, 211),
+    new Vector3(603, 8, 270),
+    new Vector3(534, 8, 283),
+    new Vector3(395, 8, 268),
+    new Vector3(348, 8, 228),
+    new Vector3(334.9, 6, 166),
+    new Vector3(334.9, 5, 85),
+    ...beam.slice(178).map(stationBeam),
   ],
   true
 );
-plan.arcLengthDivisions = 2500;
+plan.arcLengthDivisions = 8000;
 // Anchor the overhead crossing to the unchanged east side of the loop.
-const crossing = plan.getSpacedPoints(2400).findIndex((p) => p.x > 461 && p.z < -22);
+const crossing = plan.getSpacedPoints(2400).findIndex((p) => p.x > 610 && p.z < 102);
 const approachLength = (plan.getLength() * crossing) / 2400;
 // Grade separation where the outbound beam crosses the lagoon loops.
 export const monorail = new CatmullRomCurve3(
   plan
-    .getSpacedPoints(900)
+    .getSpacedPoints(3000)
     .slice(0, -1)
     .map((p, j) => {
-      const d = (j * plan.getLength()) / 900 - approachLength;
-      const weight = Math.min(1, Math.max(0, Math.min((d - 2) / 29, (129 - d) / 34)));
+      const d = (j * plan.getLength()) / 3000 - approachLength;
+      const weight = Math.min(1, Math.max(0, Math.min((d - 2) / 69, (608 - d) / 128)));
       p.y += 3.68 * weight * weight * (3 - 2 * weight);
+      // Clear the Circle-Vision roof along the south side of the lagoon.
+      if (p.z < 0) p.y += 2.3 * Math.min(1, Math.max(0, (497 - p.x) / 30)) * Math.min(1, Math.max(0, (p.z + 74) / 35));
       return p;
     }),
   true
 );
-monorail.arcLengthDivisions = 2600;
+monorail.arcLengthDivisions = 9000;
 export { mover, mountainCenter } from "./peopleMover";
 
 // A guide-rail motor course threading between the elevated alignments.

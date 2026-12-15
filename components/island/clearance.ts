@@ -9,7 +9,7 @@ export const interchangeBoards = [
 // Bring the camera down before the lens reaches a low beam. Use the
 // whole sightline so a long zoom cannot put the deck in front of the car.
 const overhead = [
-  [355, 452, -61, -22, 2.94],
+  [378, 588, -192, 195, 2.94],
   [313, 343, 20, 69, 3.27],
   [344, 364, 24, 43, 3.61],
   [townGate.x - 1, townGate.x + 1, 27, 45, 3.53],

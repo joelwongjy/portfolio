@@ -6,7 +6,8 @@ import { Object3D, Vector3, Box3, Triangle } from "three";
 import { alignExpress, gangways } from "../components/island/express";
 import { flightFrame, sample } from "../components/island/flight";
 import { flight, cues, mover, monorail } from "../components/island/anaheim";
-import { loading, mountainCenter, tour } from "../components/island/peopleMover";
+import guideway from "../components/island/peopleMover.json";
+import { loading, mountainCenter, tour, chainage } from "../components/island/peopleMover";
 import { careerSites } from "../components/island/trail";
 import { DriveReel } from "../components/island/driveIn";
 import { DriveInput } from "../components/island/input";
@@ -182,10 +183,16 @@ import {
   autopiaPosts,
   discoveries,
   moverDistance,
+  rampEntry,
+  driveTires,
   moverDoor,
   moverLength,
   moverPitch,
   moverScale,
+  moverWidth,
+  moverTrains,
+  platformSpeed,
+  moverDuration,
   rocketPitch,
   Park,
   parkStops,
@@ -383,7 +390,7 @@ test("Both directions bank into the turn, lifting the outside wheel", () => {
   assert.ok(left > 500 && right > 500);
 });
 test("PeopleMover slows for boarding without stretching a train", () => {
-  assert.ok(moverDistance(6, 0) < 2.5);
+  assert.ok(Math.abs(moverDistance(6, 0) - (6 * platformSpeed) / rides[0].speed) < 1e-8);
   assert.ok(moverDistance(106, 0) - moverDistance(100, 0) > 6);
   for (let d = 0; d < moverLength; d += 0.5) {
     assert.ok(
@@ -393,7 +400,7 @@ test("PeopleMover slows for boarding without stretching a train", () => {
 });
 test("Adjacent PeopleMover roofs and rocket cars clear the tightest turns", () => {
   for (const [path, pitch, width, depth, chord] of [
-    [mover, moverPitch, 1.02, 1.483 * moverScale, 1.04],
+    [mover, moverPitch, 1.02 * moverWidth, 1.483 * moverScale, 1.04],
     [flight, rocketPitch, 0.65, 2.03, 1.42],
   ] as const) {
     const length = path.getLength();
@@ -423,6 +430,8 @@ test("Park shortcuts reach their boarding zones and the lagoon is a free lookout
     parkStops.map((p) => park.nearby(p)),
     [0, 1, 6, -1]
   );
+  assert.equal(park.nearby(rampEntry), 0);
+  assert.ok(explore(0, rampEntry) & district.mover);
   assert.equal(park.nearby({ x: 185, z: 16 }), -1);
 });
 test("PeopleMover cars stay on the same moving belt before, during and after a lap", () => {
@@ -684,6 +693,7 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
       "Sky",
       "Poppy",
       "Mint",
+      "MoverCanopy",
       "LagoonCanopy",
       "LagoonPylon",
       "Orbiter",
@@ -736,7 +746,7 @@ test("The market side izakaya occupies the former Provision lot and the intercha
   assert.equal(nearPlace(atLot(lot, 0, lot.setback)), 2);
   assert.notEqual(nearPlace({ x: 394, z: 32 }), 2);
   assert.ok(townGate.x - discoveries[2].x <= 21);
-  assert.ok(parkStops[1].x - discoveries[2].x < 55);
+  assert.ok(Math.abs(townGate.z - discoveries[2].z) < 1);
   const pier = readPack("pier");
   assert.ok(!pier.nodes.some((n: { name: string }) => n.name === "OpenJio" || n.name === "Arcade"));
 });
@@ -797,26 +807,68 @@ test("Dismount finds an open door and does not let the driver walk through the c
   assert.ok(!w.dismount(car, [{ x: 0, z: 42, w: 5, d: 5 }]));
   assert.deepEqual({ x: w.x, z: w.z }, last);
 });
+test("A full lap visits all 278 georeferenced points in 16 minutes", () => {
+  assert.equal(guideway.points.length, 278);
+  assert.equal(guideway.ways.length, 24);
+  assert.ok(moverLength > 1427 && moverLength < 1430);
+  guideway.points.forEach(([lon, lat], i) => {
+    const p = mover.getPointAt(chainage(i) / moverLength);
+    assert.ok(
+      Math.hypot(
+        (lon + 117.91718277994792) * 92587.596 - (p.x - 476),
+        (33.81209634888438 - lat) * 110918.998 - (p.z - 36)
+      ) < 0.001
+    );
+  });
+  assert.equal(moverDuration, 960);
+  const park = new Park();
+  park.interact(parkStops[0], new Trip([]));
+  for (let s = 0; s < 960; s++) {
+    assert.ok(park.aboard);
+    park.step(0.09, released, 1);
+    assert.ok(park.speed <= 7 * 0.44704);
+  }
+  assert.ok(!park.aboard);
+});
+test("Successive four-car trains maintain clearance through every drive zone", () => {
+  assert.equal(moverTrains, 62);
+  assert.equal(driveTires, 517);
+  for (let d = 0; d < moverLength; d += 0.1) {
+    const span = (moverDistance(d, 7) - moverDistance(d, 0) + moverLength) % moverLength;
+    assert.ok(span >= moverPitch - 1e-7);
+  }
+});
 test("The Anaheim tour visits the galleries in order and returns on the north track", () => {
   const at = (d: number) => mover.getPointAt(d / moverLength);
   const stops = Object.values(tour);
   assert.ok(stops.every((d, i) => i === 0 || d > stops[i - 1]));
-  const outbound = at(27),
-    inbound = at(moverLength - 27);
-  assert.ok(Math.abs(outbound.x - inbound.x) < 1);
-  assert.ok(outbound.z - inbound.z > 3 && outbound.z - inbound.z < 4);
-  assert.ok(at(tour.shop).z > -37 && at(tour.shop).z < -14);
-  assert.ok(distance(at((tour.mountain + tour.exit) / 2), mountainCenter) < 13);
-  assert.ok(at(tour.tunnel).x > 417 && at(tour.daylight).z < -46);
-  assert.ok(at(tour.woods).z < -96);
-  assert.ok(at(tour.lagoon).z < -57 && at(tour.circle + 20).z < -49);
-  assert.ok(distance(at(0), loading) > 4 && distance(at(0), loading) < 5.5);
+  for (let d = 43; d < 107; d += 0.25) {
+    const outbound = at(d),
+      inbound = at(moverLength - d);
+    assert.ok(Math.abs(outbound.x - inbound.x) < 1);
+    assert.ok(outbound.z - inbound.z > 1.7 && outbound.z - inbound.z < 2.6);
+  }
+  assert.ok(at(tour.shop).z > 69 && at(tour.shop).z < 72);
+  assert.ok(distance(at((tour.mountain + tour.exit) / 2), mountainCenter) < 33);
+  assert.ok(at(tour.tunnel).x > 525 && at(tour.daylight).z < 20);
+  assert.ok(at(tour.woods).z < -184);
+  assert.ok(at(tour.lagoon).z < -32 && at(tour.circle + 20).z < -16);
+  assert.ok(distance(at(0), loading) > 11.5 && distance(at(0), loading) < 12);
   assert.ok(mover.getTangentAt(0).z > 0.97);
   const route = mover.getSpacedPoints(1500);
   for (let i = 0; i < route.length; i++) {
     const p = route[i];
     assert.ok(Math.abs(mover.getTangentAt(i / 1500).y) < 0.19);
-    for (let j = i + 15; j < Math.min(route.length, i + 1486); j++) assert.ok(distance(p, route[j]) > 2.45);
+    for (let j = i + 15; j < Math.min(route.length, i + 1486); j++) assert.ok(distance(p, route[j]) > 1.54);
+  }
+});
+test("The two Harbor Boulevard beams separate before they cross", () => {
+  const beam = monorail.getSpacedPoints(3600);
+  for (let i = 0; i < beam.length; i++) {
+    const p = beam[i];
+    if (p.x < 580) continue;
+    for (let j = i + 24; j < beam.length; j++)
+      assert.ok(p.distanceTo(beam[j]) > 3.1, "Beams overlap at " + p.toArray());
   }
 });
 test("The sightseeing loop leaves vertical clearance at monorail crossings", () => {
@@ -1154,26 +1206,24 @@ async function decodedMesh(pack: string, name: string) {
 
 test("The PeopleMover car body and roof fit through the exported portals", async () => {
   const samples = mover.getSpacedPoints(Math.ceil(moverLength / 0.22));
-  for (const [name, x, z, dir] of [
-    ["Spaceport", mountainCenter.x, mountainCenter.z, 1],
-    ["StarTerminal", 377.8, -24.6, -1],
-    ["CircleVision", 377.8, -53.9, 1],
-    ["JetTower", loading.x, loading.z, 1],
-    ["LagoonPylon", 439.15, -50.2, 1],
+  for (const [name, x, z, sx, sz] of [
+    ["Spaceport", mountainCenter.x, mountainCenter.z, 2.24, 2.24],
+    ["StarTerminal", 424, 81, -72 / 29.5, -68 / 24],
+    ["CircleVision", 424, -1.5, 72 / 29.5, 53 / 13.8],
+    ["JetTower", loading.x, loading.z, 2.36, 2.36],
+    ["LagoonPylon", 514, -18, 0.89, 1],
   ] as const) {
     const { child, vertices, indices } = await decodedMesh("tomorrowland", name);
     const world = Array.from({ length: vertices.count }, (_, i) => {
       const [a, h, b] = [0, 1, 2].map((k) => vertices.at(i, k) * child.scale[k] + child.translation[k]);
-      return new Vector3(
-        x + dir * a * (name === "LagoonPylon" ? 0.89 : 1),
-        h * (name === "LagoonPylon" ? 0.795 : 1),
-        z + dir * b
-      );
+      return new Vector3(x + sx * a, h * (name === "LagoonPylon" ? 0.795 : 1), z + sz * b);
     });
-    const size = new Vector3(2.08, 1.98, 2.08);
+    // Include the lifted edge of the hinged roof while boarding.
+    const top = name === "JetTower" ? 2.51 : 2.19;
+    const size = new Vector3(2.08, top - 0.21, 2.08);
     const boxes = samples
-      .filter((p) => Math.abs(p.x - x) < 20 && Math.abs(p.z - z) < 19)
-      .map((p) => new Box3().setFromCenterAndSize(new Vector3(p.x, p.y + 1.2, p.z), size));
+      .filter((p) => Math.abs(p.x - x) < 43 && Math.abs(p.z - z) < 43)
+      .map((p) => new Box3().setFromCenterAndSize(new Vector3(p.x, p.y + 0.21 + size.y / 2, p.z), size));
     for (let i = 0; i < indices.count; i += 3) {
       const a = world[indices.at(i)],
         b = world[indices.at(i + 1)],
@@ -1192,7 +1242,7 @@ test("The exported gateway leaves space under the guideway and beside every pass
   // track off to one side, so a single bounding box would be misleading.
   const { vertices, indices, child } = await decodedMesh("pier", "SpireGate");
   const track = rides[2].path
-    .getSpacedPoints(12000)
+    .getSpacedPoints(35000)
     .filter((p) => Math.abs(p.x - townGate.x) < 5 && Math.abs(p.z - townGate.z) < 32);
   assert.ok(track.length > 80);
   let top = -Infinity;
@@ -1237,7 +1287,7 @@ test("The park entrance has a passing express, but never takes an occupied train
   p.updateVenue(street);
   assert.ok(p.inService);
   let gateway = false;
-  for (let i = 0; i < 5200 && p.inService; i++) {
+  for (let i = 0; i < 18000 && p.inService; i++) {
     p.step(0.01, released);
     if (p.expressDistance > 138 && p.expressDistance < 140) gateway = true;
   }
@@ -1261,7 +1311,7 @@ test("Entering the departure platform mid-service never teleports the express", 
   assert.equal(p.expressDistance, prior);
   assert.equal(p.status(discoveries[2]).action, "");
   const length = rides[2].path.getLength();
-  for (let i = 0; i < 9000 && p.inService; i++) {
+  for (let i = 0; i < 20000 && p.inService; i++) {
     const before = p.expressDistance;
     p.step(0.01, released);
     assert.ok((p.expressDistance - before + length) % length < 0.204);
@@ -1272,8 +1322,8 @@ test("Entering the departure platform mid-service never teleports the express", 
 
 test("The PeopleMover opens each car only at the platform", () => {
   for (const d of [-2, 0, 2, moverLength - 1]) assert.equal(moverDoor(d), 1);
-  for (const d of [4.5, 19, 89, moverLength - 5]) assert.equal(moverDoor(d), 0);
-  assert.ok(moverDoor(moverPitch) < 1);
+  for (const d of [15, 19, 89, moverLength - 16]) assert.equal(moverDoor(d), 0);
+  assert.ok(moverDoor(13) > 0 && moverDoor(13) < 1 && moverDoor(3 * moverPitch) === 1);
 });
 test("The map records individual stops without spoiling the next one", () => {
   const gate = explore(0, { x: townGate.x + 3, z: 36 });
@@ -1402,7 +1452,7 @@ test("The textured Blender exports retain both grain and finish UVs on every mes
 test("The chase camera passes below the market flags and PeopleMover guideway", () => {
   for (const [x, z, limit] of [
     [0, 59.65, 3.5],
-    [parkStops[0].x, -34, 3],
+    [parkStops[0].x, 36, 3],
   ]) {
     for (const direction of [-1, 1])
       assert.ok(driveCeiling({ x, y: 8, z: z + direction * 7 }, { x, z: z - direction * 6 }) < limit);

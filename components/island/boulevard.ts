@@ -166,10 +166,10 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery, dep
   forecourt(b, obstacles, depth);
   // A planetarium court at the entrance to Tomorrowland.
   for (const a of [-1, 1]) {
-    b.box(ivory, 387 + a * 12, 0.087, 29, 0.443, 0.162, 19);
+    b.box(ivory, 446.7 + a * 12, 0.087, 211.0, 0.443, 0.162, 19);
     for (let j = 0; j < 3; j++) {
-      const x = 387 + a * 13,
-        z = 23.5 + j * 4;
+      const x = 446.7 + a * 13,
+        z = 203 + j * 4;
       b.cylinder(blue, x, 2.241, z, 0.261, 4.482);
       b.ball(ivory, x, 4.539, z, 0.855);
       b.box(j % 2 ? teal : pink, x + a * 0.793, 3.164, z, 1.315, 2.34, 0.146);
@@ -178,27 +178,27 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery, dep
       obstacles.push({ x, z, w: 0.93, d: 0.93 });
     }
   }
-  visitor(b, 383.59, 0.069, 24.37, 0.65, 1, false, true);
-  visitor(b, 390.43, 0.068, 26.59, -2.89, 5);
-  visitor(b, 390.94, 0.068, 27.27, -2.87, 4);
+  visitor(b, 443.29, 0.069, 206.37, 0.65, 1, false, true);
+  visitor(b, 450.13, 0.068, 208.59, -2.89, 5);
+  visitor(b, 450.64, 0.068, 209.27, -2.87, 4);
   // An inlaid compass and a paved approach to the launch pavilion.
-  b.box("#edb97e", 387, 0.012, 51.5, 13.6, 0.043, 25.84);
+  b.box("#edb97e", 446.7, 0.012, 233.5, 13.6, 0.043, 25.84);
   for (const side of [-1, 1])
     for (let j = 0; j < 5; j++) {
-      b.box(ivory, 387 + side * 6.651, 0.06, 41 + j * 5, 0.303, 0.139, 5.06);
-      b.box("#c49073", 387, 0.041, 42 + j * 5, 13.139, 0.015, 0.037);
+      b.box(ivory, 446.7 + side * 6.651, 0.06, 223.0 + j * 5, 0.303, 0.139, 5.06);
+      b.box("#c49073", 446.7, 0.041, 224.0 + j * 5, 13.139, 0.015, 0.037);
     }
-  b.cylinder("#d58c61", 387, 0.053, 33, 12.57, 0.014);
-  b.cylinder("#ffdd9e", 387, 0.064, 33, 11.786, 0.014);
-  b.cylinder(teal, 387, 0.075, 33, 3.462, 0.012);
+  b.cylinder("#d58c61", 446.7, 0.053, 215.0, 12.57, 0.014);
+  b.cylinder("#ffdd9e", 446.7, 0.064, 215.0, 11.786, 0.014);
+  b.cylinder(teal, 446.7, 0.075, 215.0, 3.462, 0.012);
   for (let i = 0; i < 20; i++) {
     const a = (i * Math.PI) / 10;
     b.add(
       k.leaf,
       i % 2 ? gold : teal,
-      387 + 3.132 * Math.cos(a),
+      446.7 + 3.132 * Math.cos(a),
       0.079,
-      33 + 3.132 * Math.sin(a),
+      215.0 + 3.132 * Math.sin(a),
       0.744,
       i % 2 ? 2.183 : 4.811,
       0.023,
@@ -206,7 +206,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery, dep
       0,
       -Math.PI / 2
     );
-    b.box(blue, 387 + 6.3 * Math.cos(a), 0.081, 33 + 6.3 * Math.sin(a), 0.063, 0.025, 1.946, -a);
+    b.box(blue, 446.7 + 6.3 * Math.cos(a), 0.081, 215.0 + 6.3 * Math.sin(a), 0.063, 0.025, 1.946, -a);
   }
   const pylons = new Batch(k);
   for (const side of [-1, 1]) {

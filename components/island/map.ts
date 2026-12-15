@@ -16,19 +16,46 @@ export function curve(coords: number[][], closed = false) {
   return path;
 }
 
-// The arcade turns left at the theater, then faces the boarding ramp.
+export const rampForks = [1, -1].map((side) =>
+  curve([
+    [441, 36],
+    [447, 36 + side * 1.5],
+    [452, 36 + side * 5.8],
+    [458, 36 + side * 6.2],
+    [462.8, 36 + side * 10.5],
+    [463.3, 36 + side * 14],
+    [467, 36 + side * 18],
+    [476, 36 + side * 18],
+  ])
+);
+// A continuous promenade links the show buildings to the turntable and lagoon.
 export const arcadeWalk = curve([
-  [426, 25],
-  [426, 1],
-  [424, -10],
-  [418, -18],
-  [407, -24],
-  [401, -27],
-  [400, -33.54],
+  [446.7, 219],
+  [468, 221],
+  [492, 191],
+  [496, 163],
+  [491, 144],
+  [480, 131],
+  [472, 100],
+  [476, 54],
+  [494, 43],
+  [495, 17],
+  [505, -6],
+  [514, -15],
 ]);
-const arcadePaving = arcadeWalk.getSpacedPoints(100);
+export const motorWalk = curve([
+  [514, -15],
+  [533, -9],
+  [561, 8],
+  [584, 7],
+]);
+const arcadePaving = arcadeWalk.getSpacedPoints(200).concat(motorWalk.getSpacedPoints(60));
 export const nearArcade = (x: number, z: number) =>
-  x > 392 && x < 435 && z < 33 && z > -42 && closest({ x, z }, arcadePaving) < 7.5;
+  (x > 350 && x < 476 && Math.abs(z - 36) < 9) ||
+  (x > 380 && x < 465 && Math.abs(z - 36) < 12) ||
+  (x > 453 && x < 501 && z > 15 && z < 60) ||
+  (x > 478 && x < 533 && z > -38 && z < 0) ||
+  (x > 439 && x < 595 && z > -31 && z < 223 && closest({ x, z }, arcadePaving) < 8);
 export const coast = curve(
   [
     [-10, 43],
@@ -320,7 +347,7 @@ export const onPier = (x: number, z: number) =>
     wharf.some(([a, b, edge]) => x >= a && x <= b && z >= edge) &&
     !(z > quayEdge && inlets.some(([a, b]) => x >= a && x < b))) ||
   (x >= 108 && x < 157 && Math.abs(z - 42) < 5.25) ||
-  (x > 312 && x < 486 && z >= -122 && z <= 85);
+  (x > 312 && x < 650 && z >= -230 && z <= 300);
 
 // The map, terrain mesh and wheels share the same coast and elevation.
 export function land(x: number, z: number) {

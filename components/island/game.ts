@@ -364,7 +364,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const focus = new T.Vector3();
   function update(now: number) {
     frame = requestAnimationFrame(update);
-    const dt = last ? clamp((now - last) / 1000, 0, 0.09) : 0;
+    const beltDt = last ? clamp((now - last) / 1000, 0, 1) : 0;
+    const dt = Math.min(0.09, beltDt);
     last = now;
     if (paused) return;
     time += dt;
@@ -443,7 +444,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       for (let i = 0; i < steps; i++) {
         sim.step(dt / steps);
         trip.moveTrain(dt / steps);
-        park.step(dt / steps, controls);
+        park.step(dt / steps, controls, beltDt / steps);
       }
       placeTrain();
       amusement.chaseDepth.value = 0;
@@ -500,7 +501,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     for (let i = 0; i < steps; i++) sim.unattended(dt / steps);
     railView.render(sim, camera, false, 0, 0, undefined, true);
     for (let i = 0; i < steps; i++) {
-      park.step(dt / steps, controls);
+      park.step(dt / steps, controls, beltDt / steps);
       if (walking || park.aboard) trip.moveTrain(dt / steps, walking && !park.aboard ? walker : undefined, dog.pos);
       if (park.aboard) continue;
       if (park.platform) {
@@ -740,7 +741,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     sound.update(
       park.waiting ? 0 : park.aboard ? park.speed : Math.abs(speed),
       park.aboard && park.id !== 1,
-      park.id === 1
+      park.id === 1,
+      park.id === 0 ? park.travel : undefined
     );
     if (park.id === 2 && park.guest && !park.passenger) amusement.rearview(renderer, scene, time);
     renderer.render(park.id === 1 ? amusement.interior : scene, camera);
