@@ -534,6 +534,30 @@ test("The drive-in loops a bounded history without recording stops or moving the
   assert.equal(reel.sample(0)?.eye.y, 5);
   assert.equal(car.x, 400);
 });
+test("Drive-in timing and wheel motion agree at 12, 30, 60 and 120 fps", () => {
+  for (const hz of [12, 30, 60, 120]) {
+    const reel = new DriveReel();
+    for (let i = 0; i <= 3 * hz; i++) {
+      const t = i / hz;
+      reel.record(t, { x: t * 10, z: 0, yaw: t < 1 ? 3.13 : -3.13 }, 2 * t, new Vector3(t * 10, 5, 9), {
+        spin: -20 * t,
+        wheelAngle: 0.3,
+        steering: 0.6,
+        speed: 10,
+        braking: false,
+      });
+    }
+    const shot = reel.sample(1)!;
+    assert.ok(Math.abs(shot.x - 10) < 1e-6 && Math.abs(shot.eye.x - 10) < 1e-6);
+    assert.ok(Math.abs(shot.rail - 2) < 1e-6 && Math.abs(shot.spin + 20) < 1e-6);
+    assert.ok(Math.cos(shot.yaw) < -0.99);
+    reel.record(3.09, { x: 300, z: 0, yaw: 0 }, 0, new Vector3());
+    assert.equal(reel.sample(3.06)?.x, 300);
+    reel.record(80, { x: 301, z: 0, yaw: 0 }, 0, new Vector3());
+    assert.equal(reel.sample(3.12)?.x, 301);
+  }
+});
+
 test("Movie mode ends on movement, exit and fast travel", () => {
   const trip = new Trip([]),
     park = new Park();
@@ -964,9 +988,10 @@ test("Lagoon boats dwell at the dock without overlapping on approach", () => {
 
 import { Demos } from "../components/island/demos";
 
-test("Static market displays have no tasks and the fan runs only when switched on", () => {
+test("Static market displays and supper have no tasks and the fan runs only when switched on", () => {
   const demo = new Demos();
-  for (const model of ["Orchard", "Florist", "Volunteer", "Java"]) assert.deepEqual(demo.status(model).buttons, []);
+  for (const model of ["Orchard", "Florist", "Volunteer", "Java", "Supper"])
+    assert.deepEqual(demo.status(model).buttons, []);
   assert.equal(demo.spinning, false);
   demo.act("Assembly", 0);
   assert.equal(demo.spinning, true);

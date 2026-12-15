@@ -302,7 +302,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   let riding = false,
     cab = true,
     orbit = 0,
-    lean = 0;
+    lean = 0,
+    wheelSpin = 0;
+  function setWheels(spin: number, wheelAngle: number) {
+    car.wheels.forEach((wheel, i) => wheel.rotation.set(spin, i % 2 === 0 ? -wheelAngle : 0, 0, "YXZ"));
+  }
   let pitch = -0.306,
     railZoom = 1,
     operating = false;
@@ -506,24 +510,24 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       car.coPilot.visible = true;
       car.body.visible = contact.visible = !!shot;
       if (shot) {
-        place(car.body, shot, 0.065);
+        place(car.body, shot, 0.065, shot.steering * shot.speed * 0.005);
+        setWheels(shot.spin, shot.wheelAngle);
+        car.animate(shot.time, shot.speed, shot.steering, shot.braking);
         place(contact, shot, 0.083);
         car.occupant.visible = true;
       }
       placeTrain(shot?.rail);
     });
     const v = speed;
-    car.animate(time, v, steering, v >= 0 ? controls.brake : controls.gas);
+    const braking = v >= 0 ? controls.brake : controls.gas;
+    car.animate(time, v, steering, braking);
     place(car.body, p, 0.065 + 0.012 * Math.sin(time * 2), steering * v * 0.005);
     lean +=
       ((walking || park.aboard ? 0 : Number(controls.gas) - Number(controls.brake)) - lean) * (1 - Math.exp(-dt * 5));
     car.body.rotation.x += lean * 0.028;
     place(contact, p, 0.083);
-    car.wheels.forEach((g, i) => {
-      g.rotation.order = "YXZ";
-      g.rotation.y = i % 2 === 0 ? -trip.wheelAngle : 0;
-      g.rotation.x -= (v * dt) / 0.441;
-    });
+    wheelSpin -= (v * dt) / 0.441;
+    setWheels(wheelSpin, trip.wheelAngle);
     placeTrain();
     if (Math.abs(speed) > 0.5 && !held) {
       returning = true;
@@ -626,7 +630,13 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     } else practical.intensity = 0;
     if (park.movie) cinema.view(camera);
     else if (!walking && !park.aboard && !gallery.title && Math.abs(speed) > 1)
-      cinema.reel.record(time, p, trip.trainDistance, camera.position);
+      cinema.reel.record(time, p, trip.trainDistance, camera.position, {
+        spin: wheelSpin,
+        wheelAngle: trip.wheelAngle,
+        steering,
+        speed,
+        braking,
+      });
     if (park.aboard || gallery.title || park.record || park.movie) focus.copy(camera.position);
     light(night);
     sun.target.position.copy(focus);

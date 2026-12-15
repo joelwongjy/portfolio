@@ -156,7 +156,7 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       if (name === "OpenJio") {
         for (const s of [-1, 1]) {
           obstacles.push({ x: x + s * 3.791, z: z + 5.34, w: 1.26, d: 0.737 });
-          visitor(b, x + s * 4.75, 0.744, z + 5.378, (-s * Math.PI) / 2, s + 4, true);
+          visitor(b, x + s * 4.75, 0.744, z + 5.378, (-s * Math.PI) / 2, s + 4, "stool");
         }
         visitor(b, x + 1.44, 0.146, z + 2.58, 0, 5, false, true);
       } else if (j % 3 !== 2) {

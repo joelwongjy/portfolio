@@ -659,7 +659,7 @@ export default function Home() {
               <strong>
                 {state.caption.title} <span>{state.caption.sub}</span>
               </strong>
-              <small>{state.caption.dates}</small>
+              {state.caption.dates && <small>{state.caption.dates}</small>}
               <p>{state.caption.detail}</p>
               {state.demo && (
                 <div className={s.demo}>
@@ -671,7 +671,7 @@ export default function Home() {
                       type="text"
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder="Write some code…"
+                      placeholder="Type on both screens"
                       aria-label="Shared editor"
                       maxLength={48}
                       defaultValue={state.demo.value}
@@ -757,7 +757,7 @@ export default function Home() {
                       : "Browse stalls"
                     : near === 2
                     ? supper
-                      ? "Order supper"
+                      ? "Join for supper"
                       : state.exhibit === "Wadio"
                       ? "Try PeerPrep →"
                       : state.exhibit

@@ -59,7 +59,7 @@ function tutorial(b: Batch, models: Scenery, obstacles: Obstacle[]) {
     c.fillText("a and b point to the same array.", 804, 374);
   });
   b.add(b.kit.plane, chalk, 187, 2.18, 26.075, 9.46, 3.19, 1);
-  [183.04, 186.41, 190.96].forEach((x, i) => visitor(b, x, 0.75, 29.78, Math.PI, i + 1, true));
+  [183.04, 186.41, 190.96].forEach((x, i) => visitor(b, x, 0.846, 29.78, Math.PI, i + 1, "stool"));
   visitor(b, 182.73, 0.204, 27.84, 0.75, 5);
   b.shadow(187, 0.027, 26, 23, 15);
 }
@@ -334,7 +334,7 @@ export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles:
       b.box(wood, x, 0.59, z + i * 0.208, 2.813, 0.088, 0.184);
       b.box(wood, x, 0.944 + i * 0.153, z + 0.311, 2.813, 0.13, 0.079);
     }
-    if (x !== 194) visitor(b, x + 0.53, 0.654, z, Math.PI, x, true);
+    if (x !== 194) visitor(b, x + 0.53, 0.718, z, Math.PI, x, "bench");
     obstacles.push({ x, z, w: 1.417, d: 0.42 });
   }
   const halos = new T.BufferGeometry();

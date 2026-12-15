@@ -17,7 +17,6 @@ export class Demos {
   product = "";
   code = "";
   date: string;
-  diners = 1;
   unlocked = false;
   spinning = false;
   constructor(now = new Date()) {
@@ -58,14 +57,9 @@ export class Demos {
           buttons: [this.spinning ? "Stop fan" : "Start fan"],
         };
       case "Pair":
-        return { buttons: this.code ? ["Clear"] : [], input: "text", value: this.code };
+        return { buttons: this.code ? ["Reset"] : [], input: "text", value: this.code };
       case "Calendar":
         return { buttons: [], input: "date", today: iso(new Date()), value: this.date };
-      case "Supper":
-        return {
-          buttons: [this.diners === 3 ? "Start over" : "Invite a friend"],
-          message: "Supper for " + this.diners,
-        };
       default:
         return { buttons: [] };
     }
@@ -95,9 +89,6 @@ export class Demos {
       case "Calendar":
         if (typeof choice === "string" && /^\d{4}-\d\d-\d\d$/.test(choice) && Number.isFinite(Date.parse(choice)))
           this.date = choice;
-        break;
-      case "Supper":
-        this.diners = (this.diners % 3) + 1;
         break;
     }
   }

@@ -20,7 +20,7 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 - Each Farmers’ Market stall represents a job. Press E to see the nearest one and E again to move along the row. Opening a stall counts as visiting the market.
 - At the outdoor cinema, press E to replay your recent drive or see a short film of the island. The replay uses positions held in memory during this visit. Choose NUS vlog to load [Joel’s film](https://www.youtube.com/watch?v=-n52B9jeIyI) from YouTube. Press Escape or drive away to leave.
 - In Joel’s room, press E to set Wadio’s ORD date, then E again to type in the two PeerPrep editors.
-- Find OpenJio on Supper Lane and order supper. Invite friends to share the table. This stop and the desk share the projects stamp.
+- At OpenJio on Supper Lane, press E to take the empty seat at the supper table. This stop and the desk share the projects stamp.
 - At After Hours, start rehearsal and play the kick, snare and hi-hat with J, K and L or tap the pads. Choose Record loop to build two bars of drums. Stop keeps the take playing, Overdub adds hits and Clear erases the take. Press Escape or Done to leave. The cassette button in the convertible plays your loop. Only the pattern is saved in local storage.
 - On foot, press C or tap the camera to frame a photo. Drag to aim, scroll or pinch to zoom, or press Z to change lenses. Press Space or tap the shutter. C or Escape puts the camera away. The film van displays the last three photos on a drying line for this visit. Reloading clears them.
 - Follow the waterfront path from the post office to the rope rail. Look out to sea and try H.

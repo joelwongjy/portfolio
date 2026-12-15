@@ -2,24 +2,51 @@ import * as T from "three";
 import { distance, height, places, spawn } from "./map";
 import type { Palette } from "./shapes";
 
-type Shot = typeof spawn & { eye: T.Vector3; rail: number; time: number };
+const fps = 18;
+type Motion = { spin: number; wheelAngle: number; steering: number; speed: number; braking: boolean };
+const stopped: Motion = { spin: 0, wheelAngle: 0, steering: 0, speed: 0, braking: false };
+type Shot = typeof spawn & Motion & { eye: T.Vector3; rail: number; time: number };
 
 // Keep only the last stretch of driving. A cut skips time spent parked,
 // walking or fast-travelling. No canvas captures, files or browser storage.
 export class DriveReel {
   private frames: Shot[] = [];
   get ready() {
-    return this.frames.length >= 36;
+    return this.frames.length >= 2 * fps;
   }
-  record(time: number, car: typeof spawn, rail: number, eye: T.Vector3) {
+  record(time: number, car: typeof spawn, rail: number, eye: T.Vector3, motion: Motion = stopped) {
     const last = this.frames[this.frames.length - 1];
-    if (last && (time - last.time < 1 / 24 || distance(last, car) < 0.06)) return;
-    this.frames.push({ ...car, eye: eye.clone(), rail, time });
-    if (this.frames.length > 360) this.frames.shift();
+    const stride = 1 / fps;
+    if (last && (time - last.time + 1e-9 < stride || distance(last, car) < 0.001)) return;
+    // Sample at the projector's cadence, even on a slow phone. Never draw
+    // a path across a cut (parking, leaving the car or travelling by map).
+    if (!last || time - last.time > 0.2 || distance(last, car) > 4) {
+      this.frames.push({ ...car, ...motion, rail, time, eye: eye.clone() });
+    } else {
+      const turn = car.yaw - last.yaw;
+      for (let at = last.time + stride; at <= time + 1e-9; at += stride) {
+        const u = Math.min(1, (at - last.time) / (time - last.time));
+        const mix = (a: number, b: number) => T.MathUtils.lerp(a, b, u);
+        this.frames.push({
+          time: at,
+          x: mix(last.x, car.x),
+          z: mix(last.z, car.z),
+          yaw: last.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * u,
+          rail: mix(last.rail, rail),
+          eye: last.eye.clone().lerp(eye, u),
+          spin: mix(last.spin, motion.spin),
+          wheelAngle: mix(last.wheelAngle, motion.wheelAngle),
+          steering: mix(last.steering, motion.steering),
+          speed: mix(last.speed, motion.speed),
+          braking: motion.braking,
+        });
+      }
+    }
+    while (this.frames.length > 20 * fps) this.frames.shift();
   }
   sample(seconds: number) {
     if (!this.ready) return;
-    const index = Math.floor(seconds * 18) % this.frames.length;
+    const index = Math.floor(seconds * fps) % this.frames.length;
     return this.frames[index];
   }
 }
@@ -97,7 +124,7 @@ export function driveIn(scene: T.Scene, k: Palette, mobile: boolean) {
       }
       if (last < 0) start = time;
       const age = time - start,
-        frame = Math.floor(age * 18);
+        frame = Math.floor(age * fps);
       if (frame === last) return;
       last = frame;
       const shot = reel.sample(age);

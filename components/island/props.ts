@@ -69,23 +69,86 @@ export function terminals(parent: T.Group, k: Palette, demo: Demos) {
     screen.position.set(side * 0.635, 0.146, 0.246);
     parent.add(screen);
   }
+  const art = new Image();
   let last: string | undefined;
+  art.onload = () => {
+    last = undefined;
+  };
+  art.src = "/projects/peerprep.jpg";
   return () => {
     if (last === demo.code) return;
     last = demo.code;
     const c = (editor.map!.image as HTMLCanvasElement).getContext("2d")!;
-    c.fillStyle = "#0b2d42";
+    c.fillStyle = "#19191c";
     c.fillRect(0, 0, 640, 390);
-    c.fillStyle = "#6fe7be";
-    c.font = "700 42px Outfit";
-    c.fillText("●  PeerPrep", 32, 62);
+    if (art.naturalWidth) c.drawImage(art, 184, 339, 490, 105, 20, 1, 385, 82.5);
+    else {
+      c.fillStyle = "#fff";
+      c.font = "700 48px Outfit";
+      c.fillText("PeerPrep", 32, 60);
+    }
+    c.fillStyle = "#282a34";
+    c.fillRect(0, 89, 640, 301);
     c.fillStyle = "#ffde83";
     c.font = "bold 54px monospace";
     const chars = Array.from(last);
+    const columns = chars.length <= 20 ? 20 : 16;
     const lines = last
-      ? Array.from({ length: Math.ceil(chars.length / 16) }, (_, i) => chars.slice(i * 16, i * 16 + 16).join(""))
-      : ["function add(", "  a, b) {", "  return a+b }"];
+      ? Array.from({ length: Math.ceil(chars.length / columns) }, (_, i) =>
+          chars.slice(i * columns, (i + 1) * columns).join("")
+        )
+      : ["int[] a = {1,2};", "int[] b = a;", "b[0] = 42;"];
     lines.forEach((line, i) => c.fillText(line, 32, 159 + i * 82, 574));
     editor.map!.needsUpdate = true;
+  };
+}
+
+// Use the app icon from Joel's original artwork. The date belongs on the
+// monitor and the remaining days are on the paper calendar next to it.
+export function wadioMonitor() {
+  const material = print(864, 488, () => {});
+  const art = new Image();
+  let date = "";
+  const draw = () => {
+    const c = (material.map!.image as HTMLCanvasElement).getContext("2d")!;
+    c.fillStyle = "#182435";
+    c.fillRect(0, 0, 864, 488);
+    if (art.naturalWidth) {
+      c.save();
+      c.beginPath();
+      c.roundRect(58, 84, 221, 221, 43);
+      c.clip();
+      c.drawImage(art, 326, 129, 210, 210, 58, 84, 221, 221);
+      c.restore();
+    }
+    c.fillStyle = "#fff8e9";
+    c.font = "700 99px Outfit";
+    c.fillText("Wadio", 318, 186);
+    c.fillStyle = "#ffae84";
+    c.font = "500 45px Outfit";
+    c.fillText("ORD countdown", 320, 257);
+    if (date) {
+      const day = new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+      c.font = "500 58px Outfit";
+      c.fillStyle = "#f2eedf";
+      c.fillText(day, 62, 407, 737);
+    }
+    material.map!.needsUpdate = true;
+  };
+  art.onload = draw;
+  art.src = "/projects/wadio.jpg";
+  draw();
+  return {
+    material,
+    setDate(value: string) {
+      if (value === date) return;
+      date = value;
+      draw();
+    },
   };
 }

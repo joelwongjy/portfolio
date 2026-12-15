@@ -1008,9 +1008,11 @@
   height: 42px;
   font-size: 15px;
 }
-.screening button:hover,
-.screening a:hover {
-  background: #1a4249;
+@media (hover: hover) {
+  .screening button:last-of-type:hover,
+  .screening a:hover {
+    background: #1a4249;
+  }
 }
 
 .trail.session {
