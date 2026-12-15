@@ -55,7 +55,8 @@ export type Status = {
   x: number;
   z: number;
   yaw: number;
-  train?: { index: number; canStand: boolean; cab: boolean };
+  train?: ReturnType<Service["panel"]>;
+  interchange?: boolean;
   far?: boolean;
   fetch?: boolean;
   lens?: number;
@@ -289,6 +290,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     stationWalk = true;
   const resetInput = () => {
     gallery.clear();
+    mouseAim = false;
     canvas.style.cursor = "grab";
     input.clear();
     fingers.clear();
@@ -318,7 +320,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     railZoom = 1,
     operating = false;
   const atDesk = () => riding && cab && !walking;
+  let mouseX = 0,
+    mouseY = 0,
+    mouseAim = false;
+  let manualUntil = 0;
   const resetHead = () => {
+    mouseAim = false;
     orbit = 0;
     pitch = -0.306;
     railZoom = 1;
@@ -399,6 +406,28 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
           T.MathUtils.smoothstep(camera.position.x, 65, 150) *
           (1 - T.MathUtils.smoothstep(camera.position.x, 295, 386)));
     scenery.update(camera.position.x, camera.position.z, riding);
+    // Absolute mouse position gives a repeatable centre. Pause tracking
+    // at the dashboard and screen edges so reaching a control never
+    // swings the view away from the track. Touch and dragging stay relative.
+    if (mouseAim && !held) {
+      if (riding && !walking) {
+        orbit = T.MathUtils.damp(orbit, -mouseX * (cab ? 0.88 : 1.36), 10, dt);
+        pitch = T.MathUtils.damp(pitch, -0.306 - mouseY * 0.54, 10, dt);
+      } else if (park.aboard && (park.id === 2 || park.id === 0)) {
+        look = T.MathUtils.damp(
+          look,
+          (park.passenger ? -Math.PI / 2 : 0) - mouseX * (park.id === 0 ? 1.98 : 1.02),
+          10,
+          dt
+        );
+        lookUp = T.MathUtils.damp(
+          lookUp,
+          (park.id === 2 && park.guest && !park.passenger ? -0.364 : -0.129) - mouseY * 0.52,
+          10,
+          dt
+        );
+      }
+    }
     const steps = Math.ceil(dt * 100);
     beam.intensity = 0;
     if (riding) {
@@ -447,7 +476,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
           atCab: walkerOnTrain?.atCab,
           speed: Math.round(sim.speed * 36) / 10,
           near: -1,
-          train: { index: sim.index, canStand: sim.opening && sim.doors === 1, cab },
+          train: sim.panel(cab),
         });
         updated = time;
       }
@@ -557,7 +586,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     wheelSpin -= (v * dt) / 0.441;
     setWheels(wheelSpin, trip.wheelAngle);
     placeTrain();
-    if (Math.abs(speed) > 0.5 && !held) {
+    if (Math.abs(speed) > 0.5 && !held && time > manualUntil) {
       returning = true;
       first = false;
     }
@@ -677,15 +706,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       practical.intensity = 1.1 + night * 4.2;
     } else if (nearPlace(active) === 2 && !park.aboard) {
       const atTable = atSupper(active);
-      if (atTable) practical.position.set(supperTable.x, 3.862, supperTable.z + 0.682);
+      if (atTable)
+        practical.position.set(supperTable.x, height(supperTable.x, supperTable.z) + 2.65, supperTable.z + 1.41);
       else practical.position.set(55.035, height(56, -81) + 3.472, -82.129);
       practical.color.set(atTable ? "#ffdca6" : "#ffce89");
-      practical.intensity = atTable ? 10 + night * 34 : 5.1;
-    } else if (!park.aboard && Math.abs(active.x - 394) < 24 && Math.abs(active.z - 25) < 24) {
-      practical.position.set(394, 3.54, 25.34);
-      practical.color.set("#ffd083");
-      practical.intensity =
-        (10 + night * 34) * (1 - T.MathUtils.smoothstep(Math.hypot(active.x - 394, active.z - 25), 15, 24));
+      practical.intensity = atTable ? 4 + night * 9 : 5.1;
     } else if (!park.aboard && Math.abs(active.x - 228) < 16 && Math.abs(active.z - 28) < 17) {
       practical.position.set(227, 4.38, 27.968);
       practical.color.set("#ffb475");
@@ -731,6 +756,14 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     ) {
       lastSpeed = speed;
       notify({
+        interchange:
+          !park.aboard &&
+          !park.platform &&
+          !lens &&
+          (!walking || !walker.concourse) &&
+          active.x >= 306 &&
+          active.x <= 343 &&
+          Math.abs(active.z - 36) < 10,
         replay: cinema.reel.ready,
         exhibit: gallery.title,
         demo: gallery.controls,
@@ -771,7 +804,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   }
   frame = requestAnimationFrame(update);
   function door() {
-    if (!atDesk()) return;
+    if (!riding || walking) return;
     if (sim.remaining < -2.5) {
       sim.jump(sim.index - sim.direction, sim.direction);
       cab = true;
@@ -829,6 +862,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     return a.distanceTo(b);
   }
   canvas.onpointerdown = (e) => {
+    mouseAim = false;
     capturePointer(canvas, e.pointerId);
     fingers.set(e.pointerId, new T.Vector2(e.clientX, e.clientY));
     if (fingers.size === 1) operating = interact(e, true);
@@ -852,7 +886,30 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     if (held && !fingers.has(e.pointerId)) return;
     fingers.get(e.pointerId)?.set(e.clientX, e.clientY);
     if (!held || operating) {
-      interact(e, false);
+      const overControl = interact(e, false);
+      if (held || paused || e.pointerType !== "mouse" || e.buttons || gallery.title || park.movie || park.record)
+        return;
+      if ((riding && !walking) || park.id === 2 || park.id === 0) {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width;
+        const y = (e.clientY - rect.top) / rect.height;
+        if (overControl || y < 0.12 || y > 0.77 || x < 0.03 || x > 0.97) return;
+        mouseX = (x - 0.5) * 2;
+        mouseY = (y - 0.5) * 2;
+        mouseAim = true;
+      } else if (!park.aboard && document.activeElement === canvas && !lens) {
+        if (Math.abs(e.movementX) + Math.abs(e.movementY) > 160) return;
+        if (walking) {
+          walker.boarding = false;
+          walker.yaw += e.movementX * 0.0033;
+          walker.pitch = clamp(walker.pitch - e.movementY * 0.003, -1.15, riding || park.platform ? 1.2 : 0.33);
+        } else {
+          yaw += e.movementX * 0.0033;
+          tilt = clamp(tilt + e.movementY * 0.0024, 0.052, 1.32);
+          first = returning = false;
+          manualUntil = time + 1.8;
+        }
+      }
       return;
     }
     if (park.aboard) {
@@ -884,6 +941,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       py = e.clientY;
       return;
     }
+    manualUntil = time + 2.2;
     yaw -= (e.clientX - px) * 0.006;
     tilt = clamp(tilt + (e.clientY - py) * 0.005, 0.052, 1.32);
     px = e.clientX;
@@ -978,6 +1036,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       resetInput();
     },
     viewRide() {
+      mouseAim = false;
       park.cycleView();
       look = park.passenger ? -Math.PI / 2 : 0;
       lookUp = park.id === 2 && park.guest && !park.passenger ? -0.364 : -0.129;
@@ -1000,8 +1059,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       park.leave(trip);
       riding = false;
       walking = true;
-      walker.coast({ x: 390.86, z: 33.06 }, 0.31);
-      walker.pitch = 0.156;
+      walker.coast({ x: supperTable.x - 1.62, z: supperTable.z + 7.55 }, 0.207);
+      walker.pitch = 0.052;
       zoom = camera.aspect < 0.75 ? 1.15 : 1.08;
       resetInput();
     },
@@ -1136,9 +1195,22 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       if (walking && sim.opening && sim.doors === 1) walker.station(sim.index, sim.direction);
       else walking = false;
     },
+    boardLine(line: "park" | "shonan") {
+      park.leave(trip);
+      resetInput();
+      if (line === "shonan") {
+        riding = true;
+        this.station(0);
+      } else {
+        riding = false;
+        walking = true;
+        walker.coast({ x: 331.5, z: 41 }, 0);
+        this.discover();
+      }
+    },
     station(index: number) {
       sim.jump(index);
-      orbit = 0;
+      resetHead();
       cab = true;
       walking = true;
       walker.station(index, sim.direction);
@@ -1192,14 +1264,19 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       resetInput();
     },
     change(n: number) {
-      if (atDesk() || n === -8) sim.change(n);
+      if (riding && !walking) sim.change(n);
     },
     notch(delta: number) {
-      if (atDesk()) sim.change(sim.notch + delta);
+      if (riding && !walking) sim.change(sim.notch + delta);
     },
     camera() {
       cab = !cab;
       resetHead();
+    },
+    operate() {
+      if (!riding || walking) return;
+      if (sim.operate()) sound.doors(sim.opening);
+      updated = -1;
     },
     center: resetHead,
     door,

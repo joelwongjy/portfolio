@@ -7,7 +7,20 @@ import { boulevard } from "./boulevard";
 import { ribbon } from "./land";
 import { interchangeBoards } from "./clearance";
 import { paving } from "./surfaces";
-import { curve, inlets, quayEdge, deckHeight, height, Obstacle, pierRoad, promenade, rampSlab } from "./map";
+import {
+  arcadeWalk,
+  curve,
+  inlets,
+  quayEdge,
+  wharf,
+  quayOutline,
+  deckHeight,
+  height,
+  Obstacle,
+  pierRoad,
+  promenade,
+  rampSlab,
+} from "./map";
 import { mountain } from "./mountain";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
@@ -42,28 +55,41 @@ function approach(scene: T.Scene, b: Batch) {
   ribbon(scene, pierRoad, 5.344, 0.09, "#dd9f6b", 0, 0, stone, 10);
   const surface = (from: number[], to: number[], width: number, y: number, color: string, pavers: boolean) =>
     ribbon(scene, curve([from, to]), width, y, color, 0, 0, pavers ? brick : stone, pavers ? 5.6 : 6.8);
-  surface([352, 36], [450, 36], 5.69, 0.073, "#cb8a70", true);
-  surface([352, -42], [436, -42], 5.69, 0.073, "#cb8a70", true);
-  surface([450, 36], [466, 36], 5.6, 0.073, "#f6c88a", true);
-  surface([487, 30], [554, 30], 5.6, 0.073, "#f6c88a", true);
-  surface([475, 21], [475, 64], 6.54, 0.048, "#f6c88a", true);
+  surface([352, 36], [362, 36], 5.6, 0.073, "#f6c88a", true);
+  const west = curve([
+    [346, 30],
+    [346, -29],
+    [346.9, -36],
+    [351, -41],
+    [359, -42],
+  ]);
+  ribbon(scene, west, 5.64, 0.065, "#ecc492", 0, 0, stone, 6.8);
+  for (const side of [-1, 1]) {
+    ribbon(scene, west, 0.151, 0.081, teal, side * 5.2);
+    ribbon(scene, west, 0.072, 0.081, ivory, side * 4.85);
+  }
+  surface([362, 36], [378, 36], 5.6, 0.073, "#f6c88a", true);
+  surface([399, 30], [466, 30], 5.6, 0.073, "#f6c88a", true);
+  surface([387, 21], [387, 64], 6.54, 0.048, "#f6c88a", true);
   // Terrazzo joints and twin tile borders continue under the elevated rides.
-  surface([514, 25], [514, -32], 6.5, 0.06, "#f2d6ac", false);
-  surface([521, -43], [551, -43], 4.78, 0.075, "#f0cea1", false);
-  surface([447, -42], [502, -42], 5.02, 0.051, "#ecc492", false);
+  ribbon(scene, arcadeWalk, 5.79, 0.077, "#f2d6ac", 0, 0, stone, 6.8);
+  surface([433, -43], [463, -43], 4.78, 0.075, "#f0cea1", false);
+  surface([359, -42], [433, -42], 5.02, 0.051, "#ecc492", false);
   for (const side of [-1, 1]) {
     for (const [d, w, color] of [
       [6.21, 0.42, teal],
       [5.84, 0.16, ivory],
     ] as const) {
-      b.box(color, 514 + side * d, 0.07, -4, w, 0.015, 52);
-      b.box(color, 475 + side * d, 0.057, 26, w, 0.013, 10);
-      b.box(color, 457.52, 0.081, 36 + side * (d - 0.83), 18, 0.011, w);
+      ribbon(scene, arcadeWalk, w / 2, 0.092, color, side * (d - 0.74));
+      b.box(color, 387 + side * d, 0.057, 26, w, 0.013, 10);
+      b.box(color, 369.52, 0.081, 36 + side * (d - 0.83), 18, 0.011, w);
     }
     for (let i = 0; i < 10; i++) {
-      const x = 514 + side * 6.2,
-        z = 18 - i * 5;
-      b.box(ivory, x, 0.082, z, 0.295, 0.014, 0.295, Math.PI / 4);
+      const v = arcadeWalk.getTangentAt((i + 0.5) / 10);
+      const p = arcadeWalk.getPointAt((i + 0.5) / 10);
+      const x = p.x + side * 5.45 * v.z,
+        z = p.z - side * 5.45 * v.x;
+      b.box(ivory, x, 0.105, z, 0.295, 0.014, 0.295, Math.PI / 4);
     }
   }
   // Recessed concentric bands around the revolving loading floor.
@@ -71,9 +97,9 @@ function approach(scene: T.Scene, b: Batch) {
     b.add(
       new T.RingGeometry(r - 0.074, r + 0.074, 96),
       r === 10.79 ? ivory : teal,
-      514.72,
+      400,
       r < 10.5 ? 0.098 : 0.079,
-      -42.12,
+      -42,
       1,
       1,
       1,
@@ -163,7 +189,58 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   const practice = pierLife(scene, k, scenery, obstacles, chaseDepth);
   const b = new Batch(k);
   const lamp = new T.MeshBasicMaterial({ color: "#fff3af" });
-  b.box("#bda38a", 234.5, -1.236, (quayEdge - 85) / 2, 155, 2.46, quayEdge + 85);
+  for (const [a, d, edge] of wharf) {
+    b.box("#bda38a", (a + d) / 2, -1.236, (quayEdge + edge) / 2, d - a, 2.46, quayEdge - edge);
+    for (let x = a + 3; x < d; x += 4) b.box("#ab9382", x, 0.001, (edge + quayEdge) / 2, 0.033, 0.008, quayEdge - edge);
+    for (let z = quayEdge - 4; z > edge; z -= 4) b.box("#ab9382", (a + d) / 2, 0.002, z, d - a, 0.008, 0.033);
+  }
+  // Low blue handrail and a timber cap wrap the landing on both sides.
+  for (let i = 1; i < quayOutline.length; i++) {
+    const a = quayOutline[i - 1],
+      d = quayOutline[i],
+      dx = d.x - a.x,
+      dz = d.z - a.z;
+    const x = (a.x + d.x) / 2,
+      z = (a.z + d.z) / 2;
+    const count = Math.ceil(Math.hypot(dx, dz) / 2.5);
+    for (let j = 0; j < count; j++) {
+      const u = a.x + (dx * j) / count,
+        v = a.z + (dz * j) / count;
+      b.cylinder(teal, u, -0.23, v, 0.17, 2.66);
+      b.cylinder(ivory, u, 1.08, v, 0.216, 0.11);
+    }
+    for (const y of [0.36, 0.65, 1.03])
+      b.beam(y > 1 ? wood : teal, [a.x, y, a.z], [d.x, y, d.z], y > 1 ? 0.119 : 0.059);
+    b.box("#f0d6a5", x, 0.044, z, Math.abs(dx) + 0.41, 0.1, Math.abs(dz) + 0.41);
+    obstacles.push({ x, z, w: Math.abs(dx) / 2 + 0.13, d: Math.abs(dz) / 2 + 0.13 });
+  }
+  // The short cross street ends at the moorings. The gaps in the
+  // canopy frame the boats from the two benches.
+  for (let j = 0; j < 33; j++) b.box(j % 4 ? "#b87952" : "#c68d62", 208, 0.025, -4.5 + j * 0.382, 13.45, 0.071, 0.37);
+  for (const x of [203.85, 212.15]) {
+    for (const z of [-1.8, 5.55]) {
+      b.cylinder(teal, x, 0.38, z, 0.51, 0.75);
+      b.cylinder(ivory, x, 1.98, z, 0.192, 3.96);
+    }
+  }
+  for (let j = 0; j < 13; j++) b.box(ivory, 203.56 + 0.74 * j, 4.012, 1.93, 0.17, 0.233, 8.81);
+  for (const z of [-1.8, 5.55]) b.box(teal, 208, 3.85, z, 9.85, 0.253, 0.223);
+  for (const x of [205.9, 210.1]) {
+    for (const side of [-1, 1]) b.box(ink, x + side * 1.23, 0.33, 1.5, 0.129, 0.66, 0.8);
+    for (let j = -1; j <= 1; j++) {
+      b.box(wood, x, 0.653, 1.5 + j * 0.244, 3.13, 0.089, 0.205);
+      b.box(wood, x, 1.051 + j * 0.178, 1.851, 3.13, 0.157, 0.088);
+    }
+    obstacles.push({ x, z: 1.5, w: 1.59, d: 0.42 });
+  }
+  visitor(b, 206.36, 0.739, 1.5, Math.PI, 3, "bench");
+  visitor(b, 209.54, 0.739, 1.5, Math.PI, 5, "bench");
+  for (const x of [203.85, 212.15]) for (const z of [-1.8, 5.55]) obstacles.push({ x, z, w: 0.256, d: 0.256 });
+  for (const x of [203, 205.5, 208, 210.5, 213]) {
+    b.cylinder(teal, x, 0.465, 8.1, 0.236, 0.866);
+    b.cylinder(ivory, x, 0.826, 8.1, 0.244, 0.12);
+    obstacles.push({ x, z: 8.1, w: 0.12, d: 0.12 });
+  }
   for (const [a, d] of [
     [197, 242],
     [306, 312],
@@ -194,12 +271,12 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     }
     obstacles.push({ x: (a + d) / 2, z: quayEdge, w: (d - a) / 2, d: 0.14 });
   }
-  b.box("#92bb61", 443, -1.25, -18.5, 262, 2.48, 207);
-  b.box("#f5c88b", 396, 0.006, 36, 169, 0.06, 13);
-  b.box("#eda971", 475, 0.004, 29, 25, 0.046, 20);
-  b.box("#edbc85", 512, 0.004, 30, 88, 0.052, 12);
-  b.box("#edbc85", 554, 0.004, -7, 12, 0.054, 82);
-  b.box("#dfb979", 447, 0.004, -42, 216, 0.043, 10);
+  b.box("#92bb61", 399, -1.25, -18.5, 174, 2.48, 207);
+  b.box("#f5c88b", 352, 0.006, 36, 81, 0.06, 13);
+  b.box("#eda971", 387, 0.004, 29, 25, 0.046, 20);
+  b.box("#edbc85", 424, 0.004, 30, 88, 0.052, 12);
+  b.box("#edbc85", 466, 0.004, -7, 12, 0.054, 82);
+  b.box("#dfb979", 403, 0.004, -42, 128, 0.043, 10);
   b.box("#e6b775", 346, 0.004, 0.5, 14, 0.045, 75);
   approach(scene, b);
   ribbon(scene, promenade, 5.013, 0.066, "#e2bc85");
@@ -283,7 +360,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   obstacles.push({ x: 226.29, z: 30.937, w: 1.35, d: 0.465 });
   for (const side of [-1, 1]) obstacles.push({ x: 228 + side * 5.112, z: 29.739, w: 0.922, d: 0.47 });
   mountain(scene, k, obstacles, scenery);
-  const updateClock = boulevard(b, obstacles, scenery, chaseDepth);
+  boulevard(b, obstacles, scenery, chaseDepth);
   const palms = [
     [162, 49.7],
     [165, 32],
@@ -304,11 +381,11 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     [299, 46.3],
     [294, 29.5],
     [307, 45.6],
-    [305, 26],
+    [299, 24.4],
     [246, 34],
     [263, 34],
     [321, 46],
-    [307, 23],
+    [308, 19],
   ];
   const trunks = new Batch(k);
   palms.forEach(([x, z], i) => {
@@ -345,7 +422,6 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     update: (...args: Parameters<typeof park.update>) => {
       const state = args[0];
       practice(state.elapsed);
-      updateClock();
       const age = state.elapsed - state.drumAt;
       const hit = state.record ? Math.exp(-12 * age) : 0;
       kick.group.scale.z = 1 + (state.instrument === "kick" ? hit * 0.276 : 0);
@@ -380,18 +456,33 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
     }
     for (const h of [0.22, 0.63, 1.06]) b.beam(h > 1 ? ivory : teal, [x, y + h, z], [u, y + h - drop, v], 0.074);
   }
+  for (let i = 0; i < 30; i++) {
+    const top = (y * (i + 1)) / 30;
+    b.box("#d6c8ad", 303.195 + i * 0.39, top / 2, 28, 0.391, top, 3.75);
+    b.box(i === 0 || i === 29 ? gold : ivory, 303.038 + i * 0.39, top + 0.006, 28, 0.074, 0.014, 3.75);
+  }
+  for (const side of [-1, 1]) {
+    const z = 28 + side * 1.846;
+    fence(314.7, z, 303, z, y);
+    obstacles.push({ x: 308.85, z, w: 5.85, d: 0.061, overhang: 0.04 });
+  }
+  for (const x of [305.95, 312.05]) b.box(teal, x, 1.09, 29.952, 0.127, 2.18, 0.14);
+  b.box(blue, 309, 2.15, 29.982, 6.67, 1.063, 0.16);
+  b.sign("SHŌNAN   /   DISNEYLAND   →", 309, 2.15, 30.071, 6.61, 1.01, blue, ivory);
   fence(318.92, 25, 333.55, 25);
   fence(319.2, 31, 329.59, 31);
   fence(333.55, 25, 333.55, 31);
   for (const s of [-1, 1]) {
     const x = 317 + s * 2.23;
-    fence(x, s < 0 ? 25 : 31, x, 47);
+    if (s < 0) fence(x, 25, x, 26.14);
+    fence(x, s < 0 ? 29.86 : 31, x, 47);
     fence(x, 47, x, 77, y);
     obstacles.push({ x, z: 62, w: 0.06, d: 15 });
     b.box(teal, x, 2.55, 46, 0.36, 5.24, 0.39);
     b.box(teal, x, 1.75, 77, 0.134, 3.56, 0.132);
-    b.box(teal, x, 2.53, 27, 0.32, 5.04, 0.39);
-    obstacles.push({ x, z: 46, w: 0.18, d: 0.21 }, { x, z: 27, w: 0.18, d: 0.2 });
+    const supportZ = s < 0 ? 25.68 : 27;
+    b.box(teal, x, 2.53, supportZ, 0.32, 5.04, 0.39);
+    obstacles.push({ x, z: 46, w: 0.18, d: 0.21 }, { x, z: supportZ, w: 0.18, d: 0.2 });
   }
   b.box(blue, 317, 3.35, 77, 4.62, 0.96, 0.17);
   b.sign("SHŌNAN  •  PARK LINE  ↑", 317, 3.35, 77.09, 4.55, 0.89, teal);

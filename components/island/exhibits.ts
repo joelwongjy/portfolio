@@ -152,33 +152,37 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     };
   });
   // The two computers share the desk in the cutaway bedroom. Supper is
-  // served in front of the shophouse on the other side of the causeway.
+  // served inside the izakaya on Station Road.
   const home = places[2];
   const deskY = height(home.x, home.z + 4) + 0.21;
   const projectsInTown = builds.map((info, i) => {
     const supper = i === 2;
     const x = supper ? supperTable.x : home.x + (i === 0 ? -2.163 : 1.371);
     const z = supper ? supperTable.z : home.z + 1.765;
-    const y = supper ? 0.08 : deskY;
+    const y = supper
+      ? height(x + 0.98 * Math.sin(supperTable.yaw), z + 0.98 * Math.cos(supperTable.yaw)) + 0.285
+      : deskY;
     const b = new Batch(k);
     b.group.position.set(x, y, z);
     if (supper) {
+      b.group.rotation.y = supperTable.yaw;
+      b.group.scale.setScalar(0.8);
       b.cylinder(ink, 0, 0.433, 0, 0.207, 0.879);
       b.cylinder(ink, 0, 0.087, 0, 0.786, 0.124);
-      b.cylinder("#b73423", 0, 0.896, 0, 2.338, 0.152);
-      b.cylinder("#fff0ce", 0, 0.978, 0, 2.297, 0.05);
+      b.cylinder("#643526", 0, 0.896, 0, 2.338, 0.152);
+      b.cylinder("#df9759", 0, 0.978, 0, 2.297, 0.05);
       for (const side of [-1, 0, 1]) {
         const dx = 1.46 * side;
         const dz = side ? 0 : 1.46;
-        b.cylinder("#c9422b", dx, 0.304, dz, 0.563, 0.582);
-        b.cylinder("#de4936", dx, 0.599, dz, 0.659, 0.092);
+        b.cylinder("#5d2722", dx, 0.304, dz, 0.563, 0.582);
+        b.cylinder("#983621", dx, 0.599, dz, 0.659, 0.092);
         if (!side) continue;
         for (let j = 0; j < 2; j++) {
           b.cylinder(j ? "#dfad65" : "#914b32", 0.476 * side + j * 0.214, 1.141, -0.697, 0.163, 0.274);
           b.cylinder(ivory, 0.476 * side + j * 0.214, 1.287, -0.697, 0.171, 0.036);
         }
       }
-      obstacles.push({ x, z, w: 1.823, d: 1.17 }, { x, z: z + 1.46, w: 0.33, d: 0.33 });
+      obstacles.push({ x, z: z + 1.17, w: 0.33, d: 0.33 });
     }
     if (i === 0) {
       for (const side of [-1, 1]) {
@@ -221,10 +225,10 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       x,
       z,
       y,
-      yaw: [0.084, 0.128, 0.082][i],
+      yaw: [0.084, 0.128, supperTable.yaw][i],
       info,
-      center: [1.75, 1.87, 1.955][i],
-      width: [1.641, 1.322, 2.98][i],
+      center: [1.75, 1.87, 2.47][i],
+      width: [1.641, 1.322, 3.61][i],
       update(t: number, dt: number, p: Point, viewing: boolean) {
         for (const look of diners) look(t, viewing);
         sync?.();

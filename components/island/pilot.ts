@@ -180,7 +180,7 @@ export function pilot(k: Palette) {
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffffff";
       ctx.font = "400 60px Audiowide";
-      ctx.fillText(p.dock ? "DOWNTOWN" : "TOMORROWLAND", 382, 67);
+      ctx.fillText(p.dock ? "INTERCHANGE" : "TOMORROWLAND", 382, 67);
       for (let j = 0; j < 5; j++) {
         ctx.fillStyle = p.locked ? "#478556" : "#b94f3f";
         ctx.fillRect(16, 113 + j * 44, 128, 36);

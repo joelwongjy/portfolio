@@ -1,8 +1,7 @@
 import * as T from "three";
 
 import { autopia, east, monorail, mover, south } from "./anaheim";
-import { closest, Obstacle, randomSequence } from "./map";
-import { onShopWalk } from "./park";
+import { nearArcade, closest, Obstacle, randomSequence } from "./map";
 import { Scenery } from "./scenery";
 import { passage } from "./lagoon";
 import { visitor } from "./visitors";
@@ -38,8 +37,8 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     }
   };
   function tree(x: number, z: number, h: number) {
-    if (Math.abs(x - 514) < 10 && z >= -22 && z < 28) return;
-    if (x < 565 && z > -113) h = Math.min(h, (closest({ x, z }, paths) - 1.62) * 2.65);
+    if (nearArcade(x, z)) return;
+    if (x < 477 && z > -113) h = Math.min(h, (closest({ x, z }, paths) - 1.62) * 2.65);
     if (h < 3.2) return;
     const r = h * 0.294;
     b.add(k.pole, wood, x, h * 0.35, z, h * 0.042, h * 0.704, h * 0.042);
@@ -64,7 +63,7 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
   }
   // Framing treetops along Harbor Boulevard and behind the motor course.
   for (let j = 0; j < 137; j++) {
-    const x = j < 55 ? 567 + rand() * 9 : 340 + rand() * 229,
+    const x = j < 55 ? 479 + rand() * 9 : 340 + rand() * 141,
       z = j < 55 ? -121 + rand() * 197 : -121 + rand() * 7;
     tree(x, z, 9 + rand() * 14);
     shrub(x, z, 2.733);
@@ -75,7 +74,7 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     const s = (j % 2 ? 1 : -1) * (3.38 + rand() * 2.5),
       x = p.x + s * v.z,
       z = p.z - s * v.x;
-    if (closest({ x, z }, road) < 3.146 || z > -56 || Math.hypot(x - 522, z + 69) < 12.5) continue;
+    if (closest({ x, z }, road) < 3.146 || z > -56 || Math.hypot(x - 434, z + 69) < 12.5) continue;
     shrub(x, z, 0.78 + rand() * 0.66, j % 5 === 0);
     if (closest({ x, z }, paths) > 3.41 && j % 3) tree(x, z, 4.632 + rand() * 4.162);
   }
@@ -89,19 +88,19 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
       x = p.x + s * v.z,
       z = p.z - s * v.x;
     if (
-      (x > 489 && x < 550 && z > -65 && z < -22) ||
+      nearArcade(x, z) ||
+      (x > 401 && x < 462 && z > -65 && z < -22) ||
       x < 327 ||
       (x < 338 && z > 13 && z < 33) ||
-      onShopWalk(x, z) ||
       Math.abs(z - 36) < 8 ||
       Math.abs(z + 42) < 8 ||
-      Math.abs(x - 554) < 7 ||
+      Math.abs(x - 466) < 7 ||
       x < 314 ||
-      x > 566 ||
-      Math.hypot(x - 522, z + 69) < 14 ||
+      x > 478 ||
+      Math.hypot(x - 434, z + 69) < 14 ||
       Math.abs(x - 346) < 7 ||
-      Math.hypot(x - 475, z + 7) < 34 ||
-      (x > 451 && x < 495 && z > 17 && z < 61) ||
+      Math.hypot(x - 387, z + 7) < 34 ||
+      (x > 363 && x < 407 && z > 17 && z < 61) ||
       closest({ x, z }, paths) < 4.55 ||
       closest({ x, z }, road) < 4.1 ||
       obstacles.some((o) => Math.abs(o.x - x) < o.w + 2.6 && Math.abs(o.z - z) < o.d + 2.6)
@@ -111,7 +110,7 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     shrub(x, z, 1.738, j % 4 === 0);
     obstacles.push({ x, z, w: 0.253, d: 0.253 });
   }
-  // Downtown's planted walk and the ground-level walkway under the platform.
+  // Interchange planting and the ground-level walkway under the platform.
   b.box("#c7b39c", 331.38, 0.026, 51, 10.091, 0.082, 28);
   for (let j = 0; j < 12; j++) {
     const x = 325.84,
@@ -194,7 +193,7 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
       r = 12.469 + rand() * 0.624,
       x = cx + r * Math.sin(a),
       z = cz + r * Math.cos(a);
-    if (x > 514 && x < 531 && z > -60) continue;
+    if (x > 426 && x < 443 && z > -60) continue;
     const h = a > 3.97 && a < 5.59 ? 2.81 + rand() * 2.2 : 0.493 + rand() * 0.687;
     b.add(
       k.rock,

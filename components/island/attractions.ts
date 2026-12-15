@@ -1,10 +1,12 @@
 import * as T from "three";
 
 import { autopia, east, mover, south } from "./anaheim";
+import { galleries } from "./galleries";
+import { loading, tour, tourLook } from "./peopleMover";
 import { depot } from "./depot";
 import { gardens } from "./gardens";
 import { ribbon } from "./land";
-import { Obstacle, randomSequence } from "./map";
+import { nearArcade, Obstacle, randomSequence } from "./map";
 import { darkRide } from "./mountain";
 import {
   autopiaPosts,
@@ -15,7 +17,6 @@ import {
   moverPaint,
   moverScale,
   moverTrains,
-  onShopWalk,
   Park,
   rides,
 } from "./park";
@@ -121,17 +122,19 @@ function track(b: Batch, id: number, obstacles: Obstacle[]) {
     if (j % 7 === 0) {
       if (Math.hypot(x - east(1648), z - south(489)) < 11.7) continue;
       if (
-        Math.hypot(x - 514.72, z + 42.12) < 10 ||
-        (x > 510 && x < 519 && z > -34 && z < -21) ||
-        Math.hypot(x - 527, z + 51) < 7
+        nearArcade(x, z) ||
+        Math.hypot(x - loading.x, z - loading.z) < 12 ||
+        (x > 358 && x < 436 && z > -61 && z < 23) ||
+        (x > 422 && x < 431 && z > -34 && z < -21) ||
+        Math.hypot(x - 439, z + 51) < 7
       )
         continue;
       if (others.some((p) => p.y < y - 1.5 && Math.hypot(p.x - x, p.z - z) < 2.43)) continue;
-      if (Math.hypot(x - 475, z + 7) < 29 || Math.abs(x - 554) < 5 || Math.abs(z - 36) < 6 || Math.abs(z + 42) < 5)
+      if (Math.hypot(x - 387, z + 7) < 29 || Math.abs(x - 466) < 5 || Math.abs(z - 36) < 6 || Math.abs(z + 42) < 5)
         continue;
-      if (id === 2 && x > 490 && j % 14 !== 0) continue;
+      if (id === 2 && x > 402 && j % 14 !== 0) continue;
       if (x > 321 && x < 344 && Math.abs(z - 38) < 9) continue;
-      if (id === 0 && x > 495 && z < -50 && j % 14 !== 0) continue;
+      if (id === 0 && x > 407 && z < -50 && j % 14 !== 0) continue;
       if (Math.abs(z - 42) < 6 || Math.abs(x - 208) < 6) continue;
       b.add(b.kit.pole, ivory, x, (y - 0.775) * 0.5, z, 0.617, y - 0.775, 0.617);
       if (id === 0) {
@@ -163,18 +166,17 @@ function station(b: Batch, models: Scenery, obstacles: Obstacle[]) {
   tower.position.set(x, 0, z);
   b.group.add(tower);
   obstacles.push(
-    { x: x - 4.37, z: z + 4.73, w: 0.12, d: 0.12 },
+    { x: x - 1.15, z: z + 4.73, w: 3.32, d: 0.12 },
     { x, z, w: 1.52, d: 1.52 },
-    { x: x + 3.6, z: z + 6, w: 1.08, d: 3.9 }
+    { x: x - 6, z, w: 3.9, d: 1.08 }
   );
   b.cylinder("#e2ba8c", x, 0.038, z, 26, 0.061);
   b.cylinder("#e6d5b6", x, 0.075, z, 21, 0.037);
   b.cylinder("#88abb2", x, 0.104, z, 14, 0.035);
-  b.box("#e4c296", 521, 0.024, -52.3, 19, 0.082, 13);
-  b.box("#e4c296", 527, 0.097, -57.3, 7, 0.138, 4.85);
-  b.box("#e4c296", 514, 0.009, -18.5, 13, 0.063, 35);
-  b.box("#e4c296", 514, 0.008, 14.5, 13, 0.054, 27);
-  b.box("#edbc85", 536, 0.023, -43, 28, 0.083, 9.7);
+  b.box("#e4c296", 433, 0.024, -52.3, 19, 0.082, 13);
+  b.box("#e4c296", 439, 0.097, -57.3, 7, 0.138, 4.85);
+
+  b.box("#edbc85", 448, 0.023, -43, 28, 0.083, 9.7);
   for (const s of [-1, 1]) {
     b.box("#edbb85", x + s * 8.8, 0.05, z + 8, 1.92, 0.14, 5.44);
     for (let i = 0; i < 8; i++)
@@ -185,9 +187,9 @@ function station(b: Batch, models: Scenery, obstacles: Obstacle[]) {
     b.group.add(palm);
     obstacles.push({ x: x + s * 8.8, z: z + 7.4, w: 0.52, d: 0.52 });
   }
-  visitor(b, x - 1.482, 4.91, z + 2.83, -2.9, 1, false, true);
-  visitor(b, x + 0.45, 4.91, z + 3.44, -2.81, 3);
-  visitor(b, x + 0.65, 4.91, z + 4.31, -2.49, 4);
+  visitor(b, x - 1.482, 4.91, z + 2.11, -2.9, 1, false, true);
+  visitor(b, x + 0.45, 4.91, z + 2.42, -2.81, 3);
+  visitor(b, x + 1.18, 4.91, z + 2.73, -2.49, 4);
   visitor(b, x + 5.13, 0.12, z + 4.11, -1.94, 0);
   visitor(b, x + 5.34, 0.12, z + 5.02, -2.89, 4);
   return jets;
@@ -226,17 +228,17 @@ function showTunnel(b: Batch) {
     const surface = panel.clone();
     const pos = surface.getAttribute("position");
     for (let i = 0; i <= 52; i++) {
-      const t = (239 + i * 0.5) / mover.getLength(),
+      const t = (tour.tunnel + ((tour.daylight - tour.tunnel) * i) / 52) / mover.getLength(),
         p = mover.getPointAt(t),
         v = mover.getTangentAt(t);
       const a = Math.atan2(v.x, v.z);
       const x = p.x + s * 1.57 * Math.cos(a),
         z = p.z - s * 1.57 * Math.sin(a);
       for (let r = 0; r < 2; r++) pos.setXYZ(i + 53 * r, x, p.y + (r ? -0.13 : 2.45), z);
-      side.box(blue, x + s * 0.103 * Math.cos(a), p.y + 1.16, z - s * 0.103 * Math.sin(a), 0.149, 2.61, 0.667, a);
+      side.box(blue, x + s * 0.103 * Math.cos(a), p.y + 1.16, z - s * 0.103 * Math.sin(a), 0.149, 2.61, 0.85, a);
       if (i % 8 === 0 || i === 52)
         side.box(ivory, x + s * 0.177 * Math.cos(a), p.y + 1.16, z - s * 0.177 * Math.sin(a), 0.131, 2.62, 0.086, a);
-      if (s === 1) b.box("#254869", p.x, p.y + 2.491, p.z, 3.59, 0.139, 0.691, a);
+      if (s === 1) b.box("#254869", p.x, p.y + 2.491, p.z, 3.59, 0.139, 0.87, a);
     }
     side.finish().add(new T.Mesh(surface, walls));
   }
@@ -245,114 +247,64 @@ function showTunnel(b: Batch) {
     clock.value = state.elapsed;
     // Cut away the near wall for the exterior camera, preserving the view
     // the rider chose even in the projection tunnel.
-    const outside = state.id === 0 && !state.guest && state.travel > 232 && state.travel < 274;
+    const outside =
+      state.id === 0 && !state.guest && state.travel > tour.tunnel - 7 && state.travel < tour.daylight + 7;
     const right = Math.sin(orbit + 1.231) > 0;
     sides[0].visible = !outside || !right;
     sides[1].visible = !outside || right;
   };
 }
 
-function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
-  const glazing = new T.MeshPhongMaterial({
-    map: b.kit.window.map,
-    envMap: b.kit.horizon,
-    combine: T.MixOperation,
-    reflectivity: 0.28,
-    specular: "#abc5d3",
-    shininess: 58,
-  });
-  const drum = new T.CylinderGeometry(0.5, 0.5, 1, 96);
-  // Open-sided show buildings straddle the elevated PeopleMover.
-  for (const [u, v, r, color] of [
-    [1534, 702, 5.15, "#417ec0"],
-    [1698, 646, 7.1, "#118d91"],
-  ] as const) {
-    const x = east(u),
-      z = south(v);
-    const raise = u === 1698 ? 3.986 : 0;
-    b.add(drum, glazing, x, 2.001, z, r * 2, 3.99, r * 2);
-    for (const [y, h, tint] of [
-      [0.18, 0.36, metal],
-      [1.1, 0.061, ivory],
-      [3.37, 0.095, ivory],
-      [3.76, 0.461, color],
-      [3.965, 0.129, ivory],
-    ] as const) {
-      b.add(drum, tint, x, y, z, 2 * r + 0.086, h, 2 * r + 0.086);
-    }
-    b.cylinder(color, x, 8.138 + raise, z, r * 2.13, 0.731);
-    b.cylinder(ivory, x, 8.729 + raise, z, r * 1.978, 0.463);
-    b.cylinder(blue, x, 9.319 + raise, z, r * 1.495, 0.715);
-    b.cylinder(glow, x, 9.727 + raise, z, r * 1.511, 0.131);
-    // Support the open-sided roofs inside the exhibit footprint. Trains
-    // cross the edge of the plinth at two different elevations.
-    const spoke = u === 1698 ? 3.54 : 2.49;
-    for (let i = 0; i < 4; i++) {
-      const a = i * half + 0.7854;
-      const dx = Math.sin(a) * spoke,
-        dz = Math.cos(a) * spoke;
-      b.cylinder(metal, x + dx, 5.86 + raise / 2, z + dz, 0.16, 3.95 + raise);
-      b.beam(ivory, [x + dx, 6.69 + raise, z + dz], [x + dx * 1.51, 7.81 + raise, z + dz * 1.51], 0.14);
-    }
-    // The vehicle can pass close to a curved facade without hitting an
-    // invisible corner. Include the mullions in the collision envelope.
-    for (let i = -6; i <= 6; i++) {
-      const depth = r / 13;
-      const w = Math.sqrt(r * r - (Math.max(0, 2 * Math.abs(i) - 1) * depth) ** 2);
-      obstacles.push({ x, z: z + i * depth * 2, w: w + 0.1, d: depth + 0.095, overhang: 0.16 });
-    }
-    for (let j = 0; j < 24; j++) {
-      const a = (j * Math.PI) / 12,
-        xx = x + Math.sin(a) * r,
-        zz = z + Math.cos(a) * r;
-      b.box(ivory, xx, 2.135, zz, 0.218, 4.147, 0.187, a);
-      b.box(glow, xx, 7.803 + raise, zz, 0.168, 0.262, 0.257, a);
-    }
-  }
-  // A planted court under the high return curve. Keep the middle open
-  // so seated riders can see the next train crossing on the upper deck.
-  const cx = east(1698),
-    cz = south(646);
-  b.cylinder(ivory, cx, 4.12, cz, 8.22, 0.26);
-  b.cylinder("#4297a8", cx, 4.26, cz, 7.9, 0.036);
-  for (let i = 0; i < 3; i++) {
-    const a = (i * 2 * Math.PI) / 3;
-    const x = cx + Math.sin(a) * 2.34,
-      z = cz + Math.cos(a) * 2.34;
-    b.cylinder(ivory, x, 4.39, z, 2.24, 0.34);
-    for (let j = 0; j < 7; j++) {
-      const u = a + j * 2.4;
-      b.ball(j % 2 ? "#427b53" : "#609e56", x + 0.624 * Math.sin(u), 4.59, z + 0.624 * Math.cos(u), 0.94, 0.45, 0.84);
-    }
-    b.ball("#32755d", x, 4.82, z, 1.365, 1.17, 1.346);
-  }
-  for (let n = 0; n < 9; n++) {
-    const a = (n * Math.PI * 2) / 9;
-    b.add(
-      b.kit.rock,
-      n % 2 ? ivory : gold,
-      east(1534) + 2.202 * Math.sin(a),
-      6 + 0.47 * Math.cos(a * 3),
-      south(702) + 2.204 * Math.cos(a),
-      0.518,
-      0.518,
-      0.518
-    );
-  }
-  b.ball(glow, east(1534), 6, south(702), 1.35);
-  b.add(new T.TorusGeometry(2.752, 0.068, 6, 42), glow, east(1534), 6, south(702), 1, 1, 1, 0.21, 1.248);
-}
-
 export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], models: Scenery) {
-  const glow = new T.MeshBasicMaterial({ color: "#ffca4f" });
   const b = new Batch(k);
   for (const i of [0, 2]) track(b, i, obstacles);
   const jets = station(b, models, obstacles);
   const tunnel = showTunnel(b);
+  // Frame the double guideway with paired piers, leaving the road open.
+  for (const x of [359, 368, 379, 390]) {
+    for (const side of [-1, 1]) {
+      const z = -42 + side * 4.28;
+      b.box(ivory, x, 1.69, z, 0.412, 3.38, 0.48);
+      b.beam(ivory, [x, 2.6, z], [x, 3.97, -42 + side * 1.7], 0.398);
+      b.box(teal, x, 0.321, z, 0.73, 0.642, 0.721);
+      obstacles.push({ x, z, w: 0.366, d: 0.365, overhang: 0.04 });
+    }
+    b.box(ivory, x, 4.02, -42, 0.493, 0.298, 8.94);
+    b.box(blue, x, 3.877, -42, 0.5, 0.06, 4.6);
+  }
+  // Paired palm courtyards mark the end of the two show buildings.
+  for (const [x, z] of [
+    [353, -52],
+    [353, -32],
+    [354, -17],
+    [354, -2],
+    [361, 11],
+    [367, 20],
+    [436, -4],
+    [442, -19],
+    [441, 10],
+    [453, 18],
+    [376, -68],
+    [362, -64],
+  ]) {
+    b.cylinder(ivory, x, 0.237, z, 5, 0.474);
+    b.cylinder("#41825a", x, 0.51, z, 4.72, 0.57);
+    const palm = models.site("pier", "Palm");
+    palm.position.set(x, 0.55, z);
+    b.group.add(palm);
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8,
+        xx = x + 1.9 * Math.cos(a),
+        zz = z + 1.9 * Math.sin(a);
+      b.ball(i % 3 ? "#61a444" : "#407e50", xx, 0.745, zz, 1.16, 0.83, 1.16);
+      b.ball(i % 4 ? gold : ivory, xx, 1.12, zz, 0.216);
+    }
+    obstacles.push({ x, z, w: 2.12, d: 2.12, overhang: 0.37 });
+  }
   const stops = [depot(k, false, obstacles, models), depot(k, true, obstacles, models)];
   for (const stop of stops) scene.add(stop.group);
   motorway(scene, b, obstacles);
-  exhibits(b, obstacles, glow);
+  const mountainView = galleries(b, obstacles, models);
   const lagoon = gardens(b, obstacles, models);
   const rand = randomSequence(12);
   const samples = rides.flatMap(({ path }, id) =>
@@ -361,22 +313,22 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   const canopy = new Batch(k);
   const pine: T.Matrix4[] = [];
   for (let j = 0; j < 485; j++) {
-    const x = 325 + rand() * 244,
+    const x = 325 + rand() * 156,
       z = -114 + rand() * 192;
     if (
       x < 329 ||
-      (Math.abs(x - 514) < 10 && z >= -22 && z < 28) ||
-      (x > 489 && x < 550 && z > -65 && z < -22) ||
+      nearArcade(x, z) ||
+      (x > 401 && x < 462 && z > -65 && z < -22) ||
       (x < 338 && z > 13 && z < 33) ||
-      onShopWalk(x, z) ||
+      Math.abs(x - 346) < 8 ||
       obstacles.some((o) => Math.abs(o.x - x) < o.w + 3.6 && Math.abs(o.z - z) < o.d + 3.6) ||
-      Math.hypot(x - 475, z + 7) < 33 ||
-      Math.abs(x - 554) < 8 ||
-      Math.abs(x - 471) < 11 ||
-      (x > 451 && x < 494 && z > 17 && z < 61) ||
+      Math.hypot(x - 387, z + 7) < 33 ||
+      Math.abs(x - 466) < 8 ||
+      Math.abs(x - 383) < 11 ||
+      (x > 363 && x < 406 && z > 17 && z < 61) ||
       Math.abs(z - 36) < 9 ||
       Math.abs(z + 42) < 8 ||
-      (x < 491 && z < 25 && z > -36) ||
+      (x < 403 && z < 25 && z > -36) ||
       samples.some((p) => Math.hypot(x - p.x, z - p.z) < 3.7)
     )
       continue;
@@ -453,7 +405,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   const wait = new T.PerspectiveCamera();
   wait.position.copy(atDoor(-2));
   wait.lookAt(atDoor(-0.96).sub(atDoor(-3.04)).add(wait.position));
-  wait.translateX(-1.79);
+  wait.translateX(1.79);
   wait.translateY(1.688);
   const view = new T.Object3D();
   let previous = -2;
@@ -472,6 +424,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
       }
       lagoon(state.elapsed);
       tunnel(state, orbit);
+      mountainView(state.elapsed);
 
       jets.rotation.y = state.elapsed * 0.39;
       panel.group.visible = state.id === 2 && state.guest && !state.passenger;
@@ -522,7 +475,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
           if (id === 0) {
             const open = moverDoor(t * length);
             for (let j = 0; j < 4; j++) {
-              const slide = j < 2 ? open : 0;
+              const slide = j >= 2 ? open : 0;
               leaf.position
                 .set(
                   (j < 2 ? -1 : 1) * (0.918 + 0.107 * Math.min(slide * 4, 1)),
@@ -546,8 +499,8 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
           if (state.guest) {
             camera.position
               .set(
-                id === 2 ? (state.passenger ? 0.235 : 0.057) : id === 0 ? -0.32 : 0,
-                id === 2 ? (state.passenger ? 1.329 : 1.519) : id === 3 ? 1.163 : 1.565,
+                id === 2 ? (state.passenger ? 0.235 : 0.057) : id === 0 ? 0.32 : 0,
+                id === 2 ? (state.passenger ? 1.329 : 1.519) : id === 3 ? 1.163 : 1.621,
                 id === 2 ? (state.passenger ? 0.12 : -1.216) : id === 0 ? 0.8 * moverScale : 0.292
               )
               .applyQuaternion(g.quaternion)
@@ -560,16 +513,18 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
               const cross = T.MathUtils.smoothstep(board, 0, 0.62);
               const sit = T.MathUtils.smoothstep(board, 0.53, 1);
               camera.position
-                .set(-1.79 + 1.47 * cross, 1.688 - 0.123 * sit, 0.8 * moverScale * sit)
+                .set(1.79 - 1.47 * cross, 1.688 - 0.067 * sit, 0.8 * moverScale * sit)
                 .applyQuaternion(g.quaternion)
                 .add(p);
               if (d < -2) {
                 camera.position.copy(wait.position);
                 camera.quaternion.copy(wait.quaternion);
-                camera.rotateY(-2.17 * T.MathUtils.smoothstep(-d, 2, 6));
+                camera.rotateY(2.17 * T.MathUtils.smoothstep(-d, 2, 6));
               }
             }
-            camera.rotateY(orbit);
+            camera.rotateY(
+              orbit + (id === 0 ? tourLook(d) * (1 - T.MathUtils.smoothstep(Math.abs(orbit), 0, 0.52)) : 0)
+            );
             camera.rotateX(tilt);
           } else {
             if (id === 2) {
@@ -590,10 +545,24 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
               // Keep the lens below the loading canopy and above the deck.
               // Aim between the first two cars so the consist stays in shot.
               const gap = Math.min(Math.abs(d), length - d);
-              const reach = 4.22 + T.MathUtils.smoothstep(gap, 6, 15) * 1.04;
+              // Follow from just behind the first roof inside the enclosed galleries.
+              const indoors = Math.max(
+                ...[
+                  [tour.terminal - 1, tour.exit],
+                  [tour.circle + 5, tour.avenue - 9],
+                  [tour.tunnel, tour.daylight],
+                ].map(
+                  ([a, b]) => T.MathUtils.smoothstep(d, a - 8, a - 2) * (1 - T.MathUtils.smoothstep(d, b + 2, b + 8))
+                )
+              );
+              const reach = T.MathUtils.lerp(4.22 + T.MathUtils.smoothstep(gap, 6, 15) * 1.04, 1.24, indoors);
               const target = point(path, t - 1.545 / length);
               camera.position
-                .set(Math.sin(angle) * reach, T.MathUtils.clamp(1.53 + tilt * 1.6, 0.67, 2.19), Math.cos(angle) * reach)
+                .set(
+                  Math.sin(angle) * reach,
+                  T.MathUtils.lerp(T.MathUtils.clamp(1.53 + tilt * 1.6, 0.67, 2.19), 2.38, indoors),
+                  Math.cos(angle) * reach
+                )
                 .applyQuaternion(g.quaternion)
                 .add(target);
               camera.lookAt(target.x, target.y + 0.996, target.z);

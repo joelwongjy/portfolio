@@ -16,6 +16,19 @@ export function curve(coords: number[][], closed = false) {
   return path;
 }
 
+// The arcade turns left at the theater, then faces the boarding ramp.
+export const arcadeWalk = curve([
+  [426, 25],
+  [426, 1],
+  [424, -10],
+  [418, -18],
+  [407, -24],
+  [401, -27],
+  [400, -33.54],
+]);
+const arcadePaving = arcadeWalk.getSpacedPoints(100);
+export const nearArcade = (x: number, z: number) =>
+  x > 392 && x < 435 && z < 33 && z > -42 && closest({ x, z }, arcadePaving) < 7.5;
 export const coast = curve(
   [
     [-10, 43],
@@ -217,8 +230,23 @@ export const places = [
 ] as const;
 export const spawn = { x: -0.6, z: 65, yaw: -0.005 };
 // OpenJio shares the projects stamp with the builds on the desk.
-export const supperTable = { x: 394, z: 24.95 };
-export const atSupper = (p: Point) => distance(p, supperTable) < 12 && p.z > 22;
+// Station Road lots and the counter share a tangent, even after road edits.
+export function frontage(road: number, side: number, metres: number) {
+  const street = roads[road],
+    t = metres / street.getLength();
+  const curb = street.getPointAt(t),
+    tangent = street.getTangentAt(t);
+  const yaw = Math.atan2(-side * tangent.z, side * tangent.x);
+  const setback = roadHalfWidth(road) + 6.2;
+  return { x: curb.x - setback * Math.sin(yaw), z: curb.z - setback * Math.cos(yaw), yaw, setback };
+}
+const izakaya = frontage(2, 1, 22);
+export const supperTable = {
+  x: izakaya.x + Math.sin(izakaya.yaw) * 2.25,
+  z: izakaya.z + Math.cos(izakaya.yaw) * 2.25,
+  yaw: izakaya.yaw,
+};
+export const atSupper = (p: Point) => p.z > supperTable.z && distance(p, supperTable) < 9.25;
 export const nearPlace = (p: Point) =>
   atSupper(p)
     ? 2
@@ -240,8 +268,7 @@ export const pierRoad = curve([
 export const promenade = curve([
   [208, 64],
   [208, 27],
-  [208, -27],
-  [220.5, -68],
+  [208, 9],
 ]);
 // Common platform level at the two ends of the interchange.
 export const deckHeight = 5.176;
@@ -260,6 +287,8 @@ export const rampSlab = {
   thickness,
 };
 export const ramp = (x: number, z: number) => Math.abs(x - rampSlab.x) < 2.45 && z >= landingZ && z < footZ;
+// A shorter stair on the town side joins the accessible ramp at the landing.
+export const stair = (x: number, z: number) => x >= 303 && x < 315.1 && Math.abs(z - 28) < 1.8;
 export const onConcourse = (x: number, z: number) =>
   (x > 315 && x < 319 && z >= 24 && z <= 47.1) ||
   (z > 25.35 && z < 30.65 && x > 315 && x < 333.2) ||
@@ -270,10 +299,28 @@ export const inlets = [
   [242, 306],
 ] as const;
 export const quayEdge = 52;
+// Each terrace ends just behind the room it serves. Rendering, the map
+// and movement all follow this same stepped waterline.
+export const wharf = [
+  [157, 171, 23],
+  [171, 201, 10],
+  [201, 215, -5],
+  [215, 243, 10],
+  [243, 304, 22],
+  [304, 312, 13],
+] as const;
+export const quayOutline = wharf.flatMap(([west, east, z]) => [
+  { x: west, z },
+  { x: east, z },
+]);
 export const onPier = (x: number, z: number) =>
-  (x >= 157 && x <= 312 && z >= -85 && z <= 85 && !(z > quayEdge && inlets.some(([a, b]) => x >= a && x < b))) ||
+  (x >= 157 &&
+    x <= 312 &&
+    z <= 85 &&
+    wharf.some(([a, b, edge]) => x >= a && x <= b && z >= edge) &&
+    !(z > quayEdge && inlets.some(([a, b]) => x >= a && x < b))) ||
   (x >= 108 && x < 157 && Math.abs(z - 42) < 5.25) ||
-  (x > 312 && x < 574 && z >= -122 && z <= 85);
+  (x > 312 && x < 486 && z >= -122 && z <= 85);
 
 // The map, terrain mesh and wheels share the same coast and elevation.
 export function land(x: number, z: number) {
@@ -289,7 +336,9 @@ export function land(x: number, z: number) {
 const hill = (x: number, z: number, cx: number, cz: number, r: number) =>
   Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
 export const height = (x: number, z: number) =>
-  ramp(x, z)
+  stair(x, z)
+    ? clamp((x - 303) / 11.7, 0, 1) * deckHeight
+    : ramp(x, z)
     ? ((footZ - z) * deckHeight) / run
     : x >= 157
     ? 0
@@ -329,7 +378,9 @@ export function insideObstacle(x: number, z: number, o: Obstacle, margin: number
   return Math.abs(dx * c - dz * s) < o.w + margin && Math.abs(dx * s + dz * c) < o.d + margin;
 }
 export function clear(p: Point, obstacles: Obstacle[]) {
-  return land(p.x, p.z) && !ramp(p.x, p.z) && !obstacles.some((o) => insideObstacle(p.x, p.z, o, 1.05));
+  return (
+    land(p.x, p.z) && !ramp(p.x, p.z) && !stair(p.x, p.z) && !obstacles.some((o) => insideObstacle(p.x, p.z, o, 1.05))
+  );
 }
 
 export type Controls = { gas: boolean; brake: boolean; left: boolean; right: boolean };
@@ -439,6 +490,7 @@ export class Trip {
       this.trainObstacles.some((o) => carOverlaps(next, o)) ||
       !land(next.x, next.z) ||
       ramp(next.x, next.z) ||
+      stair(next.x, next.z) ||
       this.obstacles.some((o) => carOverlaps(next, o))
     ) {
       this.speed = 0;

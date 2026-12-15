@@ -6,13 +6,13 @@ Open a scene in Blender 4.5 LTS to edit its models.
 | --- | --- |
 | Bay | Waterfront benches and bicycle, bay house, hotel and boat rental |
 | Coast | Station, beacon, cutaway bedroom, outdoor cinema, tents and sailboat |
-| Streets | Fifteen homes and storefronts along the island roads |
-| Pier | NUS tutorial room, photo trailer, After Hours rehearsal studio, palm, OpenJio, thirteen neighboring buildings and Tomorrowland gateway |
+| Streets | Island homes and storefronts, including the OpenJio izakaya at Station22 |
+| Pier | NUS tutorial room, photo trailer, After Hours rehearsal studio, palm and Tomorrowland gateway. Retired storefronts remain in the editable scene only |
 | Transit | Six building styles for the monorail route |
 | Grove | Four trees and three shoreline rocks |
 | RollingStock | Shōnan suspension and cab, park express cab and coach |
 | Exhibits | Eight market stalls, vendors, moving props, produce, gate, desk props and noodle bowls |
-| Tomorrowland | Spaceport, coaster car, suspended research vessel, yellow submarine, lagoon station canopy and pylon, JetTower, rotating jets and PeopleMover cars |
+| Tomorrowland | Spaceport with a PeopleMover gallery, StarTerminal, CircleVision, coaster car, suspended research vessel, yellow submarine, lagoon station canopy and pylon, JetTower, rotating jets and PeopleMover cars |
 
 Each collection holds one model. Keep the named empty as its placement anchor and edit the mesh children. One unit is one metre. The front faces negative Y and Z is up. You can move the anchors around the Blender scene for editing. The game positions each model independently.
 

@@ -1,4 +1,5 @@
 import { autopia, east, flight, monorail, mover, south } from "./anaheim";
+import { loading } from "./peopleMover";
 import { flightSpeed } from "./flight";
 import { clamp, Controls, distance, places, Point, Trip } from "./map";
 
@@ -9,49 +10,14 @@ export const rides = [
   { name: "Monorail", speed: 18, path: monorail },
   { name: "Autopia", speed: 7, path: autopia },
 ];
-// Each facade faces its own sidewalk. Gaps between blocks are rail crossings.
-export const storefronts = [
-  "OpenJio",
-  "Stationer",
-  "Sundae",
-  "Emporium",
-  "Milliner",
-  "Arcade",
-  "Bank",
-  "Bakeshop",
-  "Bookseller",
-  "Tailor",
-  "Mercantile",
-  "Clockmaker",
-  "Apothecary",
-  "GardenShop",
-] as const;
-export const shopRows = [
-  { z: 18, street: 36, doors: [394, 408, 422] },
-  { z: 54, street: 36, doors: [359, 373, 387] },
-  { z: 54, street: 36, doors: [429, 443] },
-  { z: -57, street: -42, doors: [359, 373, 387] },
-  { z: -27, street: -42, doors: [394, 408, 422] },
-];
-
-export function onShopWalk(x: number, z: number) {
-  return shopRows.some(
-    (r) =>
-      x >= r.doors[0] - 8 &&
-      x <= r.doors[r.doors.length - 1] + 8 &&
-      z >= Math.min(r.z, r.street) &&
-      z <= Math.max(r.z, r.street)
-  );
-}
-
 export const discoveries = [
-  { x: east(1608), z: south(640), label: "Board PeopleMover", radius: 9 },
-  { x: 475, z: 23, label: "Board Space Mountain", radius: 11 },
-  { x: 334, z: 36, label: "Board park line", radius: 10 },
+  { ...loading, label: "Board PeopleMover", radius: 9 },
+  { x: 387, z: 26, label: "Board Space Mountain", radius: 11 },
+  { x: 334, z: 36, label: "Disneyland Monorail", radius: 10 },
   { x: east(1773), z: south(598), label: "Drive Autopia", radius: 8 },
   { x: 228, z: 33, label: "Start rehearsal", radius: 8 },
   { x: places[3].x, z: places[3].z, label: "Watch film", radius: 19 },
-  { x: east(1670), z: south(531), label: "Board park line", radius: 9 },
+  { x: 439.15, z: -54, label: "Disneyland Monorail", radius: 8.5 },
 ];
 // The return lane curves through the northwest corner of the canopy.
 // Its support sits between the inbound and outbound lanes.
@@ -62,11 +28,12 @@ export const autopiaPosts = [
   [4.2, 2.91],
 ].map(([dx, dz]) => ({ x: discoveries[3].x + dx, z: discoveries[3].z + dz }));
 
+// The street entrance is offset from the stop mark on the curved beam.
+const lagoonStop = { x: east(1670), z: south(531) };
 export const secondStation = monorail
   .getSpacedPoints(1800)
   .reduce(
-    (best, p, i) =>
-      distance(p, discoveries[6]) < distance(monorail.getPointAt(best), discoveries[6]) ? i / 1800 : best,
+    (best, p, i) => (distance(p, lagoonStop) < distance(monorail.getPointAt(best), lagoonStop) ? i / 1800 : best),
     0
   );
 // A platform uses beam-relative coordinates so walking follows the same
@@ -104,20 +71,20 @@ export class PlatformWalk {
   }
 }
 export const parkStops = [
-  { name: "PeopleMover", x: 514.72, z: -34.2, yaw: 0 },
-  { name: "Space Mountain", x: 475, z: 33, yaw: 0 },
-  { name: "Tomorrowland Monorail", x: 527.15, z: -53.4, yaw: 0 },
-  { name: "Submarine Lagoon", x: 515.7, z: -56.5, yaw: 0.515 },
+  { name: "PeopleMover", x: loading.x, z: loading.z + 8.46, yaw: 0 },
+  { name: "Space Mountain", x: 387, z: 33, yaw: 0 },
+  { name: "Tomorrowland Monorail", x: 439.15, z: -49.35, yaw: 0 },
+  { name: "Submarine Lagoon", x: 427.7, z: -56.5, yaw: 0.515 },
 ] as const;
 export const moverColors = ["Lemon", "Sky", "Poppy", "Mint"] as const;
 export const moverPaint = ["#f8c72e", "#2879ba", "#db3a32", "#5cbb9e"] as const;
-export const moverTrains = 8;
+export const moverTrains = 12;
 // Longitudinal spacing includes the inside overhang of the roofs on bends.
-export const moverPitch = 3.86;
+export const moverPitch = 4.0;
 export const moverScale = 0.94;
 export const rocketPitch = 4.42;
 export const moverLength = mover.getLength();
-// The platform is on the left of the moving train. Slide the leaves apart
+// The platform is on the right of the moving train. Slide the leaves apart
 // for each car as it reaches the platform, not for the whole train at once.
 export function moverDoor(distance: number) {
   const gap = Math.abs(distance - Math.round(distance / moverLength) * moverLength);
@@ -233,7 +200,7 @@ export class Park {
   offset = 0;
   travel = 0;
   speed = 0;
-  // The same belt drives all eight trains, including the one the player boards.
+  // The same belt drives all trains, including the one the player boards.
   belt = 0;
   boarded = 0;
   elapsed = 0;
@@ -257,15 +224,15 @@ export class Park {
   }
   private nextDeparture = 0;
   updateVenue(p: Point) {
-    // The empty express runs between stops while the player is out on
-    // downtown. Never take a train away from someone on the platform.
+    // The empty express runs between stops while the player is out beyond
+    // the gateway. Never take a train away from someone on the platform.
     if (
       !this.aboard &&
       !this.platform &&
       !this.running &&
       this.elapsed >= this.nextDeparture &&
-      p.x >= 361 &&
-      p.x < 441 &&
+      p.x >= 353 &&
+      p.x < 410 &&
       Math.abs(p.z - 36) < 17
     ) {
       this.sendExpress();
@@ -331,7 +298,7 @@ export class Park {
       movie: this.movie,
       atStudio: i === 4,
       rehearsing: i === 4 && this.record && !this.aboard,
-      destination: this.id === 2 || this.platform ? (this.dock ? "Downtown" : "Tomorrowland") : undefined,
+      destination: this.id === 2 || this.platform ? (this.dock ? "Interchange" : "Tomorrowland") : undefined,
     };
   }
   leave(trip: Trip) {
@@ -494,7 +461,7 @@ export class Park {
         this.launchTime = 0;
         this.travel = this.speed = 0;
         this.active = false;
-        this.result = this.id === 2 ? (this.dock ? "Tomorrowland" : "Downtown") : "Back at the station";
+        this.result = this.id === 2 ? (this.dock ? "Tomorrowland" : "Interchange") : "Back at the station";
       }
     }
   }

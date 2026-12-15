@@ -83,6 +83,7 @@ export function nightShow(scene: T.Scene) {
     }`,
   });
   const stars = new T.Points(geo, material);
+  stars.position.x = -88;
   stars.name = "Lagoon night show";
   scene.add(stars);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");

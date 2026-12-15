@@ -38,7 +38,7 @@ export const stations = [
 // A smooth, illustrative grade profile, independent of the measured plan.
 const origin = line.getPointAt(stations[0].at / length),
   heading = line.getTangentAt(stations[0].at / length);
-// Rotate the measured alignment as a rigid whole to share a concourse with Downtown.
+// Rotate the measured alignment as a rigid whole to share a concourse with the Disneyland Monorail.
 const profile = (d: number) =>
   13 + 5 * Math.sin(d / 220) + 13 * Math.exp(-(((d - 3900) / 560) ** 2)) + 6 * Math.sin(d / 480);
 export const elevation = (d: number) => {
@@ -126,6 +126,47 @@ export class Service {
     this.index = index;
     this.direction = index === 0 ? 1 : dir;
     this.d = stations[index].at;
+  }
+  get action() {
+    if (!this.locked) return this.opening ? (this.doors === 1 ? "Close doors" : "Opening…") : "Closing…";
+    if (this.remaining < -2.5) return "Retry stop";
+    if (this.aligned) return "Open doors";
+    return this.stopped && this.notch <= 0 ? "Depart" : undefined;
+  }
+  // The large cab button, E and the touch controls use the same interlock.
+  // The physical door switch still operates just the doors.
+  operate() {
+    switch (this.action) {
+      case "Retry stop":
+        this.jump(this.index - this.direction, this.direction);
+        break;
+      case "Depart":
+        this.change(this.remaining < 25 ? 1 : 3);
+        break;
+      case "Open doors":
+        this.change(-4);
+        return this.door();
+      case "Close doors":
+        return this.door();
+    }
+    return false;
+  }
+  panel(cab: boolean) {
+    return {
+      cab,
+      index: this.index,
+      canStand: this.opening && this.doors === 1,
+      locked: this.locked,
+      notch: this.notch,
+      action: this.action,
+      limit: this.limit,
+      remaining: this.remaining,
+      brake:
+        this.locked &&
+        !this.stopped &&
+        this.remaining < 320 &&
+        this.remaining < this.stoppingDistance + this.speed * 1.35,
+    };
   }
   change(n: number) {
     if (!this.locked) return;

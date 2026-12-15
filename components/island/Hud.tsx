@@ -19,9 +19,9 @@ import portrait from "@/public/hero.jpg";
 import { district, stopBits } from "./discovery";
 import type { Game, Status } from "./game";
 import s from "./Island.module.css";
-import { coast, pierRoad, places, promenade, rail, roads } from "./map";
+import { arcadeWalk, coast, quayOutline, pierRoad, places, promenade, rail, roads } from "./map";
 import { homes } from "./neighborhoods";
-import { parkStops, shopRows } from "./park";
+import { parkStops } from "./park";
 import { mover, monorail } from "./anaheim";
 import { careerSites } from "./trail";
 import { stations } from "./rail";
@@ -32,7 +32,7 @@ const moverLine = points(mover.getSpacedPoints(360));
 const outline = points(coast),
   routes = roads.map((c) => points(c.getSpacedPoints(170))),
   tracks = points(rail.getSpacedPoints(128)),
-  parkRoads = [pierRoad, promenade].map((c) => points(c.getSpacedPoints(180)));
+  parkRoads = [pierRoad, promenade, arcadeWalk].map((c) => points(c.getSpacedPoints(180)));
 
 export function Chart({ status, seen, big = false }: { status: Status; seen: number; big?: boolean }) {
   const { x, z, yaw } = status;
@@ -40,35 +40,41 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
   const island = x < 133;
   const park = !!(seen & district.park);
   const station = !!(seen & district.station);
-  const left = island ? -100 : east ? 211 : 52;
+  const left = island ? -100 : east ? 118 : 52;
   const labels: [number, number, string][] = [
     [-65, -17, "Lighthouse"],
     [63, -107, "Joel’s room"],
     [135, -7, "Cinema"],
     [53, 116, "Bay walk"],
     [-39, 43, "Market"],
-    [162, -12, "Pier"],
+    [163, 9, "Pier"],
   ];
-  if (seen & district.tutorial) labels.push([174, 13, "NUS"]);
+  if (seen & district.tutorial) labels.push([187, 17, "NUS"]);
   if (seen & district.van) labels.push([227, 71, "Film van"]);
-  if (seen & district.studio) labels.push([229, 6, "After Hours"]);
-  if (seen & district.downtown) labels.push([391, 74, "Downtown"]);
-  if (seen & district.openJio) labels.push([396, 4, "OpenJio"]);
-  if (station) labels.push([301, -9, "Ōfuna"]);
-  if (park) labels.push([467, -105, "Tomorrowland"]);
-  if (seen & district.mountain) labels.push([470, -5, "Space Mtn"]);
-  if (seen & district.lagoon) labels.push([476, -66, "Lagoon"]);
+  if (seen & district.studio) labels.push([239, 4, "After Hours"]);
+  if (seen & district.openJio) labels.push([23, -34, "OpenJio"]);
+  if (station) labels.push([301, -9, "Shōnan"]);
+  if (park) labels.push([379, -105, "Tomorrowland"]);
+  if (seen & district.mountain) labels.push([382, -5, "Space Mtn"]);
+  if (seen & district.lagoon) labels.push([433, -74, "Lagoon"]);
   return (
     <svg viewBox={big ? left + " -135 390 268" : x - 70 + " " + (z - 70) + " 140 140"} aria-hidden="true">
       <rect x="-200" y="-200" width="950" height="500" fill="#63bec9" />
       <polygon points={outline} stroke="#9dded7" strokeWidth="14" fill="#b8cb78" />
-      <path d="M157 -85H312V-122H574V85H306V52H242V85H197V52H157Z" fill="#deb88a" stroke="#fff4cf" strokeWidth="4" />
-      <rect x="312" y="-122" width="262" height="207" fill="#97c17b" />
-      <g fill="#88b85f">
-        <rect x="163" y="-77" width="34" height="87" rx="9" />
-        <rect x="225" y="-44" width="78" height="56" rx="12" />
-      </g>
-      <path d="M317 77V28H332V36M350 36H475L554 30V-42H346V36" fill="none" stroke="#fff3cb" strokeWidth="8" />
+      <path
+        d={"M" + points(quayOutline) + "V-122H486V85H306V52H242V85H197V52H157Z"}
+        fill="#deb88a"
+        stroke="#fff4cf"
+        strokeWidth="4"
+      />
+      <rect x="312" y="-122" width="174" height="207" fill="#97c17b" />
+      <path d="M400 -33V-42H436L439 -55" fill="none" stroke="#fff3cb" strokeWidth="8" />
+      <path
+        d="M317 77V28H303M317 28H332V36M332 36H387L466 30V-42H346V36"
+        fill="none"
+        stroke="#fff3cb"
+        strokeWidth="8"
+      />
       {parkRoads.map((line, i) => (
         <polyline key={i} fill="none" points={line} stroke="#fff2d1" strokeWidth="8" />
       ))}
@@ -76,20 +82,17 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
         <rect x={179} y={21} width={16} height={10} rx="1" />
         <rect x={222} y={52} width={12} height={4} rx="1" />
         <rect x={218} y={18.8} width={20} height={10.4} rx="1" />
-        {shopRows.map(({ z, doors }) =>
-          doors.map((x) => <rect key={x + "-" + z} x={x - 6.78} y={z - 4.455} width={13.56} height={8.91} rx="0.6" />)
-        )}
       </g>
       {!!(seen & district.mover) && (
         <>
           <polyline points={moverLine} stroke="#126383" strokeWidth="1.9" fill="none" />
-          <circle cx="515" cy="-42" r="4.4" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
+          <circle cx="400" cy="-42" r="4.4" fill="#126383" stroke="#fff7e3" strokeWidth="2" />
         </>
       )}
       {!!(seen & district.mountain) && (
-        <circle cx="475" cy="-7" r="28" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
+        <circle cx="387" cy="6" r="16" fill="#dce9df" stroke="#43818c" strokeWidth="2" />
       )}
-      {!!(seen & district.lagoon) && <circle cx="522" cy="-69" r="13" fill="#5dbccb" />}
+      {!!(seen & district.lagoon) && <circle cx="434" cy="-69" r="13" fill="#5dbccb" />}
       {station && (
         <>
           <path d="M320.5 -159V25" stroke="#107a73" strokeWidth="2.6" />
@@ -102,7 +105,7 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
           <polyline points={beamLine} fill="none" stroke="#ac4435" strokeWidth="1.78" />
           {[
             [335, 36],
-            [526, -62],
+            [438, -62],
           ].map(([x, z]) => (
             <circle key={x} cx={x} cy={z} r="4.4" fill="#d64836" stroke="#fff7e3" strokeWidth="2" />
           ))}
@@ -215,7 +218,6 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
 
 function CoastNote({ seen }: { seen: number }) {
   if (seen & district.park) return null;
-  if (seen & district.downtown) return <p>Follow the red train past the clock.</p>;
   if (seen & district.pier) return <p>The red monorail stops just past the footbridge.</p>;
   return <p>From the market, cross the tracks toward the red monorail.</p>;
 }
@@ -342,7 +344,7 @@ export function Journal({
     >
       <TrainIcon />
       <strong>Monorail interchange</strong>
-      <span>Ōfuna ↔ Downtown</span>
+      <span>Shōnan · Disneyland</span>
       <ChevronRightIcon />
     </button>
   );
@@ -448,7 +450,7 @@ export function Journal({
               >
                 <MapIcon />
                 <strong>OpenJio</strong>
-                <span>Downtown</span>
+                <span>Izakaya</span>
                 <ChevronRightIcon />
               </button>
             )}
@@ -493,8 +495,7 @@ export function Journal({
             )}
             {panel === "map" && (
               <small>
-                Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
-                OpenFreeMap
+                Track layouts © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
               </small>
             )}
           </>
@@ -518,13 +519,25 @@ export function Journal({
         {panel === "rail" && (
           <>
             {interchange}
-            <p>Change at Ōfuna for the red line. The platform is across the footbridge.</p>
-            <p>Walk in with WASD. Press E to take the controls and E again to close the doors.</p>
-            <p>Pull the lever towards you for power or push it away to brake. W and S move it one step at a time.</p>
+            <button
+              className={s.row}
+              onClick={() => {
+                game?.boardLine("shonan");
+                game?.walk();
+                show(null);
+              }}
+            >
+              <TrainIcon />
+              <strong>Drive the Shōnan Monorail</strong>
+              <ChevronRightIcon />
+            </button>
+            <p>The line starts at Ōfuna in Kamakura, Japan, and ends at Shōnan-Enoshima.</p>
+            <p>Select Close doors, then Depart. You can also press E for each step.</p>
+            <p>W adds power. S moves the lever toward braking. Watch the distance to the next stop.</p>
             <p>Stop within 2.5 m of the marker. Keep the brake on and press E to open the doors.</p>
             <p>
-              B brakes fully, N coasts and Space is the emergency brake. C changes the camera. Drag to look around and
-              pinch or scroll to zoom.
+              B brakes fully, N coasts and Space is the emergency brake. C changes the camera. Move the mouse or drag to
+              look around. L centres the view.
             </p>
             {stations.map((st, i) => (
               <button
@@ -544,8 +557,8 @@ export function Journal({
             ))}
             <p>
               I traced the line from Ōfuna to Shōnan-Enoshima using{" "}
-              <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html">MLIT railway data</a>. I made
-              up the hills, the buildings and the transfer to the park.
+              <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html">MLIT railway data</a>. I added
+              the hills, buildings and footbridge to Disneyland.
             </p>
           </>
         )}

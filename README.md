@@ -1,6 +1,6 @@
 # Coast Drive
 
-Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shōnan Monorail, downtown and Tomorrowland share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
+Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shōnan Monorail, the pier and Tomorrowland share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
 
 ## Run
 
@@ -20,30 +20,30 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 - The Farmers’ Market starts with TikTok by the entrance and runs from the most recent role to the earliest by end date. Press E to see the nearest one and E again to move along the row. Opening a stall counts as visiting the market.
 - At the outdoor cinema, press E to replay your recent drive or see a short film of the island. The replay uses positions held in memory during this visit. Choose NUS vlog to load [Joel’s film](https://www.youtube.com/watch?v=-n52B9jeIyI) from YouTube. Press Escape or drive away to leave.
 - In Joel’s room, press E to set Wadio’s ORD date, then E again to type in the two PeerPrep editors.
-- At OpenJio downtown, press E to take the empty seat at the supper table. This stop and the desk share the projects stamp.
+- At the OpenJio izakaya near the Farmers’ Market, press E to take the empty seat at the supper table. This stop and the desk share the projects stamp.
 - At After Hours, start rehearsal and play the kick, snare and hi-hat with J, K and L or tap the pads. Choose Record loop to build two bars of drums. Stop keeps the take playing, Overdub adds hits and Clear erases the take. Press Escape or Done to leave. The cassette button in the convertible plays your loop. Only the pattern is saved in local storage.
 - On foot, press C or tap the camera to frame a photo. Drag to aim, scroll or pinch to zoom, or press Z to change lenses. Press Space or tap the shutter. C or Escape puts the camera away. The film van displays the last three photos on a drying line for this visit. Reloading clears them.
 - Walk between the benches at Bay walk for the waterfront stamp. Follow the shore path west to the rope rail. Look out to sea and try H.
 - Escape opens the portfolio. The Portfolio menu includes a plain version, projects, employers, résumé and external profiles.
 
-## Explore downtown and Tomorrowland
+## Explore the pier and Tomorrowland
 
-- From the Farmers’ Market, turn right at the red monorail print. Cross the tracks, pass the tents and follow the waterfront road under the footbridge to Downtown station. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. Using E from the Chevy at the station goes straight to the pilot seat.
+- From the Farmers’ Market, turn right at the red monorail print. Cross the tracks, pass the tents and follow the waterfront road under the footbridge to the interchange. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. The station offers both lines. Press T for Shōnan or E for Disneyland.
 - In the Mark VII cab, tap the yellow DOORS switch. Wait for green, then push the right joystick away from you for power and pull it back to brake. W and S step through notches. Space applies full braking. The game assists with curves and station stops. C cycles through the cab, cabin and exterior. F exits.
-- M opens a map with five island stops. Visiting the studio, supper stall or a park attraction adds its shortcut to the map. The classroom and film van appear as landmarks. These discoveries persist in local storage when available. Follow the road past the clock or take the park line to reach Tomorrowland.
-- The NUS classroom and the photo trailer along the pier are open to view without a prompt. With audio on, music from the rehearsal carries to the road. The downtown clock shows Singapore time and the Shōnan platform clocks show Japan time.
-- The express runs while you explore downtown. If it is already moving, you can enter the platform to wait for its arrival.
+- M opens a map with five island stops. Visiting the studio, supper stall or a park attraction adds its shortcut to the map. The classroom and film van appear as landmarks. These discoveries persist in local storage when available. Turn left before the arch to drive under the PeopleMover, or go through the arch for Space Mountain.
+- The NUS classroom and the photo trailer along the pier are open to view without a prompt. With audio on, music from the rehearsal carries to the road. The Shōnan platform clocks show Japan time.
+- The express runs while you explore the pier. If it is already moving, you can enter the platform to wait for its arrival.
 - The town cycles through daylight and dusk every six minutes of play. Watch the sky over the lagoon during the fourth and fifth minutes. The show respects reduced motion.
-- Press E by the PeopleMover tower to catch the next four-car train for one loop. The loop takes about two minutes. Drag to look around from the rear bench, press C to switch views and V to hide or restore controls.
+- Press E by the PeopleMover tower to catch the next four-car train for one loop. The loop takes about three minutes. Move the mouse or drag to look around from the rear bench, press C to switch views and V to hide or restore controls.
 - Press E to board Space Mountain and E again to dispatch. The train runs automatically for about 99 seconds. Tap the speaker for the original score. Use F or Exit to leave a ride.
 - At Autopia press E to get in the roadster. Hold W to drive and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
 
 ## Ride the Shōnan Monorail
 
-- Choose Shōnan Monorail in the portfolio or press T to arrive at a platform. Walk forward through the open doorway, then down the aisle. The initial walk aligns with the doorway until you turn. Drag to look around and walk through the gangways. E or Take controls puts you in the driving seat.
-- Press the yellow DOORS switch or E, then wait for the green lock indicator. Pull the right-hand controller toward you for power and push it away for braking. W and S step through the same notches. N coasts, B applies full service braking, and Space applies the emergency brake.
+- Choose Shōnan Monorail in the portfolio, then Drive the Shōnan Monorail to start in the cab. Press T from the road to visit the platform. Walk forward through the open doorway, then down the aisle. The initial walk aligns with the doorway until you turn. Drag to look around and walk through the gangways. E or Take controls puts you in the driving seat.
+- Select Close doors and wait for the lock. Select Depart to apply power. E performs the displayed action. Pull the right-hand controller toward you for power and push it away for braking. W and S step through the same notches. N coasts, B applies full service braking, and Space applies the emergency brake.
 - The timetable card shows the destination, distance, speed, curve advisory and predicted full service stopping distance. Slow down early and stop within 2.5 m of the marker. Keep a brake notch engaged and operate the doors. A missed stop can be retried with E.
-- C changes view. Drag to look around the cab and pinch or scroll to read instruments. Stand up with the doors open, walk around the train and platform, or use Exit station to continue on foot at the associated coastal stop. M opens the route and station selector.
+- C changes view. Move the mouse to look around or use L to face forward. Drag to turn and pinch or scroll to read instruments. Stand up with the doors open, walk around the train and platform, or use Exit station to continue on foot at the associated coastal stop. M opens the route and station selector.
 
 ## Data and references
 
@@ -55,9 +55,12 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 
 ### Tomorrowland references
 
-- `components/island/beam.json` contains the adapted Anaheim passenger loop, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), sourced via [OpenFreeMap](https://openfreemap.org/). The coordinates use a local frame over Anaheim. The in-game path measures 1,007 m, about a quarter of [Disneyland’s 2.5-mile loop](https://disneyland.disney.go.com/en-ca/attractions/disneyland-monorail/). The route is compressed, with the service spur removed and some parallel clearances and elevations adjusted for the game.
+- `components/island/peopleMover.json` joins the mapped Anaheim guideway, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The way IDs follow travel order from the exit of the turntable. The 278 points use the same local coordinates as the monorail after conversion to game units. Keep their order when adjusting the height profile and the tunnel portals.
+- [The 1987 guide](https://disneylandguidemaps.com/wp-content/uploads/2024/06/1987.pdf#page=11) and [Doug Marsh’s photo tour](https://dapsmagic.com/2025/09/no-longer-moving-people-30-years-ago-at-disneyland/) informed the show sequence. The buildings, lighting, hills and interior scenes are interpretations. The game widens the parallel lanes and curves for the vehicles and compresses the outdoor railway. The mapped and animated loops both travel clockwise around the station.
+
+- `components/island/beam.json` contains the adapted Anaheim passenger loop, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), sourced via [OpenFreeMap](https://openfreemap.org/). The coordinates use a local frame over Anaheim. The in-game path measures 828 m, about a fifth of [Disneyland’s 2.5-mile loop](https://disneyland.disney.go.com/en-ca/attractions/disneyland-monorail/). The route is compressed, with the service spur removed and some parallel clearances and elevations adjusted for the game.
 - The Monorail Society’s Mark VII photo essay by James Horecka and Kim Pedersen informed the [pilot station](https://www.monorails.org/tMspages/MarkVII2.html), [seating and windows](https://www.monorails.org/tMspages/MarkVII4.html), [Downtown canopy](https://www.monorails.org/tMspages/MarkVII5.html) and [Tomorrowland approach](https://www.monorails.org/tMspages/MarkVII1.html). The game uses its own geometry, switch assignments, display artwork and operating logic. The stations mix details from different years.
 - The park combines the [historical PeopleMover and Rocket Jets](https://www.yesterland.com/peoplemover.html) with the [lagoon monorail station](https://disneyland.disney.go.com/en-ca/attractions/disneyland-monorail/). The Space Mountain exterior draws on Anaheim’s white ribs and clustered spires. Ride layouts and timing are illustrative.
 - The interface uses [Outfit](https://fonts.google.com/specimen/Outfit) and station signs use [Barlow](https://fonts.google.com/specimen/Barlow). [Audiowide](https://fonts.google.com/specimen/Audiowide) appears on the Tomorrowland signs and controls. The web fonts and their SIL Open Font Licenses are in `public/fonts`.
 
-- The park mixes eras. The [historic PeopleMover](https://www.yesterland.com/peoplemover.html) and its [tire drive](https://www.waltdisney.org/blog/walt-disneys-peoplemover) inform the sightseeing loop. The ride uses eight four-car trains and a shortened path. The [Space Mountain](https://disneyland.disney.go.com/attractions/disneyland/space-mountain/) interior follows the [Anaheim sequence](https://en.wikipedia.org/wiki/Space_Mountain_(Disneyland)#Ride_experience) at a separate scale. The track, timing, artwork and score are original approximations.
+- The park mixes eras. The [historic PeopleMover](https://www.yesterland.com/peoplemover.html) and its [tire drive](https://www.waltdisney.org/blog/walt-disneys-peoplemover) inform the sightseeing loop. The ride uses twelve four-car trains and a shortened path. The [Space Mountain](https://disneyland.disney.go.com/attractions/disneyland/space-mountain/) interior follows the [Anaheim sequence](https://en.wikipedia.org/wiki/Space_Mountain_(Disneyland)#Ride_experience) at a separate scale. The track, timing, artwork and score are original approximations.

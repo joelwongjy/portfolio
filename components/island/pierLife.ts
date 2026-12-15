@@ -248,30 +248,11 @@ export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles:
   });
   const pool = (x: number, z: number, y: number, w: number) => pools.add(k.plane, light, x, y, z, w, w, 1, 0, -half);
   const bulbs: number[] = [];
-  for (const { x, z, clock } of lamps) {
-    if (clock) continue;
+  for (const { x, z } of lamps) {
     pool(x, z, 0.124, 8.83);
     bulbs.push(x, 3.631, z, x - 0.64, 3.31, z, x + 0.64, 3.31, z);
   }
-  // Paper lanterns and light spilling through the five-foot way.
-  for (let i = 0; i < 6; i++) {
-    const x = 388.235 + 2.334 * i;
-    bulbs.push(x, 2.27, 22.308);
-    b.cylinder(k.bulb, x, 2.08, 22.021, 0.264, 0.032);
-    pool(x, 24.92, 0.136, 5.2);
-  }
-  for (const x of [359, 373, 387, 408, 422, 429, 443]) {
-    const side = x === 408 || x === 422 ? 1 : -1;
-    for (const dx of [-3.55, 3.55]) {
-      const z = 36 - side * 12.46;
-      b.cylinder(ink, x + dx, 2.96, z, 0.034, 0.691);
-      b.add(k.cone, "#b85133", x + dx, 2.623, z, 0.482, 0.283, 0.482);
-      b.ball(k.bulb, x + dx, 2.449, z, 0.23);
-      bulbs.push(x + dx, 2.449, z);
-      pool(x + dx, z + side * 1.49, 0.134, 6.26);
-    }
-  }
-  for (const x of [462, 488]) for (const z of [24, 29, 34]) pool(x, z, 0.143, 8.41);
+  for (const x of [374, 400]) for (const z of [23.5, 27.5, 31.5]) pool(x, z, 0.143, 8.41);
   for (const x of [183, 191, 226, 230]) pool(x, 32, 0.091, 10.26);
   const glow = new T.MeshBasicMaterial({ color: "#ffe5a3" });
   for (const [start, end, z] of [
@@ -308,9 +289,9 @@ export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles:
     [251, 31],
     [270, 31],
     [284, 29],
-    [292, 54],
-    [274, 52],
-    [252, 52],
+    [292, 49.6],
+    [268, 49.8],
+    [250, 49.9],
   ]) {
     b.box("#b86440", x, 0.278, z, 4.34, 0.512, 1.63);
     b.box(ivory, x, 0.551, z, 4.427, 0.101, 1.69);

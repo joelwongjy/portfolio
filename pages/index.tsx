@@ -124,6 +124,10 @@ export default function Home() {
   }, [state.x, state.z, state.walk, state.park?.onboard, stamp]);
   const visit = useCallback(() => {
     const { near, train } = latest.current;
+    if (latest.current.interchange) {
+      game.current?.boardLine("park");
+      return;
+    }
     if (near < 0 && latest.current.park?.action) {
       if (
         latest.current.park.atStudio &&
@@ -239,7 +243,10 @@ export default function Home() {
       )
         setCleanView((v) => !v);
       if (ctrl || e.code === "Space") e.preventDefault();
-      if (e.repeat) return;
+      if (e.repeat) {
+        if (rail && !latest.current.walk && (ctrl === "gas" || ctrl === "brake")) g.notch(ctrl === "gas" ? 1 : -1);
+        return;
+      }
       g.pause(false);
       if (ctrl && (!rail || latest.current.walk)) g.input.press(e.code, ctrl);
       if (e.code === "Escape") {
@@ -253,11 +260,18 @@ export default function Home() {
         if (e.code === "Space") g.pilot(-8);
       }
       if (latest.current.park?.onboard && e.code === "KeyC") g.viewRide();
+      if (e.code === "KeyQ" && latest.current.interchange) {
+        g.boardLine("shonan");
+        return;
+      }
       if (e.code === "KeyQ" && !latest.current.park?.onboard && latest.current.park?.action) {
         if (latest.current.near === 3 || latest.current.park.atStudio) visit();
         else g.discover();
       }
-      if (e.code === "KeyT") g.switchVehicle();
+      if (e.code === "KeyT") {
+        if (latest.current.interchange) g.boardLine("shonan");
+        else g.switchVehicle();
+      }
       if (e.code === "KeyF") g.walk();
       if (e.code === "KeyH") g.horn();
       if (e.code === "KeyR") {
@@ -266,17 +280,17 @@ export default function Home() {
       }
       if (rail && latest.current.walk) {
         if (e.code === "KeyE") {
-          if (latest.current.atExit) g.exit();
-          else g.walk();
+          g.walk();
         }
       } else if (rail) {
         if (ctrl === "gas") g.notch(1);
         if (ctrl === "brake") g.notch(-1);
         if (e.code === "Space") g.change(-8);
         if (e.code === "KeyC") g.camera();
+        if (e.code === "KeyL") g.center();
         if (e.code === "KeyB") g.change(-7);
         if (e.code === "KeyN") g.change(0);
-        if (e.code === "KeyE") g.door();
+        if (e.code === "KeyE") g.operate();
       } else if (e.code === "KeyE") visit();
     };
     const blur = () => game.current?.pause(true);
@@ -332,6 +346,7 @@ export default function Home() {
       </Head>
       <canvas
         className={s.worldCanvas}
+        tabIndex={0}
         ref={canvas}
         data-ready={!!status}
         aria-label="Explore Joel’s coastal town by car or on foot"
@@ -478,28 +493,18 @@ export default function Home() {
                 </button>
               )}
               {state.park.ride === "Monorail" ? (
-                state.park.guest && !state.park.passenger ? (
-                  <span>
-                    {state.park.dispatch
-                      ? "Pull back to brake"
-                      : state.park.locked
-                      ? "Push stick forward"
-                      : "Tap DOORS"}
-                  </span>
-                ) : (
-                  <>
-                    {!state.park.dispatch && !state.park.locked && (
-                      <button disabled={state.park.closing} onClick={() => game.current?.discover()}>
-                        {state.park.closing ? "Closing…" : "Close doors"}
-                      </button>
-                    )}
-                    {state.park.locked && (
-                      <button onClick={() => game.current?.pilot(state.park?.power ? -8 : 8)}>
-                        {state.park.power ? "Brake" : "Depart"}
-                      </button>
-                    )}
-                  </>
-                )
+                <>
+                  {!state.park.dispatch && !state.park.locked && (
+                    <button disabled={state.park.closing} onClick={() => game.current?.discover()}>
+                      {state.park.closing ? "Closing…" : "Close doors"}
+                    </button>
+                  )}
+                  {state.park.locked && (
+                    <button onClick={() => game.current?.pilot(state.park?.power ? -8 : 8)}>
+                      {state.park.power ? "Brake" : "Depart"}
+                    </button>
+                  )}
+                </>
               ) : (
                 <>
                   {state.park.ride === "Autopia" && (
@@ -559,7 +564,17 @@ export default function Home() {
             </div>
           )}
           {state.park?.result && <div className={s.result}>{state.park.result}</div>}
-          {!passing && !rehearsing && near !== 3 && state.park?.action && !state.park.onboard && (
+          {state.interchange && !passing && (
+            <div className={s.lines} role="group" aria-label="Choose monorail">
+              <button onClick={() => game.current?.boardLine("shonan")}>
+                <kbd>T</kbd>Shōnan
+              </button>
+              <button onClick={() => game.current?.boardLine("park")}>
+                <kbd>E</kbd>Disneyland
+              </button>
+            </div>
+          )}
+          {!state.interchange && !passing && !rehearsing && near !== 3 && state.park?.action && !state.park.onboard && (
             <button
               className={s.visit + (state.x > 310 ? " " + s.future : "") + " " + (near >= 0 ? s.extra : "")}
               onClick={() => (near < 0 ? visit() : game.current?.discover())}
@@ -599,15 +614,17 @@ export default function Home() {
                     {state.walk ? "Walk" : "Drive"}
                   </div>
                   {train ? (
-                    <span>Drag to look</span>
+                    <span>Mouse to look</span>
                   ) : (
                     <button onClick={() => game.current?.horn()}>
                       <kbd>H</kbd> {hornLabel}
                     </button>
                   )}
-                  <button onClick={() => game.current?.walk()}>
-                    <kbd>{train ? "E" : "F"}</kbd> {walkLabel}
-                  </button>
+                  {!train && (
+                    <button onClick={() => game.current?.walk()}>
+                      <kbd>F</kbd> {walkLabel}
+                    </button>
+                  )}
                 </div>
                 <div className={s.mobile}>
                   <button {...control("left")} aria-label="Left">
@@ -616,9 +633,13 @@ export default function Home() {
                   <button {...control("right")} aria-label="Right">
                     <ChevronRightIcon />
                   </button>
-                  <button className={s.swap} onClick={() => game.current?.walk()}>
-                    {state.park?.platform ? "Exit" : train ? "Cab" : walkLabel}
-                  </button>
+                  {train ? (
+                    <span style={{ margin: "auto" }} />
+                  ) : (
+                    <button className={s.swap} onClick={() => game.current?.walk()}>
+                      {state.park?.platform ? "Exit" : walkLabel}
+                    </button>
+                  )}
                   <button {...control("brake")} aria-label={state.walk ? "Back" : "Brake or reverse"}>
                     <ArrowDownIcon />
                   </button>
@@ -640,19 +661,8 @@ export default function Home() {
                 )}
                 {!state.walk && <Dial speed={state.speed} />}
                 {train && (
-                  <button
-                    className={s.boardHint}
-                    onClick={() => (state.atExit ? game.current?.exit() : game.current?.walk())}
-                  >
-                    {state.atExit
-                      ? train.index === 0
-                        ? "E · Park transfer"
-                        : "E · Exit to the coast"
-                      : state.atCab
-                      ? "E · Take the controls"
-                      : state.walk === "platform"
-                      ? "Walk through the open doors"
-                      : "Walk to the front cab"}
+                  <button className={s.boardHint} onClick={() => game.current?.walk()}>
+                    <kbd>E</kbd> Take controls
                   </button>
                 )}
               </>

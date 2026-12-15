@@ -316,6 +316,10 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     [56, 127],
     [86, 118],
     [150, 29],
+    [194, -6],
+    [223, -11],
+    [250, 9],
+    [281, 10],
     [0, -95],
     [183, 60],
     [161, 73],
@@ -326,7 +330,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     const g = scenery.site("coast", "Cutter", sailingBoat(k, i));
     g.position.set(x, -1.066, z);
     g.rotation.y = i === 0 ? 1.23 : 0.7 + rand() * 1.63;
-    if (i === 0 || i === 11 || i === 8) g.scale.setScalar(0.8);
+    if (i === 0 || i === 15 || i === 12) g.scale.setScalar(0.8);
     scene.add(g);
     return g;
   });

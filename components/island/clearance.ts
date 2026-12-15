@@ -1,17 +1,17 @@
 import { carSize, clamp, Point, Obstacle } from "./map";
 
-export const townGate = { x: 442, z: 36, y: 5.45 };
+export const townGate = { x: 354, z: 36, y: 5.45 };
 export const interchangeBoards = [
-  { x: 316.85, z: 30, width: 4.06, front: "Ōfuna ↑   │   Park →", back: "← Park   │   Exit ↑" },
-  { x: 329.76, z: 25.3, width: 4.61, front: "← Ōfuna   │   Park ↓", back: "Exit →" },
+  { x: 316.85, z: 30, width: 4.06, front: "Shōnan ↑   │   Park →", back: "← Park   │   Exit ↑" },
+  { x: 329.76, z: 25.3, width: 4.61, front: "← Shōnan   │   Park ↓", back: "Exit →" },
 ];
 
 // Bring the camera down before the lens reaches a low beam. Use the
 // whole sightline so a long zoom cannot put the deck in front of the car.
 const overhead = [
-  [505, 540, -60, -24, 2.94],
+  [355, 452, -61, -22, 2.94],
   [313, 343, 20, 69, 3.27],
-  [344, 389, 24, 43, 3.61],
+  [344, 364, 24, 43, 3.61],
   [townGate.x - 1, townGate.x + 1, 27, 45, 3.53],
 ];
 export function driveCeiling(eye: Point & { y: number }, focus: Point) {

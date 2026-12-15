@@ -195,8 +195,7 @@ export function railwayWorld(scene: T.Scene, k: Palette, scenery: Scenery) {
       } else if (sim.locked) {
         const rear = pose(sim.d - 29 * dir);
         const near = stations.findIndex((st) => Math.abs(sim.d - 29 * dir - st.at) < 33);
-        const offset =
-          (near >= 0 ? -sideAt(near) : 1) * (inTunnel(sim.d - 29 * dir) ? 2.83 : 3.893) + clamp(orbit, -0.73, 0.73);
+        const offset = (near >= 0 ? -sideAt(near) : 1) * (inTunnel(sim.d - 29 * dir) ? 2.83 : 3.893);
         camera.position.set(
           rear.x + offset * Math.cos(rear.yaw),
           rear.y - (inTunnel(sim.d - 29 * dir) ? 0.597 : 1.168),
@@ -204,6 +203,8 @@ export function railwayWorld(scene: T.Scene, k: Palette, scenery: Scenery) {
         );
         const target = pose(sim.d - 14 * dir);
         camera.lookAt(target.x, target.y + 1.217, target.z);
+        camera.rotateY(orbit);
+        camera.rotateX(pitch + 0.306);
       } else {
         const side = sideAt(sim.index);
         const r = 3.686;
@@ -217,7 +218,8 @@ export function railwayWorld(scene: T.Scene, k: Palette, scenery: Scenery) {
           p.y + 1.201,
           p.z - Math.sin(p.yaw) * side * 0.878 + Math.cos(p.yaw) * 2.1
         );
-        camera.rotateY(clamp(orbit, -0.95, 0.95));
+        camera.rotateY(orbit);
+        camera.rotateX(pitch + 0.306);
       }
       fill.position.copy(camera.position);
       fill.position.y += 0.251;

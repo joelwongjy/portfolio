@@ -1,4 +1,4 @@
-import { clamp, Controls, insideObstacle, land, Obstacle, onConcourse, Point, ramp } from "./map";
+import { clamp, Controls, insideObstacle, land, Obstacle, onConcourse, Point, ramp, stair } from "./map";
 import { redLine, stations } from "./rail";
 
 export const span = (redLine.coupledLength - redLine.carLength) / (redLine.cars.length - 1);
@@ -61,14 +61,15 @@ export class Walker {
     ]) {
       const x = car.x + c * side - s * along,
         z = car.z + s * side + c * along;
-      if (!land(x, z) || ramp(x, z) || obstacles.some((o) => insideObstacle(x, z, o, 0.38))) continue;
+      if (!land(x, z) || ramp(x, z) || stair(x, z) || obstacles.some((o) => insideObstacle(x, z, o, 0.38))) continue;
       this.coast({ x, z }, car.yaw);
       return true;
     }
     return false;
   }
   canMove(x: number, z: number, obstacles: Obstacle[]) {
-    if (this.concourse) return onConcourse(x, z) || ramp(x, z);
+    if (this.concourse) return onConcourse(x, z) || ramp(x, z) || stair(x, z);
+    if (!this.side && stair(x, z) && !stair(this.x, this.z) && this.x >= 303) return false;
     if (!this.side && ramp(x, z) && !ramp(this.x, this.z) && this.z < 77) return false;
     if (!this.side) return land(x, z) && !obstacles.some((o) => insideObstacle(x, z, o, 0.2));
     const across = x * this.side;
@@ -104,8 +105,9 @@ export class Walker {
     if (this.canMove(x, this.z, obstacles)) this.x = x;
     if (this.canMove(this.x, z, obstacles)) this.z = z;
     if (!this.side) {
-      if (this.concourse && this.z > 47) this.concourse = false;
-      else if (ramp(this.x, this.z) && this.z < 47.08) this.concourse = true;
+      if (this.concourse && (this.z > 47 || this.x < 315)) this.concourse = false;
+      else if ((ramp(this.x, this.z) && this.z < 47.08) || (stair(beforeX, beforeZ) && this.x >= 315))
+        this.concourse = true;
     }
     const dx = this.x - beforeX,
       dz = this.z - beforeZ;

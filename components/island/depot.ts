@@ -75,7 +75,7 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[], models: 
       block("#c69555", -1.429, -0.187, 0.045, 0.044, 1.13);
       if (j % 2 === 0) block("#c69555", -1.429, -0.516, 0.049, 0.711, 0.055);
     } else {
-      // Downtown's open arch trusses and corrugated roof with daylight breaks.
+      // The interchange's open arch trusses and corrugated roof with daylight breaks.
       for (let n = 0; n < 13; n++) {
         const r = -2.341 + n * 0.663;
         const y = roofArch(r),
@@ -106,7 +106,7 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[], models: 
       b.box(roof, x, y + 0.15, z, 2.278, 0.491, 0.116, a);
       block(steel, 4.03, 2.478, 0.064, 0.582, 0.062);
       b.sign(
-        park ? "TOMORROWLAND" : "DOWNTOWN",
+        park ? "TOMORROWLAND" : "INTERCHANGE",
         x - 0.068 * Math.sin(a),
         y + 0.15,
         z - 0.068 * Math.cos(a),
@@ -146,10 +146,10 @@ export function depot(k: Palette, park: boolean, obstacles: Obstacle[], models: 
     const fallback = new Batch(k);
     fallback.sign("MONORAIL", 0, 4.5, 0, 7.3, 1.24, roof);
     const entrance = models.site("tomorrowland", "LagoonPylon", fallback.finish());
-    entrance.position.set(527.15, 0, -55.76);
+    entrance.position.set(439.15, 0, -50.2);
     entrance.scale.set(0.89, 0.795, 1);
     b.group.add(entrance);
-    for (const x of [524.89, 529.41]) obstacles.push({ x, z: -55.76, w: 0.26, d: 0.2 });
+    for (const x of [436.89, 441.41]) obstacles.push({ x, z: -50.2, w: 0.26, d: 0.2 });
   }
   // Two-aspect departure signal in the pilot's sightline.
   const signal = at(9);

@@ -5,7 +5,7 @@ import beam from "./beam.json";
 // Local plan coordinates. Reference points are in the same 2048 × 1479 frame
 // over Anaheim, from (-117.929,33.816) to (-117.914,33.807). Tracks are
 // illustrated at park scale. Hidden sections and vertical profiles are inferred.
-export const east = (u: number) => 334 + (u - 604) * 0.18;
+export const east = (u: number) => 246 + (u - 604) * 0.18;
 export const south = (v: number) => 36 + (v - 1074) * 0.18;
 function alignment(points: number[][]) {
   const path = new CatmullRomCurve3(
@@ -17,80 +17,45 @@ function alignment(points: number[][]) {
 }
 // © OpenStreetMap contributors (ODbL), via OpenFreeMap. Omit the maintenance spur.
 // Widen the two parallel beam clearances for the scaled vehicles.
-const plan = alignment(
-  beam.map(([u, v], i) => {
-    const alongHarbor = i > beam.length / 2 && u >= 1830 && v >= 561 && v < 1020;
-    return [alongHarbor ? u + 12 : u, v, 5 + 3 * Math.min(1, Math.max(0, (u - 720) / 350))];
-  })
+// Only the connecting legs change length. Keep the shared station,
+// the measured curves around the lagoon and the two boarding alignments.
+const mappedBeam = beam.map(([u, v], i) => {
+  const alongHarbor = i > beam.length / 2 && u >= 1830 && v >= 561 && v < 1020;
+  return new Vector3(east(alongHarbor ? u + 12 : u), 5 + 3 * Math.min(1, Math.max(0, (u - 720) / 350)), south(v));
+});
+const stationBeam = (p: Vector3) => p.clone().add(new Vector3(88, 0, 0));
+const plan = new CatmullRomCurve3(
+  [
+    ...mappedBeam.slice(0, 7).map(stationBeam),
+    new Vector3(347, 5.7, 11.7),
+    new Vector3(353, 6.3, 13.8),
+    new Vector3(359, 7, 20.7),
+    new Vector3(365, 7.6, 29.9),
+    new Vector3(373, 8, 36),
+    ...mappedBeam.slice(27, 161),
+    ...mappedBeam.slice(170).map(stationBeam),
+  ],
+  true
 );
+plan.arcLengthDivisions = 2500;
+// Anchor the overhead crossing to the unchanged east side of the loop.
+const crossing = plan.getSpacedPoints(2400).findIndex((p) => p.x > 461 && p.z < -22);
+const approachLength = (plan.getLength() * crossing) / 2400;
 // Grade separation where the outbound beam crosses the lagoon loops.
 export const monorail = new CatmullRomCurve3(
   plan
     .getSpacedPoints(900)
     .slice(0, -1)
     .map((p, j) => {
-      const d = (j * plan.getLength()) / 900;
-      const weight = Math.min(1, Math.max(0, Math.min((d - 277) / 29, (404 - d) / 34)));
+      const d = (j * plan.getLength()) / 900 - approachLength;
+      const weight = Math.min(1, Math.max(0, Math.min((d - 2) / 29, (129 - d) / 34)));
       p.y += 3.68 * weight * weight * (3 - 2 * weight);
       return p;
     }),
   true
 );
 monorail.arcLengthDivisions = 2600;
-// Leave headroom for the canopy under the 8 m monorail and platform.
-export const mover = alignment(
-  [
-    [1608, 640, 5],
-    [1580, 647, 5],
-    [1543, 649, 5],
-    [1505, 649, 5],
-    [1481, 664, 5],
-    [1489, 694, 5],
-    [1511, 717, 5],
-    [1548, 728, 5],
-    [1588, 717, 5],
-    [1621, 732, 5],
-    [1677, 735, 5.7],
-    [1702, 698, 7.9],
-    [1728, 671, 8.7],
-    [1731, 636, 8.5],
-    [1708, 609, 6.7],
-    [1679, 615, 5],
-    [1662, 642, 5],
-    [1673, 672, 5],
-    [1718, 674, 5],
-    [1748, 647, 5.1],
-    [1754, 601, 7.3],
-    [1761, 564, 8.45],
-    [1768, 544, 6.3],
-    [1777, 522, 4.68],
-    [1777, 469, 5],
-    [1762, 425, 5],
-    [1734, 400, 5],
-    [1705, 401, 5],
-    [1687, 430, 5],
-    [1652, 447, 5],
-    [1615, 440, 5],
-    [1591, 414, 5],
-    [1583, 370, 5],
-    [1600, 338, 5],
-    [1637, 315, 5],
-    [1679, 325, 5],
-    [1718, 353, 5],
-    [1764, 373, 5],
-    [1800, 389, 5],
-    [1811, 452, 5],
-    [1818, 506, 5],
-    [1810, 556, 5],
-    [1782, 569, 5],
-    [1741, 567, 5],
-    [1705, 550, 4.67],
-    [1674, 548, 4.46],
-    [1651, 560, 4.46],
-    [1643, 591, 4.64],
-    [1634, 623, 4.93],
-  ].map(([u, v, h]) => [u, v, v <= 569 && h <= 5 ? 4.46 : h])
-);
+export { mover, mountainCenter } from "./peopleMover";
 
 // A guide-rail motor course threading between the elevated alignments.
 export const autopia = alignment([
@@ -124,8 +89,6 @@ export const autopia = alignment([
   [1752, 541, 0.22],
   [1753, 588, 0.22],
 ]);
-
-export const mountainCenter = { x: 475, z: -7 };
 
 // The show building uses its own interior scale. All cues below are measured
 // along this single continuous centreline, including the return to the dock.

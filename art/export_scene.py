@@ -36,6 +36,8 @@ windows = source in {"Bay", "Streets", "Pier", "Coast"}
 def pane(paint, center, seed):
     # Select glass, never a whole facade. Keep the upper and lower panes
     # of a sash together and vary the light from one room to the next.
+    if paint == "f15226":
+        return .72
     if paint in {"ffb759", "ffdc89", "ffe6af"}:
         return .63
     if paint == "f8b653":
@@ -130,7 +132,10 @@ def bake(root):
     return obj
 
 
-blocks = [bake(root) for root in list(bpy.context.scene.objects) if root.type == "EMPTY"]
+# Keep the retired storefronts in the editable scene, off the download.
+pier_sites = {"SpireGate", "Tutorial", "FilmVan", "OrbitDiner", "Palm"}
+blocks = [bake(root) for root in list(bpy.context.scene.objects)
+          if root.type == "EMPTY" and (source != "Pier" or root.name in pier_sites)]
 for obj in list(bpy.context.scene.objects):
     if obj not in blocks:
         bpy.data.objects.remove(obj, do_unlink=True)

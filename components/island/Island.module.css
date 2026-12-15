@@ -1207,3 +1207,89 @@
   filter: drop-shadow(0 2px 4px #0004);
   transform: rotate(4deg);
 }
+
+.lines {
+  position: absolute;
+  bottom: calc(var(--pad) + 77px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #123339ed;
+  padding: 6px;
+  border-radius: 19px;
+  box-shadow: 0 3px 13px #10253642;
+}
+.lines button {
+  color: white;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: #08716b;
+  padding: 0 18px;
+  min-height: 45px;
+}
+.lines button:last-child {
+  background: #b73826;
+}
+.lines kbd {
+  background: transparent;
+  color: white;
+  border: 1px solid #ffffff80;
+  box-shadow: none;
+}
+@media (max-width: 820px), (pointer: coarse) {
+  .lines {
+    bottom: var(--above-controls);
+  }
+  .lines button {
+    padding: 0 12px;
+    font-size: 15px;
+  }
+  .world .lines kbd,
+  .world:has(.lines) .honk,
+  .world .boardHint kbd {
+    display: none;
+  }
+  .boardHint {
+    bottom: var(--above-controls);
+  }
+  .world:has(.lines) :is(.map, .dial) {
+    width: 60px;
+    font-size: 22px;
+    bottom: calc(var(--above-controls) + 62px);
+  }
+  .world:has(.lines) .map span {
+    font-size: 10px;
+  }
+}
+@media (max-width: 490px) {
+  .board {
+    gap: 5px;
+  }
+  .board button {
+    font-size: 14px;
+    padding: 0 9px;
+  }
+  .railMenu .trainButton {
+    font-size: 14px;
+  }
+  .railMenu {
+    gap: 5px;
+  }
+  .world:has(.board) .railMenu .trainButton {
+    position: absolute;
+    right: 0;
+    top: 49px;
+  }
+}
+@media (max-width: 375px) {
+  .railMenu .trainButton {
+    position: absolute;
+    right: 0;
+    top: 49px;
+  }
+}

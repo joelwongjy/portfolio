@@ -1,4 +1,4 @@
-import { curve, height, insideObstacle, Obstacle, places, roadHalfWidth, roads } from "./map";
+import { frontage, curve, height, insideObstacle, Obstacle, places, roadHalfWidth, roads } from "./map";
 
 // Frontages are measured along the road centreline in metres. Gaps leave the
 // workshop, platform, cinema junction and bay walk their own forecourts.
@@ -12,17 +12,15 @@ export const streets = [
 ] as const;
 
 export const homes = streets.flatMap(({ district, road, side, doors }) => {
-  const street = roads[road];
-  const setback = roadHalfWidth(road) + 6.2;
-  return doors.map((metres, index) => {
-    const t = metres / street.getLength();
-    const curb = street.getPointAt(t);
-    const tangent = street.getTangentAt(t);
-    const yaw = Math.atan2(-side * tangent.z, side * tangent.x);
-    const x = curb.x - setback * Math.sin(yaw),
-      z = curb.z - setback * Math.cos(yaw);
-    return { x, z, yaw, road, metres, district, index, setback, w: 3.48, d: 2.9 };
-  });
+  return doors.map((metres, index) => ({
+    ...frontage(road, side, metres),
+    road,
+    metres,
+    district,
+    index,
+    w: 3.48,
+    d: 2.9,
+  }));
 });
 export type Home = (typeof homes)[number];
 
