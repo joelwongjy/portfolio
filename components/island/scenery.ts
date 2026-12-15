@@ -12,9 +12,9 @@ type Site = { name: string; parent: T.Group; fallback?: T.Group; placements?: T.
 export class Scenery {
   private finish?: T.MeshStandardMaterial;
   private lit: (T.MeshLambertMaterial | T.MeshStandardMaterial)[] = [];
-  light(night: number) {
+  light(night: number, indoors = 0) {
     const energy = T.MathUtils.smoothstep(night, 0.22, 0.92);
-    const reflection = 0.48 - 0.31 * night;
+    const reflection = (0.48 - 0.31 * night) * (1 - indoors * 0.975);
     if (this.finish) this.finish.envMapIntensity = reflection;
     for (const paint of this.lit) {
       paint.emissiveIntensity = energy * 0.95;

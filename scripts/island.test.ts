@@ -7,7 +7,15 @@ import { alignExpress, gangways } from "../components/island/express";
 import { flightFrame, sample } from "../components/island/flight";
 import { flight, cues, mover, monorail } from "../components/island/anaheim";
 import guideway from "../components/island/peopleMover.json";
-import { loading, mountainCenter, tour, chainage } from "../components/island/peopleMover";
+import {
+  loading,
+  mountainCenter,
+  tour,
+  chainage,
+  terminal,
+  inTerminal,
+  seatView,
+} from "../components/island/peopleMover";
 import { careerSites } from "../components/island/trail";
 import { DriveReel } from "../components/island/driveIn";
 import { DriveInput } from "../components/island/input";
@@ -694,6 +702,7 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
       "Poppy",
       "Mint",
       "MoverCanopy",
+      "TerminalShuttle",
       "LagoonCanopy",
       "LagoonPylon",
       "Orbiter",
@@ -836,6 +845,67 @@ test("Successive four-car trains maintain clearance through every drive zone", (
   for (let d = 0; d < moverLength; d += 0.1) {
     const span = (moverDistance(d, 7) - moverDistance(d, 0) + moverLength) % moverLength;
     assert.ok(span >= moverPitch - 1e-7);
+  }
+});
+test("The 1990 Star Tours pass reveals the shuttle twice, then the arcade", () => {
+  const timeAt = (d: number) => {
+    let lo = 0,
+      hi = moverDuration;
+    for (let i = 0; i < 32; i++) {
+      const mid = (lo + hi) / 2;
+      if (moverDistance(mid * rides[0].speed, 0) < d) lo = mid;
+      else hi = mid;
+    }
+    return hi;
+  };
+  const entry = timeAt(terminal.entry);
+  const [first, second, arcade] = terminal.windows;
+  for (const [[a, b], start, duration] of [
+    [first, 10, 13],
+    [second, 26, 6],
+    [arcade, 67, 11],
+  ] as const) {
+    assert.ok(Math.abs(timeAt(a) - entry - start) < 1.2);
+    assert.ok(Math.abs(timeAt(b) - timeAt(a) - duration) < 1);
+    const mid = (a + b) / 2;
+    assert.equal(inTerminal(mid), 1);
+    const view = seatView(mid, 0, -0.129);
+    assert.ok(view.heading > 1 && view.pitch < -0.15 && view.lean > 0.95);
+  }
+  assert.ok(second[0] - first[1] > 3 && second[1] < arcade[0]);
+  assert.equal(inTerminal(terminal.exit + 2), 0);
+});
+test("The Star Tours marquee stays centred as the car passes the queue", () => {
+  for (let d = 86; d <= 103; d += 0.5) {
+    const u = d / moverLength;
+    const p = mover.getPointAt(u),
+      dir = mover.getTangentAt(u);
+    const x = 396.77 - p.x,
+      z = 43.1 - p.z;
+    const angle = Math.atan2(dir.z * x - dir.x * z, dir.x * x + dir.z * z);
+    assert.ok(Math.abs(seatView(d, 0, 0).heading - angle) < 0.15);
+  }
+});
+test("PeopleMover camera follows manual steering through both terminal windows", () => {
+  for (let d = 30; d < 270; d += 0.5) {
+    let prior = -Infinity;
+    for (let turn = -3; turn <= 3; turn += 0.05) {
+      const { heading, lean } = seatView(d, turn, -0.129);
+      assert.ok(heading > prior);
+      assert.ok(lean >= 0 && lean <= 1);
+      prior = heading;
+    }
+  }
+  for (const d of [150, 155, 161, 171]) {
+    const u = d / moverLength;
+    const p = mover.getPointAt(u),
+      dir = mover.getTangentAt(u);
+    const yaw = seatView(d, 0, -0.129).heading;
+    const relative = Math.atan2(
+      dir.z * (402.6 - p.x) - dir.x * (60.2 - p.z),
+      dir.x * (402.6 - p.x) + dir.z * (60.2 - p.z)
+    );
+    assert.ok(Math.abs(relative - yaw) < 0.3);
   }
 });
 test("The Anaheim tour visits the galleries in order and returns on the north track", () => {
@@ -1208,7 +1278,7 @@ test("The PeopleMover car body and roof fit through the exported portals", async
   const samples = mover.getSpacedPoints(Math.ceil(moverLength / 0.22));
   for (const [name, x, z, sx, sz] of [
     ["Spaceport", mountainCenter.x, mountainCenter.z, 2.24, 2.24],
-    ["StarTerminal", 424, 81, -72 / 29.5, -68 / 24],
+    ["StarTerminal", 424, 81, 1, 1],
     ["CircleVision", 424, -1.5, 72 / 29.5, 53 / 13.8],
     ["JetTower", loading.x, loading.z, 2.36, 2.36],
     ["LagoonPylon", 514, -18, 0.89, 1],

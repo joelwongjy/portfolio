@@ -2,7 +2,7 @@ import * as T from "three";
 
 import { autopia, east, mover, south } from "./anaheim";
 import { galleries } from "./galleries";
-import { loading, tour, tourLook } from "./peopleMover";
+import { loading, tour, seatView } from "./peopleMover";
 import { depot } from "./depot";
 import { gardens } from "./gardens";
 import { ribbon } from "./land";
@@ -40,10 +40,11 @@ const point = (path: T.CatmullRomCurve3, t: number) => path.getPointAt((t + 1) %
 function peopleCar(k: Palette, models: Scenery, index: number) {
   const b = new Batch(k);
   const shade = moverPaint[index];
-  b.round(shade, 0, 0.31, 0, 1.82, 0.26, 2.66, 0.11);
+  b.round(ivory, 0, 0.31, 0, 1.82, 0.26, 2.66, 0.11);
   for (const s of [-1, 1]) {
-    b.round(shade, 0, 0.756, s * 1.168, 1.882, 0.752, 0.485, 0.172);
-    b.round("#ce8c54", 0, 0.669, s * 0.82, 1.558, 0.189, 0.554, 0.081);
+    b.round(ivory, 0, 0.756, s * 1.168, 1.882, 0.752, 0.485, 0.172);
+    b.round(shade, 0, 0.55, s * 1.168, 1.9, 0.205, 0.492, 0.06);
+    b.round(ivory, 0, 0.669, s * 0.82, 1.558, 0.189, 0.554, 0.081);
     b.cylinder(metal, 0, 1.5, s * 1.15, 0.052, 1.01);
   }
   const car = models.site("tomorrowland", moverColors[index], b.finish());
@@ -409,11 +410,15 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   drawbars.frustumCulled = false;
   scene.add(drawbars);
   const leaves = new T.InstancedMesh(k.rounded(0.082, 0.718, 0.448, 0.039), k.paint, 4 * fleets[0].length);
+  const stripes = new T.InstancedMesh(k.cube, k.paint, leaves.count);
+  stripes.frustumCulled = false;
+  stripes.receiveShadow = true;
+  scene.add(stripes);
   leaves.frustumCulled = false;
   leaves.castShadow = leaves.receiveShadow = true;
   fleets[0].forEach((_, i) => {
     const color = new T.Color(moverPaint[Math.floor(i / 4) % moverPaint.length]);
-    for (let j = 0; j < 4; j++) leaves.setColorAt(4 * i + j, color);
+    for (let j = 0; j < 4; j++) stripes.setColorAt(4 * i + j, color);
   });
   scene.add(leaves);
   const leaf = new T.Object3D();
@@ -462,7 +467,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
         if (id === 0) {
           const active = riding || camera.position.x >= 150;
           if (drawbars.visible !== active) {
-            drawbars.visible = leaves.visible = active;
+            drawbars.visible = leaves.visible = stripes.visible = active;
             fleets[id].forEach((car) => (car.visible = active));
           }
           if (!active) return;
@@ -518,9 +523,13 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
                 .applyQuaternion(g.quaternion)
                 .add(p);
               leaf.quaternion.copy(g.quaternion);
-              leaf.scale.z = moverScale;
+              leaf.scale.set(1, 1, moverScale);
               leaf.updateMatrix();
               leaves.setMatrixAt(4 * i + j, leaf.matrix);
+              leaf.translateY(-0.187);
+              leaf.scale.set(0.084, 0.215, 0.448 * moverScale);
+              leaf.updateMatrix();
+              stripes.setMatrixAt(4 * i + j, leaf.matrix);
             }
           }
           if (id === 2) {
@@ -555,10 +564,17 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
                 camera.rotateY(2.17 * T.MathUtils.smoothstep(-d, 2, 6));
               }
             }
-            camera.rotateY(
-              orbit + (id === 0 ? tourLook(d) * (1 - T.MathUtils.smoothstep(Math.abs(orbit), 0, 0.52)) : 0)
-            );
-            camera.rotateX(tilt);
+            if (id === 0) {
+              const { lean, heading, pitch } = seatView(d, orbit, tilt);
+              camera.translateX(-0.71 * lean);
+              camera.translateY(0.105 * lean);
+              camera.translateZ(-0.39 * lean);
+              camera.rotateY(heading);
+              camera.rotateX(pitch);
+            } else {
+              camera.rotateY(orbit);
+              camera.rotateX(tilt);
+            }
           } else {
             if (id === 2) {
               const angle = orbit + (state.dock ? -0.848 : 0.846);
@@ -608,7 +624,11 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
             camera.lookAt(g.position.x, g.position.y + 0.791, g.position.z);
           }
         });
-        if (id === 0) drawbars.instanceMatrix.needsUpdate = leaves.instanceMatrix.needsUpdate = true;
+        if (id === 0)
+          drawbars.instanceMatrix.needsUpdate =
+            leaves.instanceMatrix.needsUpdate =
+            stripes.instanceMatrix.needsUpdate =
+              true;
       });
       previous = state.id;
     },

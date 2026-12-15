@@ -59,14 +59,52 @@ export const tour = {
   avenue: chainage(246),
 };
 
-// Briefly lead the view into each show as it comes alongside the open car.
-// Moving the mouse or dragging takes over from this bias.
+// The 1990 on-ride recording enters the passage around 1:29. The
+// first opening follows about ten seconds later, with a second view
+// beyond the divider. Distances are measured from the boarding point.
+export const terminal = {
+  entry: 137.4,
+  exit: 264.4,
+  windows: [
+    [148.5, 163.2],
+    [166.8, 174.2],
+    [213.6, 226.5],
+  ],
+} as const;
+const fade = (d: number, a: number, b: number, edge: number) => ease((d - a) / edge) * ease((b - d) / edge);
+export const inTerminal = (d: number) => fade(d, terminal.entry - 0.8, terminal.exit + 1.4, 3.6);
+export const arcadeLight = (d: number) => fade(d, terminal.windows[2][0] - 6, terminal.windows[2][1] + 6, 6);
 export function tourLook(d: number) {
-  const glance = (start: number, end: number) => ease((d - start) / 8) * ease((end - d) / 8);
+  // The approach is straight. Track the centre of the projecting sign,
+  // six metres to the left, until the train starts turning at the end.
+  const sign = Math.atan2(6, 102.4 - Math.min(106, d));
+  const approach = 0.84 + (sign - 0.84) * ease((d - 69) / 17);
   return (
-    -0.57 * glance(tour.terminal - 5, tour.shop - 9) +
-    0.48 * glance(tour.shop - 4, tour.shop + 36) +
-    1.19 * glance(tour.mountain + 1, tour.exit - 2) -
-    0.49 * glance(tour.circle, tour.avenue - 8)
+    approach * fade(d, 30, 119, 13) +
+    (1.54 + 0.75 * ease((d - 160) / 11)) * fade(d, 140, 182, 10) +
+    (1.04 + 0.58 * ease((d - 214) / 11)) * fade(d, 207, 233, 9) +
+    1.19 * fade(d, tour.mountain + 1, tour.exit - 2, 8) -
+    0.49 * fade(d, tour.circle, tour.avenue - 8, 8)
   );
+}
+export function tourPitch(d: number) {
+  return -0.095 * fade(d, 41, 119, 13) - 0.115 * fade(d, 142, 181, 9) - 0.445 * fade(d, 208, 232, 8);
+}
+// Lean toward the open side to see over the sill on downward views.
+export function tourLean(d: number) {
+  return 0.65 * fade(d, 30, 119, 15) + fade(d, 141, 181, 8) + fade(d, 206, 234, 9);
+}
+
+// Looking farther left must always turn the camera farther left, even
+// during the guided look back through the second window. Compress the
+// remaining angle on the near side and keep the opposite side reachable.
+export function seatView(d: number, orbit: number, tilt: number) {
+  const yaw = tourLook(d);
+  const range = 1.98;
+  const turn = Math.min(1, Math.abs(orbit) / range);
+  const edge = Math.max(range, Math.abs(yaw) + 0.52);
+  const target = Math.sign(orbit) === Math.sign(yaw) ? Math.sign(orbit) * edge : Math.sign(orbit) * range;
+  const heading = yaw + (target - yaw) * turn + Math.sign(orbit) * Math.max(0, Math.abs(orbit) - range);
+  const follow = 1 - ease(Math.abs(heading - yaw) / 1.7);
+  return { heading, pitch: tilt + follow * tourPitch(d), lean: follow * tourLean(d) };
 }

@@ -2,7 +2,8 @@ import * as T from "three";
 import { Obstacle, randomSequence } from "./map";
 import { mountainCenter, mover } from "./peopleMover";
 import { Scenery } from "./scenery";
-import { Batch, ink, ivory, metal, texture } from "./shapes";
+import { Batch, ivory, metal, texture } from "./shapes";
+import { starTerminal } from "./terminal";
 import { visitor } from "./visitors";
 
 const blue = "#164471",
@@ -15,30 +16,30 @@ export function galleries(b: Batch, obstacles: Obstacle[], models: Scenery) {
   const light = new T.MeshBasicMaterial({ color: "#fff0bb" });
   const cool = new T.MeshBasicMaterial({ color: "#86dfff" });
   const samples = mover.getSpacedPoints(3000);
-  for (const north of [true, false]) {
-    const z = north ? -1.5 : 81,
-      depth = north ? 13.8 : 24,
-      span = north ? 53 : 68;
+  starTerminal(b, obstacles, models);
+  {
+    const z = -1.5,
+      depth = 13.8,
+      span = 53;
     const fallback = new Batch(b.kit);
     fallback.box(blue, 0, 1.86, 0, 29.5, 3.72, depth);
     fallback.box(ivory, 0, 8.4, 0, 30.5, 0.55, depth + 1);
-    fallback.sign(north ? "CIRCLE-VISION 360°" : "STAR TOURS", 0, 3.24, depth / 2 + 0.04, 10, 0.92, blue);
-    const hall = models.site("tomorrowland", north ? "CircleVision" : "StarTerminal", fallback.finish());
+    fallback.sign("CIRCLE-VISION 360°", 0, 3.24, depth / 2 + 0.04, 10, 0.92, blue);
+    const hall = models.site("tomorrowland", "CircleVision", fallback.finish());
     hall.position.set(424, 0, z);
     hall.scale.set(72 / 29.5, 1, span / depth);
-    if (!north) hall.rotation.y = Math.PI;
     b.group.add(hall);
     obstacles.push({ x: 424, z, w: 36.45, d: span / 2 + 1.2, overhang: 1 });
     // The ride runs just above the lobby ceilings. A dark service deck
     // separates the moving cars from the displays and the public floors.
-    b.box(north ? "#232339" : "#24374b", 424, 3.89, z, 71.6, 0.04, span - 0.5);
+    b.box("#232339", 424, 3.89, z, 71.6, 0.04, span - 0.5);
     for (let i = 0; i < 12; i++) {
       const x = 391 + i * 6;
       b.box("#435064", x, 3.917, z, 0.044, 0.012, span - 0.6);
       b.box("#27313c", x, 7.86, z, 0.51, 0.31, span - 0.6);
       for (let j = 0; j < 7; j++) {
         const zz = z + span * ((j + 0.5) / 7 - 0.5);
-        b.box(north ? cool : light, x, 7.69, zz, 0.29, 0.056, 3.74);
+        b.box(cool, x, 7.69, zz, 0.29, 0.056, 3.74);
       }
     }
     for (let i = 1; i < 10; i++) {
@@ -47,7 +48,7 @@ export function galleries(b: Batch, obstacles: Obstacle[], models: Scenery) {
     }
     for (const side of [-1, 1]) {
       const end = z + side * (span / 2 - 2);
-      b.box(north ? cool : light, 424, 8.04, end, 69, 0.05, 0.23);
+      b.box(cool, 424, 8.04, end, 69, 0.05, 0.23);
       for (let i = 0; i < 10; i++) {
         const x = 392.5 + i * 7;
         b.box(metal, x, 8.02, z, 0.14, 0.12, span);
@@ -55,65 +56,7 @@ export function galleries(b: Batch, obstacles: Obstacle[], models: Scenery) {
         b.cylinder(ivory, x, 5.96, end, 0.15, 4.14);
       }
     }
-    for (let j = 0; j < 4; j++) visitor(b, 420 + j * 0.79, 0.08, north ? 28 : 44, north ? Math.PI : 0, j);
-  }
-  // Boarding hall with the shuttle on a maintenance cradle, overhead services
-  // and switchback queue. The second bend looks down into the shop.
-  const craft = new Batch(b.kit);
-  craft.round("#c3cbd1", 0, 0, 0, 4.7, 1.89, 6.28, 0.53);
-  craft.round(blue, 0, 0.05, 2.64, 4.13, 1.19, 1.51, 0.47);
-  craft.round("#162a47", 0, 0.47, 3.24, 3.11, 0.52, 0.49, 0.13);
-  for (const s of [-1, 1]) {
-    craft.box(ivory, s * 0.72, 0.46, 3.492, 0.073, 0.5, 0.052);
-    craft.box(light, s * 1.66, -0.18, 3.387, 0.36, 0.16, 0.05);
-    craft.box(blue, s * 2.341, 0.24, 0, 0.107, 0.59, 5.212);
-    for (let i = 0; i < 5; i++) craft.box(ink, s * 2.4, 0.23, 1.97 - i * 0.92, 0.056, 0.39, 0.578);
-    for (const d of [-1, 1]) craft.beam(metal, [s * 1.43, -0.72, d * 1.73], [s * 1.97, -1.64, d * 2.12], 0.237);
-  }
-  craft.group.position.set(407, 5.55, 79);
-  craft.group.scale.set(1.8, 1, 1.8);
-  craft.group.rotation.y = -2.72;
-  b.group.add(craft.finish());
-  for (let i = 0; i < 5; i++) {
-    const x = 414 + i * 1.45;
-    b.box(blue, x, 4.65, 79, 0.06, 0.08, 6.65);
-    for (let j = -1; j <= 1; j++) b.cylinder(metal, x, 4.22, 79 + j * 3.28, 0.062, 0.9);
-    visitor(b, x + 0.37, 3.87, 79.58 + (i % 3), Math.PI, i);
-  }
-  for (let j = 0; j < 4; j++) {
-    const x = 434 + j * 1.45;
-    b.box(blue, x, 4.33, 85, 1.32, 0.93, 2.5);
-    b.box(ivory, x, 4.83, 85, 1.39, 0.13, 2.56);
-    for (let i = 0; i < 4; i++) {
-      const c = [gold, blue, "#48b9ac", "#e3c453"][(i + j) % 4];
-      b.box(c, x, 5.09, 84.15 + i * 0.584, 0.62, 0.37, 0.52);
-      b.box(light, x, 5.12, 84.42 + i * 0.584, 0.43, 0.109, 0.026);
-    }
-  }
-  // The Premiere Shop sits inside the second bend. Racks step down
-  // towards the track to preserve the line of sight into the shop.
-  for (let bay = 0; bay < 5; bay++) {
-    const z = 73 + bay * 4.7;
-    b.box("#1e3456", 456, 5.57, z, 1.8, 3.33, 4.52);
-    for (let row = 0; row < 4; row++) {
-      const y = 4.17 + row * 0.67;
-      b.box(ivory, 454.82, y, z, 0.76, 0.068, 4.44);
-      for (let j = 0; j < 7; j++) {
-        const color = [gold, "#9ac6d0", "#c45537", "#56868b", "#4779b8"][(bay * 3 + row + j) % 5];
-        b.box(color, 454.81, y + 0.28, z - 1.8 + j * 0.6, 0.5, 0.49, 0.55);
-      }
-    }
-    b.box(light, 454.76, 7.11, z, 0.8, 0.1, 4.46);
-    visitor(b, 453.48, 3.91, z, Math.PI / 2, bay);
-  }
-  for (let j = 0; j < 7; j++) {
-    const x = 404 + j * 6;
-    b.box("#406180", x, 5.76, 48.3, 5.89, 3.63, 0.53);
-    b.box(cool, x, 6.94, 48.6, 5.11, 0.12, 0.2);
-    for (let i = 0; i < 5; i++) {
-      b.box("#23394a", x - 2 + i, 5.56, 48.61, 0.62, 1.42, 0.28);
-      b.box(light, x - 2 + i, 5.05, 48.76, 0.33, 0.055, 0.05);
-    }
+    for (let j = 0; j < 4; j++) visitor(b, 420 + j * 0.79, 0.08, 28, Math.PI, j);
   }
   // A continuous mountain panorama behind the nine projection masks.
   const view = texture(2304, 320, (c) => {

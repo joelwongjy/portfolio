@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { inTerminal, arcadeLight } from "./peopleMover";
 import { bayLife } from "./bayLife";
 import { Companion } from "./companion";
 import { retriever } from "./retriever";
@@ -173,11 +174,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const hemisphere = new T.HemisphereLight("#c8dfff", "#ffcbab", 1.44);
   scene.add(sun, sun.target, hemisphere);
   const show = nightShow(scene);
+  const terminalHaze = new T.Color("#080916");
   const haze = new T.Color("#b28696"),
     twilight = new T.Color("#95a4fa"),
     eveningSun = new T.Color("#ff8794");
   function light(t: number) {
-    scenery.light(t);
+    scenery.light(t, park.id === 0 ? inTerminal(park.travel) : 0);
     scene.fog!.color.set("#e8d8c7").lerp(haze, t);
     hemisphere.color.set("#c8dfff").lerp(twilight, t * 0.61);
     hemisphere.intensity = 1.44 - t * 0.191;
@@ -384,7 +386,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       : park.id === 2
       ? clamp((2 * Math.atan(0.704 / camera.aspect) * 180) / Math.PI, 64, 135)
       : park.id === 0 && park.guest
-      ? clamp(66 / Math.pow(camera.aspect, 0.32), 52, 80)
+      ? clamp(66 / Math.pow(camera.aspect, 0.32), 52, 91)
       : park.aboard
       ? clamp(88 / camera.aspect, 67, 96) + (park.id === 1 ? 6 * T.MathUtils.smoothstep(park.speed, 5, 14) : 0)
       : atDesk()
@@ -693,6 +695,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     }
     amusement.chaseDepth.value = driving ? camera.position.distanceTo(focus) : 0;
     amusement.update(park, camera, look, lookUp);
+    practical.distance = 9;
     if (park.record) {
       camera.position.set(229.7, 2.52, camera.aspect < 0.75 ? 36.95 : 35.337);
       camera.lookAt(230.19, 1.25, 31.6);
@@ -734,6 +737,22 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
 
     sun.intensity = 4.15 - night * 3.53;
     sun.color.set("#ffdda5").lerp(eveningSun, night);
+    if (park.id === 0) {
+      const dim = inTerminal(park.travel);
+      const daylight = arcadeLight(park.travel);
+      sun.intensity *= 1 - dim + daylight;
+      hemisphere.intensity *= 1 - 0.945 * dim + 0.55 * daylight;
+      hemisphere.color.lerp(twilight, dim * 0.56);
+      scene.fog!.color.lerp(terminalHaze, dim);
+      if (dim > 0) {
+        const arcade = park.travel > 201;
+        if (arcade) practical.position.set(456.4, 5.63, 79.7);
+        else practical.position.set(403, 8.51, 59.3);
+        practical.color.set("#fff4e4");
+        practical.distance = 16;
+        practical.intensity = dim * (arcade ? 51 : 32);
+      }
+    }
     sky.update(time, camera, night);
     plants(camera, time);
     if (park.id === 1 && park.active) sound.flight(park.travel);
