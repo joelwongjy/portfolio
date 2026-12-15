@@ -126,6 +126,39 @@ export function postcard(i: number) {
   });
 }
 
+type Direction = "up" | "down" | "left" | "right";
+export type WayfindingRow = readonly [destination: string, direction: Direction, color: string];
+
+// Use one scale for both lines and reserve a fixed lane for the arrows.
+// Drawing the arrow avoids missing glyphs in the condensed Latin font.
+export function wayfinding(aspect: number, rows: readonly WayfindingRow[]) {
+  const w = 1536,
+    h = Math.round(w / aspect);
+  return print(w, h, (c) => {
+    const row = h / rows.length;
+    c.font = "700 100px Barlow, sans-serif";
+    const longest = Math.max(...rows.map(([name]) => c.measureText(name).width));
+    const scale = Math.min(row / 120, (w * 0.92 - row) / longest);
+    rows.forEach(([name, direction, color], i) => {
+      c.fillStyle = color;
+      c.fillRect(0, i * row, w, Math.ceil(row));
+      const y = (i + 0.5) * row;
+      c.save();
+      c.translate(row, y);
+      c.scale(scale, scale);
+      c.fillStyle = "#fffaf0";
+      c.fillText(name, 0, 34);
+      c.restore();
+      c.save();
+      c.translate(row / 2, y);
+      c.rotate(({ up: 0, right: 1, down: 2, left: -1 }[direction] * Math.PI) / 2);
+      c.scale(row / 100, row / 100);
+      polygon(c, "#ffdf8c", 0, -33, 31, -2, 21, 8, 7, -6, 7, 31, -7, 31, -7, -6, -21, 8, -31, -2);
+      c.restore();
+    });
+  });
+}
+
 function routeStrip() {
   return print(1152, 224, (c) => {
     c.fillStyle = "#fff9eb";

@@ -1,6 +1,6 @@
 # Coast Drive
 
-Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shōnan Monorail, the pier and Tomorrowland share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
+Joel Wong’s portfolio, built in Next.js and Three.js. The coastal town, the Shonan Monorail, the pier and Tomorrowland share one 3D world. A causeway connects the island to the pier, and the pedestrian ramp leads to Ōfuna station. The text portfolio is available at `/classic` without WebGL.
 
 ## Run
 
@@ -13,10 +13,21 @@ yarn dev
 
 Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify changes.
 
+### Control layout audit
+
+With Chrome installed and the development server running, use this optional check from a second terminal. Set `PORT` if the server uses another port.
+
+```sh
+npm install --prefix .cache/hud --no-save playwright-core
+NODE_PATH=.cache/hud/node_modules node scripts/hud-audit.cjs
+```
+
+The audit supplies repeatable game states to the real interface in Chrome. It checks visible controls for labels, a 44 × 44 CSS pixel hit area, overlap, horizontal overflow and viewport bounds. Menu content can scroll vertically. The size target adapts [Apple’s game controls guidance](https://developer.apple.com/design/human-interface-guidelines/game-controls) for this web game. Check held inputs, simultaneous steering and acceleration, camera movement and in-world signs during a live drive. Test on physical devices for reach and accessibility.
+
 ## Explore the coast
 
-- Use WASD, arrow keys or touch buttons. Drag to look around and scroll or pinch to zoom. H honks and R resets the car.
-- Press F or tap Walk for a third-person stroll. Press F again to return to the parked car. When the dog comes along, face an open stretch of ground and press H or tap the tennis ball to play fetch. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. Visiting all five stops unlocks a second car color.
+- Use WASD, arrow keys or touch buttons. Drag to look around and scroll or pinch to zoom. H honks and R resets the car. Use the eye button or V for a scenic drive. Touch steering and nearby stops stay available.
+- Press F or tap Walk for a third-person stroll. Press F again to return to the parked car. When the dog comes along, face an open stretch of ground and press H or tap the tennis ball to play fetch. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. On longer walks the blue P on the minimap points back to the car. Visiting all five stops unlocks a second car color. The paint choice is saved in this browser.
 - The Farmers’ Market starts with TikTok by the entrance and runs from the most recent role to the earliest by end date. Press E to see the nearest one and E again to move along the row. Opening a stall counts as visiting the market.
 - At the outdoor cinema, press E to replay your recent drive or see a short film of the island. The replay uses positions held in memory during this visit. Choose NUS vlog to load [Joel’s film](https://www.youtube.com/watch?v=-n52B9jeIyI) from YouTube. Press Escape or drive away to leave.
 - In Joel’s room, press E to set Wadio’s ORD date, then E again to type in the two PeerPrep editors.
@@ -28,19 +39,19 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 
 ## Explore the pier and Tomorrowland
 
-- From the Farmers’ Market, turn right at the red monorail print. Cross the tracks, pass the tents and follow the waterfront road under the footbridge to the interchange. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. The station offers both lines. Press T for Shōnan or E for Disneyland.
+- From the Farmers’ Market, turn right at the red monorail print. Cross the tracks, pass the tents and follow the waterfront road under the footbridge to the interchange. Use F to walk, then E to enter the platform. Head toward the nose and use E to take the controls, or walk down the platform to board a passenger car. The station offers both lines. Press T for the Shonan Monorail or E for the Disneyland Monorail.
 - In the Mark VII cab, tap the yellow DOORS switch. Wait for green, then push the right joystick away from you for power and pull it back to brake. W and S step through notches. Space applies full braking. The game assists with curves and station stops. C cycles through the cab, cabin and exterior. F exits.
 - M opens a map with five island stops. Visiting the studio, supper stall or a park attraction adds its shortcut to the map. The classroom and film van appear as landmarks. These discoveries persist in local storage when available. Drive through the arch under the two PeopleMover tracks. The boarding ramp is straight ahead. Take the right fork for Space Mountain.
-- The NUS classroom and the photo trailer along the pier are open to view without a prompt. With audio on, music from the rehearsal carries to the road. The Shōnan platform clocks show Japan time.
+- The NUS classroom and the photo trailer along the pier are open to view without a prompt. With audio on, music from the rehearsal carries to the road. The Shonan Monorail platform clocks show Japan time.
 - The express runs while you explore the pier. If it is already moving, you can enter the platform to wait for its arrival.
 - The town cycles through daylight and dusk every six minutes of play. Watch the sky over the lagoon during the fourth and fifth minutes. The show respects reduced motion.
 - Press E by the PeopleMover tower to catch the next four-car train for one loop. A lap takes 16 minutes after boarding. You can leave at any time with F or Exit. Move the mouse or drag to look around from the rear bench, press C to switch views and V to hide or restore controls.
 - Press E to board Space Mountain and E again to dispatch. The train runs automatically for about 99 seconds. Tap the speaker for the original score. Use F or Exit to leave a ride.
 - At Autopia press E to get in the roadster. Hold W to drive and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
 
-## Ride the Shōnan Monorail
+## Ride the Shonan Monorail
 
-- Choose Shōnan Monorail in the portfolio, then Drive the Shōnan Monorail to start in the cab. Press T from the road to visit the platform. Walk forward through the open doorway, then down the aisle. The initial walk aligns with the doorway until you turn. Drag to look around and walk through the gangways. E or Take controls puts you in the driving seat.
+- Choose Shonan Monorail in the portfolio, then Drive the Shonan Monorail to start in the cab. Press T from the road to visit the platform. Walk forward through the open doorway, then down the aisle. The initial walk aligns with the doorway until you turn. Drag to look around and walk through the gangways. E or Take controls puts you in the driving seat.
 - Select Close doors and wait for the lock. Select Depart to apply power. E performs the displayed action. Pull the right-hand controller toward you for power and push it away for braking. W and S step through the same notches. N coasts, B applies full service braking, and Space applies the emergency brake.
 - The timetable card shows the destination, distance, speed, curve advisory and predicted full service stopping distance. Slow down early and stop within 2.5 m of the marker. Keep a brake notch engaged and operate the doors. A missed stop can be retried with E.
 - C changes view. Move the mouse to look around or use L to face forward. Drag to turn and pinch or scroll to read instruments. Stand up with the doors open, walk around the train and platform, or use Exit station to continue on foot at the associated coastal stop. M opens the route and station selector.

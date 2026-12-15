@@ -35,7 +35,10 @@ const outline = points(coast),
   parkRoads = [pierRoad, promenade, arcadeWalk, motorWalk, ...rampForks].map((c) => points(c.getSpacedPoints(180)));
 
 export function Chart({ status, seen, big = false }: { status: Status; seen: number; big?: boolean }) {
-  const { x, z, yaw } = status;
+  const { x, z, yaw, parkedCar } = status;
+  const gap = parkedCar ? Math.hypot(parkedCar.x - x, parkedCar.z - z) : 0;
+  // Keep the parked car visible at the rim when walking beyond the minimap.
+  const pin = big ? 1 : Math.min(1, 49 / (gap || 1));
   const east = x >= 296;
   const island = x < 133;
   const park = !!(seen & district.park);
@@ -54,7 +57,7 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
   if (seen & district.van) labels.push([227, 71, "Film van"]);
   if (seen & district.studio) labels.push([239, 4, "After Hours"]);
   if (seen & district.openJio) labels.push([23, -34, "OpenJio"]);
-  if (station) labels.push([301, -9, "Shōnan"]);
+  if (station) labels.push([317, -20, "Shonan Monorail"]);
   if (park) labels.push([461, -198, "Tomorrowland"]);
   if (seen & district.mountain) labels.push([447, 162, "Space Mtn"]);
   if (seen & district.lagoon) labels.push([499, -67, "Lagoon"]);
@@ -206,6 +209,14 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
           </g>
         </g>
       )}
+      {parkedCar && gap > (big ? 14 : 20) && (
+        <g transform={`translate(${x + (parkedCar.x - x) * pin} ${z + (parkedCar.z - z) * pin})`}>
+          <rect x="-10" y="-10" width="20" height="20" rx="5" fill="#125687" stroke="#fff9e9" strokeWidth="2" />
+          <text textAnchor="middle" y="5.5" fill="white" fontSize="16" fontWeight="700">
+            P
+          </text>
+        </g>
+      )}
       <path
         d="M0 -12L9 9 0 6 -9 9Z"
         strokeLinejoin="round"
@@ -332,10 +343,11 @@ export function Journal({
   }, []);
   useEffect(() => {
     ref.current?.scrollTo(0, 0);
+    ref.current?.querySelector("h2")?.focus({ preventScroll: true });
     setHelp(false);
   }, [panel]);
   const place = typeof panel === "number" ? places[panel] : null;
-  const title = place?.section ?? (panel === "map" ? "Coast map" : panel === "rail" ? "Shōnan Monorail" : "Portfolio");
+  const title = place?.section ?? (panel === "map" ? "Coast map" : panel === "rail" ? "Shonan Monorail" : "Portfolio");
   const interchange = (
     <button
       className={s.row}
@@ -345,14 +357,16 @@ export function Journal({
       }}
     >
       <TrainIcon />
-      <strong>Monorail interchange</strong>
-      <span>Shōnan · Disneyland</span>
+      <strong>
+        Monorail interchange<small>Shonan Monorail · Disneyland Monorail</small>
+      </strong>
       <ChevronRightIcon />
     </button>
   );
   return (
     <dialog
       ref={ref}
+      aria-labelledby="journal-title"
       className={s.journal}
       onCancel={(e) => {
         e.preventDefault();
@@ -369,7 +383,9 @@ export function Journal({
               <ChevronLeftIcon />
             </button>
           )}
-          <h2>{title}</h2>
+          <h2 id="journal-title" tabIndex={-1}>
+            {title}
+          </h2>
           <button onClick={() => show(null)} aria-label="Close">
             <XMarkIcon />
           </button>
@@ -397,6 +413,12 @@ export function Journal({
             <div className={s.chart}>
               <Chart status={status} seen={seen} big />
             </div>
+            {status.parkedCar && status.far && (
+              <p>
+                Parked car · {Math.round(Math.hypot(status.x - status.parkedCar.x, status.z - status.parkedCar.z))} m
+                away
+              </p>
+            )}
             <CoastNote seen={seen} />
             {stamps.length === 5 && (
               <button className={s.call} onClick={paint}>
@@ -491,7 +513,7 @@ export function Journal({
             {(panel === "portfolio" || !!(seen & district.station)) && (
               <button className={s.row} onClick={() => show("rail")}>
                 <TrainIcon />
-                Shōnan Monorail
+                Shonan Monorail
                 <ChevronRightIcon />
               </button>
             )}
@@ -530,7 +552,7 @@ export function Journal({
               }}
             >
               <TrainIcon />
-              <strong>Drive the Shōnan Monorail</strong>
+              <strong>Drive the Shonan Monorail</strong>
               <ChevronRightIcon />
             </button>
             <p>The line starts at Ōfuna in Kamakura, Japan, and ends at Shōnan-Enoshima.</p>
@@ -558,26 +580,30 @@ export function Journal({
               </button>
             ))}
             <p>
-              I traced the line from Ōfuna to Shōnan-Enoshima using{" "}
-              <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html">MLIT railway data</a>. I added
-              the hills, buildings and footbridge to Disneyland.
+              I traced the route from Ōfuna to Shōnan-Enoshima. The hills, buildings and footbridge to Disneyland are my
+              additions.
+              <br />
+              <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_1.html">MLIT railway data ↗</a>
             </p>
           </>
         )}
         {panel === "portfolio" && (
           <>
-            <button className={s.row} onClick={() => setHelp(!help)}>
+            <button className={s.row} aria-expanded={help} onClick={() => setHelp(!help)}>
               Driving controls <span>{help ? "−" : "+"}</span>
             </button>
             {help && (
               <>
                 <p>WASD or arrows to move. F to get in or out of the car. E to use what’s nearby.</p>
-                <p>Drag to look around and scroll to zoom. H honks in the car. On foot, H waves or throws the ball.</p>
+                <p>
+                  Drag to look around and scroll to zoom. Use the eye button or V for a scenic drive. H honks in the
+                  car. On foot, H waves or throws the ball.
+                </p>
                 <p>
                   On foot, C opens the camera. Z zooms and Space takes a photo. The last three hang beside the film van
                   until you reload.
                 </p>
-                <p>M opens the map. T takes you to the Shōnan Monorail. R resets the car.</p>
+                <p>M opens the map. T takes you to the Shonan Monorail. R resets the car.</p>
               </>
             )}
           </>

@@ -1,7 +1,7 @@
 .views,
 .desk {
   position: absolute;
-  left: var(--pad);
+  left: var(--left);
 }
 .views,
 .controls,
@@ -13,7 +13,7 @@
   gap: 9px;
 }
 .views {
-  top: var(--pad);
+  top: var(--top);
 }
 .views button,
 .controls button {
@@ -31,7 +31,7 @@
 .desk {
   left: 50%;
   transform: translateX(-50%);
-  bottom: max(env(safe-area-inset-bottom), var(--pad));
+  bottom: var(--bottom);
   width: min(435px, calc(100% - 24px));
   padding: 11px;
   background: #102f32f7;
@@ -90,7 +90,7 @@
   padding: 0 10px;
   gap: 6px;
   font-size: 16px;
-  min-width: 43px;
+  min-width: 44px;
 }
 .controls button[aria-label] {
   flex: 0;
@@ -116,7 +116,7 @@
   }
   .views button {
     font-size: 15px;
-    height: 40px;
+    height: 44px;
     padding: 0 11px;
   }
   .views button span {
@@ -133,7 +133,7 @@
     font-size: 14px;
   }
   .views button:last-child {
-    width: 40px;
+    width: 44px;
     padding: 0;
   }
   .desk {
@@ -151,10 +151,10 @@
     gap: 10px;
   }
 }
-@media (max-width: 374px) {
+@media (max-width: 359px) {
   .views button:last-child {
     position: absolute;
-    top: 47px;
+    top: 52px;
     left: 0;
   }
   .readout {
@@ -164,7 +164,7 @@
     font-size: 13px;
   }
 }
-@media (max-height: 480px) and (min-width: 570px) {
+@media (max-height: 480px) and (min-width: 700px) {
   .desk {
     display: flex;
     width: auto;
@@ -172,7 +172,7 @@
     white-space: nowrap;
     gap: 10px;
     padding: 6px;
-    bottom: 9px;
+    bottom: var(--bottom);
   }
   .readout {
     padding: 0 6px;
@@ -183,7 +183,8 @@
     font-size: 14px;
   }
   .controls button {
-    height: 39px;
+    flex-basis: auto;
+    height: 44px;
   }
   .controls kbd {
     display: none;
@@ -191,7 +192,7 @@
 }
 @media (min-width: 1025px) and (min-height: 481px) {
   .desk {
-    left: var(--pad);
+    left: var(--left);
     transform: none;
     width: 398px;
   }

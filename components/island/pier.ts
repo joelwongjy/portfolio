@@ -6,6 +6,7 @@ import { pierLife } from "./pierLife";
 import { boulevard } from "./boulevard";
 import { ribbon } from "./land";
 import { interchangeBoards } from "./clearance";
+import { wayfinding, WayfindingRow } from "./prints";
 import { paving } from "./surfaces";
 import {
   rampForks,
@@ -274,8 +275,8 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   const shoulder = height(117, 36);
   b.box(teal, 117, shoulder + 2.221, 36, 0.261, 4.466, 0.242);
   b.box(ink, 117, shoulder + 3.976, 36, 0.314, 1.132, 4.21);
-  b.sign("MONORAIL  ↑", 116.838, shoulder + 3.976, 36, 4.134, 1.067, blue, ivory, -half);
-  b.sign("TOWN  ↑", 117.162, shoulder + 3.976, 36, 4.134, 1.067, teal, ivory, half);
+  lineBoard(b, 116.838, shoulder + 3.976, 36, 4.134, 1.067, [["Monorails", "up", blue]], -half);
+  lineBoard(b, 117.162, shoulder + 3.976, 36, 4.134, 1.067, [["Town", "up", shonanLine]], half);
   obstacles.push({ x: 117, z: 36, w: 0.131, d: 0.121 });
   for (const s of [-1, 1]) obstacles.push({ x: 137.5, z: 42 + s * 5.314, w: 19.5, d: 0.13 });
   const studio = scenery.site("pier", "OrbitDiner", rehearsalRoom(k));
@@ -419,6 +420,27 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
 }
 const teal = "#107979";
 
+const shonanLine = "#08655f",
+  parkLine = "#ad392a";
+function lineBoard(
+  b: Batch,
+  x: number,
+  y: number,
+  z: number,
+  width: number,
+  height: number,
+  rows: readonly WayfindingRow[],
+  yaw = 0
+) {
+  b.add(b.kit.plane, wayfinding(width / height, rows), x, y, z, width, height, 1, yaw);
+}
+function bothLines(first: WayfindingRow[1], second: WayfindingRow[1]): WayfindingRow[] {
+  return [
+    ["Shonan Monorail", first, shonanLine],
+    ["Disneyland Monorail", second, parkLine],
+  ];
+}
+
 // The elevated concourse links both end gates without blocking cars below.
 function interchange(b: Batch, obstacles: Obstacle[]) {
   const y = deckHeight;
@@ -448,7 +470,16 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
   }
   for (const x of [305.95, 312.05]) b.box(teal, x, 1.09, 29.952, 0.127, 2.18, 0.14);
   b.box(blue, 309, 2.15, 29.982, 6.67, 1.063, 0.16);
-  b.sign("SHŌNAN   /   DISNEYLAND   →", 309, 2.15, 30.071, 6.61, 1.01, blue, ivory);
+  lineBoard(b, 309, 2.15, 30.071, 6.61, 1.01, bothLines("right", "right"));
+  // Face the oncoming car at the foot of the stairs. The previous side
+  // panel was nearly edge-on all the way to the zebra crossing.
+  for (const z of [25.88, 30.12]) {
+    b.box(blue, 303, 1.73, z, 0.14, 3.46, 0.14);
+    obstacles.push({ x: 303, z, w: 0.07, d: 0.07 });
+  }
+  b.box(blue, 303, 3.42, 28, 0.18, 1.47, 4.54);
+  lineBoard(b, 302.905, 3.42, 28, 4.47, 1.4, bothLines("up", "up"), -half);
+  lineBoard(b, 303.095, 3.42, 28, 4.47, 1.4, [["Exit to town", "up", blue]], half);
   fence(318.92, 25, 333.55, 25);
   fence(319.2, 31, 329.59, 31);
   fence(333.55, 25, 333.55, 31);
@@ -465,12 +496,19 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
     obstacles.push({ x, z: 46, w: 0.18, d: 0.21 }, { x, z: supportZ, w: 0.18, d: 0.2 });
   }
   b.box(blue, 317, 3.35, 77, 4.62, 0.96, 0.17);
-  b.sign("SHŌNAN  •  PARK LINE  ↑", 317, 3.35, 77.09, 4.55, 0.89, teal);
+  lineBoard(b, 317, 3.35, 77.09, 4.55, 0.89, bothLines("up", "up"));
 
   for (const { x, z, width, front, back } of interchangeBoards) {
     b.box(blue, x, y + 2.44, z, width, 0.938, 0.134);
-    b.sign(front, x, y + 2.44, z + 0.072, width - 0.041, 0.893, teal);
-    b.sign(back, x, y + 2.44, z - 0.072, width - 0.041, 0.893, blue, ivory, Math.PI);
+    lineBoard(b, x, y + 2.44, z + 0.072, width - 0.041, 0.893, bothLines(front[0], front[1]));
+    const directions: WayfindingRow[] =
+      back.length === 2
+        ? [
+            ["Disneyland Monorail", back[0], parkLine],
+            ["Exit", back[1], blue],
+          ]
+        : [["Exit", back[0], blue]];
+    lineBoard(b, x, y + 2.44, z - 0.072, width - 0.041, 0.893, directions, Math.PI);
     for (const side of [-1, 1]) b.box(teal, x + side * (width / 2 - 0.115), y + 1.085, z, 0.086, 2.14, 0.086);
   }
 }

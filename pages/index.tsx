@@ -7,7 +7,7 @@ import {
   EyeSlashIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  MusicalNoteIcon,
+  HandRaisedIcon,
   SpeakerWaveIcon,
   SpeakerXMarkIcon,
 } from "@heroicons/react/24/solid";
@@ -37,6 +37,7 @@ const keys: Record<string, keyof Controls> = {
 };
 const vlogId = "-n52B9jeIyI";
 const channel = projects.find((p) => p.title === "YouTube Channel")?.primaryLink;
+const paintKey = "coast-car-paint";
 const initial: Status = { ...spawn, speed: 0, near: -1 };
 
 export default function Home() {
@@ -68,10 +69,13 @@ export default function Home() {
   const audioChosen = useRef(false);
   const [cleanView, setCleanView] = useState(false);
   const touring = state.park?.ride === "PeopleMover" && !state.park.waiting;
-  const clean = (!!state.exhibit || touring) && cleanView;
+  const driving =
+    !!status && !train && !state.walk && !state.exhibit && !state.park?.onboard && !movie && !state.park?.rehearsing;
+  const clean = (!!state.exhibit || touring || driving) && cleanView;
+  const [held, setHeld] = useState<Partial<Controls>>({});
   useEffect(() => {
     setCleanView(false);
-  }, [state.exhibit, touring]);
+  }, [state.exhibit, touring, driving]);
   const rehearsing = state.park?.rehearsing;
   const tape = state.tape;
   const playTape = () => {
@@ -83,6 +87,12 @@ export default function Home() {
       if (tape?.radio) return;
     }
     g.tape("radio");
+  };
+  const directions = {
+    W: state.walk ? "Forward" : "Gas",
+    A: "Left",
+    S: state.walk ? "Back" : "Brake or reverse",
+    D: "Right",
   };
   const hornLabel = state.fetch ? "Fetch" : state.walk ? "Wave" : "Honk";
   const [vlog, setVlog] = useState(false);
@@ -183,7 +193,16 @@ export default function Home() {
       document.fonts.load("400 24px Audiowide").catch(() => []),
     ])
       .then(([m]) => {
-        if (live && canvas.current) game.current = m.start(canvas.current, setStatus);
+        if (live && canvas.current) {
+          const g = (game.current = m.start(canvas.current, setStatus));
+          g.input.onChange = setHeld;
+          try {
+            if (localStorage.getItem(paintKey) === "red") {
+              setAlternate(true);
+              g.reward(true);
+            }
+          } catch {}
+        }
       })
       .catch((error) => {
         console.error(error);
@@ -202,7 +221,7 @@ export default function Home() {
       const ctrl = keys[e.code],
         rail = latest.current.train;
       if (e.type === "keyup") {
-        if (ctrl) g.input.release(e.code);
+        if (ctrl || e.code === "Space" || e.code === "Enter") g.input.release(e.code);
         return;
       }
       if (e.target instanceof HTMLInputElement) {
@@ -210,6 +229,8 @@ export default function Home() {
         return;
       }
       if (document.hidden || panel !== null || e.altKey || e.metaKey || e.ctrlKey) return;
+      // Space activates the focused button. It must never also brake or take a photo.
+      if (e.code === "Space" && e.target instanceof HTMLButtonElement) return;
       if (latest.current.lens) {
         if (e.repeat) return;
         if (e.code === "KeyC" || e.code === "Escape") g.framePhoto("toggle");
@@ -235,13 +256,10 @@ export default function Home() {
         if (!e.repeat) visit();
         return;
       }
-      if (e.code === "Space" && !rail && e.target instanceof HTMLButtonElement) return;
-      if (
-        e.code === "KeyV" &&
-        !e.repeat &&
-        (latest.current.exhibit || (latest.current.park?.ride === "PeopleMover" && !latest.current.park.waiting))
-      )
+      if (e.code === "KeyV" && !e.repeat && (driving || touring || latest.current.exhibit)) {
         setCleanView((v) => !v);
+        return;
+      }
       if (ctrl || e.code === "Space") e.preventDefault();
       if (e.repeat) {
         if (rail && !latest.current.walk && (ctrl === "gas" || ctrl === "brake")) g.notch(ctrl === "gas" ? 1 : -1);
@@ -315,10 +333,20 @@ export default function Home() {
       window.removeEventListener("blur", blur);
       window.removeEventListener("focus", focus);
     };
-  }, [panel, visit]);
+  }, [panel, visit, driving, touring]);
   function control(id: keyof Controls) {
     return {
       "data-control": id,
+      "data-held": !!held[id],
+      onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
+        if (e.code !== "Space" && e.code !== "Enter") return;
+        e.preventDefault();
+        if (!e.repeat) game.current?.input.press(e.code, id);
+      },
+      onBlur: () => {
+        game.current?.input.release("Space");
+        game.current?.input.release("Enter");
+      },
       onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -334,8 +362,36 @@ export default function Home() {
       onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     };
   }
+  const autopia = state.park?.ride === "Autopia" && state.park.onboard;
+  const pedals = (
+    <div
+      className={autopia ? s.mobile + " " + s.autopia : s.mobile}
+      role="group"
+      aria-label={state.walk ? "Walking" : "Driving"}
+    >
+      <button {...control("left")} aria-label="Left">
+        <ChevronLeftIcon />
+      </button>
+      <button {...control("right")} aria-label="Right">
+        <ChevronRightIcon />
+      </button>
+      {train || autopia ? (
+        <span style={{ margin: "auto" }} />
+      ) : (
+        <button className={s.swap} aria-label={walkLabel} onClick={() => game.current?.walk()}>
+          {state.park?.platform ? "Exit" : state.far && state.walk ? "Return" : walkLabel}
+        </button>
+      )}
+      <button {...control("brake")} aria-label={autopia ? "Brake" : directions.S}>
+        <ArrowDownIcon />
+      </button>
+      <button {...control("gas")} aria-label={directions.W}>
+        <ArrowUpIcon />
+      </button>
+    </div>
+  );
   return (
-    <main ref={world} className={s.world}>
+    <main ref={world} className={s.world} data-scenic={driving && clean}>
       <Head>
         <title>Joel Wong · Coast Drive</title>
         <meta
@@ -357,7 +413,7 @@ export default function Home() {
           <Link href="/classic">View portfolio without 3D</Link>
         </div>
       )}
-      {state.lens ? (
+      {!status ? null : state.lens ? (
         <div className={s.finder}>
           {state.proof && (
             <div className={s.proof} role="status">
@@ -365,11 +421,15 @@ export default function Home() {
               Printed at the film van
             </div>
           )}
-          <div className={s.cameraTools}>
+          <div className={s.cameraTools} role="group" aria-label="Camera controls">
             <button onClick={() => game.current?.framePhoto("toggle")} title="Close camera (C)">
               Back
             </button>
-            <button aria-label="Zoom" title="Zoom (Z)" onClick={() => game.current?.framePhoto("zoom")}>
+            <button
+              aria-label={`Zoom, currently ${state.lens} times`}
+              title="Zoom (Z)"
+              onClick={() => game.current?.framePhoto("zoom")}
+            >
               {Number(state.lens.toFixed(1))}×
             </button>
             <button
@@ -399,9 +459,10 @@ export default function Home() {
             </h1>
           )}
           {!movie && !state.exhibit && (
-            <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu">
+            <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu" data-clean={clean}>
               <button
                 aria-label={audio ? "Mute" : "Enable audio"}
+                title={audio ? "Mute" : "Enable audio"}
                 onClick={() => {
                   audioChosen.current = true;
                   game.current?.sound.toggle();
@@ -437,11 +498,11 @@ export default function Home() {
                   </svg>
                 </button>
               )}
-              {touring && (
+              {(touring || driving) && (
                 <button
                   className={s.rideView}
-                  aria-label={clean ? "Show controls" : "Hide controls"}
-                  title="Toggle controls (V)"
+                  aria-label={clean ? "Show controls" : driving ? "Scenic view" : "Hide controls"}
+                  title={clean ? "Show controls (V)" : driving ? "Scenic view (V)" : "Hide controls (V)"}
                   onClick={() => setCleanView((v) => !v)}
                 >
                   {clean ? <EyeIcon /> : <EyeSlashIcon />}
@@ -467,17 +528,12 @@ export default function Home() {
             </nav>
           )}
           {state.exhibit && (
-            <button
-              className={s.clean}
-              aria-pressed={clean}
-              title="Toggle controls (V)"
-              onClick={() => setCleanView(!clean)}
-            >
+            <button className={s.clean} title="Toggle controls (V)" onClick={() => setCleanView(!clean)}>
               {clean ? "Show controls" : "Hide controls"}
             </button>
           )}
           {state.park?.onboard && !clean && (
-            <div className={s.ride}>
+            <div className={s.ride} role="group" aria-label={state.park.ride + " controls"}>
               <button onClick={() => game.current?.walk()}>Exit</button>
               {!inSpace && !state.park.waiting && (
                 <button onClick={() => game.current?.viewRide()}>
@@ -507,27 +563,18 @@ export default function Home() {
                 </>
               ) : (
                 <>
-                  {state.park.ride === "Autopia" && (
-                    <>
-                      <button {...control("left")}>←</button>
-                      <button {...control("right")}>→</button>
-                    </>
-                  )}
                   {state.park.ride === "Space Mountain" && state.park.closing && <span>Gates closing</span>}
                   {state.park.ride === "Space Mountain" && !state.park.dispatch && (
                     <button onClick={() => game.current?.discover()}>Start ride</button>
                   )}
-                  {state.park.ride === "Autopia" && (
-                    <>
-                      <button {...control("brake")}>Brake</button>
-                      <button {...control("gas")}>Gas</button>
-                      {!state.park.dispatch && <button onClick={() => game.current?.discover()}>Drive again</button>}
-                    </>
+                  {autopia && !state.park.dispatch && (
+                    <button onClick={() => game.current?.discover()}>Drive again</button>
                   )}
                 </>
               )}
             </div>
           )}
+          {autopia && pedals}
           {state.park?.destination && !state.park.dispatch && !state.park.result && (
             <div className={s.result}>To {state.park.destination}</div>
           )}
@@ -567,10 +614,12 @@ export default function Home() {
           {state.interchange && !passing && (
             <div className={s.lines} role="group" aria-label="Choose monorail">
               <button onClick={() => game.current?.boardLine("shonan")}>
-                <kbd>T</kbd>Shōnan
+                <kbd>T</kbd>
+                <span>Shonan Monorail</span>
               </button>
               <button onClick={() => game.current?.boardLine("park")}>
-                <kbd>E</kbd>Disneyland
+                <kbd>E</kbd>
+                <span>Disneyland Monorail</span>
               </button>
             </div>
           )}
@@ -606,10 +655,10 @@ export default function Home() {
                 )}
                 <div className={s.tips}>
                   <div>
-                    {["W", "A", "S", "D"].map((l) => (
-                      <kbd key={l} {...control(keys["Key" + l])}>
-                        {l}
-                      </kbd>
+                    {Object.entries(directions).map(([l, label]) => (
+                      <button key={l} aria-label={label} aria-keyshortcuts={l} {...control(keys["Key" + l])}>
+                        <kbd>{l}</kbd>
+                      </button>
                     ))}{" "}
                     {state.walk ? "Walk" : "Drive"}
                   </div>
@@ -626,36 +675,33 @@ export default function Home() {
                     </button>
                   )}
                 </div>
-                <div className={s.mobile}>
-                  <button {...control("left")} aria-label="Left">
-                    <ChevronLeftIcon />
-                  </button>
-                  <button {...control("right")} aria-label="Right">
-                    <ChevronRightIcon />
-                  </button>
-                  {train ? (
-                    <span style={{ margin: "auto" }} />
-                  ) : (
-                    <button className={s.swap} onClick={() => game.current?.walk()}>
-                      {state.park?.platform ? "Exit" : walkLabel}
-                    </button>
-                  )}
-                  <button {...control("brake")} aria-label={state.walk ? "Back" : "Brake or reverse"}>
-                    <ArrowDownIcon />
-                  </button>
-                  <button {...control("gas")} aria-label={state.walk ? "Forward" : "Gas"}>
-                    <ArrowUpIcon />
-                  </button>
-                </div>
+                {pedals}
                 {!train && (
-                  <button className={s.honk} aria-label={hornLabel} onClick={() => game.current?.horn()}>
+                  <button
+                    className={s.honk}
+                    title={hornLabel}
+                    aria-label={hornLabel}
+                    onClick={() => game.current?.horn()}
+                  >
                     {state.fetch ? (
                       <svg aria-hidden viewBox="0 0 24 24">
                         <circle cx="12" cy="12" r="10" fill="#cae642" stroke="currentColor" strokeWidth="1.6" />
                         <path d="M3 8Q15 8 16 21M8 3Q9 16 21 16" fill="none" stroke="currentColor" strokeWidth="1.6" />
                       </svg>
+                    ) : state.walk ? (
+                      <HandRaisedIcon />
                     ) : (
-                      <MusicalNoteIcon />
+                      <svg
+                        aria-hidden
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M6 10h4l6-5v14l-6-5H6zM6 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM19 8l2-2m-2 6h3m-3 4 2 2" />
+                      </svg>
                     )}
                   </button>
                 )}
@@ -757,7 +803,7 @@ export default function Home() {
               )}
             </div>
           )}
-          {near >= 0 && near !== 3 && near !== 4 && !train && !clean && !passing && (
+          {near >= 0 && near !== 3 && near !== 4 && !train && !(clean && state.exhibit) && !passing && (
             <div className={s.trail}>
               {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 
@@ -801,6 +847,9 @@ export default function Home() {
           paint={() => {
             setAlternate(!alternate);
             game.current?.reward(!alternate);
+            try {
+              localStorage.setItem(paintKey, alternate ? "teal" : "red");
+            } catch {}
             show(null);
           }}
         />

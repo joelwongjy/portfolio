@@ -11,8 +11,8 @@ export function RailHud({ status, game, open }: { status: Status; game: Game; op
   const brake = t.brake && t.notch > -7;
   return (
     <>
-      <div className={s.views}>
-        <button onClick={open}>
+      <div className={s.views} role="group" aria-label="Shonan Monorail route and views">
+        <button onClick={open} title="Shonan Monorail route (M)">
           <MapIcon />
           Route
         </button>
@@ -25,7 +25,7 @@ export function RailHud({ status, game, open }: { status: Status; game: Game; op
           <span>Look ahead</span>
         </button>
       </div>
-      <div className={s.desk} role="group" aria-label="Shōnan driving controls">
+      <div className={s.desk} role="group" aria-label="Shonan Monorail driving controls">
         <div className={s.readout}>
           <div className={s.station}>
             <small>

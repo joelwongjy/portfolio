@@ -2,9 +2,9 @@ import { carSize, clamp, Point, Obstacle } from "./map";
 
 export const townGate = { x: 354, z: 36, y: 5.45 };
 export const interchangeBoards = [
-  { x: 316.85, z: 30, width: 4.06, front: "Shōnan ↑   │   Park →", back: "← Park   │   Exit ↑" },
-  { x: 329.76, z: 25.3, width: 4.61, front: "← Shōnan   │   Park ↓", back: "Exit →" },
-];
+  { x: 316.85, z: 30, width: 4.06, front: ["up", "right"], back: ["left", "up"] },
+  { x: 329.76, z: 25.3, width: 4.61, front: ["left", "down"], back: ["right"] },
+] as const;
 
 // Bring the camera down before the lens reaches a low beam. Use the
 // whole sightline so a long zoom cannot put the deck in front of the car.

@@ -59,6 +59,7 @@ export type Status = {
   train?: ReturnType<Service["panel"]>;
   interchange?: boolean;
   far?: boolean;
+  parkedCar?: { x: number; z: number };
   fetch?: boolean;
   lens?: number;
   proof?: string;
@@ -781,7 +782,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
           !park.aboard &&
           !park.platform &&
           !lens &&
-          (!walking || !walker.concourse) &&
+          // Both approaches, including the map link on the footbridge, serve the same two platforms.
           active.x >= 306 &&
           active.x <= 343 &&
           Math.abs(active.z - 36) < 10,
@@ -809,6 +810,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
                 saved: tape.saved,
               }
             : undefined,
+        parkedCar: walking && !park.aboard ? { x: parked.x, z: parked.z } : undefined,
         far: walking && Math.hypot(walker.x - trip.car.x, walker.z - trip.car.z) > 4.5,
         caption: gallery.caption,
         vendor: gallery.vendor(active),
@@ -1111,7 +1113,19 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       const stop = parkStops[index];
       walker.coast(stop, stop.yaw);
       walker.pitch = index === 3 ? -0.195 : index === 2 ? 0.074 : index === 1 ? 0.126 : 0.183;
-      zoom = index === 2 ? (camera.aspect < 0.75 ? 1.062 : 0.91) : index === 3 ? 0.82 : index === 0 ? 1.29 : 1.21;
+      // The entrance lettering extends across the whole facade. Leave room
+      // for both ends on portrait screens without changing the ride camera.
+      const portrait = clamp((0.66 - camera.aspect) / 0.2, 0, 1);
+      zoom =
+        index === 2
+          ? camera.aspect < 0.75
+            ? 1.062
+            : 0.91
+          : index === 3
+          ? 0.82
+          : index === 0
+          ? 1.29 + 0.42 * portrait
+          : 1.21 + 0.66 * portrait;
       resetInput();
     },
     interchange() {

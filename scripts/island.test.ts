@@ -486,6 +486,24 @@ test("Releasing one thumb leaves the other pedal and keyboard controls alone", (
   assert.deepEqual(input.controls, released);
 });
 
+test("Pressed controls follow each finger and keep earlier frames immutable", () => {
+  const input = new DriveInput();
+  const frames: (typeof input.controls)[] = [];
+  input.onChange = (held) => frames.push(held);
+  input.press(5, "gas");
+  input.press(6, "right");
+  input.slide(5, "brake");
+  input.release(6);
+  input.clear();
+  assert.deepEqual(frames, [
+    { ...released, gas: true },
+    { ...released, gas: true, right: true },
+    { ...released, brake: true, right: true },
+    { ...released, brake: true },
+    released,
+  ]);
+});
+
 test("Sliding across buttons releases the previous direction and cannot revive a cancelled touch", () => {
   const input = new DriveInput();
   input.press(3, "left");
