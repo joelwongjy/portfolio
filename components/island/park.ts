@@ -1,5 +1,5 @@
 import { autopia, east, flight, monorail, mover, south } from "./anaheim";
-import { loading, mountainCenter, tour } from "./peopleMover";
+import { loading, mountainCenter, tour, passage } from "./peopleMover";
 import { flightSpeed } from "./flight";
 import { clamp, Controls, distance, places, Point, Trip } from "./map";
 
@@ -100,23 +100,37 @@ export function moverDoor(distance: number) {
 const intervals = 4096;
 const spacing = moverLength / intervals;
 const times = new Float64Array(intervals + 1);
+// Constrain the uninterrupted stretches in the recordings. Fit the
+// remaining outdoor cruise to the full turntable period, since the
+// footage cuts between locations and does not time an entire circuit.
+const stretches = [
+  [35, tour.terminal + 5, 1.77],
+  [tour.terminal - 9, 236, 1.146],
+  [222, 405, 3.02],
+  [391, tour.tunnel + 7, 2.21],
+  [tour.tunnel - 7, tour.daylight + 7, 1.16],
+  [passage.pictures - 7, passage.exit + 7, 1.43],
+];
+
 const zones = Array.from({ length: intervals }, (_, i) => {
   const d = (i + 0.5) * spacing;
   const t = clamp((Math.min(d, moverLength - d) - 21) / 22, 0, 1);
   const show = (a: number, b: number) => clamp(Math.min(d - a, b - d) / 14, 0, 1);
-  const indoor = Math.max(
-    show(tour.terminal - 8, tour.exit + 8),
-    show(tour.tunnel - 8, tour.daylight + 8),
-    show(tour.circle - 8, tour.avenue + 8)
-  );
-  return { blend: t * t * (3 - 2 * t), factor: 1 - 0.39 * indoor };
+  let weight = 0,
+    speed = 0;
+  for (const [a, b, rate] of stretches) {
+    const w = show(a, b);
+    weight += w;
+    speed += w * rate;
+  }
+  return { blend: t * t * (3 - 2 * t), weight, speed };
 });
 let slow = platformSpeed,
   fast = 7 * 0.44704;
 for (let pass = 0; pass < 48; pass++) {
   const cruise = (slow + fast) / 2;
-  zones.forEach(({ blend, factor }, i) => {
-    times[i + 1] = times[i] + spacing / (platformSpeed + (cruise * factor - platformSpeed) * blend);
+  zones.forEach(({ blend, weight, speed }, i) => {
+    times[i + 1] = times[i] + spacing / (platformSpeed + (speed + cruise * (1 - weight) - platformSpeed) * blend);
   });
   if (times[intervals] > moverDuration) slow = cruise;
   else fast = cruise;

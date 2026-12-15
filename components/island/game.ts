@@ -1,6 +1,6 @@
 import * as T from "three";
 
-import { inTerminal, arcadeLight } from "./peopleMover";
+import { inTerminal, arcadeLight, rideShade } from "./peopleMover";
 import { bayLife } from "./bayLife";
 import { Companion } from "./companion";
 import { retriever } from "./retriever";
@@ -179,7 +179,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     twilight = new T.Color("#95a4fa"),
     eveningSun = new T.Color("#ff8794");
   function light(t: number) {
-    scenery.light(t, park.id === 0 ? inTerminal(park.travel) : 0);
+    scenery.light(t, park.id === 0 ? rideShade(park.travel) : 0);
     scene.fog!.color.set("#e8d8c7").lerp(haze, t);
     hemisphere.color.set("#c8dfff").lerp(twilight, t * 0.61);
     hemisphere.intensity = 1.44 - t * 0.191;
@@ -738,13 +738,13 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     sun.intensity = 4.15 - night * 3.53;
     sun.color.set("#ffdda5").lerp(eveningSun, night);
     if (park.id === 0) {
-      const dim = inTerminal(park.travel);
+      const dim = rideShade(park.travel);
       const daylight = arcadeLight(park.travel);
       sun.intensity *= 1 - dim + daylight;
       hemisphere.intensity *= 1 - 0.945 * dim + 0.55 * daylight;
       hemisphere.color.lerp(twilight, dim * 0.56);
       scene.fog!.color.lerp(terminalHaze, dim);
-      if (dim > 0) {
+      if (inTerminal(park.travel) > 0) {
         const arcade = park.travel > 201;
         if (arcade) practical.position.set(456.4, 5.63, 79.7);
         else practical.position.set(403, 8.51, 59.3);

@@ -74,37 +74,87 @@ export const terminal = {
 const fade = (d: number, a: number, b: number, edge: number) => ease((d - a) / edge) * ease((b - d) / edge);
 export const inTerminal = (d: number) => fade(d, terminal.entry - 0.8, terminal.exit + 1.4, 3.6);
 export const arcadeLight = (d: number) => fade(d, terminal.windows[2][0] - 6, terminal.windows[2][1] + 6, 6);
-export function tourLook(d: number) {
-  // The approach is straight. Track the centre of the projecting sign,
-  // six metres to the left, until the train starts turning at the end.
-  const sign = Math.atan2(6, 102.4 - Math.min(106, d));
-  const approach = 0.84 + (sign - 0.84) * ease((d - 69) / 17);
-  return (
-    approach * fade(d, 30, 119, 13) +
-    (1.54 + 0.75 * ease((d - 160) / 11)) * fade(d, 140, 182, 10) +
-    (1.04 + 0.58 * ease((d - 214) / 11)) * fade(d, 207, 233, 9) +
-    1.19 * fade(d, tour.mountain + 1, tour.exit - 2, 8) -
-    0.49 * fade(d, tour.circle, tour.avenue - 8, 8)
+// All distances are along the guideway. The exit from the arcade
+// continues straight into the mountain, without a break for daylight.
+export const passage = {
+  glass: 398,
+  balcony: 455,
+  pictures: 1206,
+  lobby: 1255,
+  exit: 1292,
+};
+export const enclosures = [
+  [terminal.entry, passage.balcony],
+  [tour.tunnel, tour.daylight],
+  [passage.pictures, passage.exit],
+] as const;
+export function rideShade(d: number) {
+  return Math.max(
+    inTerminal(d),
+    fade(d, terminal.exit - 15, passage.glass + 6, 10),
+    fade(d, tour.tunnel - 1, tour.daylight + 2, 6),
+    fade(d, passage.pictures - 1, passage.exit + 1, 6)
   );
 }
-export function tourPitch(d: number) {
-  return -0.095 * fade(d, 41, 119, 13) - 0.115 * fade(d, 142, 181, 9) - 0.445 * fade(d, 208, 232, 8);
-}
-// Lean toward the open side to see over the sill on downward views.
-export function tourLean(d: number) {
-  return 0.65 * fade(d, 30, 119, 15) + fade(d, 141, 181, 8) + fade(d, 206, 234, 9);
-}
 
+// A few long looks, with a forward view between them. Positive is left.
+// Keep the subject in view as the train curves past it.
+const glances = [
+  // start, end, ease distance, yaw, pitch, lean
+  [140, 182, 10, 1.54, -0.115, 1],
+  [207, 233, 9, 1.04, -0.445, 1],
+  [283, 385, 20, 1.39, 0.04, 0.65],
+  [414, 451, 12, 1.03, -0.22, 0.71],
+  [458, 508, 14, 0.85, -0.09, 0.55],
+  [538, 595, 13, 0.8, 0.04, 0.4],
+  [606, 660, 13, 1.54, -0.088, 0.79],
+  [679, 717, 13, -1.12, -0.38, -0.88],
+  [762, 795, 12, 0.98, -0.22, 0.81],
+  [848, 879, 12, -0.68, -0.28, -0.78],
+  [891, 937, 15, -1.09, -0.31, -0.79],
+  [936, 972, 12, -1.22, 0.31, -0.75],
+  [970, 1048, 17, -1.43, -0.183, -0.87],
+  [1069, 1096, 10, 0.63, -0.19, 0.42],
+  [1103, 1164, 16, -1.29, -0.175, -0.9],
+  [1165, 1204, 12, -0.77, 0.19, -0.69],
+  [1206, 1289, 10, 1.52, -0.03, 0.84],
+  [1303, 1334, 10, 1.29, -0.03, 0.59],
+  [1335, 1385, 13, 1.15, -0.04, 0.65],
+  [1393, 1425, 11, 0.54, -0.06, 0.31],
+] as const;
+function glance(d: number) {
+  const sign = Math.atan2(6, 102.4 - Math.min(106, d));
+  const approach = 0.84 + (sign - 0.84) * ease((d - 69) / 17);
+  let yaw = approach * fade(d, 30, 119, 13);
+  let pitch = -0.095 * fade(d, 41, 119, 13);
+  let lean = 0.65 * fade(d, 30, 119, 15);
+  for (const [start, end, edge, y, p, l] of glances) {
+    if (d <= start || d >= end) continue;
+    const w = fade(d, start, end, edge);
+    yaw += w * y;
+    pitch += w * p;
+    lean += w * l;
+  }
+  yaw += 0.75 * ease((d - 160) / 11) * fade(d, 140, 182, 10) + 0.58 * ease((d - 214) / 11) * fade(d, 207, 233, 9);
+  // Follow the red title briefly as it passes the side of the car.
+  const title = Math.PI / 2 + Math.atan2(d - 1217.34, 3.95);
+  yaw += (title - yaw) * fade(d, 1211, 1223, 5);
+  yaw -= 0.28 * fade(d, 1221, 1286, 9);
+  yaw -= 0.48 * fade(d, 1313, 1325, 5);
+  yaw += 0.37 * fade(d, 1324, 1334, 5);
+  pitch -= 0.15 * fade(d, 1250, 1288, 10);
+  return { yaw, pitch, lean };
+}
 // Looking farther left must always turn the camera farther left, even
 // during the guided look back through the second window. Compress the
 // remaining angle on the near side and keep the opposite side reachable.
 export function seatView(d: number, orbit: number, tilt: number) {
-  const yaw = tourLook(d);
+  const { yaw, pitch, lean } = glance(d);
   const range = 1.98;
   const turn = Math.min(1, Math.abs(orbit) / range);
   const edge = Math.max(range, Math.abs(yaw) + 0.52);
   const target = Math.sign(orbit) === Math.sign(yaw) ? Math.sign(orbit) * edge : Math.sign(orbit) * range;
   const heading = yaw + (target - yaw) * turn + Math.sign(orbit) * Math.max(0, Math.abs(orbit) - range);
   const follow = 1 - ease(Math.abs(heading - yaw) / 1.7);
-  return { heading, pitch: tilt + follow * tourPitch(d), lean: follow * tourLean(d) };
+  return { heading, pitch: tilt + follow * pitch, lean: follow * lean };
 }

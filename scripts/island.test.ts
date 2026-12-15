@@ -6,6 +6,7 @@ import { Object3D, Vector3, Box3, Triangle } from "three";
 import { alignExpress, gangways } from "../components/island/express";
 import { flightFrame, sample } from "../components/island/flight";
 import { flight, cues, mover, monorail } from "../components/island/anaheim";
+import { skyLine, summit } from "../components/island/skyLine";
 import guideway from "../components/island/peopleMover.json";
 import {
   loading,
@@ -15,6 +16,8 @@ import {
   terminal,
   inTerminal,
   seatView,
+  passage as rooms,
+  rideShade,
 } from "../components/island/peopleMover";
 import { careerSites } from "../components/island/trail";
 import { DriveReel } from "../components/island/driveIn";
@@ -847,17 +850,17 @@ test("Successive four-car trains maintain clearance through every drive zone", (
     assert.ok(span >= moverPitch - 1e-7);
   }
 });
+const timeAt = (d: number) => {
+  let lo = 0,
+    hi = moverDuration;
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    if (moverDistance(mid * rides[0].speed, 0) < d) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+};
 test("The 1990 Star Tours pass reveals the shuttle twice, then the arcade", () => {
-  const timeAt = (d: number) => {
-    let lo = 0,
-      hi = moverDuration;
-    for (let i = 0; i < 32; i++) {
-      const mid = (lo + hi) / 2;
-      if (moverDistance(mid * rides[0].speed, 0) < d) lo = mid;
-      else hi = mid;
-    }
-    return hi;
-  };
   const entry = timeAt(terminal.entry);
   const [first, second, arcade] = terminal.windows;
   for (const [[a, b], start, duration] of [
@@ -906,6 +909,56 @@ test("PeopleMover camera follows manual steering through both terminal windows",
       dir.x * (402.6 - p.x) + dir.z * (60.2 - p.z)
     );
     assert.ok(Math.abs(relative - yaw) < 0.3);
+  }
+});
+test("The arcade, mountain, bridge and return gallery follow the filmed sequence", () => {
+  const span = (a: number, b: number) => timeAt(b) - timeAt(a);
+  for (const [from, to, seconds] of [
+    [terminal.windows[2][1], rooms.glass, 59],
+    [rooms.glass, rooms.balcony, 26],
+    [tour.tunnel, tour.daylight, 68],
+    [rooms.pictures, rooms.exit, 60],
+  ]) {
+    assert.ok(Math.abs(span(from, to) - seconds) < 3, from + " to " + to + " took " + span(from, to));
+  }
+  for (let d = terminal.windows[2][1]; d < rooms.glass - 5; d += 0.25) assert.ok(rideShade(d) > 0.96);
+  for (const d of [425, 458, 490, 655, 900, 1050, 1170, 1300, 1400]) assert.equal(rideShade(d), 0);
+  for (const d of [310, 550, 575, 1217, 1240, 1272]) assert.equal(rideShade(d), 1);
+  let last = 0;
+  for (let i = 1; i < 9600; i++) {
+    const d = moverDistance((i * rides[0].speed) / 10, 0);
+    assert.ok(d > last && (d - last) * 10 < 3.14);
+    last = d;
+  }
+});
+test("A passenger can look both ways throughout the guided sections", () => {
+  for (let d = 0; d < moverLength; d += 0.33) {
+    const neutral = seatView(d, 0, -0.129);
+    assert.ok(Math.abs(neutral.lean) <= 1);
+    for (const s of [-1, 1]) {
+      const moved = seatView(d, s * 0.36, -0.129);
+      assert.ok(s * (moved.heading - neutral.heading) > 0);
+      assert.ok(s * seatView(d, s * 2, -0.129).heading > 1.9);
+    }
+  }
+  for (const d of [619, 783, 1217, 1248, 1265, 1365]) assert.ok(seatView(d, 0, 0).heading > 0.85);
+  for (const d of [910, 954, 1003, 1132]) assert.ok(seatView(d, 0, 0).heading < -0.93);
+});
+test("Skyway cabins clear both operating railways and one another", () => {
+  const line = skyLine.getSpacedPoints(1300);
+  const trains = monorail
+    .getSpacedPoints(5800)
+    .concat(mover.getSpacedPoints(3200))
+    .filter((p) => p.x >= 408 && p.x <= 556 && p.z >= -86 && p.z <= 22);
+  for (const p of line) {
+    for (const v of trains) {
+      if (p.y < v.y - 0.99 || p.y - 3 > v.y + 3.29) continue;
+      assert.ok((p.x - v.x) ** 2 + (p.z - v.z) ** 2 > 2.69 ** 2, JSON.stringify([p, v]));
+    }
+  }
+  for (let j = 0; j < 170; j++) {
+    const cars = Array.from({ length: 14 }, (_, i) => skyLine.getPointAt((i + j / 170) / 14));
+    cars.forEach((p, k) => cars.slice(k + 1).forEach((q) => assert.ok(p.distanceTo(q) > 2.92)));
   }
 });
 test("The Anaheim tour visits the galleries in order and returns on the north track", () => {
@@ -1274,6 +1327,26 @@ async function decodedMesh(pack: string, name: string) {
   return { vertices, indices, child };
 }
 
+test("The exported mountain has a through passage for the Skyway", async () => {
+  const { child, vertices, indices } = await decodedMesh("tomorrowland", "AlpinePeak");
+  const world = Array.from({ length: vertices.count }, (_, i) => {
+    const [x, y, z] = [0, 1, 2].map((k) => vertices.at(i, k) * child.scale[k] + child.translation[k]);
+    return new Vector3(x + summit.x, y, z + summit.z);
+  });
+  const boxes = skyLine
+    .getSpacedPoints(2000)
+    .filter((p) => distance(p, summit) < 25)
+    .map((p) => new Box3().setFromCenterAndSize(p.clone().add(new Vector3(0, -1.5, 0)), new Vector3(2.55, 3.1, 2.55)));
+  assert.ok(boxes.length > 280 && Math.max(...world.map((p) => p.y)) > 43);
+  for (let i = 0; i < indices.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((j) => world[indices.at(i + j)]);
+    if (Math.max(a.y, b.y, c.y) < 16 || Math.min(a.y, b.y, c.y) > 22) continue;
+    const bounds = new Box3().setFromPoints([a, b, c]),
+      tri = new Triangle(a, b, c);
+    const hit = boxes.find((box) => box.intersectsBox(bounds) && box.intersectsTriangle(tri));
+    if (hit) assert.fail("Cabin intersects the rock at " + hit.getCenter(new Vector3()).toArray());
+  }
+});
 test("The PeopleMover car body and roof fit through the exported portals", async () => {
   const samples = mover.getSpacedPoints(Math.ceil(moverLength / 0.22));
   for (const [name, x, z, sx, sz] of [

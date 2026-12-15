@@ -1,8 +1,9 @@
 import * as T from "three";
 
 import { autopia, east, mover, south } from "./anaheim";
+import { skyway, traffic, catwalks, basin, motorBoats } from "./skyway";
 import { galleries } from "./galleries";
-import { loading, tour, seatView } from "./peopleMover";
+import { loading, tour, seatView, enclosures } from "./peopleMover";
 import { depot } from "./depot";
 import { gardens } from "./gardens";
 import { ribbon } from "./land";
@@ -130,6 +131,7 @@ function track(b: Batch, id: number, obstacles: Obstacle[]) {
     if (j % 7 === 0) {
       if (Math.abs(z - 283) < 10 && Math.abs(x - 507) < 18) continue;
       if (
+        Math.hypot((x - basin.x) / basin.rx, (z - basin.z) / basin.rz) < 1.08 ||
         nearArcade(x, z) ||
         Math.hypot(x - east(1648), z - south(489)) < 34 ||
         Math.hypot(x - loading.x, z - loading.z) < 19 ||
@@ -221,36 +223,64 @@ function station(b: Batch, models: Scenery, obstacles: Obstacle[]) {
   return { jets, turntable };
 }
 
-// The legacy speed tunnel is a projection along the back straight. Each
+// The speed tunnel wraps around the back of the theater. Each
 // panel follows the guideway so the outside shell clears the beam above it.
 function showTunnel(b: Batch) {
+  // Original projected animation: an entry in darkness, angular wire
+  // frames, then low lanes of light and a blue curtain at the exit.
+  // Use actual surface distance so both sides move in the same direction.
   const clock = { value: 0 };
   const walls = new T.ShaderMaterial({
     uniforms: { clock },
     side: T.DoubleSide,
     vertexShader: `varying vec2 st;
-      void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+       void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec2 st;
-      uniform float clock;
-      void main(){
-        float y=st.y*22.;
-        float lane=floor(y);
-        float offset=fract(sin(lane*123.2)*712.33);
-        float dash=fract(st.x*2.+clock*(.46+offset)+offset);
-        float shine=smoothstep(.31,.98,dash)*(1.-smoothstep(.93,1.,dash));
-        vec3 tint=mix(vec3(.04,.48,1.),vec3(1.,.214,.033),step(.7,offset));
-        float edge=1.-smoothstep(.01,.26,abs(fract(y)-.5));
-        vec3 light=vec3(.002,.004,.027)+tint*edge*shine;
-        gl_FragColor=vec4(light,1.);
-        #include <colorspace_fragment>
-      }`,
+    uniform float clock;
+    float line(float v,float w) {
+      float edge=abs(fract(v+.5)-.5);
+      return 1.-smoothstep(w,w+.016,edge);
+    }
+    void main(){
+      float d=st.x;
+      float x=d*17.7+clock*.5;
+      float y=st.y;
+      float pulse=.5+.5*sin(6.28*(x*.42+clock*.2));
+      float depth=1./(.3+abs(y-.53));
+      float grid=max(line((d-.25)*14.*depth+clock*.54,.025),line(depth*1.8,.021));
+      vec2 cell=vec2(fract(x*.27)-.5,y-.53);
+      vec2 q=vec2(cell.x*3.,cell.y+.08*sin(x));
+      float shell=abs(abs(q.y)+max(0.,abs(q.x)-.13)*.68-.16);
+      float hull=1.-smoothstep(.005,.016,shell);
+      float slit=(1.-smoothstep(.005,.017,abs(q.y-.027)))*(1.-smoothstep(.13,.25,abs(q.x)));
+      float edge=smoothstep(.02,.16,y)*(1.-smoothstep(.85,.99,y));
+      float border=1.-smoothstep(.009,.024,abs(abs(y-.46)-.29));
+      vec3 col=vec3(.0006,.0012,.003);
+      vec3 cyan=vec3(.22,.61,.78);
+      vec3 amber=vec3(.95,.29,.07);
+      vec3 tint=mix(cyan,amber,smoothstep(.77,.95,pulse));
+      vec3 mesh=vec3(.13,.4,.33)*grid*(.13+.33*pulse)*edge;
+      float v=y-.34-.12*sin(x*.8+clock*.37);
+      float lanes=line(v*7.,.024)*smoothstep(.22,.34,y)*(1.-smoothstep(.47,.67,y));
+      float sweep=fract(.41*x+clock*.92);
+      float streak=smoothstep(.24,.94,sweep)*(1.-smoothstep(.94,1.,sweep));
+      vec3 run=tint*(.035+.64*lanes)*streak+cyan*border*.29;
+      float gate=smoothstep(.09,.2,d)*(1.-smoothstep(.74,.84,d));
+      col+=gate*mix(mesh,run,smoothstep(.32,.48,d));
+      col+=gate*(tint*hull*.59+cyan*slit)*(.71+.22*pulse);
+      col+=gate*vec3(.12,.33,.51)*exp(-12.*shell)*.32;
+      float end=smoothstep(.78,.87,d)*(1.-smoothstep(.89,.93,d));
+      col+=end*vec3(.095,.23,.75)*(.34+.53*line(x*4.,.07)+.22*pulse);
+      gl_FragColor=vec4(col,1.);
+      #include <colorspace_fragment>
+    }`,
   });
-  const sides: T.Group[] = [];
+
   const segments = Math.ceil((tour.daylight - tour.tunnel) / 0.55);
   const panel = new T.PlaneGeometry(1, 1, segments, 1);
   for (const s of [-1, 1]) {
     const side = new Batch(b.kit);
-    sides.push(side.group);
+
     b.group.add(side.group);
     const surface = panel.clone();
     const pos = surface.getAttribute("position");
@@ -261,24 +291,17 @@ function showTunnel(b: Batch) {
       const a = Math.atan2(v.x, v.z);
       const x = p.x + s * 1.57 * Math.cos(a),
         z = p.z - s * 1.57 * Math.sin(a);
-      for (let r = 0; r < 2; r++) pos.setXYZ(i + (segments + 1) * r, x, p.y + (r ? -0.13 : 2.45), z);
-      side.box(blue, x + s * 0.103 * Math.cos(a), p.y + 1.16, z - s * 0.103 * Math.sin(a), 0.149, 2.61, 0.85, a);
+      for (let r = 0; r < 2; r++) pos.setXYZ(i + (segments + 1) * r, x, p.y + (r ? -0.13 : 2.63), z);
+      side.box(blue, x + s * 0.103 * Math.cos(a), p.y + 1.25, z - s * 0.103 * Math.sin(a), 0.149, 2.83, 0.85, a);
       if (i % 8 === 0 || i === segments)
-        side.box(ivory, x + s * 0.177 * Math.cos(a), p.y + 1.16, z - s * 0.177 * Math.sin(a), 0.131, 2.62, 0.086, a);
-      if (s === 1) b.box("#254869", p.x, p.y + 2.491, p.z, 3.59, 0.139, 0.87, a);
+        side.box(ivory, x + s * 0.177 * Math.cos(a), p.y + 1.25, z - s * 0.177 * Math.sin(a), 0.131, 2.62, 0.086, a);
+      if (s === 1) b.box("#254869", p.x, p.y + 2.71, p.z, 3.59, 0.139, 0.87, a);
     }
     side.finish().add(new T.Mesh(surface, walls));
   }
   panel.dispose();
-  return (state: Park, orbit: number) => {
-    clock.value = state.elapsed;
-    // Cut away the near wall for the exterior camera, preserving the view
-    // the rider chose even in the projection tunnel.
-    const outside =
-      state.id === 0 && !state.guest && state.travel > tour.tunnel - 7 && state.travel < tour.daylight + 7;
-    const right = Math.sin(orbit + 1.231) > 0;
-    sides[0].visible = !outside || !right;
-    sides[1].visible = !outside || right;
+  return (seconds: number) => {
+    clock.value = seconds;
   };
 }
 
@@ -331,6 +354,10 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   for (const stop of stops) scene.add(stop.group);
   motorway(scene, b, obstacles);
   const mountainView = galleries(b, obstacles, models);
+  const cruise = motorBoats(b, obstacles);
+  const cable = skyway(b, models, obstacles);
+  const autos = traffic(b);
+  catwalks(b);
   const lagoon = gardens(b, obstacles, models);
   const rand = randomSequence(12);
   const samples = rides.flatMap(({ path }, id) =>
@@ -344,6 +371,8 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
     if (
       nearArcade(x, z) ||
       (x < 353 && z > -16 && z < 89) ||
+      (x > 431 && x < 467 && z > -157 && z < -102) ||
+      (x > 456 && x < 549 && z > -46 && z < -31) ||
       (x > 380 && x < 590 && z > -39 && z < 226) ||
       Math.hypot(x - east(1648), z - south(489)) < 36 ||
       obstacles.some((o) => Math.abs(o.x - x) < o.w + 3.6 && Math.abs(o.z - z) < o.d + 3.6) ||
@@ -450,8 +479,14 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
         animateRide(state, camera, orbit, tilt);
         return;
       }
+      cruise(state.elapsed);
+      cable(state.elapsed);
+      // The stationary driveable car occupies the same guide rail at the
+      // platform. Only draw it when the player has the course.
+      fleets[3][0].visible = state.id === 3;
+      autos(state.elapsed, state.id !== 3 && camera.position.x > 300);
       lagoon(state.elapsed);
-      tunnel(state, orbit);
+      tunnel(state.elapsed);
       mountainView(state.elapsed);
 
       turntable.rotation.y = (-state.beltSeconds * platformSpeed) / 11.6;
@@ -566,9 +601,9 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
             }
             if (id === 0) {
               const { lean, heading, pitch } = seatView(d, orbit, tilt);
-              camera.translateX(-0.71 * lean);
-              camera.translateY(0.105 * lean);
-              camera.translateZ(-0.39 * lean);
+              camera.translateX((lean > 0 ? -0.71 : -0.31) * lean);
+              camera.translateY(0.105 * Math.abs(lean));
+              camera.translateZ(-0.39 * Math.abs(lean));
               camera.rotateY(heading);
               camera.rotateX(pitch);
             } else {
@@ -596,15 +631,15 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
               const gap = Math.min(Math.abs(d), length - d);
               // Follow from just behind the first roof inside the enclosed galleries.
               const indoors = Math.max(
-                ...[
-                  [tour.terminal - 1, tour.exit],
-                  [tour.circle + 5, tour.avenue - 9],
-                  [tour.tunnel, tour.daylight],
-                ].map(
+                ...enclosures.map(
                   ([a, b]) => T.MathUtils.smoothstep(d, a - 8, a - 2) * (1 - T.MathUtils.smoothstep(d, b + 2, b + 8))
                 )
               );
-              const reach = T.MathUtils.lerp(4.22 + T.MathUtils.smoothstep(gap, 6, 15) * 1.04, 1.24, indoors);
+              // Pull inside the tree line through the orchard. Keep the
+              // outside view broad on the lagoon and the open avenue.
+              const woods = T.MathUtils.smoothstep(d, 648, 679) * (1 - T.MathUtils.smoothstep(d, 952, 980));
+              const radius = 4.22 + T.MathUtils.smoothstep(gap, 6, 15) * 1.04;
+              const reach = T.MathUtils.lerp(T.MathUtils.lerp(radius, 2.62, woods), 1.24, indoors);
               const target = point(path, t - 1.545 / length);
               camera.position
                 .set(

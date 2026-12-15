@@ -4,8 +4,9 @@ import { autopia, east, monorail, mover, south } from "./anaheim";
 import { nearArcade, closest, Obstacle, randomSequence } from "./map";
 import { Scenery } from "./scenery";
 import { passage } from "./lagoon";
+
 import { visitor } from "./visitors";
-import { Batch, wood } from "./shapes";
+import { Batch, ivory, metal, wood } from "./shapes";
 
 const tau = Math.PI * 2;
 export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
@@ -78,6 +79,104 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     shrub(x, z, 0.78 + rand() * 0.66, j % 5 === 0);
     if (closest({ x, z }, paths) > 3.41 && j % 3) tree(x, z, 4.632 + rand() * 4.162);
   }
+  // The dining terraces are seen first through the glass
+  // bridge. Leave the centre of the promenade clear all the way north.
+  for (const [x, z] of [
+    [464, 101],
+    [464, 112],
+    [482, 95],
+    [482, 105],
+    [484, 115],
+    [465, 124],
+    [469, 135],
+  ]) {
+    b.box("#d0ad83", x, 0.121, z, 6.44, 0.2, 9.73);
+    obstacles.push({ x, z, w: 2.97, d: 4.77 });
+    for (const side of [-1, 1]) {
+      const zz = z + side * 2.29;
+      b.cylinder(ivory, x, 0.668, zz, 0.14, 0.94);
+      b.cylinder(ivory, x, 1.068, zz, 2.09, 0.113);
+      b.cylinder(metal, x, 1.985, zz, 0.083, 1.83);
+      for (let j = 0; j < 12; j++) {
+        const a = (j * Math.PI) / 6;
+        b.box(
+          j % 2 ? "#d74749" : "#fff1d4",
+          x + Math.sin(a) * 0.99,
+          2.763,
+          zz + Math.cos(a) * 0.99,
+          1.02,
+          0.069,
+          1.86,
+          a,
+          0.242
+        );
+      }
+      b.cylinder("#ee5154", x, 2.971, zz, 0.319, 0.167);
+      for (let j = 0; j < 4; j++) {
+        const a = j * Math.PI * 0.5,
+          xx = x + Math.sin(a) * 1.41,
+          zt = zz + Math.cos(a) * 1.41;
+        b.cylinder("#e0524e", xx, 0.475, zt, 0.574, 0.52);
+        if (rand() < 0.56) visitor(b, xx, 0.744, zt, a + Math.PI, Math.floor(rand() * 17), true);
+      }
+    }
+  }
+  for (const [x, z] of [
+    [463, 95],
+    [463, 108],
+    [464, 120],
+    [483, 89],
+    [483, 100],
+    [486, 121],
+    [464, 132],
+    [473, 143],
+    [480, 83],
+    [492, 75],
+    [489, 68],
+    [504, 8],
+    [522, -4],
+    [535, -17],
+    [548, -13],
+    [554, -17],
+  ]) {
+    const palm = models.site("pier", "Palm");
+    palm.position.set(x, 0, z);
+    palm.scale.setScalar(0.95 + rand() * 0.54);
+    b.group.add(palm);
+    shrub(x, z, 1.65, true);
+    obstacles.push({ x, z, w: 0.52, d: 0.52 });
+  }
+  // Pink flowering crowns and trimmed beds line the Autopia approach.
+  for (let j = 0; j < 46; j++) {
+    const x = 504 + rand() * 59,
+      z = -30 + rand() * 53;
+    if (
+      nearArcade(x, z) ||
+      closest({ x, z }, paths) < 4.35 ||
+      closest({ x, z }, road) < 4.38 ||
+      obstacles.some((o) => Math.abs(o.x - x) < o.w + 2.1 && Math.abs(o.z - z) < o.d + 2.1)
+    )
+      continue;
+    shrub(x, z, 1.9, true);
+    if (j % 3) {
+      b.cylinder(wood, x, 1.86, z, 0.29, 3.75);
+      for (let i = 0; i < 10; i++) {
+        const a = i * 2.34;
+        b.add(
+          k.rock,
+          ["#9d4369", "#d56483", "#ab4679", "#d997b4"][i % 4],
+          x + 1.24 * Math.cos(a),
+          3.83 + 0.69 * Math.sin(i * 4),
+          z + 1.24 * Math.sin(a),
+          2.42,
+          2.46,
+          2.21,
+          i
+        );
+      }
+    }
+    obstacles.push({ x, z, w: 0.52, d: 0.52 });
+  }
   // Riverside lodge over the return beam, with timber gables and a clear portal.
   for (let n = -2; n <= 2; n++) {
     const x = 507 + n * 6.5,
@@ -113,6 +212,8 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
       z = p.z - s * v.x;
     if (
       nearArcade(x, z) ||
+      (x > 432 && x < 461 && z > -151 && z < -105) ||
+      (x > 465 && x < 544 && z > -42 && z < -30) ||
       x < 350 ||
       x > 642 ||
       Math.abs(z - 36) < 9 ||
@@ -183,7 +284,13 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
       uniform float time;
       void main(){
         float shallows=smoothstep(12.,33.,length(p)+sin(p.x*1.5)+cos(p.y*1.7));
-        vec3 c=mix(vec3(.012,.236,.358),vec3(.12,.76,.61),shallows);
+        float r=length(p);
+        vec3 c=mix(vec3(.009,.154,.174),vec3(.061,.49,.394),shallows);
+        float reef=sin(p.x*.65+sin(p.y))+cos(p.y*.89+sin(p.x*1.3))+.46*sin(p.x*3.+p.y);
+        c+=vec3(.062,.152,.079)*smoothstep(.12,1.68,reef);
+        float rail=abs(r-27.42+.058*sin(p.y*3.+time));
+        c*=1.-.48*(1.-smoothstep(.28,.53,rail));
+        c+=vec3(.037,.086,.067)*(1.-smoothstep(.0,.079,abs(rail-.29)));
         vec2 q=p+.19*vec2(sin(p.y*2.8+time),cos(p.x*3.3-time));
         float chop=sin(dot(q,vec2(3.,8.))+time*1.7)+sin(dot(q,vec2(-7.,4.))-time*.84);
         float rings=sin(length(p+vec2(30.,0.))*10.-time*3.6);
@@ -223,6 +330,52 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
       h = 2.771 + rand() * 0.523;
     b.box(j % 3 ? "#6fddd4" : "#c1f6ec", x, h * 0.5, z, 0.193, h, 0.283, 0, 0, 0.21);
     b.ball("#c0ede6", x + 0.374, 0.26, z, 0.863, 0.487, 0.56);
+  }
+  // The high crossing has its own pilings inside the submarine loop.
+  const line = monorail.getSpacedPoints(Math.ceil(monorail.getLength() / 1.8));
+  line.forEach((p, i) => {
+    if (i % 6 || p.y < 10 || Math.hypot(p.x - cx, p.z - cz) > 24.2) return;
+    b.cylinder("#e3dbbd", p.x, (p.y - 0.83) / 2, p.z, 0.76, p.y - 0.83);
+    b.cylinder("#596467", p.x, 0.44, p.z, 1.91, 0.71);
+    b.cylinder(ivory, p.x, 0.83, p.z, 1.98, 0.1);
+    b.shadow(p.x, 0.147, p.z, 3.9);
+    for (const s of [-1, 1]) b.beam(ivory, [p.x, p.y - 2.7, p.z], [p.x + s * 1.02, p.y - 0.833, p.z], 0.31);
+  });
+  // The scalloped sunshades stand behind the loading edge, outside
+  // the sweep of the bow. The keel follows the dark rail in the shader.
+  for (let i = -4; i <= 4; i++) {
+    const a = i * 0.102,
+      x = cx + 31.31 * Math.sin(a),
+      z = cz + 31.31 * Math.cos(a);
+    b.box("#90a7a2", x, 0.284, z, 3.39, 0.31, 3.91, a);
+    b.cylinder(ivory, x, 1.79, z, 0.127, 3.02);
+    for (const side of [-1, 1]) {
+      b.box(
+        ivory,
+        x + side * 0.77 * Math.cos(a),
+        3.18,
+        z - side * 0.77 * Math.sin(a),
+        1.74,
+        0.131,
+        4.11,
+        a,
+        0,
+        -side * 0.253
+      );
+      b.box(
+        "#42988f",
+        x + side * 0.77 * Math.cos(a) - 1.99 * Math.sin(a),
+        2.976,
+        z - side * 0.77 * Math.sin(a) - 1.99 * Math.cos(a),
+        1.78,
+        0.301,
+        0.15,
+        a,
+        0,
+        -side * 0.253
+      );
+      if (Math.abs(i) > 1) visitor(b, x + side * 0.7, 0.44, z - 0.35, 0.41 * i + Math.PI, Math.floor(rand() * 32));
+    }
   }
   // The loading apron meets the promenade on the south bank.
   for (let i = -18; i <= 18; i++)
@@ -283,22 +436,6 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
   });
   for (let j = -5; j <= 5; j++)
     obstacles.push({ x: cx, z: cz + j * 5.89, w: Math.sqrt(32.76 ** 2 - (j * 5.89) ** 2), d: 3.02 });
-  // Craggy alpine silhouette with a broken snow line. Keep the foot of the
-  // peak away from the return bend into Tomorrowland.
-  const mx = east(1512) + 2.09,
-    mz = south(484) - 1;
-  for (let j = 0; j < 39; j++) {
-    const a = j * 2.399,
-      r = 6.413 * Math.sqrt(j / 39),
-      x = mx + Math.sin(a) * r,
-      z = mz + Math.cos(a) * r;
-    const h = 26.4 - r * 2.843 + rand() * 2.78,
-      w = 3.43 + rand() * 1.753;
-    b.add(k.rock, j % 3 ? "#948777" : "#796d64", x, h * 0.36, z, w, h * 1.08, w * 0.91, a, 0, (rand() - 0.5) * 0.149);
-    if (h > 14) b.add(k.rock, j % 2 ? "#f7f4e9" : "#dfe7e7", x, h * 0.815, z, w * 0.792, h * 0.453, w * 0.761, a);
-    if (j > 24) b.add(k.cone, "#315640", x + Math.sin(a) * 1.156, 2.776, z + Math.cos(a) * 1.156, 2.64, 6.316, 2.614);
-  }
-  obstacles.push({ x: mx, z: mz, w: 7.713, d: 7.711 });
   return (seconds: number) => {
     time.value = seconds;
     boats.forEach(({ sub: boat, wake, shadow }, j) => {

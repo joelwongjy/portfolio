@@ -1,10 +1,10 @@
 import * as T from "three";
 import { Obstacle, randomSequence } from "./map";
-import { mountainCenter, mover } from "./peopleMover";
+import { mountainCenter } from "./peopleMover";
 import { Scenery } from "./scenery";
 import { Batch, ivory, metal, texture } from "./shapes";
 import { starTerminal } from "./terminal";
-import { visitor } from "./visitors";
+import { circle, mountainPass } from "./pavilions";
 
 const blue = "#164471",
   gold = "#f98937",
@@ -14,8 +14,7 @@ const blue = "#164471",
 // Keep the show floors, columns and light fittings outside the vehicle sweep.
 export function galleries(b: Batch, obstacles: Obstacle[], models: Scenery) {
   const light = new T.MeshBasicMaterial({ color: "#fff0bb" });
-  const cool = new T.MeshBasicMaterial({ color: "#86dfff" });
-  const samples = mover.getSpacedPoints(3000);
+
   starTerminal(b, obstacles, models);
   {
     const z = -1.5,
@@ -30,86 +29,11 @@ export function galleries(b: Batch, obstacles: Obstacle[], models: Scenery) {
     hall.scale.set(72 / 29.5, 1, span / depth);
     b.group.add(hall);
     obstacles.push({ x: 424, z, w: 36.45, d: span / 2 + 1.2, overhang: 1 });
-    // The ride runs just above the lobby ceilings. A dark service deck
-    // separates the moving cars from the displays and the public floors.
-    b.box("#232339", 424, 3.89, z, 71.6, 0.04, span - 0.5);
-    for (let i = 0; i < 12; i++) {
-      const x = 391 + i * 6;
-      b.box("#435064", x, 3.917, z, 0.044, 0.012, span - 0.6);
-      b.box("#27313c", x, 7.86, z, 0.51, 0.31, span - 0.6);
-      for (let j = 0; j < 7; j++) {
-        const zz = z + span * ((j + 0.5) / 7 - 0.5);
-        b.box(cool, x, 7.69, zz, 0.29, 0.056, 3.74);
-      }
-    }
-    for (let i = 1; i < 10; i++) {
-      const zz = z + (i / 10 - 0.5) * span;
-      b.box("#435064", 424, 3.919, zz, 71, 0.012, 0.041);
-    }
-    for (const side of [-1, 1]) {
-      const end = z + side * (span / 2 - 2);
-      b.box(cool, 424, 8.04, end, 69, 0.05, 0.23);
-      for (let i = 0; i < 10; i++) {
-        const x = 392.5 + i * 7;
-        b.box(metal, x, 8.02, z, 0.14, 0.12, span);
-        if (samples.some((p) => Math.hypot(x - p.x, end - p.z) < 2.27)) continue;
-        b.cylinder(ivory, x, 5.96, end, 0.15, 4.14);
-      }
-    }
-    for (let j = 0; j < 4; j++) visitor(b, 420 + j * 0.79, 0.08, 28, Math.PI, j);
   }
-  // A continuous mountain panorama behind the nine projection masks.
-  const view = texture(2304, 320, (c) => {
-    const sky = c.createLinearGradient(0, 0, 0, 320);
-    sky.addColorStop(0, "#34567f");
-    sky.addColorStop(0.54, "#fbd4a4");
-    sky.addColorStop(0.74, "#fe976f");
-    sky.addColorStop(1, "#586c9c");
-    c.fillStyle = sky;
-    c.fillRect(0, 0, 2304, 320);
-    c.fillStyle = "#fff3be";
-    c.beginPath();
-    c.arc(642, 124, 48, 0, tau);
-    c.fill();
-    for (let n = 0; n < 5; n++) {
-      c.fillStyle = ["#b28a88", "#926d7a", "#645f78", "#394c6b", "#152d44"][n];
-      c.beginPath();
-      c.moveTo(0, 320);
-      for (let i = 0; i <= 2304; i += 4) {
-        const a = (i * tau) / 2304;
-        c.lineTo(
-          i,
-          131 +
-            n * 35 +
-            Math.sin(a * (3 + n)) * 46 +
-            Math.cos(a * 12 + n) * 18 +
-            Math.sin(a * 38 + n) * 9 +
-            Math.sin(a * 112 + n) * 5
-        );
-      }
-      c.lineTo(2304, 320);
-      c.fill();
-    }
-    for (let i = 0; i < 9; i++) {
-      c.fillStyle = "#09182d";
-      c.fillRect(i * 256, 0, 9, 320);
-    }
-  });
-  b.add(b.kit.plane, new T.MeshBasicMaterial({ map: view }), 424, 6, -27.33, 71, 3.82, 1);
-  for (let i = 0; i < 16; i++) {
-    const x = 412 + i * 2.25;
-    b.box("#b05133", x, 4.16, 7.34, 1.52, 0.58, 0.72);
-    if (i % 3) visitor(b, x, 4.44, 7.3, Math.PI, i, true);
-  }
-  for (let j = 0; j < 4; j++) {
-    const z = 11 + j * 3;
-    for (let i = 0; i < 17; i++) {
-      const x = 407 + i * 2.16;
-      b.box("#913d31", x, 4.23, z, 1.91, 0.61, 0.81);
-      b.box("#b45e33", x, 4.68, z + 0.36, 1.89, 0.78, 0.19);
-      if ((i + 3 * j) % 4 === 1) visitor(b, x, 4.47, z - 0.08, Math.PI, i + j, true);
-    }
-  }
+  const interior = new Batch(b.kit, false);
+  circle(interior, models);
+  mountainPass(interior);
+  b.group.add(interior.finish());
   // The track curls around the rear of the Carousel Theater. The projection
   // walls follow that arc and open onto the upper level of the Skyway.
   const theater = new Batch(b.kit);
@@ -159,16 +83,6 @@ export function galleries(b: Batch, obstacles: Obstacle[], models: Scenery) {
       d: d + 0.12,
       overhang: 0.26,
     });
-  }
-  // Elevated station with paired cable sheaves and an empty gondola at the dock.
-  b.box("#528eb0", 551.5, 1.65, 12.5, 7.88, 3.3, 3.39);
-  b.box(ivory, 551.5, 3.37, 12.5, 8.21, 0.17, 3.7);
-  obstacles.push({ x: 551.5, z: 12.5, w: 3.96, d: 1.7, overhang: 0.24 });
-  for (let i = 0; i < 2; i++) {
-    const x = 549.4 + i * 2.56;
-    b.round(i ? gold : "#3797c8", x, 3.98, 12.31, 1.78, 0.98, 1.68, 0.31);
-    b.round(ivory, x, 4.99, 12.31, 1.83, 0.14, 1.7, 0.062);
-    for (const s of [-1, 1]) b.cylinder(metal, x + s * 0.71, 4.65, 12.31, 0.058, 0.78);
   }
   // The crossing over Mission to Mars belongs to the eastern show building.
   b.box("#38607b", 496, 1.9, 110, 17, 3.8, 44);
@@ -237,30 +151,33 @@ function mountainWindow(b: Batch, light: T.Material) {
   b.group.add(
     new T.Points(
       new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(stars, 3)),
-      new T.PointsMaterial({ color: "#bbeafe", size: 0.082, fog: false })
+      new T.PointsMaterial({ color: "#a4c9fd", size: 0.046, fog: false })
     )
   );
   const orbit = new T.CatmullRomCurve3(
     Array.from({ length: 40 }, (_, i) => {
       const a = (i * tau) / 40;
-      return new T.Vector3(x + 19 * Math.cos(a), 5.39 + 0.77 * Math.sin(2 * a), z + 19 * Math.sin(a));
+      const r = 20.2 + 3.8 * Math.cos(a * 3);
+      return new T.Vector3(x + r * Math.cos(a), 5.57 + 1.03 * Math.sin(2 * a - 0.7), z + r * Math.sin(a));
     }),
     true
   );
-  b.group.add(new T.Mesh(new T.TubeGeometry(orbit, 128, 0.06, 6, true), new T.MeshBasicMaterial({ color: "#273c70" })));
-  const trail = new T.MeshBasicMaterial({ color: "#7194ef", fog: false });
+  b.group.add(new T.Mesh(new T.TubeGeometry(orbit, 128, 0.06, 6, true), new T.MeshBasicMaterial({ color: "#090f27" })));
+  const trail = new T.MeshBasicMaterial({ color: "#4565a2", fog: false });
+  const tail = new T.MeshBasicMaterial({ color: "#fa426b", fog: false });
+  const beacon = new T.MeshBasicMaterial({ color: "#80d8ff", fog: false });
   for (let i = 0; i < 100; i++) {
     const p = orbit.getPointAt(i / 100);
-    b.ball(trail, p.x, p.y - 0.03, p.z, 0.092);
+    if (i % 4 === 0) b.ball(trail, p.x, p.y - 0.03, p.z, 0.073);
   }
-  const cars = Array.from({ length: 6 }, () => {
+  const cars = Array.from({ length: 6 }, (_, i) => {
     const rocket = new Batch(b.kit, false);
     rocket.round("#9eafcf", 0, 0.23, 0, 1.03, 0.45, 1.6, 0.16);
     for (const s of [-1, 1]) {
-      rocket.box(light, s * 0.326, 0.284, 0.797, 0.193, 0.117, 0.051);
-      rocket.box(trail, s * 0.49, 0.32, 0, 0.1, 0.15, 1.52);
-      rocket.box(light, s * 0.326, 0.284, -0.797, 0.19, 0.117, 0.051);
-      rocket.box("#2665b9", s * 0.51, 0.26, 0, 0.036, 0.097, 1.28);
+      if (i === 0) rocket.box(light, s * 0.326, 0.284, 0.804, 0.23, 0.135, 0.051);
+      rocket.box(i === 5 ? tail : beacon, s * 0.511, 0.31, 0, 0.054, 0.058, 1.32);
+      if (i === 5) rocket.box(tail, s * 0.326, 0.284, -0.797, 0.22, 0.121, 0.051);
+      rocket.round("#202639", s * 0.245, 0.458, -0.36, 0.39, 0.44, 0.27, 0.085);
     }
     b.group.add(rocket.finish());
     return rocket.group;
@@ -271,7 +188,7 @@ function mountainWindow(b: Batch, light: T.Material) {
       const t = (1 + time * 0.11 - i * 0.016) % 1;
       g.position.copy(orbit.getPointAt(t));
       g.lookAt(orbit.getPointAt((t + 0.01) % 1));
-      g.rotateZ(0.27);
+      g.rotateZ(0.18 + 0.23 * Math.cos(t * tau * 3));
     }
   };
 }

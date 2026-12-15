@@ -1,6 +1,6 @@
 import { cues } from "./anaheim";
 import { driveTires, moverLength } from "./park";
-import { tour } from "./peopleMover";
+import { enclosures } from "./peopleMover";
 export class Sound {
   private context?: AudioContext;
   private breeze?: GainNode;
@@ -185,10 +185,7 @@ export class Sound {
     // These cars coast over rubber drives in the track. Trigger the
     // brief contact sound at the same distances as the visible tires.
     if (belt !== undefined) {
-      const inside =
-        (belt > tour.terminal && belt < tour.exit) ||
-        (belt > tour.tunnel && belt < tour.daylight) ||
-        (belt > tour.circle && belt < tour.avenue);
+      const inside = enclosures.some(([a, b]) => belt > a && belt < b);
       this.breeze?.gain.setTargetAtTime(inside ? 0.065 : 0.32, ctx.currentTime, 0.35);
       this.volume.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
       const tire = Math.floor((belt * driveTires) / moverLength - 0.25);
