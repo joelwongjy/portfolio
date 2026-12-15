@@ -17,7 +17,7 @@ Use `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` to verify
 
 - Use WASD, arrow keys or touch buttons. Drag to look around and scroll or pinch to zoom. H honks and R resets the car.
 - Press F or tap Walk for a third-person stroll. Press F again to return to the parked car. When the dog comes along, face an open stretch of ground and press H or tap the tennis ball to play fetch. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. Visiting all five stops unlocks a second car color.
-- Drive straight through the Farmers’ Market to collect eight dated tickets. Press E near a stall to meet its vendor, then H to startle the gull. Keep driving to return to the road.
+- Each Farmers’ Market stall represents a job. Press E to see the nearest one and E again to move along the row. Opening a stall counts as visiting the market.
 - At the outdoor cinema, press E to replay your recent drive or see a short film of the island. The replay uses positions held in memory during this visit. Choose NUS vlog to load [Joel’s film](https://www.youtube.com/watch?v=-n52B9jeIyI) from YouTube. Press Escape or drive away to leave.
 - In Joel’s room, press E to set Wadio’s ORD date, then E again to type in the two PeerPrep editors.
 - Find OpenJio on Supper Lane and order supper. Invite friends to share the table. This stop and the desk share the projects stamp.

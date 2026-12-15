@@ -42,7 +42,10 @@ export function marketSign(b: Batch, model: string, title: string) {
 }
 
 export function marketEntry(b: Batch, models: Scenery, obstacles: Obstacle[]) {
-  const gate = models.site("exhibits", "MarketGate");
+  const frame = new Batch(b.kit);
+  for (const side of [-1, 1]) frame.box("#164d3f", side * 5.74, 3, 0, 0.46, 6, 0.46);
+  frame.box("#164d3f", 0, 5.962, 0.1115, 12, 1.64, 0.51);
+  const gate = models.site("exhibits", "MarketGate", frame.finish());
   const x = -0.57,
     z = 59.65,
     y = height(x, z);

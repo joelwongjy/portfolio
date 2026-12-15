@@ -1,6 +1,5 @@
 import * as T from "three";
 
-import { stationChapter } from "./exhibits";
 import { cabinMaterials } from "./interior";
 import { pose, stations } from "./rail";
 import { Batch, ink, ivory, metal, Palette, texture } from "./shapes";
@@ -144,7 +143,6 @@ export function platform(k: Palette, i: number, m: ReturnType<typeof cabinMateri
       b.beam(metal, [s * 4.164, 0.883, j + a * 1.013], [s * 4.687, 0.883, j + a * 1.013], 0.041);
     }
   }
-  stationChapter(b, i, s);
   const clocks = [clock(b, s * 3.283, -6.97), clock(b, s * 3.283, 6.97)];
   for (const n of [-1, 1]) {
     const at = n * 9.13;

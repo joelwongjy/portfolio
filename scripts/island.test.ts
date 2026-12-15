@@ -5,7 +5,7 @@ import test from "node:test";
 import { Vector3 } from "three";
 import { flightFrame, sample } from "../components/island/flight";
 import { flight, cues, mover } from "../components/island/anaheim";
-import { careerSites, ticketRadius, ticketX } from "../components/island/trail";
+import { careerSites } from "../components/island/trail";
 import { DriveReel } from "../components/island/driveIn";
 import { DriveInput } from "../components/island/input";
 import {
@@ -27,6 +27,7 @@ import {
   railLength,
   insideObstacle,
   deckHeight,
+  rampSlab,
   onConcourse,
   coachSpacing,
   Trip,
@@ -708,12 +709,12 @@ test("The bay promenade has a clear walk from the post office to the lookout", (
   assert.ok(!walker.canMove(bayRail.x, bayRail.z, obstacles));
 });
 
-test("Every market ticket is reachable without steering or hitting a stall", () => {
+test("Driving straight through the market passes all eight stalls within visiting range", () => {
   const trip = new Trip(careerSites);
   assert.equal(careerSites.length, 8);
   for (const { z } of careerSites) {
     for (let i = 0; i < 240 && trip.car.z > z; i++) trip.step(0.01, { ...released, gas: true });
-    assert.ok(distance(trip.car, { x: ticketX, z }) < ticketRadius);
+    assert.ok(trip.car.z <= z && z - trip.car.z < 0.3);
     assert.equal(nearPlace(trip.car), 0);
   }
 });
@@ -886,6 +887,17 @@ test("The tram yields to parked cars and pedestrians, then clears the crossing",
   }
 });
 
+test("The visible ramp surface follows the walk from the pier to the landing", () => {
+  const { x, y, z, length, thickness, slope } = rampSlab;
+  for (let i = 0; i <= 30; i++) {
+    const top = new Vector3(0, thickness / 2, length * (i / 30 - 0.5))
+      .applyAxisAngle(new Vector3(1, 0, 0), slope)
+      .add(new Vector3(x, y, z));
+    assert.ok(Math.abs(top.z - (47 + i)) < 1e-6);
+    assert.ok(Math.abs(top.y - height(x, 47 + i)) < 1e-6);
+  }
+});
+
 test("The two platforms and the pier ramp meet the same walkable deck", () => {
   const station = pose(stations[0].at);
   const downtown = platformPoint(0, 4.31, 3.62);
@@ -951,6 +963,17 @@ test("Lagoon boats dwell at the dock without overlapping on approach", () => {
 });
 
 import { Demos } from "../components/island/demos";
+
+test("Static market displays have no tasks and the fan runs only when switched on", () => {
+  const demo = new Demos();
+  for (const model of ["Orchard", "Florist", "Volunteer", "Java"]) assert.deepEqual(demo.status(model).buttons, []);
+  assert.equal(demo.spinning, false);
+  demo.act("Assembly", 0);
+  assert.equal(demo.spinning, true);
+  demo.act("Assembly", 0);
+  assert.equal(demo.spinning, false);
+});
+
 test("A live order travels between two stalls exactly once", () => {
   const demo = new Demos();
   assert.equal(demo.act("Parcel", 0), "ShopBag");

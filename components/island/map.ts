@@ -237,7 +237,21 @@ export const promenade = curve([
 ]);
 // Common platform level at the two ends of the interchange.
 export const deckHeight = 5.176;
-export const ramp = (x: number, z: number) => Math.abs(x - 317) < 2.45 && z >= 47 && z < 77;
+const landingZ = 47,
+  footZ = 77;
+const run = footZ - landingZ,
+  slope = Math.atan2(deckHeight, run),
+  thickness = 0.42;
+// The walk runs along the top face. Offset the box centre along its local normal.
+export const rampSlab = {
+  x: 317,
+  y: deckHeight / 2 - (thickness / 2) * Math.cos(slope),
+  z: (landingZ + footZ) / 2 - (thickness / 2) * Math.sin(slope),
+  length: Math.hypot(run, deckHeight),
+  slope,
+  thickness,
+};
+export const ramp = (x: number, z: number) => Math.abs(x - rampSlab.x) < 2.45 && z >= landingZ && z < footZ;
 export const onConcourse = (x: number, z: number) =>
   (x > 315 && x < 319 && z >= 24 && z <= 47.1) ||
   (z > 25.35 && z < 30.65 && x > 315 && x < 333.2) ||
@@ -262,7 +276,7 @@ const hill = (x: number, z: number, cx: number, cz: number, r: number) =>
   Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
 export const height = (x: number, z: number) =>
   ramp(x, z)
-    ? ((77 - z) * deckHeight) / 30
+    ? ((footZ - z) * deckHeight) / run
     : x >= 157
     ? 0
     : clamp((157 - x) / 28, 0, 1) *

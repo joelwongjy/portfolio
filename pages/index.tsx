@@ -22,7 +22,6 @@ import { capturePointer } from "@/components/island/input";
 import s from "@/components/island/Island.module.css";
 import { atlasKey, explore, knownDistricts } from "@/components/island/discovery";
 import { atSupper, Controls, places, spawn } from "@/components/island/map";
-import { careerSites } from "@/components/island/trail";
 import { projects } from "@/data/portfolio";
 import { hero } from "@/data/hero";
 
@@ -118,9 +117,6 @@ export default function Home() {
     },
     [stamps]
   );
-  useEffect(() => {
-    if (state.tickets === careerSites.length) stamp(0);
-  }, [state.tickets, stamp]);
   const visit = useCallback(() => {
     const { near, train } = latest.current;
     if (near < 0 && latest.current.park?.action) {

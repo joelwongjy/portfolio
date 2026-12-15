@@ -15,7 +15,7 @@ const iron = "#193c36",
   brass = "#c68b38",
   paving = "#ead3b3";
 
-function streetClock(b: Batch, x: number, z: number) {
+export function streetClock(b: Batch, x: number, z: number) {
   const hands: { hand: T.Group; side: number; period: number }[] = [];
   for (const [y, d, h, color] of [
     [0.28, 1.01, 0.43, iron],

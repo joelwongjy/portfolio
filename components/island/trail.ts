@@ -98,5 +98,3 @@ export const careerSites = [
     scale: 1.16,
   },
 ];
-export const ticketX = -0.84;
-export const ticketRadius = 2.65;

@@ -12,9 +12,9 @@ import { Batch, ink, ivory, Palette, wood } from "./shapes";
 import { visitor } from "./visitors";
 import { Demos } from "./demos";
 import { marketProp, terminals } from "./props";
-import { careerSites, ticketRadius, ticketX } from "./trail";
+import { careerSites } from "./trail";
 
-// The eight stations and market stalls tell the same story.
+// The stalls follow the order of the roles along the market street.
 const roles = [
   ["gdsc", "Software Engineer", "Six of us built a survey tool for CampusImpact teachers.", "#235b97", "Orchard"],
   ["bantu", "", "It took me a month to redesign and rebuild bantu.life.", "#117961", "Volunteer"],
@@ -38,45 +38,6 @@ const roles = [
   })
   .filter((r): r is NonNullable<typeof r> => !!r);
 
-type Chapter = (typeof roles)[number];
-function enamel(info: Chapter) {
-  return print(896, 384, (c) => {
-    c.fillStyle = "#fff1d2";
-    c.fillRect(0, 0, 896, 384);
-    c.fillStyle = info.color;
-    c.fillRect(9, 9, 878, 182);
-    c.textAlign = "left";
-    c.fillStyle = "#fff4d8";
-    c.font = "700 98px Barlow, sans-serif";
-    c.fillText(info.title, 34, 135, 452);
-    c.textAlign = "right";
-    c.font = "700 40px Outfit, sans-serif";
-    c.fillText(info.dates, 854, 122, 350);
-    c.fillStyle = ink;
-    c.textAlign = "center";
-    c.font = "700 48px Barlow, sans-serif";
-    c.fillText(info.sub, 448, 250);
-    c.font = "500 33px Outfit, sans-serif";
-    const lines = [""];
-    for (const word of info.detail.split(" ")) {
-      const last = lines.length - 1;
-      const line = (lines[last] + " " + word).trim();
-      if (c.measureText(line).width <= 820) lines[last] = line;
-      else lines.push(word);
-    }
-    lines.forEach((line, i) => c.fillText(line, 448, 333 + (i - (lines.length - 1) / 2) * 40));
-  });
-}
-
-export function stationChapter(b: Batch, index: number, side: number) {
-  if (!roles[index]) return;
-  const plaque = enamel(roles[index]);
-  for (const z of [-14.25, 14.25]) {
-    b.box(ink, side * 5.19, 1.745, z, 0.131, 1.72, 3.96);
-    b.add(b.kit.plane, plaque, side * 5.11, 1.745, z, 3.84, 1.65, 1, (-side * Math.PI) / 2);
-  }
-}
-
 const builds = [
   ["PeerPrep", "Pair", "CS3219", "Two students share an editor for a mock interview.", "#235d7c"],
   ["Wadio", "Calendar", "My first app", "I learnt to code by making this ORD countdown.", "#b8442c"],
@@ -90,32 +51,7 @@ const builds = [
   dates: projects.find((p) => p.title === title)?.skills[0] ?? "",
 }));
 
-function fare(k: Palette, year: string, index: number) {
-  const b = new Batch(k, false);
-  const face = print(512, 256, (c) => {
-    c.fillStyle = "#ffce54";
-    c.fillRect(0, 0, 512, 256);
-    c.fillStyle = ink;
-    c.strokeStyle = ink;
-    c.lineWidth = 6;
-    c.strokeRect(12, 12, 488, 232);
-    c.font = "700 34px Outfit";
-    c.textAlign = "center";
-    c.fillText("RAILWAY   /   ONE WAY", 204, 66);
-    c.font = "700 152px Outfit";
-    c.fillText(year, 204, 207);
-    for (let j = 0; j < 8; j++) c.fillRect(389, 22 + j * 28, 5, 15);
-    c.translate(431, 128);
-    c.rotate(Math.PI / 2);
-    c.font = "700 58px Outfit";
-    c.fillText("0" + (index + 1), 0, 0);
-  });
-  b.round("#df8932", 0, 0, 0, 1.04, 0.53, 0.063, 0.03);
-  for (const side of [-1, 1]) b.add(k.plane, face, 0, 0, 0.034 * side, 1.018, 0.51, 1, side === 1 ? 0 : Math.PI);
-  return b.finish();
-}
-
-export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles: Obstacle[], onTicket: () => void) {
+export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles: Obstacle[]) {
   const demo = new Demos();
   const entry = new Batch(k);
   marketEntry(entry, scenery, obstacles);
@@ -136,8 +72,11 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     bird.position.fromArray(perch);
     bird.scale.setScalar(scale);
     const prop = marketProp(info.model, k, demo);
-    b.group.add(set, bird, prop.group);
-    marketSign(b, info.model, info.title);
+    b.group.add(set, bird);
+    if (info.model !== "Parcel") b.group.add(prop.group);
+    const fascia = new Batch(k);
+    marketSign(fascia, info.model, info.title);
+    b.group.add(fascia.finish());
     if (["ShopBag", "Assembly", "Lock", "Java"].includes(info.model)) {
       for (const side of [-1, 1]) {
         const crate = scenery.site("exhibits", side < 0 ? "Lemons" : "Tomatoes");
@@ -151,6 +90,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     const gate = info.model === "Lock" ? scenery.site("exhibits", "Barrier") : undefined;
     if (cargo) {
       cargo.position.set(0.779, 0.892, 0);
+      cargo.add(prop.group);
       set.add(cargo);
     }
     if (fan) {
@@ -162,11 +102,8 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       set.add(gate);
     }
     scene.add(b.finish());
-    const ticket = fare(k, info.dates.slice(4, 8), i);
-    scene.add(ticket);
     obstacles.push({ x, z, w, d, yaw });
-    let collected = -1,
-      surprise = -10,
+    let surprise = -10,
       attention = 0;
     return {
       x,
@@ -180,23 +117,9 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
         surprise = t;
       },
       update(t: number, dt: number, p: Point, viewing: boolean) {
-        prop.update(t);
-        if (ticket.visible) {
-          if (collected < 0 && Math.hypot(p.x - ticketX, p.z - z) < ticketRadius) {
-            collected = t;
-            surprise = t;
-            onTicket();
-          }
-          const fly = collected < 0 ? 0 : clamp((t - collected) * 1.76, 0, 1);
-          ticket.position.set(
-            ticketX + (x - ticketX) * fly,
-            1.06 + 0.06 * Math.sin(3 * t + i) + 2 * Math.sin(fly * Math.PI) + 1.4 * fly,
-            z
-          );
-          ticket.rotation.set(0.04, 0.23 * Math.sin(2 * t + z) + fly * 6.28, -0.094);
-          ticket.scale.setScalar(1 - fly * fly);
-          ticket.visible = fly < 1;
-        }
+        fascia.group.visible = !backup.group.visible;
+        if (backup.group.visible) prop.group.visible = false;
+        else prop.update(t);
         const near = viewing || distance(p, site) < 9.6;
         attention = clamp(attention + (near ? 1 : -1) * dt * 1.8, 0, 1);
         const open = attention * attention * (3 - 2 * attention);
@@ -209,8 +132,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
         bird.rotation.z = (cargo ? 0.1 : 0.26) * rock;
         bird.position.y = perch[1] + hop * (cargo ? 0.05 : gate ? 0.11 : 0.23);
         bird.scale.y = scale * (1 + 0.018 * Math.sin(3 * t + i));
-        if (cargo) cargo.rotation.z = 0.044 * Math.sin(t * 2.6) + 0.237 * rock;
-        if (fan) fan.rotation.z -= dt * (demo.spinning ? 25 : 0.38 + hop * 8);
+        if (fan && demo.spinning) fan.rotation.z -= dt * 25;
         if (gate) gate.rotation.z = T.MathUtils.damp(gate.rotation.z, demo.unlocked ? 1.33 : 0, 6, dt);
       },
     };
@@ -356,13 +278,14 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
   let selection: (typeof coast)[number] | (typeof projectsInTown)[number] | undefined;
   return {
     get controls() {
-      return selection ? demo.status(selection.info.model) : undefined;
+      if (!selection) return;
+      const controls = demo.status(selection.info.model);
+      if (controls.buttons.length || controls.input || controls.message) return controls;
     },
-    perform(choice: number | string, t: number) {
+    perform(choice: number | string) {
       if (!selection) return;
       const target = demo.act(selection.info.model, choice);
       if (target) selection = coast.find((item) => item.info.model === target) ?? selection;
-      if ("honk" in selection) selection.honk(t);
     },
     clear() {
       selection = undefined;

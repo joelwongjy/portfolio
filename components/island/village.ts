@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { streetClock } from "./boulevard";
 import { residences } from "./houses";
 import { height, Obstacle, places, randomSequence } from "./map";
 import { bayLamps, bayRail, camps, shops } from "./neighborhoods";
@@ -200,20 +201,18 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   marquee(b, cy);
   for (const s of [-1, 1]) b.box(wood, 115, cy + 2.091, 9 + 6.6 * s, 0.47, 6, 0.49);
   obstacles.push({ x: 115, z: 9, w: 0.45, d: 8.36 });
-  // Station platform, benches, enamel platform sign and clock.
+  // Station platform and benches.
   b.box("#be9972", 12.84, 0.089, 22.25, 4.235, 0.792, 21.72);
   b.box(gold, 11, 0.502, 22.25, 0.196, 0.03, 21.709);
   for (const z of [13.5, 29]) {
+    obstacles.push({ x: 12.66, z, w: 0.42, d: 1.882 });
     b.box(wood, 12.6, 1.005, z, 0.717, 0.12, 3.764);
     b.box(wood, 12.967, 1.374, z, 0.134, 0.654, 3.764);
     for (const s of [-1, 1]) b.box(ink, 12.6, 0.73, z + 1.45 * s, 0.565, 0.527, 0.147);
   }
-  b.box(teal, 12.608, 2.189, 32, 0.174, 3.795, 0.174);
-  b.cylinder(teal, 12.608, 4.218, 32, 1.691, 0.331, half);
-  b.cylinder(ivory, 12.608, 4.218, 32.176, 1.429, 0.051, half);
-  b.beam(ink, [12.61, 4.22, 32.21], [12.626, 4.804, 32.21], 0.077);
-  b.beam(ink, [12.61, 4.22, 32.21], [12.966, 4.091, 32.21], 0.089);
-  b.sign("01", 12.608, 2.638, 32.117, 1.124, 0.671, teal);
+  const clock = new Batch(k);
+  const updateClock = streetClock(clock, 0, 0);
+  building(clock.finish(), 13.79, 32, half, 0.51, 0.51, 0.42);
   // Painted timber fencing, with gaps at the paths down to the water.
   for (let i = 0; i < 19; i++) {
     const z = 84 - i * 3.125,
@@ -310,6 +309,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     return g;
   });
   return (t: number) => {
+    updateClock();
     boats.forEach((g, i) => {
       g.rotation.x = Math.sin(t * 1.46 + i) * 0.048;
       g.position.y = -1.084 + 0.083 * Math.sin(t * 1.268 + i);

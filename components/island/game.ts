@@ -66,7 +66,6 @@ export type Status = {
   vendor?: string;
   caption?: { title: string; sub: string; dates: string; detail: string };
   replay?: boolean;
-  tickets?: number;
   near: number;
 };
 export type Game = ReturnType<typeof start>;
@@ -208,11 +207,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       else localStorage.removeItem(tapeKey);
     } catch {}
   }
-  let tickets = 0;
-  const gallery = exhibits(scene, k, scenery, obstacles, () => {
-    tickets++;
-    sound.stamp();
-  });
+  const gallery = exhibits(scene, k, scenery, obstacles);
   const plants = forest(scene, k, obstacles, scenery);
   const park = new Park();
   const amusement = pier(scene, k, obstacles, scenery);
@@ -567,7 +562,6 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     // The roadster loading bay is also reachable by car. Keep the
     // convertible out of the ride camera until the player returns.
     car.body.visible = contact.visible = !gallery.title && park.id !== 3;
-    player.pin.visible = tickets === 8;
     player.body.visible = walking && !park.aboard && !park.platform && !gallery.title;
     if (player.body.visible) {
       player.follow(walker, camera, time, dt, zoom, footObstacles);
@@ -664,7 +658,6 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       lastSpeed = speed;
       notify({
         replay: cinema.reel.ready,
-        tickets,
         exhibit: gallery.title,
         demo: gallery.controls,
         canFrame:
@@ -908,7 +901,6 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         if (park.record) sound.snare();
       } else if (park.active) sound.horn(true);
       else if (park.restraint) sound.doors(false);
-      else sound.stamp();
       resetInput();
     },
     viewRide() {
@@ -918,9 +910,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       updated = -1;
     },
     perform(choice: number | string) {
-      gallery.perform(choice, time);
+      gallery.perform(choice);
       updated = -1;
-      if (typeof choice === "number") sound.stamp();
     },
     inspect(place: number) {
       trip.speed = 0;

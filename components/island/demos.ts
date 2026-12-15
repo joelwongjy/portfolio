@@ -19,10 +19,6 @@ export class Demos {
   date: string;
   diners = 1;
   unlocked = false;
-  votes = [0, 0];
-  flowers = 0;
-  rescued = false;
-  coffee = false;
   spinning = false;
   constructor(now = new Date()) {
     this.date = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 100));
@@ -57,24 +53,9 @@ export class Demos {
           buttons: [this.unlocked ? "Lock gate" : "Tap badge"],
           message: this.unlocked ? "Gate open" : "Gate locked",
         };
-      case "Java":
-        return {
-          buttons: [this.coffee ? "Clear cups" : "Brew coffee"],
-          message: this.coffee ? "Two cups ready" : undefined,
-        };
-      case "Orchard":
-        return { buttons: ["Red apple", "Green apple"], message: "Class vote · " + this.votes.join(" to ") };
-      case "Volunteer":
-        return {
-          buttons: [this.rescued ? "Return buoy" : "Throw lifebuoy"],
-          message: this.rescued ? "Back on shore" : undefined,
-        };
-      case "Florist":
-        return { buttons: [this.flowers === 74 ? "New bouquet" : "Add stems"], message: this.flowers + " / 74 stems" };
       case "Assembly":
         return {
           buttons: [this.spinning ? "Stop fan" : "Start fan"],
-          message: this.spinning ? "Fan running" : undefined,
         };
       case "Pair":
         return { buttons: this.code ? ["Clear"] : [], input: "text", value: this.code };
@@ -105,20 +86,8 @@ export class Demos {
       case "Lock":
         this.unlocked = !this.unlocked;
         break;
-      case "Java":
-        this.coffee = !this.coffee;
-        break;
-      case "Volunteer":
-        this.rescued = !this.rescued;
-        break;
-      case "Orchard":
-        this.votes[choice === 1 ? 1 : 0]++;
-        break;
       case "Assembly":
         this.spinning = !this.spinning;
-        break;
-      case "Florist":
-        this.flowers = this.flowers === 74 ? 0 : Math.min(74, this.flowers + 10);
         break;
       case "Pair":
         this.code = typeof choice === "string" ? choice.slice(0, 48) : "";

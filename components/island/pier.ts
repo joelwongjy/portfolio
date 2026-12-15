@@ -6,7 +6,7 @@ import { pierLife } from "./pierLife";
 import { boulevard } from "./boulevard";
 import { ribbon } from "./land";
 import { interchangeBoards } from "./clearance";
-import { deckHeight, height, Obstacle, pierRoad, promenade } from "./map";
+import { deckHeight, height, Obstacle, pierRoad, promenade, rampSlab } from "./map";
 import { mountain } from "./mountain";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
@@ -63,8 +63,12 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
       z = 42 - 6 * T.MathUtils.smoothstep(x, 272, 317);
     b.box(ivory, x, 0.116, z, 3.75, 0.021, 0.133, x > 272 && x < 317 ? 0.169 : 0);
   }
-  b.box(teal, 117, height(117, 36) + 2.221, 36, 0.261, 4.466, 0.242);
-  b.sign("SUPPER  ↑", 117, height(117, 36) + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
+  const shoulder = height(117, 36);
+  b.box(teal, 117, shoulder + 2.221, 36, 0.261, 4.466, 0.242);
+  b.box(ink, 117, shoulder + 3.976, 36, 0.314, 1.132, 4.21);
+  b.sign("SUPPER LANE  ↑", 116.838, shoulder + 3.976, 36, 4.134, 1.067, teal, ivory, -half);
+  b.sign("TOWN  ↑", 117.162, shoulder + 3.976, 36, 4.134, 1.067, teal, ivory, half);
+  obstacles.push({ x: 117, z: 36, w: 0.131, d: 0.121 });
   for (const s of [-1, 1]) obstacles.push({ x: 137.5, z: 42 + s * 5.314, w: 19.5, d: 0.13 });
   const studio = scenery.site("pier", "OrbitDiner", rehearsalRoom(k));
   studio.position.set(228, 0, 24);
@@ -209,7 +213,8 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
   const y = deckHeight;
   b.box("#e8d6ae", 324.16, y - 0.21, 28, 18.87, 0.42, 6);
   b.box("#e8d6ae", 317, y - 0.21, 39, 4.55, 0.42, 16);
-  b.box("#e8d6ae", 317, y - 0.21, 62, 4.55, 0.42, Math.hypot(30, y), 0, Math.atan(y / 30));
+  const slab = rampSlab;
+  b.box("#e8d6ae", slab.x, slab.y, slab.z, 4.55, slab.thickness, slab.length, 0, slab.slope);
   b.box("#e99f37", 324.3, y + 0.013, 28, 14.6, 0.022, 0.31);
   for (const x of [317, 331.6]) b.box("#e99f37", x, y + 0.014, x === 317 ? 26.5 : 29.5, 0.31, 0.024, 3.31);
   function fence(x: number, z: number, u: number, v: number, drop = 0) {
@@ -233,7 +238,8 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
     b.box(teal, x, 2.53, 27, 0.32, 5.04, 0.39);
     obstacles.push({ x, z: 46, w: 0.18, d: 0.21 }, { x, z: 27, w: 0.18, d: 0.2 });
   }
-  b.sign("SHŌNAN  •  PARK LINE  ↑", 317, 3.35, 77, 4.55, 0.89, teal);
+  b.box(blue, 317, 3.35, 77, 4.62, 0.96, 0.17);
+  b.sign("SHŌNAN  •  PARK LINE  ↑", 317, 3.35, 77.09, 4.55, 0.89, teal);
 
   for (const { x, z, width, front, back } of interchangeBoards) {
     b.box(blue, x, y + 2.44, z, width, 0.938, 0.134);
@@ -241,5 +247,4 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
     b.sign(back, x, y + 2.44, z - 0.072, width - 0.041, 0.893, blue, ivory, Math.PI);
     for (const side of [-1, 1]) b.box(teal, x + side * (width / 2 - 0.115), y + 1.085, z, 0.086, 2.14, 0.086);
   }
-  b.sign("ŌFUNA   •   PARK LINE", 317, y - 0.31, 47.05, 4.54, 0.61, blue);
 }

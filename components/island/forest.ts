@@ -185,6 +185,8 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       closest(p, viewpoints) < 5 ||
       (z > bayRail.z && Math.abs(x - bayRail.x) < 6 + size * 0.28) ||
       (x > 89 && Math.abs(z - 42) < 8) ||
+      // Keep branches clear of both faces of the Supper Lane sign.
+      (Math.abs(x - 117) < 4 && Math.abs(z - 36) < 2.1 + size * (tree === oak ? 0.54 : 0.24)) ||
       (Math.abs(x - 54) < 7 && Math.abs(z - 74) < 6)
     ) {
       // Advance the same palette and rotation choices to preserve the rest of the island.

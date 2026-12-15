@@ -500,17 +500,10 @@ export function Journal({
               </button>
             )}
             {panel === "map" && (
-              <>
-                {!!status.tickets && (
-                  <small>
-                    Market tickets · {status.tickets} of {careerSites.length}
-                  </small>
-                )}
-                <small>
-                  Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
-                  OpenFreeMap
-                </small>
-              </>
+              <small>
+                Rail alignment © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via
+                OpenFreeMap
+              </small>
             )}
           </>
         )}

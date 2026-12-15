@@ -53,13 +53,8 @@ export function explorer(k: Palette, head: T.Group) {
   let radius = 6,
     throwAt = -5,
     waveAt = -5;
-  const pin = new Batch(k);
-  pin.cylinder("#ffc03b", 0, 1.21, 0.421, 0.169, 0.021, Math.PI / 2);
-  pin.cylinder("#fff5cb", 0, 1.21, 0.439, 0.083, 0.017, Math.PI / 2);
-  torso.group.add(pin.finish());
   return {
     body,
-    pin: pin.group,
     toss(t: number) {
       throwAt = t;
     },
