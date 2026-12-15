@@ -2,7 +2,7 @@ import * as T from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-import { parkFinish } from "./surfaces";
+import { parkFinish, windowLight } from "./surfaces";
 
 type Pack = "bay" | "coast" | "streets" | "pier" | "transit" | "grove" | "exhibits" | "rollingstock" | "tomorrowland";
 type Site = { name: string; parent: T.Group; fallback?: T.Group; placements?: T.Matrix4[] };
@@ -11,6 +11,30 @@ type Site = { name: string; parent: T.Group; fallback?: T.Group; placements?: T.
 // collision volumes on the site so they don't depend on download timing.
 export class Scenery {
   private finish?: T.MeshStandardMaterial;
+  private lit: (T.MeshLambertMaterial | T.MeshStandardMaterial)[] = [];
+  light(night: number) {
+    const energy = T.MathUtils.smoothstep(night, 0.22, 0.92);
+    const reflection = 0.48 - 0.31 * night;
+    if (this.finish) this.finish.envMapIntensity = reflection;
+    for (const paint of this.lit) {
+      paint.emissiveIntensity = energy * 0.95;
+      if (paint instanceof T.MeshStandardMaterial) paint.envMapIntensity = reflection;
+    }
+  }
+  private material(pack: Pack, geo: T.BufferGeometry) {
+    const base = geo.hasAttribute("uv1")
+      ? (this.finish ??= parkFinish(this.horizon))
+      : new T.MeshLambertMaterial({ vertexColors: true });
+    const pier = pack === "pier";
+    if (!(pier || pack === "streets" || pack === "bay" || pack === "coast") || !geo.hasAttribute(pier ? "uv2" : "uv"))
+      return base;
+    const paint = pier ? base.clone() : base;
+    paint.emissiveMap = windowLight(pier ? 2 : 0);
+    paint.emissive.set(0xffffff);
+    paint.emissiveIntensity = 0;
+    this.lit.push(paint);
+    return paint;
+  }
   constructor(private horizon: T.Texture) {}
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private pending = new Map<Pack, Site[]>();
@@ -68,20 +92,17 @@ export class Scenery {
     this.loader
       .loadAsync("/models/" + pack + ".glb")
       .then(({ scene }) => {
-        const paint = new T.MeshLambertMaterial({ vertexColors: true });
+        let paint: T.MeshLambertMaterial | T.MeshStandardMaterial | undefined;
         scene.traverse((o) => {
           if (!(o instanceof T.Mesh)) return;
           o.material.dispose();
           if (this.disposed) o.geometry.dispose();
           else {
             o.castShadow = o.receiveShadow = true;
-            o.material = o.geometry.hasAttribute("uv1") ? (this.finish ??= parkFinish(this.horizon)) : paint;
+            o.material = paint ??= this.material(pack, o.geometry);
           }
         });
-        if (this.disposed) {
-          paint.dispose();
-          return;
-        }
+        if (this.disposed) return;
         this.templates.set(pack, scene);
         this.pending.get(pack)?.forEach((site) => this.install(scene, site));
         this.pending.delete(pack);
@@ -108,6 +129,8 @@ export class Scenery {
   dispose() {
     this.disposed = true;
     this.finish?.roughnessMap?.dispose();
+    for (const paint of this.lit) paint.emissiveMap?.dispose();
+    this.lit.length = 0;
     this.pending.clear();
     // Scene cleanup deduplicates the buffers shared by templates and clones.
     return Array.from(this.templates.values());

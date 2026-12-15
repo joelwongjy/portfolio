@@ -12,6 +12,7 @@ import { DriveInput } from "../components/island/input";
 import {
   clear,
   closest,
+  dirtRoad,
   distance,
   land,
   nearPlace,
@@ -1066,7 +1067,7 @@ test("The desk counts calendar days and keeps editor input local", () => {
 });
 
 import { district, explore } from "../components/island/discovery";
-import { driveCeiling, interchangeBoards, townGate } from "../components/island/clearance";
+import { clearArm, driveFov, driveCeiling, interchangeBoards, townGate } from "../components/island/clearance";
 
 test("The map learns the two lines separately and keeps past discoveries", () => {
   assert.equal(explore(0, spawn), 0);
@@ -1361,4 +1362,61 @@ test("The chase camera passes below the market flags and PeopleMover guideway", 
     for (const direction of [-1, 1])
       assert.ok(driveCeiling({ x, y: 8, z: z + direction * 7 }, { x, z: z - direction * 6 }) < limit);
   }
+});
+
+test("The camera retracts for the nearest wall, even on a long or rotated orbit", () => {
+  const focus = { x: 0, z: 0 },
+    eye = { x: 0, z: 20 };
+  const wall = { x: 0, z: 8, w: 2, d: 0.1, overhang: 0.5 };
+  assert.ok(Math.abs(clearArm(focus, eye, [{ ...wall, z: 15 }, wall]) - 7.08) < 1e-6);
+  assert.ok(Math.abs(clearArm(focus, eye, [{ ...wall, yaw: Math.PI / 2 }]) - 5.18) < 1e-6);
+  assert.equal(
+    clearArm(focus, eye, [
+      { ...wall, x: 3 },
+      { x: 0, z: 2, w: 1, d: 1 },
+    ]),
+    20
+  );
+  assert.equal(clearArm(focus, { x: 0, z: -20 }, [wall]), 20);
+  assert.ok(clearArm(focus, eye, [{ ...wall, z: 2, overhang: 3 }]) < 2);
+});
+
+test("A legal turn on the garden road keeps the chase camera outside the house", () => {
+  const car = { x: 55, z: 34, yaw: Math.PI / 2 };
+  const eye = { x: 44.8, z: 34 };
+  const walls = homes.map((lot) => ({ ...lot, overhang: 1.18 }));
+  assert.ok(!walls.some((w) => carOverlaps(car, w)));
+  assert.ok(walls.some((w) => insideObstacle(eye.x, eye.z, w, 0)));
+  const length = clearArm(car, eye, walls);
+  assert.ok(length > 4 && length < 7);
+  assert.ok(!walls.some((w) => insideObstacle(car.x - length, car.z, w, 1.18)));
+});
+
+test("Pavement and tracks stay dust free and the market prompt stays by the stalls", () => {
+  assert.ok(dirtRoad({ x: 0, z: 51 }));
+  assert.ok(!dirtRoad({ x: 274, z: 42 }));
+  assert.ok(!dirtRoad({ x: 98, z: 42 }));
+  assert.ok(!dirtRoad(rail.getPointAt(0.3)));
+  assert.equal(nearPlace({ x: 18, z: 20 }), -1);
+  assert.equal(nearPlace({ x: 0, z: 55 }), 0);
+});
+
+test("Window masks survive mesh compression alongside the pier surface UVs", () => {
+  for (const pack of ["streets", "coast", "bay", "pier"]) {
+    const { meshes, accessors } = readPack(pack);
+    for (const mesh of meshes)
+      for (const { attributes } of mesh.primitives) {
+        const uv = accessors[attributes[pack === "pier" ? "TEXCOORD_2" : "TEXCOORD_0"]];
+        assert.equal(uv?.type, "VEC2", pack);
+        assert.equal(uv.count, accessors[attributes.POSITION].count);
+      }
+  }
+});
+
+test("Portrait views keep both bumpers in frame next to a market awning", () => {
+  const aspect = 390 / 844;
+  const fov = driveFov(77, aspect, 6.5, Math.PI / 2);
+  assert.ok(Math.tan((fov * Math.PI) / 360) * 6.5 * aspect > 3.19);
+  assert.equal(driveFov(77, aspect, 6.5, 0), 77);
+  assert.equal(driveFov(77, aspect, 12, Math.PI / 2), 77);
 });

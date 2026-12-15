@@ -1,5 +1,5 @@
 import * as T from "three";
-import { lamps } from "./boulevard";
+import { lamps, sightline } from "./boulevard";
 import { blueHour } from "./evening";
 import { Obstacle } from "./map";
 import { Scenery } from "./scenery";
@@ -20,7 +20,7 @@ function tutorial(b: Batch, models: Scenery, obstacles: Obstacle[]) {
   const room = models.site("pier", "Tutorial", fallback.finish());
   room.position.set(187, 0, 26);
   b.group.add(room);
-  obstacles.push({ x: 187, z: 26, w: 8.24, d: 4.99 });
+  obstacles.push({ x: 187, z: 26, w: 8.24, d: 4.99, overhang: 0.5 });
   const chalk = print(1536, 512, (c) => {
     c.fillStyle = "#204841";
     c.fillRect(0, 0, 1536, 512);
@@ -73,7 +73,7 @@ function filmVan(b: Batch, models: Scenery, obstacles: Obstacle[]) {
   van.rotation.y = Math.PI;
   b.group.add(van);
   b.shadow(228, 0.032, 54, 16, 6);
-  obstacles.push({ x: 228, z: 54, w: 5.72, d: 1.82 }, { x: 234.13, z: 54, w: 0.69, d: 0.17 });
+  obstacles.push({ x: 228, z: 54, w: 5.72, d: 1.82, overhang: 0.36 }, { x: 234.13, z: 54, w: 0.69, d: 0.17 });
   const prints = ["/projects/youtube.jpg", "/hero.jpg", "/projects/wadio.jpg"];
   prints.forEach((path, i) => {
     const mat = new T.MeshBasicMaterial({ color: 0xf3ead1 });
@@ -182,7 +182,7 @@ function practice(k: Palette, j: number) {
   };
 }
 
-export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles: Obstacle[]) {
+export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles: Obstacle[], depth: T.Uniform<number>) {
   const b = new Batch(k);
   tutorial(b, models, obstacles);
   // Three bands of paint continue from the record label onto the west
@@ -349,6 +349,7 @@ export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles:
     depthWrite: false,
     blending: T.AdditiveBlending,
   });
+  sightline(flare, depth);
   const haze = new T.Points(halos, flare);
   scene.add(b.finish(), pools.finish(), haze);
   return (time: number) => {

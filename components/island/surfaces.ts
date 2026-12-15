@@ -19,6 +19,20 @@ function tile(size: number, pixel: (x: number, y: number) => number) {
   return map;
 }
 
+// A per-face coordinate selects a warm light level. Zero stays black
+// for trim, unlit rooms and everything outside the glass.
+export function windowLight(channel: number) {
+  const data = new Uint8Array(128 * 4);
+  for (let i = 0; i < 128; i++) {
+    const t = i / 127;
+    data.set([Math.round(255 * t), Math.round(124 * t ** 1.18), Math.round(39 * t), 255], 4 * i);
+  }
+  const light = new T.DataTexture(data, 128, 1);
+  light.channel = channel;
+  light.needsUpdate = true;
+  return light;
+}
+
 export function parkFinish(horizon: T.Texture) {
   const rand = randomSequence(299);
   const grain = tile(

@@ -160,7 +160,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     g.position.set(x, y, z);
     g.rotation.y = yaw;
     scene.add(g);
-    obstacles.push({ x, z, w, d, yaw });
+    obstacles.push({ x, z, w, d, yaw, overhang: w > 1 ? 1.12 : undefined });
   }
   for (const { label, x, z, yaw, wall, roof, model } of shops) {
     const y = model === "Seaside" ? 0.49 : model === "PineWorks" ? height(x, z + 4) + 0.21 : height(x - 3, z) + 0.28;
@@ -204,7 +204,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   scene.add(crown);
   marquee(b, cy);
   for (const s of [-1, 1]) b.box(wood, 115, cy + 2.091, 9 + 6.6 * s, 0.47, 6, 0.49);
-  obstacles.push({ x: 115, z: 9, w: 0.45, d: 8.36 });
+  obstacles.push({ x: 115, z: 9, w: 0.45, d: 8.36, overhang: 0.54 });
   // Station platform and benches.
   b.box("#be9972", 12.84, 0.089, 22.25, 4.235, 0.792, 21.72);
   b.box(gold, 11, 0.502, 22.25, 0.196, 0.03, 21.709);
@@ -305,7 +305,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     b.box(ivory, x, y + 0.602, z + 4.091, 0.917, 0.042, 0.527);
     b.shadow(x, y + 0.016, z, 5.44, 5.44);
     for (const s of [-1, 1]) b.box(wood, x + s * 1.382, y + 0.024, z + 4, 0.351, 0.681, 1.553);
-    obstacles.push({ x, z, w: 1.934, d: 1.934 }, { x, z: z + 4, w: 1.8, d: 1.42 });
+    obstacles.push({ x, z, w: 1.934, d: 1.934, overhang: 0.51 }, { x, z: z + 4, w: 1.8, d: 1.42 });
   }
   scene.add(b.finish());
   const boats = [

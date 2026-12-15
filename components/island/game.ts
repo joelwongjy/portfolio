@@ -3,7 +3,7 @@ import * as T from "three";
 import { bayLife } from "./bayLife";
 import { Companion } from "./companion";
 import { retriever } from "./retriever";
-import { driveCeiling } from "./clearance";
+import { clearArm, driveCeiling, driveFov } from "./clearance";
 
 import type { Demo } from "./demos";
 import { driveIn } from "./driveIn";
@@ -17,6 +17,7 @@ import { atmosphere, landscape } from "./land";
 import {
   clamp,
   deckHeight,
+  dirtRoad,
   height,
   insideObstacle,
   nearPlace,
@@ -117,7 +118,7 @@ function motion(scene: T.Scene, k: Palette) {
       });
       const speed = Math.abs(trip.speed);
       if (speed > 3 && t > next) {
-        const puff = trail.find((p) => p.age >= 1);
+        const puff = dirtRoad(trip.car) && trail.find((p) => p.age >= 1);
         if (puff) {
           puff.p
             .set(rand() > 0.5 ? 1 : -1, 0.23, 1.51)
@@ -175,6 +176,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     twilight = new T.Color("#95a4fa"),
     eveningSun = new T.Color("#ff8794");
   function light(t: number) {
+    scenery.light(t);
     scene.fog!.color.set("#e8d8c7").lerp(haze, t);
     hemisphere.color.set("#c8dfff").lerp(twilight, t * 0.61);
     hemisphere.intensity = 1.44 - t * 0.191;
@@ -182,7 +184,10 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   // One local bulb follows the active set. Keep the light count fixed to
   // avoid recompiling materials as the player crosses a threshold.
   const practical = new T.PointLight("#ffce89", 0, 9, 1.55);
-  scene.add(practical);
+  // The two headlamps overlap on the road. One soft cone keeps the
+  // shader count fixed, including when the car is parked or in replay.
+  const beam = new T.SpotLight("#ffe5bf", 0, 25, 0.5, 0.77, 1.1);
+  scene.add(practical, beam, beam.target);
   const k = new Palette(),
     obstacles: Obstacle[] = [];
   const depths = landscape(scene, k);
@@ -215,6 +220,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   let dusk = 0,
     look = 0,
     lookUp = -0.129;
+  const walls = obstacles.filter((o) => o.overhang !== undefined);
   const trip = new Trip(obstacles);
   const parked = { ...spawn, ...carSize };
   const footObstacles = [...obstacles, ...trip.trainObstacles, parked];
@@ -326,7 +332,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     frame = 0;
   // Centre the market arch on narrow displays.
   const openingYaw = () => T.MathUtils.lerp(-0.017, 0.005, clamp((camera.aspect - 0.46) / 0.95, 0, 1));
-  let cameraRise = 0;
+  let cameraRise = 0,
+    arm = Infinity;
   let yaw = 0,
     tilt = 0.26,
     zoom = 1,
@@ -393,6 +400,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
           (1 - T.MathUtils.smoothstep(camera.position.x, 295, 386)));
     scenery.update(camera.position.x, camera.position.z, riding);
     const steps = Math.ceil(dt * 100);
+    beam.intensity = 0;
     if (riding) {
       tape.recording = false;
       practical.intensity = 0;
@@ -400,6 +408,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       car.coPilot.visible = true;
       showDog(dog, time, false);
       car.occupant.visible = false;
+      car.animate(time, 0, 0, false);
       player.body.visible = false;
       car.body.visible = contact.visible = true;
       for (let i = 0; i < steps; i++) {
@@ -408,6 +417,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         park.step(dt / steps, controls);
       }
       placeTrain();
+      amusement.chaseDepth.value = 0;
       amusement.update(park, camera, look, lookUp);
       boats(time);
 
@@ -531,11 +541,18 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     });
     const v = speed;
     const braking = v >= 0 ? controls.brake : controls.gas;
-    car.animate(time, v, steering, braking);
+    const driving = !walking && !park.aboard && !park.movie && !park.record && !gallery.title;
+    const dipped = driving ? T.MathUtils.smoothstep(night, 0.23, 0.8) : 0;
+    car.animate(time, v, steering, driving && braking, dipped);
     place(car.body, p, 0.065 + 0.012 * Math.sin(time * 2), steering * v * 0.005);
     lean +=
       ((walking || park.aboard ? 0 : Number(controls.gas) - Number(controls.brake)) - lean) * (1 - Math.exp(-dt * 5));
     car.body.rotation.x += lean * 0.028;
+    if (dipped > 0) {
+      beam.intensity = 31 * dipped;
+      car.body.localToWorld(beam.position.set(0, 1.04, -2.69));
+      car.body.localToWorld(beam.target.position.set(0, -0.5, -13));
+    }
     place(contact, p, 0.083);
     wheelSpin -= (v * dt) / 0.441;
     setWheels(wheelSpin, trip.wheelAngle);
@@ -557,13 +574,43 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       .multiplyScalar(d)
       .add(focus);
     camera.position.y = Math.max(camera.position.y, height(camera.position.x, camera.position.z) + 1.237);
-    if (!walking && !park.aboard && !park.movie && !gallery.title) {
+    let framing = d;
+    if (driving) {
+      const full = d * Math.cos(tilt);
+      const clear = clearArm(focus, camera.position, walls);
+      // Retract immediately before clipping, then ease back into the
+      // original framing after rounding the corner.
+      arm = clear < arm ? clear : T.MathUtils.damp(arm, clear, 6, dt);
+      const fraction = clamp(arm / full, 0, 1);
+      camera.position.x = focus.x + (camera.position.x - focus.x) * fraction;
+      camera.position.z = focus.z + (camera.position.z - focus.z) * fraction;
+      // As the lens moves in, lift it to keep both bumpers on screen.
+      // Ease the look-ahead out too, so the car stays centred below us.
+      const tight = 1 - T.MathUtils.smoothstep(arm, Math.min(2, full * 0.25), Math.min(full, 10));
+      framing *= (1 - tight) ** 2;
+      const lift = Math.max(0, (camera.aspect < 0.75 ? 10.3 : 10.8) - (camera.position.y - focus.y));
+      camera.position.y = Math.max(
+        camera.position.y + lift * tight,
+        height(camera.position.x, camera.position.z) + 1.237
+      );
       const rise = trainLift(camera.position, focus, trip.coaches);
       cameraRise = Math.max(rise, cameraRise * Math.exp(-dt * 3.8));
       camera.position.y += cameraRise;
       camera.position.y = driveCeiling(camera.position, focus);
-    } else cameraRise = 0;
-    camera.lookAt(focus.x, focus.y + d * 0.13, focus.z);
+      // On a phone, a side view can be wider than the street will let us
+      // back up. Widen the lens only when scenery forced it forward.
+      if (camera.aspect < 0.85 && fraction < 0.999) {
+        const fit = driveFov(fov, camera.aspect, camera.position.distanceTo(focus), yaw - p.yaw);
+        if (fit > fov) {
+          camera.fov = fit;
+          camera.updateProjectionMatrix();
+        }
+      }
+    } else {
+      cameraRise = 0;
+      arm = Infinity;
+    }
+    camera.lookAt(focus.x, focus.y + framing * 0.13, focus.z);
     if (walking && park.platform) {
       camera.position.set(walker.x, park.platform.point.y + 1.644 + 0.038 * Math.sin(walker.stride), walker.z);
       camera.rotation.set(walker.pitch, -walker.yaw, 0, "YXZ");
@@ -614,6 +661,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
           }
         }
     }
+    amusement.chaseDepth.value = driving ? camera.position.distanceTo(focus) : 0;
     amusement.update(park, camera, look, lookUp);
     if (park.record) {
       camera.position.set(229.7, 2.52, camera.aspect < 0.75 ? 36.95 : 35.337);
@@ -622,6 +670,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       practical.position.set(230.4, 4.28, 33.17);
       practical.color.set("#ffd091");
       practical.intensity = 21 + 2 * Math.cos(time * 4 * Math.PI) + 8 * Math.exp(-12 * (park.elapsed - park.drumAt));
+    } else if (gallery.stall) {
+      const { x, y, z, yaw } = gallery.stall;
+      practical.position.set(x + Math.sin(yaw) * 1.7, y + 2.76, z + Math.cos(yaw) * 1.7);
+      practical.color.set("#ffe3b6");
+      practical.intensity = 1.1 + night * 4.2;
     } else if (nearPlace(active) === 2 && !park.aboard) {
       const atTable = atSupper(active);
       if (atTable) practical.position.set(supperTable.x, 3.862, supperTable.z + 0.682);
@@ -1002,6 +1055,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       resetInput();
       trip.jump(id);
       cameraRise = 0;
+      arm = Infinity;
       first = id < 0;
       yaw = first ? openingYaw() : trip.car.yaw;
       tilt = id === 1 ? 0.058 : id === 3 ? 0.19 : 0.26;

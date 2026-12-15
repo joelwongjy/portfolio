@@ -30,6 +30,28 @@ for i in range(20):
 textured = source in {"Tomorrowland", "Pier", "RollingStock"}
 
 
+windows = source in {"Bay", "Streets", "Pier", "Coast"}
+
+
+def pane(paint, center, seed):
+    # Select glass, never a whole facade. Keep the upper and lower panes
+    # of a sash together and vary the light from one room to the next.
+    if paint in {"ffb759", "ffdc89", "ffe6af"}:
+        return .63
+    if paint == "f8b653":
+        return .94  # shop transom
+    if paint == "5f7379":
+        return .29  # behind the display
+    if paint not in {"203949", "527781", "396475", "203c41", "526c77", "244858", "418093", "76b6ae"}:
+        return 0
+    x, _, z = center
+    level = int(z / 3.32)
+    room = (seed + round(x * 2) * 17 + level * 11) % 13
+    if room < 4:
+        return 0
+    return (.38 + room * .039) * (.7 if paint in {"527781", "418093", "76b6ae"} else 1)
+
+
 def finish(part, paint):
     # UV1 addresses the shared material table (roughness, metalness).
     # UV0 repeats in metres. Keep the grain fine on the coachwork.
@@ -51,6 +73,8 @@ def finish(part, paint):
 def bake(root):
     graph = bpy.context.evaluated_depsgraph_get()
     verts, faces, colors, finishes = [], [], [], []
+    panes = []
+    seed = sum(ord(c) for c in root.name)
     for child in root.children:
         if child.type != "MESH":
             continue
@@ -63,17 +87,25 @@ def bake(root):
             faces.append([base + n for n in p.vertices])
             material = mesh.materials[p.material_index]
             colors.append(material.diffuse_color[:3])
+            if windows:
+                panes.append(pane(material.name.split(".")[0], transform @ p.center, seed))
             if textured:
                 finishes.append(finish(child.name.lower(), material.name.split(".")[0]))
         obj.to_mesh_clear()
     result = bpy.data.meshes.new(root.name)
     result.from_pydata(verts, [], faces)
     tree = BVHTree.FromPolygons(verts, faces)
-    layer = result.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="CORNER")
+    result.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="CORNER")
     if textured:
         result.uv_layers.new(name="Surface")
         result.uv_layers.new(name="Finish")
-        surface, table = result.uv_layers
+    if windows:
+        result.uv_layers.new(name="Window light")
+    layer = result.color_attributes["Paint"]
+    if windows:
+        lights = result.uv_layers["Window light"]
+    if textured:
+        surface, table = result.uv_layers["Surface"], result.uv_layers["Finish"]
     for poly, color in zip(result.polygons, colors):
         normal = poly.normal
         if textured:
@@ -87,6 +119,8 @@ def bake(root):
             if textured:
                 surface.data[i].uv = (v[u]/repeat, v[v_axis]/repeat)
                 table.data[i].uv = (rough, 1-metal)
+            if windows:
+                lights.data[i].uv = (panes[poly.index], .5)
             origin = v.lerp(poly.center, 0.036) + normal * 0.009
             hits = [tree.ray_cast(origin, d, 0.76)[3] for d in visible]
             shade = sum(1 - t/0.76 for t in hits if t is not None) / max(len(hits), 1)
@@ -106,7 +140,7 @@ with tempfile.TemporaryDirectory() as temp:
     raw = Path(temp) / "scene.glb"
     bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_materials="NONE",
                               export_vertex_color="ACTIVE", export_active_vertex_color_when_no_material=True,
-                              export_animations=False, export_texcoords=textured)
+                              export_animations=False, export_texcoords=textured or windows)
     target = ROOT / "public/models" / f"{source.lower()}.glb"
-    subprocess.run([PACK, "-i", raw, "-o", target, "-kn", "-c", "-ce", "ext", "-vp", "16", *(["-kv", "-vtf"] if textured else [])], check=True)
+    subprocess.run([PACK, "-i", raw, "-o", target, "-kn", "-c", "-ce", "ext", "-vp", "16", *(["-kv", "-vtf"] if textured or windows else [])], check=True)
     print(f"{len(blocks)} models, {target.stat().st_size:,} bytes")

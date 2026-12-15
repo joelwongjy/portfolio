@@ -124,6 +124,6 @@ export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], sc
     group.position.set(x, floor, z);
     group.rotation.y = yaw;
     scene.add(group);
-    obstacles.push({ x, z, yaw, w, d }, ...gardenEdges(lot));
+    obstacles.push({ x, z, yaw, w, d, overhang: 1.18 }, ...gardenEdges(lot));
   }
 }

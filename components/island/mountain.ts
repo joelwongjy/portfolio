@@ -39,11 +39,11 @@ export function mountain(scene: T.Scene, k: Palette, obstacles: Obstacle[], mode
   const shell = models.site("tomorrowland", "Spaceport", outline.finish());
   shell.position.set(x, 0, z);
   scene.add(shell);
-  obstacles.push({ x, z: z + 26.2, w: 12, d: 3.13 });
+  obstacles.push({ x, z: z + 26.2, w: 12, d: 3.13, overhang: 0.4 });
   for (const dx of [-5, -2, 2, 5]) obstacles.push({ x: x + dx, z: z + 32.3, w: 0.07, d: 2.04 });
   for (let i = -6; i <= 6; i++) {
     const w = Math.sqrt(27.9 ** 2 - (i * 4) ** 2);
-    obstacles.push({ x, z: z + i * 4, w, d: 2.131 });
+    obstacles.push({ x, z: z + i * 4, w, d: 2.131, overhang: 0.29 });
   }
 }
 

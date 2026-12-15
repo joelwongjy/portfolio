@@ -91,7 +91,34 @@ export const lamps = [36, -42].flatMap((street) =>
     }))
   )
 );
-function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
+// Thin foreground posts need a different treatment from solid walls.
+// Fade only the pieces between the lens and the car. The light halos use
+// the same mask and the lamp still casts its normal shadow.
+export function sightline(material: T.Material, depth: T.Uniform<number>) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.chaseDepth = depth;
+    shader.vertexShader =
+      "uniform float chaseDepth; varying float lampVisibility;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+      float edge = smoothstep(1.95, 3.1, abs(mvPosition.x));
+      lampVisibility = max(edge, 1.0 - smoothstep(0.0, 1.7, chaseDepth + mvPosition.z));
+    `
+      );
+    shader.fragmentShader =
+      "varying float lampVisibility;\n" +
+      shader.fragmentShader.replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+      if (lampVisibility < 1.0 && lampVisibility <= rand(gl_FragCoord.xy)) discard;
+    `
+      );
+  };
+}
+
+function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery, depth: T.Uniform<number>) {
+  const posts = new Batch(b.kit);
   let updateClock: () => void = () => {};
   for (const street of [36, -42]) {
     const width = street === 36 ? 98 : 84,
@@ -110,8 +137,8 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       for (const [i, site] of Array.from(lamps.filter((l) => l.street === street && l.side === side).entries())) {
         const { clock, z } = site,
           x = site.x + (clock ? 4.62 : 0);
-        if (clock) updateClock = streetClock(b, x, z);
-        else streetLamp(b, x, z, side === 1 ? "#cf3d32" : "#f18566");
+        if (clock) updateClock = streetClock(posts, x, z);
+        else streetLamp(posts, x, z, side === 1 ? "#cf3d32" : "#f18566");
         const radius = clock ? 0.51 : 0.19;
         obstacles.push({ x, z, w: radius, d: radius });
         if (i % 2 === 0) {
@@ -148,10 +175,10 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       b.group.add(shop);
       shop.position.set(x, 0, z);
       shop.rotation.y = side < 0 ? Math.PI : 0;
-      obstacles.push({ x, z, w: 6.79, d: 4.56 });
+      obstacles.push({ x, z, w: 6.79, d: 4.56, overhang: 1.48 });
       if (name === "Arcade") {
         for (const dx of [-6.37, -1.157, 1.157, 6.37])
-          obstacles.push({ x: x + dx, z: z + side * 5.634, w: 0.145, d: 0.145 });
+          obstacles.push({ x: x + dx, z: z + side * 5.634, w: 0.145, d: 0.145, overhang: 0.21 });
       }
       if (name === "OpenJio") {
         for (const s of [-1, 1]) {
@@ -167,10 +194,17 @@ function mainStreet(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       j++;
     }
   }
+  posts.finish().traverse((o) => {
+    if (o instanceof T.Mesh) {
+      o.material = o.material.clone();
+      sightline(o.material, depth);
+    }
+  });
+  b.group.add(posts.group);
   return updateClock;
 }
 
-export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
+export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery, depth: T.Uniform<number>) {
   const k = b.kit,
     rand = randomSequence(996);
   // Waterfront paving ends at the seawall, including the grid of joints.
@@ -230,7 +264,7 @@ export function boulevard(b: Batch, obstacles: Obstacle[], scenery: Scenery) {
       if (j % 3) b.ball(j % 2 ? ivory : gold, xx, 0.86, zz, 0.219);
     }
   }
-  const updateClock = mainStreet(b, obstacles, scenery);
+  const updateClock = mainStreet(b, obstacles, scenery, depth);
   // A planetarium court at the entrance to Tomorrowland.
   for (const a of [-1, 1]) {
     b.box(ivory, 475 + a * 12, 0.087, 29, 0.443, 0.162, 19);

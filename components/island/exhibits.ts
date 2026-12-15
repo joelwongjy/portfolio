@@ -116,7 +116,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       set.add(gate);
     }
     scene.add(b.finish());
-    obstacles.push({ x, z, w, d, yaw });
+    obstacles.push({ x, z, w, d, yaw, overhang: 0.32 });
     let surprise = -10,
       attention = 0;
     return {
@@ -280,6 +280,9 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       if (p.z < 5 || p.z > 60 || p.x < -11 || p.x > 7) return;
       const stand = coast.reduce((best, item) => (distance(item, p) < distance(best, p) ? item : best));
       if (distance(stand, p) < 9.25) return stand.info.title;
+    },
+    get stall() {
+      return selection && coast.find((item) => item === selection);
     },
     get title() {
       return selection?.info.title;

@@ -48,6 +48,7 @@ export function convertible(k: Palette) {
   puppy.ball(ivory, 0, -0.079, -0.24, 0.376, 0.235, 0.302);
   puppy.ball(ink, 0, -0.022, -0.385, 0.123, 0.097, 0.093);
   puppy.ball("#ec7773", 0, -0.186, -0.329, 0.1, 0.139, 0.055);
+  const headlights = new T.MeshPhongMaterial({ color: "#fff7ce", emissive: "#fff1c9", emissiveIntensity: 0 });
   const lamps = new T.MeshPhongMaterial({ color: "#bb1e16", emissive: "#ff3219", emissiveIntensity: 0.08 });
   for (const s of [-1, 1]) {
     driver.ball("#cd8454", s * 0.232, -0.018, 0.004, 0.089, 0.147, 0.103);
@@ -80,7 +81,7 @@ export function convertible(k: Palette) {
     b.cylinder(chrome, s * 1.013, 0.904, 2.711, 0.298, 0.169, half);
     b.cylinder(lamps, s * 1.013, 0.904, 2.805, 0.221, 0.107, half);
     b.cylinder(chrome, s * 0.912, 1.022, -2.554, 0.513, 0.198, half);
-    b.cylinder("#fff7ce", s * 0.912, 1.022, -2.663, 0.391, 0.047, half);
+    b.cylinder(headlights, s * 0.912, 1.022, -2.663, 0.391, 0.047, half);
     b.round(chrome, 0, 0.466, s * 2.553, 2.431, 0.239, 0.382, 0.119);
     b.round(ink, 0, 0.461, s * 2.746, 1.807, 0.073, 0.027, 0.013);
     b.round(chrome, s * 0.652, 0.513, 2.704, 0.133, 0.392, 0.174, 0.065);
@@ -141,13 +142,14 @@ export function convertible(k: Palette) {
     dog,
     head,
     wheels,
-    animate(time: number, speed: number, steering: number, braking: boolean) {
+    animate(time: number, speed: number, steering: number, braking: boolean, dipped = 0) {
       head.rotation.y = -steering * 0.39;
       head.rotation.z = steering * speed * 0.004;
       dog.rotation.y =
         -steering * 0.26 + Math.sin(time * 0.85) * 0.23 + 1.15 * Math.pow(Math.max(0, Math.sin(time * 0.56)), 6);
       dog.rotation.z = 0.094 * Math.sin(time * 1.8);
-      lamps.emissiveIntensity = braking ? 1.65 : 0.08;
+      headlights.emissiveIntensity = dipped * 1.9;
+      lamps.emissiveIntensity = braking ? 1.65 : 0.08 + dipped * 0.56;
     },
   };
 }

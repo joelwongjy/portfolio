@@ -220,7 +220,11 @@ export const spawn = { x: -0.6, z: 65, yaw: -0.005 };
 export const supperTable = { x: 394, z: 24.95 };
 export const atSupper = (p: Point) => distance(p, supperTable) < 12 && p.z > 22;
 export const nearPlace = (p: Point) =>
-  atSupper(p) ? 2 : p.x >= -11 && p.x <= 7 && p.z > 5 && p.z < 60 ? 0 : places.findIndex((q) => distance(p, q) < 19);
+  atSupper(p)
+    ? 2
+    : p.x >= -11 && p.x <= 7 && p.z > 5 && p.z < 60
+    ? 0
+    : places.findIndex((q, i) => i !== 0 && distance(p, q) < 19);
 
 export const pierRoad = curve([
   [96, 42],
@@ -297,6 +301,10 @@ export const height = (x: number, z: number) =>
 
 export const roadPoints = roads.flatMap((r) => r.getSpacedPoints(Math.ceil(r.getLength())));
 export const trackPoints = rail.getSpacedPoints(Math.ceil(railLength));
+export function dirtRoad(p: Point) {
+  if (p.x > 111 || (p.x >= 96 && Math.abs(p.z - 42) < 5.45)) return false;
+  return closest(p, roadPoints) < 4.3 && closest(p, trackPoints) > 1.95;
+}
 export function closest(p: Point, points: Point[]) {
   let d = Infinity;
   for (let i = 0; i < points.length; i++) {
@@ -308,7 +316,7 @@ export function closest(p: Point, points: Point[]) {
   return Math.sqrt(d);
 }
 
-export type Obstacle = Point & { w: number; d: number; yaw?: number };
+export type Obstacle = Point & { w: number; d: number; yaw?: number; overhang?: number };
 
 // Rotate the query into the building's local frame. A world-aligned box would
 // block the verge at bends and leave the rear corners passable.

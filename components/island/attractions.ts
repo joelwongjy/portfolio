@@ -144,7 +144,7 @@ function track(b: Batch, id: number, obstacles: Obstacle[]) {
           );
       } else b.box(teal, x, y - 1, z, 1.763, 0.427, 1.021, angle);
       b.box(blue, x, 0.362, z, 0.869, 0.724, 0.858);
-      obstacles.push({ x, z, w: 0.42, d: 0.42 });
+      obstacles.push({ x, z, w: 0.42, d: 0.42, overhang: 0.47 });
     }
   }
 }
@@ -299,7 +299,7 @@ function exhibits(b: Batch, obstacles: Obstacle[], glow: T.Material) {
     for (let i = -6; i <= 6; i++) {
       const depth = r / 13;
       const w = Math.sqrt(r * r - (Math.max(0, 2 * Math.abs(i) - 1) * depth) ** 2);
-      obstacles.push({ x, z: z + i * depth * 2, w: w + 0.1, d: depth + 0.095 });
+      obstacles.push({ x, z: z + i * depth * 2, w: w + 0.1, d: depth + 0.095, overhang: 0.16 });
     }
     for (let j = 0; j < 24; j++) {
       const a = (j * Math.PI) / 12,

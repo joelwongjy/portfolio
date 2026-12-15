@@ -159,7 +159,8 @@ function approach(scene: T.Scene, b: Batch) {
 }
 
 export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
-  const practice = pierLife(scene, k, scenery, obstacles);
+  const chaseDepth = new T.Uniform(0);
+  const practice = pierLife(scene, k, scenery, obstacles, chaseDepth);
   const b = new Batch(k);
   const lamp = new T.MeshBasicMaterial({ color: "#fff3af" });
   b.box("#bda38a", 234.5, -1.236, (quayEdge - 85) / 2, 155, 2.46, quayEdge + 85);
@@ -278,11 +279,11 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     return stick.group;
   });
   obstacles.push({ x: 230.28, z: 31.93, w: 1.38, d: 0.78 });
-  obstacles.push({ x: 228, z: 24, w: 10, d: 5.32 }, { x: 228, z: 31.32, w: 0.966, d: 0.8 });
+  obstacles.push({ x: 228, z: 24, w: 10, d: 5.32, overhang: 0.42 }, { x: 228, z: 31.32, w: 0.966, d: 0.8 });
   obstacles.push({ x: 226.29, z: 30.937, w: 1.35, d: 0.465 });
   for (const side of [-1, 1]) obstacles.push({ x: 228 + side * 5.112, z: 29.739, w: 0.922, d: 0.47 });
   mountain(scene, k, obstacles, scenery);
-  const updateClock = boulevard(b, obstacles, scenery);
+  const updateClock = boulevard(b, obstacles, scenery, chaseDepth);
   const palms = [
     [162, 49.7],
     [165, 32],
@@ -340,6 +341,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   const park = attractions(scene, k, obstacles, scenery);
   return {
     ...park,
+    chaseDepth,
     update: (...args: Parameters<typeof park.update>) => {
       const state = args[0];
       practice(state.elapsed);
