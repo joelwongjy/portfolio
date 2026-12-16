@@ -75,6 +75,7 @@ function filmVan(b: Batch, models: Scenery, obstacles: Obstacle[]) {
   b.shadow(228, 0.032, 54, 16, 6);
   obstacles.push({ x: 228, z: 54, w: 5.72, d: 1.82, overhang: 0.36 }, { x: 234.13, z: 54, w: 0.69, d: 0.17 });
   const prints = ["/projects/youtube.jpg", "/hero.jpg", "/projects/wadio.jpg"];
+  const loaders: (() => void)[] = [];
   prints.forEach((path, i) => {
     const mat = new T.MeshBasicMaterial({ color: 0xf3ead1 });
     // Small paper prints cropped directly from Joel's portfolio.
@@ -87,16 +88,18 @@ function filmVan(b: Batch, models: Scenery, obstacles: Obstacle[]) {
       c.fillText(["NUS   /   The vlogs", "Off campus", "Wadio   /   My first app"][i], 384, 430);
     });
     mat.map = paper;
-    const photo = new Image();
-    photo.onload = () => {
-      const ctx = (paper.image as HTMLCanvasElement).getContext("2d")!;
-      const w = photo.width,
-        h = photo.height;
-      if (i === 0) ctx.drawImage(photo, w * 0.56, h * 0.518, w * 0.335, h * 0.331, 8, 7, 752, 368);
-      else ctx.drawImage(photo, 0, h * 0.062, w, h * 0.875, 8, 7, 752, 368);
-      paper.needsUpdate = true;
-    };
-    photo.src = path;
+    loaders.push(() => {
+      const photo = new Image();
+      photo.onload = () => {
+        const ctx = (paper.image as HTMLCanvasElement).getContext("2d")!;
+        const w = photo.width,
+          h = photo.height;
+        if (i === 0) ctx.drawImage(photo, w * 0.56, h * 0.518, w * 0.335, h * 0.331, 8, 7, 752, 368);
+        else ctx.drawImage(photo, 0, h * 0.062, w, h * 0.875, 8, 7, 752, 368);
+        paper.needsUpdate = true;
+      };
+      photo.src = path;
+    });
     b.add(b.kit.plane, mat, 228 + (1 - i) * 3.47, 2.916, 52.171, 3.098, 1.851, 1, Math.PI);
   });
   // A camera on sticks is pointing across the road at the rehearsal.
@@ -112,6 +115,12 @@ function filmVan(b: Batch, models: Scenery, obstacles: Obstacle[]) {
   b.ball("#ff342a", x - 0.159, 1.694, z - 0.2, 0.052);
   b.shadow(x, 0.034, z, 1.61);
   obstacles.push({ x, z, w: 0.43, d: 0.41 });
+  let loaded = false;
+  return () => {
+    if (loaded) return;
+    loaded = true;
+    for (const load of loaders) load();
+  };
 }
 
 // Grounded two-step. The planted shoe stays on the floor as weight shifts;
@@ -228,7 +237,7 @@ export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles:
     c.fillText("SIDE B", 0, 81);
   });
   b.add(k.plane, sleeve, 218.093, 4.18, 24, 10.23, 7.82, 1, -Math.PI / 2);
-  filmVan(b, models, obstacles);
+  const loadVanPrints = filmVan(b, models, obstacles);
   const trio = [0, 1, 2].map((j) => practice(k, j));
   scene.add(...trio.map((d) => d.root));
   // Strings hang between the lamp standards along the two pavements.
@@ -332,11 +341,18 @@ export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles:
   });
   sightline(flare, depth);
   const haze = new T.Points(halos, flare);
-  scene.add(b.finish(), pools.finish(), haze);
-  return (time: number, kick: number, snare: number) => {
+  haze.updateMatrix();
+  haze.matrixAutoUpdate = false;
+  scene.add(b.finish(56), pools.finish(56), haze);
+  let posed = false;
+  return (time: number, kick: number, snare: number, cam?: T.Vector3) => {
+    if (cam && cam.x > 80) loadVanPrints();
     light.opacity = blueHour(time) * 0.72;
     flare.opacity = light.opacity * 0.84;
     haze.visible = pools.group.visible = light.opacity > 0.02;
-    trio.forEach((d) => d.step(time, kick, snare));
+    if (!posed || !cam || (cam.x - 228) ** 2 + (cam.z - 26) ** 2 < 95 * 95) {
+      posed = true;
+      trio.forEach((d) => d.step(time, kick, snare));
+    }
   };
 }

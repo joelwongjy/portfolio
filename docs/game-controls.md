@@ -7,11 +7,11 @@ The interface uses [Apple’s game controls guidance](https://developer.apple.co
 | Area | Controls and placement | Finding and resolution |
 | --- | --- | --- |
 | Loading | Text portfolio link | The link has a full tap target. Game controls wait for the first frame. |
-| Upper toolbar | Audio, camera, cassette, scenic view, car, portfolio | Compact buttons were 40 px tall. They now clear the safe area and retain a visible Portfolio label when space permits. |
-| Driving and walking | WASD, steering, brake, gas, walk, return, horn, wave, fetch | The clickable keys were small and the return label overflowed. The controls now show which inputs are held, including when sliding or using two fingers. |
+| Upper toolbar | Audio, camera, cassette, car, portfolio | Compact buttons were 40 px tall. They now clear the safe area and retain a visible Portfolio label when space permits. |
+| Driving and walking | Steering, brake, gas, walk, return, horn, wave, fetch | Touch controls use full 44 px targets and support sliding or two-finger steering. Desktop shows non-interactive WASD key hints. |
 | Navigation | Map, location actions, alternate action, line selector | Prompts clear the steering row. Both routes appear at the footbridge and road. The parked car appears on longer walks. |
 | Shonan Monorail | Route, camera, look ahead, exit, take controls, stand, doors, retry, depart, brake, coast, notch and power | Station actions stay above the bottom inset. The top groups separate on narrow phones. Space activates the focused button without also braking. |
-| Disneyland | Platform, cabin, pilot, doors, depart, brake, exit, ride view, start and replay | Camera actions stay together. Autopia uses the town car’s steering and pedal positions. PeopleMover has a single restore button in the minimal view. |
+| Disneyland | Platform, cabin, pilot, doors, depart, brake, exit, ride view, start and replay | Camera actions stay together. Autopia uses the town car’s steering and pedal positions on touch devices. |
 | Market and projects | Visit, back, next, project links, demo actions, text and date inputs | Short landscape layouts used 34–35 px targets. The fields and actions have a 44 px minimum. |
 | Studio | Record, stop, overdub, clear, drum pads and done | Loop actions have a separate row above the pads. The clear and recording controls retain full touch targets. |
 | Camera and cinema | Back, zoom, shutter, whistle, fetch, replay, vlog and external link | The camera group has a label. Space respects button focus. The short film toolbar keeps full-height controls. |

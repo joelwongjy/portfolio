@@ -26,7 +26,7 @@ The audit supplies repeatable game states to the real interface in Chrome. It ch
 
 ## Explore the coast
 
-- Use WASD, arrow keys or touch buttons. Release the accelerator to coast. Hold S or the down arrow to stop, then release and press again to reverse. Drag to look around and scroll or pinch to zoom. H honks and R resets the car. Use the eye button or V for a scenic drive. Touch steering and nearby stops stay available.
+- Use WASD, arrow keys or touch buttons. Release the accelerator to coast. Hold S or the down arrow to stop, then release and press again to reverse. Drag to look around and scroll or pinch to zoom. H honks and R resets the car.
 - Press F or tap Walk for a third-person stroll. Press F again to return to the parked car. When the dog comes along, face an open stretch of ground and press H or tap the tennis ball to play fetch. Press E to open a nearby portfolio stop. The minimap or M opens the travel map. On longer walks the blue P on the minimap points back to the car. Visiting all five stops unlocks a second car color. The paint choice is saved in this browser.
 - The Farmers’ Market starts with TikTok by the entrance and runs from the most recent role to the earliest by end date. Press E to see the nearest one and E again to move along the row. Opening a stall counts as visiting the market.
 - Drive or walk past the lighthouse to collect its stamp. The light sweeps out to sea at dusk. Joel’s bio is in Portfolio under About me.
@@ -46,7 +46,7 @@ The audit supplies repeatable game states to the real interface in Chrome. It ch
 - The NUS classroom and the photo trailer along the pier are open to view without a prompt. With audio on, music from the rehearsal carries to the road. The Shonan Monorail platform clocks show Japan time.
 - The express runs while you explore the pier. If it is already moving, you can enter the platform to wait for its arrival.
 - The town cycles through daylight and dusk every six minutes of play. Watch the sky over the lagoon during the fourth and fifth minutes. The show respects reduced motion.
-- Press E by the PeopleMover tower to catch the next four-car train for one loop. A lap takes 16 minutes after boarding. You can leave at any time with F or Exit. Move the mouse or drag to look around from the rear bench, press C to switch views and V to hide or restore controls.
+- Press E by the PeopleMover tower to catch the next four-car train for one loop. A lap takes 16 minutes after boarding. You can leave at any time with F or Exit. Move the mouse or drag to look around from the rear bench and press C to switch views.
 - Press E to board Space Mountain and E again to dispatch. The train runs automatically for about 99 seconds. Tap the speaker for the original score. Use F or Exit to leave a ride.
 - At Autopia press E to get in the roadster. Hold W to drive and steer with A and D. Near a portfolio stop, Q operates the secondary attraction. Touch controls provide the same actions.
 

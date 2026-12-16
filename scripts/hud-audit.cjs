@@ -220,14 +220,6 @@ const { chromium } = require("playwright-core");
               await tick();
             } else {
               check(name);
-              if (["drive", "mover", "market"].includes(name)) {
-                const toggle = document.querySelector('[title$="(V)"]');
-                toggle.click();
-                await tick();
-                check(name + " minimal");
-                toggle.click();
-                await tick();
-              }
             }
           }
           return { total, tests, failures };

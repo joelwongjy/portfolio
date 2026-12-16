@@ -118,7 +118,7 @@ export function railwayWorld(scene: T.Scene, k: Palette, scenery: Scenery) {
     for (let n = 0; n < 7; n++)
       hills.ball("#fff3d7", x + rand() * 46, 27 + j * 1.481, z + rand() * 24, 19 + rand() * 24, 14 + rand() * 16, 28);
   }
-  const backdrop = hills.finish();
+  const backdrop = hills.finish(250);
   scene.add(backdrop);
   const driver = (sim: Service) => (sim.direction === 1 ? cars[2] : cars[0]);
   const fill = new T.PointLight("#fff3ce", 2.68, 2.855, 1.21);

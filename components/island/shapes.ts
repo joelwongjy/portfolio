@@ -101,11 +101,58 @@ export class Palette {
     reflectivity: 0.76,
   });
   rounds = new Map<string, T.BufferGeometry>();
+  signs = new Map<string, T.MeshBasicMaterial>();
+  private sharedSet?: Set<unknown>;
   rounded(w: number, h: number, d: number, r: number) {
     const key = [w, h, d, r].join("/");
-    if (!this.rounds.has(key)) this.rounds.set(key, new RoundedBoxGeometry(w, h, d, 2, r));
+    if (!this.rounds.has(key)) {
+      const geo = new RoundedBoxGeometry(w, h, d, 2, r);
+      this.rounds.set(key, geo);
+      this.sharedSet?.add(geo);
+    }
     return this.rounds.get(key)!;
   }
+  isShared(resource: unknown) {
+    if (!this.sharedSet) {
+      this.sharedSet = new Set<unknown>([
+        this.cube,
+        this.ball,
+        this.rock,
+        this.pole,
+        this.disc,
+        this.cone,
+        this.leaf,
+        this.plane,
+        this.paint,
+        this.bulb,
+        this.foliage,
+        this.shade,
+        this.shade.map,
+        this.window,
+        this.window.map,
+        this.horizon,
+        this.enamel,
+        this.chrome,
+      ]);
+      this.rounds.forEach((g) => this.sharedSet!.add(g));
+      this.signs.forEach((m) => {
+        this.sharedSet!.add(m);
+        if (m.map) this.sharedSet!.add(m.map);
+      });
+    }
+    return this.sharedSet.has(resource);
+  }
+  trackShared(resource: unknown) {
+    this.sharedSet?.add(resource);
+  }
+}
+
+export function freezeStatic(root: T.Object3D) {
+  root.traverse((o) => {
+    o.updateMatrix();
+    o.matrixAutoUpdate = false;
+  });
+  return root;
 }
 
 // A batch collects transforms so hundreds of small painted parts share a draw call.
@@ -184,41 +231,96 @@ export class Batch {
     // narrow labels look pinched and stretched the station names sideways.
     const W = w >= 4 ? 1536 : w >= 1.65 ? 1024 : 512;
     const H = Math.round((W * h) / w);
-    const map = texture(W, H, (c) => {
-      c.fillStyle = bg;
-      c.fillRect(0, 0, W, H);
-      c.fillStyle = fg;
-      const transit = /ŌFUNA|SHŌNAN|EXIT|STATION|PARK|MARKET/i.test(text);
-      const park =
-        /MONORAIL|TOMORROWLAND|INTERCHANGE|CAROUSEL THEATER|MISSION TO MARS|AUTOPIA|PEOPLEMOVER|SPACE MOUNTAIN/.test(
-          text
+    const cacheKey = `${text}\0${W}x${H}\0${bg}\0${fg}`;
+    let mat = this.kit.signs.get(cacheKey);
+    if (!mat) {
+      const map = texture(W, H, (c) => {
+        c.fillStyle = bg;
+        c.fillRect(0, 0, W, H);
+        c.fillStyle = fg;
+        const transit = /ŌFUNA|SHŌNAN|EXIT|STATION|PARK|MARKET/i.test(text);
+        const park =
+          /MONORAIL|TOMORROWLAND|INTERCHANGE|CAROUSEL THEATER|MISSION TO MARS|AUTOPIA|PEOPLEMOVER|SPACE MOUNTAIN/.test(
+            text
+          );
+        const face = transit
+          ? "700 100px Barlow, sans-serif"
+          : park
+          ? "400 100px Audiowide, sans-serif"
+          : "700 100px Outfit, sans-serif";
+        c.font = face;
+        const label = transit ? text : text.replace(/ +/g, " ");
+        const m = c.measureText(label);
+        const scale = Math.min(
+          (W * 0.91) / m.width,
+          (H * (transit ? 0.62 : 0.55)) / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent)
         );
-      const face = transit
-        ? "700 100px Barlow, sans-serif"
-        : park
-        ? "400 100px Audiowide, sans-serif"
-        : "700 100px Outfit, sans-serif";
-      c.font = face;
-      const label = transit ? text : text.replace(/ +/g, " ");
-      const m = c.measureText(label);
-      const scale = Math.min(
-        (W * 0.91) / m.width,
-        (H * (transit ? 0.62 : 0.55)) / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent)
-      );
-      c.translate(W / 2, H / 2);
-      c.scale(scale, scale);
-      c.textAlign = "center";
-      c.fillText(label, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-    });
-    this.add(this.kit.plane, new T.MeshBasicMaterial({ map }), x, y, z, w, h, 1, yaw);
+        c.translate(W / 2, H / 2);
+        c.scale(scale, scale);
+        c.textAlign = "center";
+        c.fillText(label, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+      });
+      mat = new T.MeshBasicMaterial({ map });
+      this.kit.signs.set(cacheKey, mat);
+      this.kit.trackShared(mat);
+      this.kit.trackShared(map);
+    }
+    this.add(this.kit.plane, mat, x, y, z, w, h, 1, yaw);
   }
-  finish() {
+  finish(chunkSize = 0) {
     this.parts.forEach(({ shape, material, matrices, colors, cast }) => {
+      const baseTris = shape.index ? shape.index.count / 3 : (shape.attributes.position?.count ?? 0) / 3;
+      if (chunkSize > 0 && matrices.length > 24 && baseTris * matrices.length >= 24000) {
+        let minX = Infinity,
+          maxX = -Infinity,
+          minZ = Infinity,
+          maxZ = -Infinity;
+        for (let i = 0; i < matrices.length; i++) {
+          const e = matrices[i].elements;
+          if (e[12] < minX) minX = e[12];
+          if (e[12] > maxX) maxX = e[12];
+          if (e[14] < minZ) minZ = e[14];
+          if (e[14] > maxZ) maxZ = e[14];
+        }
+        if (maxX - minX > chunkSize * 1.15 || maxZ - minZ > chunkSize * 1.15) {
+          const cells = new Map<string, number[]>();
+          for (let i = 0; i < matrices.length; i++) {
+            const e = matrices[i].elements;
+            const key = Math.floor(e[12] / chunkSize) + "," + Math.floor(e[14] / chunkSize);
+            let list = cells.get(key);
+            if (!list) {
+              list = [];
+              cells.set(key, list);
+            }
+            list.push(i);
+          }
+          cells.forEach((indices) => {
+            const mesh = new T.InstancedMesh(shape, material, indices.length);
+            for (let j = 0; j < indices.length; j++) {
+              const idx = indices[j];
+              mesh.setMatrixAt(j, matrices[idx]);
+              if (colors.length) mesh.setColorAt(j, colors[idx]);
+            }
+            mesh.computeBoundingSphere();
+            mesh.receiveShadow = true;
+            mesh.castShadow = cast;
+            mesh.updateMatrix();
+            mesh.matrixAutoUpdate = false;
+            this.group.add(mesh);
+          });
+          return;
+        }
+      }
       const mesh = new T.InstancedMesh(shape, material, matrices.length);
       matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
       colors.forEach((c, i) => mesh.setColorAt(i, c));
+      mesh.computeBoundingSphere();
       mesh.receiveShadow = true;
       mesh.castShadow = cast;
+      if (chunkSize > 0) {
+        mesh.updateMatrix();
+        mesh.matrixAutoUpdate = false;
+      }
       this.group.add(mesh);
     });
     this.parts.clear();

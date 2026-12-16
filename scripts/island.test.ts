@@ -48,6 +48,10 @@ import {
   rampSlab,
   onConcourse,
   coachSpacing,
+  coast,
+  roadPoints,
+  trackPoints,
+  randomSequence,
   Trip,
 } from "../components/island/map";
 import {
@@ -1953,5 +1957,22 @@ test("A neighboring doorstep never offers the desk, supper or the film through a
   ]) {
     assert.equal(nearPlace(p), -1);
     assert.equal(park.nearby(p), -1);
+  }
+});
+
+test("Spatial closest() lookup matches brute-force distance inside and outside bounds", () => {
+  const brute = (p: { x: number; z: number }, pts: { x: number; z: number }[]) => {
+    let best = Infinity;
+    for (const q of pts) best = Math.min(best, (p.x - q.x) ** 2 + (p.z - q.z) ** 2);
+    return Math.sqrt(best);
+  };
+  const rand = randomSequence(2026);
+  for (const set of [coast, roadPoints, trackPoints]) {
+    for (let i = 0; i < 120; i++) {
+      const p = { x: rand() * 340 - 110, z: rand() * 340 - 160 };
+      const fast = closest(p, set);
+      const exact = brute(p, set);
+      assert.ok(Math.abs(fast - exact) < 1e-11, `mismatch at (${p.x},${p.z}): ${fast} vs ${exact}`);
+    }
   }
 });

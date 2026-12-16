@@ -24,6 +24,8 @@ export function skyway(b: Batch, models: Scenery, obstacles: Obstacle[]) {
     new T.TubeGeometry(skyLine, 306, 0.042, 6, true),
     new T.MeshLambertMaterial({ color: ink })
   );
+  cableMesh.updateMatrix();
+  cableMesh.matrixAutoUpdate = false;
   b.group.add(cableMesh);
   const tower = cable(96, 0, 20.79);
   for (const s of [-1, 1]) {
@@ -53,32 +55,135 @@ export function skyway(b: Batch, models: Scenery, obstacles: Obstacle[]) {
   wheel.position.set(dock.x, 6.44, dock.z);
   b.group.add(wheel);
   b.cylinder(metal, dock.x, 4.86, dock.z, 0.39, 3.04);
-  const cars = Array.from({ length: 14 }, (_, i) => {
-    const fallback = new Batch(b.kit, false);
-    fallback.round(["#ca3f35", "#f6b438", "#378d73", "#3388d2"][i % 4], 0, 0.52, 0, 1.94, 0.98, 1.57, 0.21);
-    fallback.round(ivory, 0, 2, 0, 2.08, 0.135, 1.77, 0.068);
-    for (const s of [-1, 1]) fallback.cylinder(metal, 0.86 * s, 1.5, 0, 0.056, 0.94);
-    fallback.cylinder(ink, 0, 2.52, 0, 0.077, 1);
-    const bucket = models.site("tomorrowland", "Bucket" + (i % 4), fallback.finish());
+  const carCount = 14;
+  // Instance the 4 gondola colors and all gondola passengers into shared batches
+  // instead of 14 separate bucket clones and 14 separate passenger batches.
+  const bucketSlots: { mesh: T.InstancedMesh; local: T.Matrix4; indices: number[] }[] = [];
+  const fallbackGroup = new T.Group();
+  const bucketPalette = ["#ca3f35", "#f6b438", "#378d73", "#3388d2"];
+  const fallbackSlots: { batches: { mesh: T.InstancedMesh; copies: T.InstancedMesh }[]; indices: number[] }[] = [];
+  for (let c = 0; c < 4; c++) {
+    const indices: number[] = [];
+    for (let i = c; i < carCount; i += 4) indices.push(i);
+    const fb = new Batch(b.kit, false);
+    fb.round(bucketPalette[c], 0, 0.52, 0, 1.94, 0.98, 1.57, 0.21);
+    fb.round(ivory, 0, 2, 0, 2.08, 0.135, 1.77, 0.068);
+    for (const s of [-1, 1]) fb.cylinder(metal, 0.86 * s, 1.5, 0, 0.056, 0.94);
+    fb.cylinder(ink, 0, 2.52, 0, 0.077, 1);
+    const src = fb.finish();
+    const batches = src.children.map((o) => {
+      const mesh = o as T.InstancedMesh;
+      const copies = new T.InstancedMesh(mesh.geometry, mesh.material, indices.length * mesh.count);
+      const col = new T.Color();
+      for (let j = 0; j < indices.length; j++)
+        for (let m = 0; m < mesh.count; m++) {
+          if (mesh.instanceColor) {
+            mesh.getColorAt(m, col);
+            copies.setColorAt(j * mesh.count + m, col);
+          }
+        }
+      copies.frustumCulled = false;
+      fallbackGroup.add(copies);
+      return { mesh, copies };
+    });
+    const slot = { batches, indices };
+    fallbackSlots.push(slot);
+    models.template("tomorrowland", "Bucket" + c, (model) => {
+      model.traverse((o) => {
+        if (!(o instanceof T.Mesh)) return;
+        const inst = new T.InstancedMesh(o.geometry, o.material, indices.length);
+        inst.castShadow = inst.receiveShadow = true;
+        inst.frustumCulled = false;
+        b.group.add(inst);
+        bucketSlots.push({ mesh: inst, local: o.matrixWorld.clone(), indices });
+      });
+      for (const { mesh, copies } of slot.batches) {
+        copies.visible = false;
+        fallbackGroup.remove(copies);
+        copies.dispose();
+        mesh.dispose();
+      }
+      slot.batches.length = 0;
+    });
+  }
+  b.group.add(fallbackGroup);
+  // Build shared instanced meshes for all gondola riders across the 14 cars.
+  type RiderPart = { carIndex: number; local: T.Matrix4; color?: T.Color };
+  const riderGroups = new Map<string, { shape: T.BufferGeometry; material: T.Material; parts: RiderPart[] }>();
+  const tmpM = new T.Matrix4();
+  for (let i = 0; i < carCount; i++) {
     const people = new Batch(b.kit, false);
     if (i % 4 !== 2) visitor(people, 0.28, 0.76, 0.33, Math.PI, i, true);
     if (i % 3 === 0) visitor(people, -0.29, 0.76, 0.34, Math.PI - 0.24, i + 3, true);
-    bucket.add(people.finish());
-    b.group.add(bucket);
-    return bucket;
+    const pg = people.finish();
+    for (const child of pg.children) {
+      if (!(child instanceof T.InstancedMesh)) continue;
+      const key = child.geometry.id + "-" + (child.material as T.Material).id;
+      let entry = riderGroups.get(key);
+      if (!entry) {
+        entry = { shape: child.geometry, material: child.material as T.Material, parts: [] };
+        riderGroups.set(key, entry);
+      }
+      for (let m = 0; m < child.count; m++) {
+        child.getMatrixAt(m, tmpM);
+        const col = child.instanceColor ? new T.Color() : undefined;
+        if (col) child.getColorAt(m, col);
+        entry.parts.push({ carIndex: i, local: tmpM.clone(), color: col });
+      }
+      child.dispose();
+    }
+  }
+  const riderBatches = Array.from(riderGroups.values(), ({ shape, material, parts }) => {
+    const mesh = new T.InstancedMesh(shape, material, parts.length);
+    for (let i = 0; i < parts.length; i++) if (parts[i].color) mesh.setColorAt(i, parts[i].color!);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    b.group.add(mesh);
+    return { mesh, parts };
   });
+  const carMatrices = Array.from({ length: carCount }, () => new T.Matrix4());
+  const carObj = new T.Object3D();
+  const lap = skyLine.getLength();
+  const comb = new T.Matrix4();
+  const pt = new T.Vector3(),
+    tan = new T.Vector3();
   return (time: number) => {
-    const lap = skyLine.getLength();
     wheel.rotation.y = (-time * 2.72) / radius;
-    cars.forEach((car, i) => {
-      const t = ((time * 2.72) / lap + i / cars.length) % 1;
-      const p = skyLine.getPointAt(t),
-        v = skyLine.getTangentAt(t);
-      car.position.copy(p);
-      car.position.y -= 3;
-      car.rotation.y = Math.atan2(v.x, v.z);
-      car.rotation.z = 0.019 * Math.sin(i + time * 1.625);
-    });
+    for (let i = 0; i < carCount; i++) {
+      const t = ((time * 2.72) / lap + i / carCount) % 1;
+      skyLine.getPointAt(t, pt);
+      skyLine.getTangentAt(t, tan);
+      carObj.position.set(pt.x, pt.y - 3, pt.z);
+      carObj.rotation.set(0, Math.atan2(tan.x, tan.z), 0.019 * Math.sin(i + time * 1.625));
+      carObj.updateMatrix();
+      carMatrices[i].copy(carObj.matrix);
+    }
+    for (const slot of bucketSlots) {
+      for (let j = 0; j < slot.indices.length; j++) {
+        comb.multiplyMatrices(carMatrices[slot.indices[j]], slot.local);
+        slot.mesh.setMatrixAt(j, comb);
+      }
+      slot.mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const slot of fallbackSlots) {
+      for (const { mesh, copies } of slot.batches) {
+        for (let j = 0; j < slot.indices.length; j++) {
+          const cm = carMatrices[slot.indices[j]];
+          for (let m = 0; m < mesh.count; m++) {
+            mesh.getMatrixAt(m, comb);
+            copies.setMatrixAt(j * mesh.count + m, comb.premultiply(cm));
+          }
+        }
+        copies.instanceMatrix.needsUpdate = true;
+      }
+    }
+    for (const { mesh, parts } of riderBatches) {
+      for (let i = 0; i < parts.length; i++) {
+        comb.multiplyMatrices(carMatrices[parts[i].carIndex], parts[i].local);
+        mesh.setMatrixAt(i, comb);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   };
 }
 
@@ -219,10 +324,14 @@ export function motorBoats(b: Batch, obstacles: Obstacle[]) {
     b.group.add(group);
     return group;
   });
+  const boatPos = new T.Vector3(),
+    boatLook = new T.Vector3();
   return (seconds: number) =>
     boats.forEach((boat, i) => {
       const t = (seconds / 52 + i / boats.length) % 1;
-      boat.position.copy(path.getPointAt(t));
-      boat.lookAt(path.getPointAt((t + 0.006) % 1));
+      path.getPointAt(t, boatPos);
+      path.getPointAt((t + 0.006) % 1, boatLook);
+      boat.position.copy(boatPos);
+      boat.lookAt(boatLook);
     });
 }

@@ -2,7 +2,7 @@ import * as T from "three";
 
 import { closest, coast, curve, height, land, rail, railLength, randomSequence, roadHalfWidth, roads } from "./map";
 import { bayWalk, sidewalks } from "./neighborhoods";
-import { Batch, ink, ivory, metal, Palette, wood } from "./shapes";
+import { Batch, freezeStatic, ink, ivory, metal, Palette, wood } from "./shapes";
 
 // One reusable tile of fine grit and sun-bleached patches on the dirt roads.
 function roadSurface() {
@@ -27,33 +27,113 @@ function roadSurface() {
 }
 
 function ground(scene: T.Scene) {
-  const g = new T.PlaneGeometry(194, 218, 194, 218).rotateX(-Math.PI / 2).translate(46, 0, 8);
+  const segX = 194,
+    segZ = 218;
+  const g = new T.PlaneGeometry(segX, segZ, segX, segZ).rotateX(-Math.PI / 2).translate(46, 0, 8);
   const points = g.getAttribute("position");
-  const colors: number[] = [];
+  const colors = new Float32Array(points.count * 3);
   // Reuse the terrain samples for water depth. Each texel is one metre.
   const depths = new Uint8Array(points.count);
   const rand = randomSequence(80);
+  const grassA = new T.Color("#5f963c"),
+    grassB = new T.Color("#cbce5a"),
+    sand = new T.Color("#f1c67c"),
+    c = new T.Color();
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i),
       z = points.getZ(i);
     const edge = land(x, z) ? 0 : closest({ x, z }, coast);
     const wave = Math.sin(x * 0.15 + z * 0.23) + 0.6 * Math.sin(z * 0.47 - x * 0.12) + 0.42 * Math.sin(z * 0.811 + x);
-    const c = new T.Color("#5f963c").lerp(new T.Color("#cbce5a"), 0.47 + wave * 0.21 + rand() * 0.085);
-    if (edge) c.lerp(new T.Color("#f1c67c"), Math.min(1, edge * 0.48));
-    colors.push(c.r, c.g, c.b);
+    c.copy(grassA).lerp(grassB, 0.47 + wave * 0.21 + rand() * 0.085);
+    if (edge) c.lerp(sand, Math.min(1, edge * 0.48));
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
     const elevation = height(x, z) - edge * 0.61;
     points.setY(i, elevation);
     depths[i] = Math.round(T.MathUtils.clamp((-1.09 - elevation) / 8, 0, 1) * 255);
   }
-  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  g.setAttribute("color", new T.BufferAttribute(colors, 3));
   g.computeVertexNormals();
-  const turf = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true }));
-  turf.receiveShadow = true;
-  scene.add(turf);
+  // Partition into a 2x2 grid after computing full-surface normals so seams
+  // stay identical while off-screen quadrants frustum-cull cleanly.
+  const posArr = points.array as Float32Array;
+  const normArr = g.getAttribute("normal").array as Float32Array;
+  const cols = segX + 1;
+  const mat = new T.MeshLambertMaterial({ vertexColors: true });
+  const group = new T.Group();
+  const tiles = 2;
+  for (let tz = 0; tz < tiles; tz++) {
+    const z0 = Math.floor((tz * segZ) / tiles),
+      z1 = Math.floor(((tz + 1) * segZ) / tiles);
+    for (let tx = 0; tx < tiles; tx++) {
+      const x0 = Math.floor((tx * segX) / tiles),
+        x1 = Math.floor(((tx + 1) * segX) / tiles);
+      const w = x1 - x0 + 1,
+        h = z1 - z0 + 1;
+      const tPos = new Float32Array(w * h * 3),
+        tNorm = new Float32Array(w * h * 3),
+        tCol = new Float32Array(w * h * 3);
+      for (let rz = 0; rz < h; rz++) {
+        for (let rx = 0; rx < w; rx++) {
+          const src = ((z0 + rz) * cols + (x0 + rx)) * 3;
+          const dst = (rz * w + rx) * 3;
+          tPos[dst] = posArr[src];
+          tPos[dst + 1] = posArr[src + 1];
+          tPos[dst + 2] = posArr[src + 2];
+          tNorm[dst] = normArr[src];
+          tNorm[dst + 1] = normArr[src + 1];
+          tNorm[dst + 2] = normArr[src + 2];
+          tCol[dst] = colors[src];
+          tCol[dst + 1] = colors[src + 1];
+          tCol[dst + 2] = colors[src + 2];
+        }
+      }
+      const idx = new Uint16Array((w - 1) * (h - 1) * 6);
+      let ptr = 0;
+      for (let rz = 0; rz < h - 1; rz++) {
+        for (let rx = 0; rx < w - 1; rx++) {
+          const a = rz * w + rx,
+            b = a + 1,
+            d = a + w,
+            e = d + 1;
+          idx[ptr++] = a;
+          idx[ptr++] = d;
+          idx[ptr++] = b;
+          idx[ptr++] = b;
+          idx[ptr++] = d;
+          idx[ptr++] = e;
+        }
+      }
+      const tile = new T.BufferGeometry();
+      tile.setAttribute("position", new T.BufferAttribute(tPos, 3));
+      tile.setAttribute("normal", new T.BufferAttribute(tNorm, 3));
+      tile.setAttribute("color", new T.BufferAttribute(tCol, 3));
+      tile.setIndex(new T.BufferAttribute(idx, 1));
+      tile.computeBoundingSphere();
+      const mesh = new T.Mesh(tile, mat);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+  }
+  g.dispose();
+  scene.add(freezeStatic(group));
   const depth = new T.DataTexture(depths, 195, 219, T.RedFormat);
   depth.minFilter = depth.magFilter = T.LinearFilter;
   depth.needsUpdate = true;
   return depth;
+}
+
+const ribbonMaterials = new WeakMap<T.Texture, T.MeshLambertMaterial>();
+let untexturedRibbonMaterial: T.MeshLambertMaterial | undefined;
+function ribbonMaterial(map: T.Texture | null) {
+  if (!map) return (untexturedRibbonMaterial ??= new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+  let mat = ribbonMaterials.get(map);
+  if (!mat) {
+    mat = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide });
+    ribbonMaterials.set(map, mat);
+  }
+  return mat;
 }
 
 export function ribbon(
@@ -96,9 +176,9 @@ export function ribbon(
   if (map) g.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mesh = new T.Mesh(g, new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide }));
+  const mesh = new T.Mesh(g, ribbonMaterial(map));
   mesh.receiveShadow = true;
-  scene.add(mesh);
+  scene.add(freezeStatic(mesh));
 }
 
 function wire(b: Batch, a: number[], end: number[], sag: number, r: number) {
@@ -150,7 +230,7 @@ function railway(scene: T.Scene, k: Palette) {
     if (i) wires.forEach((v, j) => wire(b, last[j], v, j === 2 ? 0.122 : 0.859, 0.035));
     last = wires;
   }
-  scene.add(b.finish());
+  scene.add(freezeStatic(b.finish(56)));
 }
 
 export function landscape(scene: T.Scene, k: Palette) {
@@ -238,7 +318,7 @@ export function landscape(scene: T.Scene, k: Palette) {
     0.14,
     grit
   );
-  scene.add(details.finish());
+  scene.add(freezeStatic(details.finish(48)));
   railway(scene, k);
   return depth;
 }
@@ -362,7 +442,7 @@ export function atmosphere(scene: T.Scene, depth: T.DataTexture) {
     ridge.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
     const material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
     ridges.push(material);
-    scene.add(new T.Mesh(ridge, material));
+    scene.add(freezeStatic(new T.Mesh(ridge, material)));
   }
   return {
     update(time: number, camera: T.Camera, dusk = 0) {

@@ -102,24 +102,28 @@ function motion(scene: T.Scene, k: Palette) {
   const trail = Array.from({ length: dust.count }, () => ({ p: new T.Vector3(), age: 1 }));
   const temp = new T.Object3D();
   dust.frustumCulled = false;
+  dust.visible = false;
   scene.add(dust);
-  let next = 0;
+  let next = 0,
+    activeDust = false;
   return {
     honk(pos: T.Vector3) {
       for (const bird of gulls) if (bird.g.position.distanceToSquared(pos) < 30 ** 2) bird.flutter = 1;
     },
-    update(t: number, dt: number, pos: T.Vector3, trip: Trip) {
+    update(t: number, dt: number, pos: T.Vector3, trip: Trip, camX: number) {
       // Startle only the birds within earshot. Keep their flight paths
       // continuous, even when the driver sounds the horn repeatedly.
-      gulls.forEach((bird, i) => {
-        const { g, wings, phase } = bird;
-        bird.flutter *= Math.exp(-dt * 0.84);
-        bird.lift += (bird.flutter * 6.5 - bird.lift) * (1 - Math.exp(-dt * 1.76));
-        const a = t * 0.167 + phase;
-        g.position.set(-18 + Math.sin(a) * 22, 9 + i * 0.843 + Math.sin(a * 2) + bird.lift, 8 + Math.cos(a) * 21);
-        g.rotation.y = a - Math.PI / 2;
-        wings[0].rotation.z = -(wings[1].rotation.z = 0.556 * Math.sin(t * 4 + phase - 9.5 * bird.flutter));
-      });
+      if (camX < 280) {
+        gulls.forEach((bird, i) => {
+          const { g, wings, phase } = bird;
+          bird.flutter *= Math.exp(-dt * 0.84);
+          bird.lift += (bird.flutter * 6.5 - bird.lift) * (1 - Math.exp(-dt * 1.76));
+          const a = t * 0.167 + phase;
+          g.position.set(-18 + Math.sin(a) * 22, 9 + i * 0.843 + Math.sin(a * 2) + bird.lift, 8 + Math.cos(a) * 21);
+          g.rotation.y = a - Math.PI / 2;
+          wings[0].rotation.z = -(wings[1].rotation.z = 0.556 * Math.sin(t * 4 + phase - 9.5 * bird.flutter));
+        });
+      }
       const speed = Math.abs(trip.speed);
       if (speed > 3 && t > next) {
         const puff = dirtRoad(trip.car) && trail.find((p) => p.age >= 1);
@@ -129,22 +133,30 @@ function motion(scene: T.Scene, k: Palette) {
             .applyQuaternion(posRotation(trip.car.yaw))
             .add(pos);
           puff.age = 0;
+          activeDust = true;
         }
         next = t + 0.039;
       }
-      trail.forEach((p, i) => {
+      if (!activeDust) return;
+      let alive = false;
+      for (let i = 0; i < trail.length; i++) {
+        const p = trail[i];
         p.age = Math.min(1, p.age + dt * 1.6);
+        if (p.age < 1) alive = true;
         p.p.y += dt * 0.921;
         temp.position.copy(p.p);
         temp.scale.setScalar(0.89 * Math.sin(p.age * Math.PI));
         temp.updateMatrix();
         dust.setMatrixAt(i, temp.matrix);
-      });
+      }
+      dust.visible = activeDust = alive;
       dust.instanceMatrix.needsUpdate = true;
     },
   };
 }
-const posRotation = (yaw: number) => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -yaw);
+const upAxis = new T.Vector3(0, 1, 0),
+  yawQuat = new T.Quaternion();
+const posRotation = (yaw: number) => yawQuat.setFromAxisAngle(upAxis, -yaw);
 function place(g: T.Object3D, p: { x: number; z: number; yaw: number }, lift: number) {
   const { x, z, yaw } = p,
     s = Math.sin(yaw),
@@ -166,7 +178,14 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   scene.fog = hazeDepth;
   const sun = new T.DirectionalLight("#ffdda5", 4.15);
   const size = mobile ? 36 : 49;
-  Object.assign(sun.shadow.camera, { top: size, left: -size, right: size, bottom: -size, near: 1, far: 224 });
+  Object.assign(sun.shadow.camera, {
+    top: size,
+    left: -size,
+    right: size,
+    bottom: -size,
+    near: 1,
+    far: mobile ? 142 : 168,
+  });
   sun.shadow.camera.updateProjectionMatrix();
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
@@ -179,7 +198,11 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const terminalHaze = new T.Color("#080916");
   const haze = new T.Color("#b28696"),
     twilight = new T.Color("#95a4fa"),
-    eveningSun = new T.Color("#ff8794");
+    eveningSun = new T.Color("#ff8794"),
+    shonanSun = new T.Color("#fff0d0");
+  const sunCoastOffset = new T.Vector3(-48, 34, -65),
+    sunRailOffset = new T.Vector3(23, 74, -49),
+    sunOffset = new T.Vector3();
   function light(t: number) {
     scenery.light(t, park.id === 0 ? rideShade(park.travel) : 0);
     scene.fog!.color.set("#e8d8c7").lerp(haze, t);
@@ -197,7 +220,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     obstacles: Obstacle[] = [];
   const depths = landscape(scene, k);
   const sky = atmosphere(scene, depths);
-  const scenery = new Scenery(k.horizon);
+  const scenery = new Scenery(k);
   const film = filmLine(scene, k, obstacles);
   let lens = 0,
     shutter = false,
@@ -221,7 +244,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const gallery = exhibits(scene, k, scenery, obstacles);
   const plants = forest(scene, k, obstacles, scenery);
   const park = new Park();
-  const amusement = pier(scene, k, obstacles, scenery);
+  const amusement = pier(scene, k, obstacles, scenery, mobile);
   let dusk = 0,
     look = 0,
     lookUp = -0.129;
@@ -334,7 +357,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     railZoom = 1;
   };
 
-  let lastSpeed = -1;
+  let lastSpeed = -1,
+    lastStatus = "",
+    disposed = false;
   let paused = false,
     time = 0,
     last = 0,
@@ -461,8 +486,10 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       }
       placeTrain();
       amusement.chaseDepth.value = 0;
-      amusement.update(park, camera, look, lookUp);
-      updateVillage(time, night);
+      if (sim.d < 560) {
+        amusement.update(park, camera, look, lookUp);
+        updateVillage(time, night, camera.position);
+      }
 
       const walkerOnTrain = walking ? walker : undefined;
       if (walking) for (let i = 0; i < steps; i++) walker.step(dt / steps, controls, []);
@@ -475,9 +502,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       sky.update(time, camera, night);
       const away = T.MathUtils.smoothstep(sim.d, 105, 320);
       sun.intensity = T.MathUtils.lerp(4.15 - night * 3.53, 2.85, away);
-      sun.color.set("#ffdda5").lerp(eveningSun, night).lerp(new T.Color("#fff0d0"), away);
+      sun.color.set("#ffdda5").lerp(eveningSun, night).lerp(shonanSun, away);
       sun.target.position.set(p.x, p.y, p.z);
-      sun.position.copy(sun.target.position).add(new T.Vector3(-48, 34, -65).lerp(new T.Vector3(23, 74, -49), away));
+      sun.position.copy(sun.target.position).add(sunOffset.copy(sunCoastOffset).lerp(sunRailOffset, away));
       sound.update(sim.speed, true);
       renderer.render(scene, camera);
       if (time - updated > 0.065) {
@@ -564,7 +591,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     film.sway(time);
     // Stage the screen before placing the live vehicles. The replay never
     // writes to the physics state or changes the parked car.
-    updateVillage(time, night);
+    updateVillage(time, night, camera.position);
     cinema.project(renderer, time, park.movie, (lens, shot) => {
       light(0.24);
       sky.update(time, lens, 0.24);
@@ -746,7 +773,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     if (park.aboard || gallery.title || park.record || park.movie) focus.copy(camera.position);
     light(night);
     sun.target.position.copy(focus);
-    sun.position.copy(focus).add(new T.Vector3(-48, 34, -65));
+    sun.position.copy(focus).add(sunCoastOffset);
 
     sun.intensity = 4.15 - night * 3.53;
     sun.color.set("#ffdda5").lerp(eveningSun, night);
@@ -769,7 +796,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     sky.update(time, camera, night);
     plants(camera, time);
     if (park.id === 1 && park.active) sound.flight(park.travel);
-    effects.update(time, dt, car.body.position, trip);
+    effects.update(time, dt, car.body.position, trip, camera.position.x);
     sound.update(
       park.waiting ? 0 : park.aboard ? park.speed : Math.abs(speed),
       park.aboard && park.id !== 1,
@@ -799,7 +826,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       (park.aboard || walking || speed !== 0 || lastSpeed !== speed || updated < 0 || park.nearby(active) >= 0)
     ) {
       lastSpeed = speed;
-      notify({
+      const nextStatus: Status = {
         interchange:
           !park.aboard &&
           !park.platform &&
@@ -843,7 +870,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         walk: walking ? "coast" : undefined,
         speed: Math.round(speed * 3.6),
         near: park.aboard ? -1 : nearPlace(active),
-      });
+      };
+      const serialized = JSON.stringify(nextStatus);
+      if (updated < 0 || serialized !== lastStatus) {
+        lastStatus = serialized;
+        notify(nextStatus);
+      }
       updated = time;
     }
   }
@@ -1037,10 +1069,17 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     sound,
     pause(value: boolean) {
       // Late focus events and additional fingers must preserve active controls.
-      if (paused === value) return;
+      if (paused === value || disposed) return;
       paused = value;
       resetInput();
       sound.pause(value);
+      if (paused) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (!frame) {
+        last = 0;
+        frame = requestAnimationFrame(update);
+      }
     },
     pilot(delta: number) {
       park.setHandle(park.handle + delta);
@@ -1342,7 +1381,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       k.enamel.color.set(on ? "#e72919" : "#12b7af");
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(frame);
+      frame = 0;
       observer.disconnect();
       for (const event of releases) window.removeEventListener(event, releasePointer, true);
       canvas.onpointerdown = canvas.onpointermove = canvas.onwheel = null;

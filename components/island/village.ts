@@ -7,7 +7,7 @@ import { height, Obstacle, places, randomSequence } from "./map";
 import { bayLamps, bayRail, baySeating, camps, shops } from "./neighborhoods";
 import { parkPrint } from "./prints";
 import { Scenery } from "./scenery";
-import { Batch, ink, ivory, Palette, wood } from "./shapes";
+import { Batch, freezeStatic, ink, ivory, Palette, wood } from "./shapes";
 import { marquee, shopfront } from "./shopfronts";
 
 const red = "#dd4226",
@@ -160,6 +160,8 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   function building(g: T.Group, x: number, z: number, yaw: number, w: number, d: number, y = height(x, z)) {
     g.position.set(x, y, z);
     g.rotation.y = yaw;
+    g.updateMatrix();
+    g.matrixAutoUpdate = false;
     scene.add(g);
     obstacles.push({ x, z, w, d, yaw, overhang: w > 1 ? 1.12 : undefined });
   }
@@ -229,6 +231,8 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   benches.box(ivory, 0, 0.34, 4.33, 12.6, 0.04, 0.04);
   const seating = scenery.site("bay", "SeaBenches", benches.finish());
   seating.position.set(bay.x, height(bay.x, bay.z), bay.z);
+  seating.updateMatrix();
+  seating.matrixAutoUpdate = false;
   scene.add(seating);
   obstacles.push(...baySeating);
   const cinema = places[3],
@@ -238,6 +242,8 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   const crown = scenery.site("coast", "CinemaCrown");
   crown.position.set(cinema.x, cy, cinema.z);
   crown.rotation.y = -half;
+  crown.updateMatrix();
+  crown.matrixAutoUpdate = false;
   scene.add(crown);
   marquee(b, cy);
   for (const s of [-1, 1]) b.box(wood, 115, cy + 2.091, 9 + 6.6 * s, 0.47, 6, 0.49);
@@ -265,7 +271,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   }
   board.group.rotation.y = -0.245;
   board.group.position.set(boardX, height(boardX, boardZ), boardZ);
-  scene.add(board.finish());
+  scene.add(freezeStatic(board.finish()));
   obstacles.push({ x: boardX, z: boardZ, w: 1.98, d: 0.11, yaw: -0.245 });
   // Painted timber fencing, with gaps at the paths down to the water.
   for (let i = 0; i < 19; i++) {
@@ -295,7 +301,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     const g = sign.finish();
     g.position.set(x, height(x, z), z);
     g.rotation.y = yaw;
-    scene.add(g);
+    scene.add(freezeStatic(g));
     obstacles.push({ x, z, w: 0.081, d: 0.081 });
   }
   const sway = residences(scene, k, obstacles, scenery);
@@ -334,6 +340,8 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     canvas.add(k.rock, "#463335", 0, 0.464, 1.804, 1.396, 2.302, 0.571);
     const tent = scenery.site("coast", i === 0 || i === 3 ? "RidgeTent" : "BellTent", canvas.finish());
     tent.position.set(x, y, z);
+    tent.updateMatrix();
+    tent.matrixAutoUpdate = false;
     scene.add(tent);
     b.box(wood, x, y + 0.359, z + 4, 3.574, 0.248, 1.75);
     for (const a of [-1, 1]) {
@@ -347,8 +355,8 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     for (const s of [-1, 1]) b.box(wood, x + s * 1.382, y + 0.024, z + 4, 0.351, 0.681, 1.553);
     obstacles.push({ x, z, w: 1.934, d: 1.934, overhang: 0.51 }, { x, z: z + 4, w: 1.8, d: 1.42 });
   }
-  scene.add(b.finish());
-  const boats = [
+  scene.add(b.finish(56));
+  const boatSpecs = [
     [-26.3, 5],
     [-46, -2],
     [-60, 32],
@@ -366,16 +374,49 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     [264, 63],
     [283, 72],
     [297, 59],
-  ].map(([x, z], i) => {
-    const g = scenery.site("coast", "Cutter", sailingBoat(k, i));
+  ].map(([x, z], i) => ({
+    x,
+    z,
+    yaw: i === 0 ? 1.23 : 0.7 + rand() * 1.63,
+    scale: i === 0 || i === 15 || i === 12 ? 0.8 : 1,
+  }));
+  const fallbackBoats = boatSpecs.map(({ x, z, yaw, scale }, i) => {
+    const g = sailingBoat(k, i);
     g.position.set(x, -1.066, z);
-    g.rotation.y = i === 0 ? 1.23 : 0.7 + rand() * 1.63;
-    if (i === 0 || i === 15 || i === 12) g.scale.setScalar(0.8);
+    g.rotation.y = yaw;
+    g.scale.setScalar(scale);
     scene.add(g);
     return g;
   });
-  return (t: number, night: number) => {
-    sway(t);
+  const cutterMeshes: { mesh: T.InstancedMesh; local: T.Matrix4 }[] = [];
+  scenery.template("coast", "Cutter", (model) => {
+    model.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return;
+      const inst = new T.InstancedMesh(o.geometry, o.material, boatSpecs.length);
+      inst.castShadow = inst.receiveShadow = true;
+      inst.boundingSphere = new T.Sphere(new T.Vector3(113, 0, 48), 215);
+      inst.name = "Cutter";
+      scene.add(inst);
+      cutterMeshes.push({ mesh: inst, local: o.matrixWorld.clone() });
+    });
+    boatsPosed = false;
+    for (const fb of fallbackBoats) {
+      scene.remove(fb);
+      fb.traverse((o) => {
+        if (o instanceof T.InstancedMesh) o.dispose();
+        if (o instanceof T.Mesh) {
+          if (!k.isShared(o.geometry)) o.geometry.dispose();
+          if (!k.isShared(o.material)) (o.material as T.Material).dispose();
+        }
+      });
+    }
+    fallbackBoats.length = 0;
+  });
+  const boatObj = new T.Object3D();
+  const boatMat = new T.Matrix4();
+  let boatsPosed = false;
+  return (t: number, night: number, cam?: T.Vector3) => {
+    sway(t, cam);
     const angle = (t * Math.PI) / 6;
     const on = T.MathUtils.smoothstep(night, 0.22, 0.82);
     lantern.emissiveIntensity = on * 1.5;
@@ -385,9 +426,28 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     mist.material.uniforms.strength.value = 0.32 * on * T.MathUtils.smoothstep(-Math.sin(angle), 0.07, 0.52);
     mist.visible = mist.material.uniforms.strength.value > 0;
     updateClock();
-    boats.forEach((g, i) => {
-      g.rotation.x = Math.sin(t * 1.46 + i) * 0.048;
-      g.position.y = -1.084 + 0.083 * Math.sin(t * 1.268 + i);
-    });
+    if (!boatsPosed || !cam || cam.x < 370) {
+      boatsPosed = true;
+      if (cutterMeshes.length) {
+        for (let i = 0; i < boatSpecs.length; i++) {
+          const { x, z, yaw, scale } = boatSpecs[i];
+          boatObj.position.set(x, -1.084 + 0.083 * Math.sin(t * 1.268 + i), z);
+          boatObj.rotation.set(Math.sin(t * 1.46 + i) * 0.048, yaw, 0);
+          boatObj.scale.setScalar(scale);
+          boatObj.updateMatrix();
+          for (let j = 0; j < cutterMeshes.length; j++) {
+            boatMat.multiplyMatrices(boatObj.matrix, cutterMeshes[j].local);
+            cutterMeshes[j].mesh.setMatrixAt(i, boatMat);
+          }
+        }
+        for (let j = 0; j < cutterMeshes.length; j++) cutterMeshes[j].mesh.instanceMatrix.needsUpdate = true;
+      } else {
+        for (let i = 0; i < fallbackBoats.length; i++) {
+          const g = fallbackBoats[i];
+          g.rotation.x = Math.sin(t * 1.46 + i) * 0.048;
+          g.position.y = -1.084 + 0.083 * Math.sin(t * 1.268 + i);
+        }
+      }
+    }
   };
 }

@@ -7,7 +7,7 @@ import { Batch, ink, ivory, Palette } from "./shapes";
 // The live indicator lights the phone rig already on the fish counter.
 export function marketProp(model: string, k: Palette, demo: Demos) {
   const group = new T.Group();
-  let update = (_t: number) => {};
+  let update = (_t: number, _near = true) => {};
   if (model === "Parcel") {
     const labels = ["TUNA", "SALMON"].map((name) => {
       const tag = new Batch(k, false);
@@ -77,7 +77,10 @@ export function marketProp(model: string, k: Palette, demo: Demos) {
     const coffee = new Batch(k, false);
     for (const x of [0.955, 1.226]) coffee.cylinder("#683627", x, 1.665, 0.639, 0.194, 0.01);
     group.add(vapour, coffee.finish());
-    update = (t) => {
+    let steamPosed = false;
+    update = (t, near = true) => {
+      if (steamPosed && !near) return;
+      steamPosed = true;
       for (let i = 0; i < 12; i++) {
         const u = (t * 0.71 + i / 6 + (i < 6 ? 0 : 0.31)) % 1;
         drop.position.set(

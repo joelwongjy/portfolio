@@ -392,15 +392,91 @@ export function dirtRoad(p: Point) {
   if (p.x > 111 || (p.x >= 96 && Math.abs(p.z - 42) < 5.45)) return false;
   return closest(p, roadPoints) < 4.3 && closest(p, trackPoints) > 1.95;
 }
-export function closest(p: Point, points: Point[]) {
-  let d = Infinity;
+type PointGrid = {
+  length: number;
+  cell: number;
+  minX: number;
+  minZ: number;
+  cols: number;
+  rows: number;
+  buckets: (Point[] | undefined)[];
+};
+const pointGrids = new WeakMap<Point[], PointGrid>();
+
+function getPointGrid(points: Point[]): PointGrid {
+  const cached = pointGrids.get(points);
+  if (cached && cached.length === points.length) return cached;
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
   for (let i = 0; i < points.length; i++) {
     const q = points[i];
-    const x = p.x - q.x,
-      z = p.z - q.z;
-    d = Math.min(d, x * x + z * z);
+    if (q.x < minX) minX = q.x;
+    if (q.x > maxX) maxX = q.x;
+    if (q.z < minZ) minZ = q.z;
+    if (q.z > maxZ) maxZ = q.z;
   }
-  return Math.sqrt(d);
+  const cell = 12;
+  const cols = Math.max(1, Math.floor((maxX - minX) / cell) + 1);
+  const rows = Math.max(1, Math.floor((maxZ - minZ) / cell) + 1);
+  const buckets: (Point[] | undefined)[] = new Array(cols * rows);
+  for (let i = 0; i < points.length; i++) {
+    const q = points[i];
+    const cx = Math.floor((q.x - minX) / cell);
+    const cz = Math.floor((q.z - minZ) / cell);
+    const idx = cz * cols + cx;
+    const b = buckets[idx];
+    if (b) b.push(q);
+    else buckets[idx] = [q];
+  }
+  const grid: PointGrid = { length: points.length, cell, minX, minZ, cols, rows, buckets };
+  pointGrids.set(points, grid);
+  return grid;
+}
+
+export function closest(p: Point, points: Point[]) {
+  const n = points.length;
+  if (n < 32) {
+    let d = Infinity;
+    for (let i = 0; i < n; i++) {
+      const q = points[i];
+      const x = p.x - q.x,
+        z = p.z - q.z;
+      const dist2 = x * x + z * z;
+      if (dist2 < d) d = dist2;
+    }
+    return Math.sqrt(d);
+  }
+  const g = getPointGrid(points);
+  const gx = clamp(Math.floor((p.x - g.minX) / g.cell), 0, g.cols - 1);
+  const gz = clamp(Math.floor((p.z - g.minZ) / g.cell), 0, g.rows - 1);
+  let best2 = Infinity;
+  const maxRing = Math.max(gx, g.cols - 1 - gx, gz, g.rows - 1 - gz);
+  for (let r = 0; r <= maxRing; r++) {
+    // Once we have a hit, stop expanding as soon as the nearest point of ring r cannot beat best2.
+    if (r > 1 && ((r - 1) * g.cell) ** 2 >= best2) break;
+    const x0 = Math.max(0, gx - r),
+      x1 = Math.min(g.cols - 1, gx + r);
+    const z0 = Math.max(0, gz - r),
+      z1 = Math.min(g.rows - 1, gz + r);
+    for (let cz = z0; cz <= z1; cz++) {
+      const rowOff = cz * g.cols;
+      for (let cx = x0; cx <= x1; cx++) {
+        if (r > 0 && cx > x0 && cx < x1 && cz > z0 && cz < z1) continue;
+        const b = g.buckets[rowOff + cx];
+        if (!b) continue;
+        for (let i = 0; i < b.length; i++) {
+          const q = b[i];
+          const dx = p.x - q.x,
+            dz = p.z - q.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < best2) best2 = d2;
+        }
+      }
+    }
+  }
+  return Math.sqrt(best2);
 }
 
 export type Obstacle = Point & { w: number; d: number; yaw?: number; overhang?: number };

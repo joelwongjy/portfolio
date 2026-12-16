@@ -127,7 +127,7 @@ function washing(k: Palette, group: T.Group, phase: number) {
 }
 
 export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
-  const breeze: ((t: number) => void)[] = [];
+  const breeze: ((t: number, cam?: T.Vector3) => void)[] = [];
   for (const lot of homes) {
     const { x, z, yaw, w, d } = lot;
     const home = cottage(k, lot);
@@ -169,12 +169,23 @@ export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], sc
       }
     }
     const group = scenery.site(bay ? "bay" : "streets", name, home.finish());
-    if (["Pine173", "Hill226", "Garden134"].includes(name)) breeze.push(washing(k, group, breeze.length));
+    if (["Pine173", "Hill226", "Garden134"].includes(name)) {
+      const swayHouse = washing(k, group, breeze.length);
+      let posed = false;
+      breeze.push((t, cam) => {
+        if (!posed || !cam || (cam.x - x) ** 2 + (cam.z - z) ** 2 < 90 * 90) {
+          posed = true;
+          swayHouse(t);
+        }
+      });
+    }
     group.add(path.finish());
     group.position.set(x, floor, z);
     group.rotation.y = yaw;
+    group.updateMatrix();
+    group.matrixAutoUpdate = false;
     scene.add(group);
     obstacles.push({ x, z, yaw, w, d, overhang: 1.18 }, ...edges);
   }
-  return (t: number) => breeze.forEach((sway) => sway(t));
+  return (t: number, cam?: T.Vector3) => breeze.forEach((sway) => sway(t, cam));
 }

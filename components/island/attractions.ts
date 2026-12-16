@@ -3,7 +3,7 @@ import * as T from "three";
 import { autopia, east, mover, south } from "./anaheim";
 import { skyway, traffic, catwalks, basin, motorBoats } from "./skyway";
 import { galleries } from "./galleries";
-import { loading, tour, seatView, enclosures } from "./peopleMover";
+import { loading, tour, seatView, enclosures, passage } from "./peopleMover";
 import { depot } from "./depot";
 import { gardens } from "./gardens";
 import { ribbon } from "./land";
@@ -38,7 +38,35 @@ const orange = "#f05327",
   half = Math.PI / 2;
 const point = (path: T.CatmullRomCurve3, t: number) => path.getPointAt((t + 1) % 1);
 
-function peopleCar(k: Palette, models: Scenery, index: number) {
+// Pre-bake a uniform arc-length lookup table for the PeopleMover loop so
+// per-frame fleet updates run in O(1) without binary searches or allocations.
+const moverLutCount = 4096;
+const moverLut = (() => {
+  const arr = new Float32Array(moverLutCount * 3);
+  const v = new T.Vector3();
+  for (let i = 0; i < moverLutCount; i++) {
+    mover.getPointAt(i / moverLutCount, v);
+    arr[i * 3] = v.x;
+    arr[i * 3 + 1] = v.y;
+    arr[i * 3 + 2] = v.z;
+  }
+  return arr;
+})();
+function sampleMover(t: number, out: T.Vector3) {
+  const u = (((t % 1) + 1) % 1) * moverLutCount;
+  const i0 = Math.floor(u) % moverLutCount;
+  const i1 = (i0 + 1) % moverLutCount;
+  const f = u - Math.floor(u);
+  const o0 = i0 * 3,
+    o1 = i1 * 3;
+  return out.set(
+    moverLut[o0] + (moverLut[o1] - moverLut[o0]) * f,
+    moverLut[o0 + 1] + (moverLut[o1 + 1] - moverLut[o0 + 1]) * f,
+    moverLut[o0 + 2] + (moverLut[o1 + 2] - moverLut[o0 + 2]) * f
+  );
+}
+
+function peopleCarFallback(k: Palette, index: number) {
   const b = new Batch(k);
   const shade = moverPaint[index];
   b.round(ivory, 0, 0.31, 0, 1.82, 0.26, 2.66, 0.11);
@@ -48,18 +76,12 @@ function peopleCar(k: Palette, models: Scenery, index: number) {
     b.round(ivory, 0, 0.669, s * 0.82, 1.558, 0.189, 0.554, 0.081);
     b.cylinder(metal, 0, 1.5, s * 1.15, 0.052, 1.01);
   }
-  const car = models.site("tomorrowland", moverColors[index], b.finish());
-  car.scale.set(moverWidth, 1, moverScale);
-  const fallback = new Batch(k);
-  fallback.round("#fafaf1", 0, 0.118, 0, 2.036, 0.166, 2.95, 0.08);
-  const roof = models.site("tomorrowland", "MoverCanopy", fallback.finish());
-  roof.position.y = 1.95;
-  car.add(roof);
-  return Object.assign(car, { roof });
+  return b.finish();
 }
 
-// Sweep each face of the guideway around the closed curve. Adjacent spans
-// share the same cross section even on the outside of a tight bend.
+// Sweep each face of the guideway around the closed curve, then split into
+// contiguous chunks after computing full-loop normals so frustum and shadow
+// culling skip off-screen arcs with identical shading at every seam.
 function guideway(b: Batch, id: number) {
   const path = rides[id].path;
   const count = Math.ceil(path.getLength() / 0.61);
@@ -71,6 +93,7 @@ function guideway(b: Batch, id: number) {
   const vertices: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
+  let stripCount = 0;
   function sweep(paint: string, offset: number, lift: number, w: number, h: number) {
     const color = new T.Color(paint);
     const corners = [
@@ -80,6 +103,7 @@ function guideway(b: Batch, id: number) {
       [-1, 1],
     ];
     for (let face = 0; face < 4; face++) {
+      stripCount++;
       const start = vertices.length / 3;
       sections.forEach(({ p, side }, i) => {
         for (const corner of [face, (face + 1) % 4]) {
@@ -102,14 +126,71 @@ function guideway(b: Batch, id: number) {
     sweep("#7f909a", 0, -0.784, 0.764, 0.054);
     sweep("#e2e1d6", 0, -0.129, 0.775, 0.093);
   }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-  geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const beam = new T.Mesh(geometry, new T.MeshLambertMaterial({ vertexColors: true }));
-  beam.castShadow = beam.receiveShadow = true;
-  b.group.add(beam);
+  const full = new T.BufferGeometry();
+  full.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  full.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  full.setIndex(indices);
+  full.computeVertexNormals();
+  const posArr = full.getAttribute("position").array as Float32Array;
+  const normArr = full.getAttribute("normal").array as Float32Array;
+  const colArr = full.getAttribute("color").array as Float32Array;
+  const mat = new T.MeshLambertMaterial({ vertexColors: true });
+  const chunks = 8;
+  for (let c = 0; c < chunks; c++) {
+    const s0 = Math.floor((c * count) / chunks);
+    const s1 = Math.floor(((c + 1) * count) / chunks);
+    const segs = s1 - s0;
+    if (segs <= 0) continue;
+    const vertsPerStrip = (segs + 1) * 2;
+    const cPos = new Float32Array(stripCount * vertsPerStrip * 3);
+    const cNorm = new Float32Array(stripCount * vertsPerStrip * 3);
+    const cCol = new Float32Array(stripCount * vertsPerStrip * 3);
+    const cIdx = new Uint32Array(stripCount * segs * 6);
+    let vPtr = 0,
+      iPtr = 0;
+    for (let st = 0; st < stripCount; st++) {
+      const baseVert = vPtr / 3;
+      const srcStrip = st * count * 2;
+      for (let k = 0; k <= segs; k++) {
+        const seg = (s0 + k) % count;
+        for (let pair = 0; pair < 2; pair++) {
+          const src = (srcStrip + seg * 2 + pair) * 3;
+          cPos[vPtr] = posArr[src];
+          cPos[vPtr + 1] = posArr[src + 1];
+          cPos[vPtr + 2] = posArr[src + 2];
+          cNorm[vPtr] = normArr[src];
+          cNorm[vPtr + 1] = normArr[src + 1];
+          cNorm[vPtr + 2] = normArr[src + 2];
+          cCol[vPtr] = colArr[src];
+          cCol[vPtr + 1] = colArr[src + 1];
+          cCol[vPtr + 2] = colArr[src + 2];
+          vPtr += 3;
+        }
+        if (k < segs) {
+          const j = baseVert + k * 2,
+            next = j + 2;
+          cIdx[iPtr++] = j;
+          cIdx[iPtr++] = j + 1;
+          cIdx[iPtr++] = next;
+          cIdx[iPtr++] = j + 1;
+          cIdx[iPtr++] = next + 1;
+          cIdx[iPtr++] = next;
+        }
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.BufferAttribute(cPos, 3));
+    geo.setAttribute("normal", new T.BufferAttribute(cNorm, 3));
+    geo.setAttribute("color", new T.BufferAttribute(cCol, 3));
+    geo.setIndex(new T.BufferAttribute(cIdx, 1));
+    geo.computeBoundingSphere();
+    const beam = new T.Mesh(geo, mat);
+    beam.castShadow = beam.receiveShadow = true;
+    beam.updateMatrix();
+    beam.matrixAutoUpdate = false;
+    b.group.add(beam);
+  }
+  full.dispose();
 }
 function track(b: Batch, id: number, obstacles: Obstacle[]) {
   guideway(b, id);
@@ -162,7 +243,7 @@ function track(b: Batch, id: number, obstacles: Obstacle[]) {
   }
 }
 
-function station(b: Batch, models: Scenery, obstacles: Obstacle[]) {
+function station(b: Batch, models: Scenery, obstacles: Obstacle[], palms: T.Matrix4[]) {
   const { x, z } = discoveries[0];
   const fallback = new Batch(b.kit);
   fallback.cylinder(blue, 0, 2, 0, 2.6, 4);
@@ -202,10 +283,7 @@ function station(b: Batch, models: Scenery, obstacles: Obstacle[]) {
     b.box("#edbb85", x + s * 11.2, 0.05, z + 23, 1.92, 0.14, 5.44);
     for (let i = 0; i < 8; i++)
       b.ball(i % 2 ? "#3b8448" : "#699a48", x + s * 11.2, 0.36, z + 21 + i * 0.62, 1.42, 0.92, 1.4);
-    const palm = models.site("pier", "Palm");
-    palm.position.set(x + s * 11.2, 0, z + 22.4);
-    palm.scale.setScalar(1.34);
-    b.group.add(palm);
+    palms.push(new T.Matrix4().makeScale(1.34, 1.34, 1.34).setPosition(x + s * 11.2, 0, z + 22.4));
     obstacles.push({ x: x + s * 11.2, z: z + 22.4, w: 0.52, d: 0.52 });
   }
   // Dispatch monitors are hung on the fixed inside rim, clear of the
@@ -297,7 +375,10 @@ function showTunnel(b: Batch) {
         side.box(ivory, x + s * 0.177 * Math.cos(a), p.y + 1.25, z - s * 0.177 * Math.sin(a), 0.131, 2.62, 0.086, a);
       if (s === 1) b.box("#254869", p.x, p.y + 2.71, p.z, 3.59, 0.139, 0.87, a);
     }
-    side.finish().add(new T.Mesh(surface, walls));
+    const surfaceMesh = new T.Mesh(surface, walls);
+    surfaceMesh.updateMatrix();
+    surfaceMesh.matrixAutoUpdate = false;
+    side.finish(56).add(surfaceMesh);
   }
   panel.dispose();
   return (seconds: number) => {
@@ -305,10 +386,11 @@ function showTunnel(b: Batch) {
   };
 }
 
-export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], models: Scenery) {
+export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], models: Scenery, mobile = false) {
   const b = new Batch(k);
   for (const i of [0, 2]) track(b, i, obstacles);
-  const { jets, turntable } = station(b, models, obstacles);
+  const palms: T.Matrix4[] = [];
+  const { jets, turntable } = station(b, models, obstacles, palms);
   const tunnel = showTunnel(b);
   // Frame the double guideway with paired piers, leaving the road open.
   for (const x of [391, 404, 417, 430, 443]) {
@@ -338,9 +420,7 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   ]) {
     b.cylinder(ivory, x, 0.237, z, 5, 0.474);
     b.cylinder("#41825a", x, 0.51, z, 4.72, 0.57);
-    const palm = models.site("pier", "Palm");
-    palm.position.set(x, 0.55, z);
-    b.group.add(palm);
+    palms.push(new T.Matrix4().makeTranslation(x, 0.55, z));
     for (let i = 0; i < 16; i++) {
       const a = (i * Math.PI) / 8,
         xx = x + 1.9 * Math.cos(a),
@@ -358,7 +438,8 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   const cable = skyway(b, models, obstacles);
   const autos = traffic(b);
   catwalks(b);
-  const lagoon = gardens(b, obstacles, models);
+  const lagoon = gardens(b, obstacles, models, palms);
+  models.instances("pier", "Palm", b.group, palms);
   const rand = randomSequence(12);
   const samples = rides.flatMap(({ path }, id) =>
     id === 1 ? [] : path.getSpacedPoints(Math.ceil(path.getLength() / 2))
@@ -402,58 +483,182 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
     obstacles.push({ x, z, w: 0.213, d: 0.213 });
   }
   models.grove(b.group, canopy.finish(), new Map([["CloudPine", pine]]));
-  const scenery = b.finish();
+  const scenery = b.finish(56);
   scene.add(scenery);
   const express = markSeven(k, models);
   const joints = gangways(express.cars);
   scene.add(joints.mesh);
   const interior = new T.Scene();
   let animateRide: ReturnType<typeof darkRide> | undefined;
-  const canopies: T.Group[] = [];
-  const fleets = rides.map((_, id) =>
-    id === 1
-      ? []
-      : id === 2
-      ? express.cars.map((g) => {
-          scene.add(g);
-          return g;
-        })
-      : Array.from({ length: id === 3 ? 1 : 4 * moverTrains }, (_, i) => {
-          const makeCar = () => {
-            const car = peopleCar(k, models, Math.floor(i / 4) % moverColors.length);
-            canopies.push(car.roof);
-            return car;
-          };
-          const g = id === 3 ? roadster(k) : makeCar();
-          if (id === 0 && i % 4 !== 0 && i % 3 !== 0) {
-            const riders = new Batch(k, false);
-            visitor(riders, 0.342, 0.85, 0.748, Math.PI + 0.16, i, true);
-            if (i % 2) visitor(riders, -0.366, 0.85, 0.748, Math.PI - 0.26, i + 1, true);
-            g.add(riders.finish());
+
+  // Instance all 248 PeopleMover cars, canopies and passengers into shared
+  // GPU batches and dynamically compact only the cars visible in the camera
+  // or shadow frustum each frame.
+  const moverTotal = 4 * moverTrains;
+  const moverColorOf = new Uint8Array(moverTotal);
+  const moverColorMax = [0, 0, 0, 0];
+  for (let i = 0; i < moverTotal; i++) {
+    const c = Math.floor(i / 4) % moverColors.length;
+    moverColorOf[i] = c;
+    moverColorMax[c]++;
+  }
+  type FleetInst = { near: T.InstancedMesh; far: T.InstancedMesh; local: T.Matrix4 };
+  type FallbackInst = { src: T.InstancedMesh; copies: T.InstancedMesh };
+  const carGlb: FleetInst[][] = [[], [], [], []];
+  const carFallback: FallbackInst[][] = [[], [], [], []];
+  const canopyGlb: FleetInst[] = [];
+  const canopyFallback: FallbackInst[] = [];
+  const moverRoot = new T.Group();
+  moverRoot.name = "PeopleMover fleet";
+  scene.add(moverRoot);
+
+  function makeSplitInst(geo: T.BufferGeometry, mat: T.Material, maxCount: number, name: string, local: T.Matrix4) {
+    const near = new T.InstancedMesh(geo, mat, maxCount);
+    near.castShadow = near.receiveShadow = true;
+    near.frustumCulled = false;
+    near.count = 0;
+    near.visible = false;
+    near.name = name;
+    const far = new T.InstancedMesh(geo, mat, maxCount);
+    far.castShadow = false;
+    far.receiveShadow = true;
+    far.frustumCulled = false;
+    far.count = 0;
+    far.visible = false;
+    far.name = name;
+    moverRoot.add(near, far);
+    return { near, far, local };
+  }
+
+  function buildInstancedFallback(srcGroup: T.Group, maxInstances: number): FallbackInst[] {
+    const out: FallbackInst[] = [];
+    for (const child of srcGroup.children) {
+      if (!(child instanceof T.InstancedMesh)) continue;
+      const copies = new T.InstancedMesh(child.geometry, child.material, maxInstances * child.count);
+      copies.castShadow = child.castShadow;
+      copies.receiveShadow = child.receiveShadow;
+      copies.frustumCulled = false;
+      copies.count = 0;
+      const col = new T.Color();
+      if (child.instanceColor) {
+        for (let j = 0; j < maxInstances; j++)
+          for (let m = 0; m < child.count; m++) {
+            child.getColorAt(m, col);
+            copies.setColorAt(j * child.count + m, col);
           }
-          scene.add(g);
-          return g;
-        })
-  );
+      }
+      moverRoot.add(copies);
+      out.push({ src: child, copies });
+    }
+    return out;
+  }
+
+  for (let c = 0; c < moverColors.length; c++) {
+    carFallback[c] = buildInstancedFallback(peopleCarFallback(k, c), moverColorMax[c]);
+    models.template("tomorrowland", moverColors[c], (model) => {
+      model.traverse((o) => {
+        if (!(o instanceof T.Mesh)) return;
+        carGlb[c].push(makeSplitInst(o.geometry, o.material as T.Material, moverColorMax[c], moverColors[c], o.matrixWorld.clone()));
+      });
+      for (const fb of carFallback[c]) {
+        moverRoot.remove(fb.copies);
+        fb.copies.dispose();
+        fb.src.dispose();
+      }
+      carFallback[c].length = 0;
+    });
+  }
+  {
+    const fbRoof = new Batch(k);
+    fbRoof.round("#fafaf1", 0, 0.118, 0, 2.036, 0.166, 2.95, 0.08);
+    canopyFallback.push(...buildInstancedFallback(fbRoof.finish(), moverTotal));
+    models.template("tomorrowland", "MoverCanopy", (model) => {
+      model.traverse((o) => {
+        if (!(o instanceof T.Mesh)) return;
+        canopyGlb.push(makeSplitInst(o.geometry, o.material as T.Material, moverTotal, "MoverCanopy", o.matrixWorld.clone()));
+      });
+      for (const fb of canopyFallback) {
+        moverRoot.remove(fb.copies);
+        fb.copies.dispose();
+        fb.src.dispose();
+      }
+      canopyFallback.length = 0;
+    });
+  }
+
+  // Merge all PeopleMover passengers across the 248 cars into shared instanced meshes.
+  type MoverRiderPart = { carIndex: number; local: T.Matrix4; color: T.Color };
+  const moverRiderMap = new Map<string, { shape: T.BufferGeometry; material: T.Material; parts: MoverRiderPart[] }>();
+  const riderTmpM = new T.Matrix4();
+  for (let i = 0; i < moverTotal; i++) {
+    if (i % 4 === 0 || i % 3 === 0) continue;
+    const riders = new Batch(k, false);
+    visitor(riders, 0.342, 0.85, 0.748, Math.PI + 0.16, i, true);
+    if (i % 2) visitor(riders, -0.366, 0.85, 0.748, Math.PI - 0.26, i + 1, true);
+    const rg = riders.finish();
+    for (const child of rg.children) {
+      if (!(child instanceof T.InstancedMesh)) continue;
+      const key = child.geometry.id + "-" + (child.material as T.Material).id;
+      let entry = moverRiderMap.get(key);
+      if (!entry) {
+        entry = { shape: child.geometry, material: child.material as T.Material, parts: [] };
+        moverRiderMap.set(key, entry);
+      }
+      for (let m = 0; m < child.count; m++) {
+        child.getMatrixAt(m, riderTmpM);
+        const col = new T.Color();
+        if (child.instanceColor) child.getColorAt(m, col);
+        entry.parts.push({ carIndex: i, local: riderTmpM.clone(), color: col });
+      }
+      child.dispose();
+    }
+  }
+  const moverRiderBatches = Array.from(moverRiderMap.values(), ({ shape, material, parts }) => {
+    const mesh = new T.InstancedMesh(shape, material, parts.length);
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    // Group parts by car index so we only loop over visible cars.
+    const byCar: { local: T.Matrix4; color: T.Color }[][] = Array.from({ length: moverTotal }, () => []);
+    for (const part of parts) byCar[part.carIndex].push({ local: part.local, color: part.color });
+    moverRoot.add(mesh);
+    return { mesh, byCar };
+  });
+
+  const roadsterCar = roadster(k);
+  scene.add(roadsterCar);
+  const expressCars = express.cars.map((g) => {
+    scene.add(g);
+    return g;
+  });
+
   const drawbars = new T.InstancedMesh(k.cube, new T.MeshLambertMaterial({ color: ink }), 3 * moverTrains);
   drawbars.frustumCulled = false;
-  scene.add(drawbars);
-  const leaves = new T.InstancedMesh(k.rounded(0.082, 0.718, 0.448, 0.039), k.paint, 4 * fleets[0].length);
-  const stripes = new T.InstancedMesh(k.cube, k.paint, leaves.count);
+  moverRoot.add(drawbars);
+  const leafGeo = k.rounded(0.082, 0.718, 0.448, 0.039);
+  const leavesNear = new T.InstancedMesh(leafGeo, k.paint, 4 * moverTotal);
+  const leavesFar = new T.InstancedMesh(leafGeo, k.paint, 4 * moverTotal);
+  const stripes = new T.InstancedMesh(k.cube, k.paint, 4 * moverTotal);
   stripes.frustumCulled = false;
   stripes.receiveShadow = true;
-  scene.add(stripes);
-  leaves.frustumCulled = false;
-  leaves.castShadow = leaves.receiveShadow = true;
-  fleets[0].forEach((_, i) => {
-    const color = new T.Color(moverPaint[Math.floor(i / 4) % moverPaint.length]);
-    for (let j = 0; j < 4; j++) stripes.setColorAt(4 * i + j, color);
-  });
-  scene.add(leaves);
+  moverRoot.add(stripes);
+  leavesNear.frustumCulled = leavesFar.frustumCulled = false;
+  leavesNear.castShadow = leavesNear.receiveShadow = true;
+  leavesFar.castShadow = false;
+  leavesFar.receiveShadow = true;
+  moverRoot.add(leavesNear, leavesFar);
+  const opaqueTunnels = [
+    [145, 200],
+    [235, 392],
+    [tour.tunnel + 6, tour.daylight - 6],
+    [passage.pictures + 6, passage.exit - 6],
+  ] as const;
+  const shadowRadius2 = (mobile ? 56 : 74) ** 2;
+  const stripeColors = moverPaint.map((hex) => new T.Color(hex));
   const leaf = new T.Object3D();
   const bar = new T.Object3D();
   const panel = pilot(k);
-  fleets[2][0].add(panel.group);
+  expressCars[0].add(panel.group);
   const rider = new T.Group();
   scene.add(rider);
   // Anchor the wait on the platform. At the open door the car and
@@ -465,6 +670,29 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
   wait.translateX(1.79);
   wait.translateY(1.688);
   const view = new T.Object3D();
+  const carPositions = Array.from({ length: moverTotal }, () => new T.Vector3());
+  const carDist = new Float64Array(moverTotal);
+  const carVis = new Uint8Array(moverTotal);
+  const carScaleVec = new T.Vector3(moverWidth, 1, moverScale);
+  const carScaledMat = new T.Matrix4(),
+    roofLocalMat = new T.Matrix4(),
+    roofObj = new T.Object3D(),
+    combMat = new T.Matrix4(),
+    fbMat = new T.Matrix4(),
+    pAhead = new T.Vector3(),
+    pBehind = new T.Vector3(),
+    lookTarget = new T.Vector3(),
+    boardQuat = new T.Quaternion(),
+    boardPos = new T.Vector3(),
+    camFrustum = new T.Frustum(),
+    projScreen = new T.Matrix4(),
+    carSphere = new T.Sphere(new T.Vector3(), 4.8);
+  roofObj.position.set(0, 1.95, 0);
+  const moverLen = rides[0].path.getLength();
+  const monorailLen = rides[2].path.getLength();
+  const autopiaLen = rides[3].path.getLength();
+  const autopiaLook = new T.Vector3();
+  const monoLookOffset = new T.Vector3(0, 0.83, 0);
   let previous = -2;
   return {
     interior,
@@ -479,74 +707,223 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
         animateRide(state, camera, orbit, tilt);
         return;
       }
-      cruise(state.elapsed);
-      cable(state.elapsed);
+      const firstPass = previous === -2;
+      const camX = camera.position.x;
+      if (firstPass || state.id >= 0 || camX > 260) cruise(state.elapsed);
+      if (firstPass || state.id >= 0 || camX > 150) {
+        cable(state.elapsed);
+        turntable.rotation.y = (-state.beltSeconds * platformSpeed) / 11.6;
+        jets.rotation.y = state.elapsed * 0.39;
+      }
       // The stationary driveable car occupies the same guide rail at the
       // platform. Only draw it when the player has the course.
-      fleets[3][0].visible = state.id === 3;
-      autos(state.elapsed, state.id !== 3 && camera.position.x > 300);
-      lagoon(state.elapsed);
-      tunnel(state.elapsed);
-      mountainView(state.elapsed);
+      roadsterCar.visible = state.id === 3;
+      autos(state.elapsed, state.id !== 3 && camX > 300);
+      if (firstPass || state.id >= 0 || camX > 280) lagoon(state.elapsed);
+      if (firstPass || state.id === 0 || camX > 360) tunnel(state.elapsed);
+      if (firstPass || state.id === 0 || camX > 340) mountainView(state.elapsed);
 
-      turntable.rotation.y = (-state.beltSeconds * platformSpeed) / 11.6;
-      jets.rotation.y = state.elapsed * 0.39;
       panel.group.visible = state.id === 2 && state.guest && !state.passenger;
       if (panel.group.visible) panel.update(state);
       express.doors(state.dock ? 1 : -1, state.id === 2 || (state.platform && !state.inService) ? state.doorOpen : 0);
       stops.forEach((stop, i) => stop.signal(state.id === 2 && state.locked && Boolean(i) === Boolean(state.dock)));
-      rides.forEach(({ path }, id) => {
-        const length = path.getLength();
-        const riding = state.id === id;
-        if (!riding && id !== 0 && id !== 2 && previous !== id && previous !== -2) return;
-        if (id === 0) {
-          const active = riding || camera.position.x >= 150;
-          if (drawbars.visible !== active) {
-            drawbars.visible = leaves.visible = stripes.visible = active;
-            fleets[id].forEach((car) => (car.visible = active));
+
+      // 1. PeopleMover (id === 0)
+      {
+        const riding = state.id === 0;
+        const active = riding || camX >= 150;
+        moverRoot.visible = active;
+        if (active) {
+          const d = riding ? state.dock * moverLen + state.travel : 0;
+          const boardedIdx = riding ? state.boarded * 4 : -1;
+          const invLen = 1 / moverLen;
+          const stepT = 1.04 * invLen;
+
+          for (let i = 0; i < moverTotal; i++) {
+            const dist = moverDistance(state.belt, i);
+            carDist[i] = dist;
+            sampleMover(dist * invLen, carPositions[i]);
           }
-          if (!active) return;
-        }
-        const d = riding ? state.dock * length + state.travel : id === 2 ? state.expressDistance : 0;
-        if (id === 2) joints.update(d);
-        fleets[id].forEach((g, i) => {
-          const t = (id === 0 ? moverDistance(state.belt, i) : id === 2 ? d : d - i * 4.04) / length;
-          if (id !== 2) {
-            const p = point(path, t);
-            g.position.copy(p);
-            view.position.copy(p);
-            if (id === 0) {
-              if (i % 4) {
-                const front = fleets[0][i - 1].position;
-                bar.position.lerpVectors(front, p, 0.5);
-                bar.lookAt(front);
-                bar.position.y += 0.22;
-                bar.scale.set(0.173, 0.143, front.distanceTo(p));
-                bar.updateMatrix();
-                drawbars.setMatrixAt(i - 1 - Math.floor(i / 4), bar.matrix);
-              }
-              view.lookAt(
-                point(path, t + 1.04 / length)
-                  .sub(point(path, t - 1.04 / length))
-                  .add(p)
-              );
-            } else view.lookAt(point(path, t + 1.39 / length));
+
+          // Position the PeopleMover camera first so frustum culling uses the current view.
+          if (riding) {
+            const bi = boardedIdx;
+            const t = carDist[bi] * invLen;
+            boardPos.copy(carPositions[bi]);
+            view.position.copy(boardPos);
+            sampleMover(t + stepT, pAhead);
+            sampleMover(t - stepT, pBehind);
+            lookTarget.subVectors(pAhead, pBehind).add(boardPos);
+            view.lookAt(lookTarget);
             view.rotateY(Math.PI);
-            if (id === 3 && riding) {
-              const dir = path.getTangentAt((t + 1) % 1);
-              g.position.x -= state.offset * dir.z;
-              g.position.z += state.offset * dir.x;
-              view.rotateY(-state.steering * 0.106);
-              g.getObjectByName("wheel")!.rotation.z = -state.steering * 0.881;
+            boardQuat.copy(view.quaternion);
+
+            if (state.guest) {
+              camera.position
+                .set(0.32 * moverWidth, 1.621, 0.8 * moverScale)
+                .applyQuaternion(boardQuat)
+                .add(boardPos);
+              camera.quaternion.copy(boardQuat);
+              if (d < 0 || d > moverLen - 2) {
+                const board = T.MathUtils.smoothstep(d < 0 ? d : -2 + moverLen - d, -2, 0);
+                const cross = T.MathUtils.smoothstep(board, 0, 0.62);
+                const sit = T.MathUtils.smoothstep(board, 0.53, 1);
+                camera.position
+                  .set(1.79 - (1.79 - 0.32 * moverWidth) * cross, 1.688 - 0.067 * sit, 0.8 * moverScale * sit)
+                  .applyQuaternion(boardQuat)
+                  .add(boardPos);
+                if (d < -2) {
+                  camera.position.copy(wait.position);
+                  camera.quaternion.copy(wait.quaternion);
+                  camera.rotateY(2.17 * T.MathUtils.smoothstep(-d, 2, 6));
+                }
+              }
+              const { lean, heading, pitch } = seatView(d, orbit, tilt);
+              camera.translateX((lean > 0 ? -0.71 : -0.31) * lean);
+              camera.translateY(0.105 * Math.abs(lean));
+              camera.translateZ(-0.39 * Math.abs(lean));
+              camera.rotateY(heading);
+              camera.rotateX(pitch);
+            } else {
+              const angle = orbit + 1.231;
+              rider.quaternion.copy(boardQuat);
+              rider.position.set(0.17 * moverWidth, -0.19, 0.906 * moverScale).applyQuaternion(boardQuat).add(boardPos);
+              const gap = Math.min(Math.abs(d), moverLen - d);
+              let indoors = 0;
+              for (let e = 0; e < enclosures.length; e++) {
+                const [ea, eb] = enclosures[e];
+                const v = T.MathUtils.smoothstep(d, ea - 8, ea - 2) * (1 - T.MathUtils.smoothstep(d, eb + 2, eb + 8));
+                if (v > indoors) indoors = v;
+              }
+              const woods = T.MathUtils.smoothstep(d, 648, 679) * (1 - T.MathUtils.smoothstep(d, 952, 980));
+              const radius = 4.22 + T.MathUtils.smoothstep(gap, 6, 15) * 1.04;
+              const reach = T.MathUtils.lerp(T.MathUtils.lerp(radius, 2.62, woods), 1.24, indoors);
+              const target = sampleMover(t - 1.545 * invLen, lookTarget);
+              camera.position
+                .set(
+                  Math.sin(angle) * reach,
+                  T.MathUtils.lerp(T.MathUtils.clamp(1.53 + tilt * 1.6, 0.67, 2.19), 2.38, indoors),
+                  Math.cos(angle) * reach
+                )
+                .applyQuaternion(boardQuat)
+                .add(target);
+              camera.lookAt(target.x, target.y + 0.996, target.z);
             }
-            g.quaternion.copy(view.quaternion);
           }
-          const p = g.position;
-          if (id === 0) {
-            const open = moverDoor(t * length);
-            // A single sunroof tips toward the outside rail as the two
-            // door leaves retract on the turntable side.
-            canopies[i].rotation.z = 0.32 * open;
+
+          camera.updateMatrixWorld();
+          projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+          camFrustum.setFromProjectionMatrix(projScreen);
+          const cx = camera.position.x,
+            cy = camera.position.y,
+            cz = camera.position.z;
+
+          // carVis: 0 = hidden, 1 = far (frustum only, no shadow cast), 2 = near (casts shadow)
+          for (let i = 0; i < moverTotal; i++) {
+            const cd = carDist[i];
+            if (!riding) {
+              let enclosed = false;
+              for (let e = 0; e < opaqueTunnels.length; e++) {
+                if (cd > opaqueTunnels[e][0] && cd < opaqueTunnels[e][1]) {
+                  enclosed = true;
+                  break;
+                }
+              }
+              if (enclosed) {
+                carVis[i] = 0;
+                continue;
+              }
+            }
+            const p = carPositions[i];
+            const dx = p.x - cx,
+              dy = p.y - cy,
+              dz = p.z - cz;
+            if (dx * dx + dy * dy + dz * dz < shadowRadius2 || (riding && i >= boardedIdx && i < boardedIdx + 4)) {
+              carVis[i] = 2;
+            } else {
+              carSphere.center.copy(p);
+              carVis[i] = camFrustum.intersectsSphere(carSphere) ? 1 : 0;
+            }
+          }
+
+          const nearColorCounts = [0, 0, 0, 0],
+            farColorCounts = [0, 0, 0, 0],
+            fbColorCounts = [0, 0, 0, 0];
+          let canopyNearCount = 0,
+            canopyFarCount = 0,
+            canopyFbCount = 0,
+            barCount = 0,
+            leafNearCount = 0,
+            leafFarCount = 0,
+            stripeCount = 0;
+          const riderCounts = moverRiderBatches.map(() => 0);
+
+          for (let i = 0; i < moverTotal; i++) {
+            const p = carPositions[i];
+            const vis = carVis[i];
+            if (i % 4 && (vis || carVis[i - 1])) {
+              const front = carPositions[i - 1];
+              bar.position.lerpVectors(front, p, 0.5);
+              bar.lookAt(front);
+              bar.position.y += 0.22;
+              bar.scale.set(0.173, 0.143, front.distanceTo(p));
+              bar.updateMatrix();
+              drawbars.setMatrixAt(barCount++, bar.matrix);
+            }
+            if (!vis) continue;
+
+            const isNear = vis === 2;
+            const t = carDist[i] * invLen;
+            view.position.copy(p);
+            sampleMover(t + stepT, pAhead);
+            sampleMover(t - stepT, pBehind);
+            lookTarget.subVectors(pAhead, pBehind).add(p);
+            view.lookAt(lookTarget);
+            view.rotateY(Math.PI);
+
+            carScaledMat.compose(p, view.quaternion, carScaleVec);
+            const c = moverColorOf[i];
+            if (carGlb[c].length) {
+              const slotIdx = isNear ? nearColorCounts[c]++ : farColorCounts[c]++;
+              for (let k = 0; k < carGlb[c].length; k++) {
+                combMat.multiplyMatrices(carScaledMat, carGlb[c][k].local);
+                (isNear ? carGlb[c][k].near : carGlb[c][k].far).setMatrixAt(slotIdx, combMat);
+              }
+            } else {
+              const slotIdx = fbColorCounts[c]++;
+              for (let k = 0; k < carFallback[c].length; k++) {
+                const { src, copies } = carFallback[c][k];
+                for (let m = 0; m < src.count; m++) {
+                  src.getMatrixAt(m, fbMat);
+                  combMat.multiplyMatrices(carScaledMat, fbMat);
+                  copies.setMatrixAt(slotIdx * src.count + m, combMat);
+                }
+              }
+            }
+
+            const open = moverDoor(carDist[i]);
+            roofObj.rotation.z = 0.32 * open;
+            roofObj.updateMatrix();
+            roofLocalMat.multiplyMatrices(carScaledMat, roofObj.matrix);
+            if (canopyGlb.length) {
+              const rIdx = isNear ? canopyNearCount++ : canopyFarCount++;
+              for (let k = 0; k < canopyGlb.length; k++) {
+                combMat.multiplyMatrices(roofLocalMat, canopyGlb[k].local);
+                (isNear ? canopyGlb[k].near : canopyGlb[k].far).setMatrixAt(rIdx, combMat);
+              }
+            } else {
+              const rIdx = canopyFbCount++;
+              for (let k = 0; k < canopyFallback.length; k++) {
+                const { src, copies } = canopyFallback[k];
+                for (let m = 0; m < src.count; m++) {
+                  src.getMatrixAt(m, fbMat);
+                  combMat.multiplyMatrices(roofLocalMat, fbMat);
+                  copies.setMatrixAt(rIdx * src.count + m, combMat);
+                }
+              }
+            }
+
+            const stripeColor = stripeColors[c];
             for (let j = 0; j < 4; j++) {
               const slide = j >= 2 ? open : 0;
               leaf.position
@@ -555,116 +932,165 @@ export function attractions(scene: T.Scene, k: Palette, obstacles: Obstacle[], m
                   0.739,
                   (j % 2 ? 1 : -1) * (0.226 + 0.43 * slide) * moverScale
                 )
-                .applyQuaternion(g.quaternion)
+                .applyQuaternion(view.quaternion)
                 .add(p);
-              leaf.quaternion.copy(g.quaternion);
+              leaf.quaternion.copy(view.quaternion);
               leaf.scale.set(1, 1, moverScale);
               leaf.updateMatrix();
-              leaves.setMatrixAt(4 * i + j, leaf.matrix);
+              if (isNear) leavesNear.setMatrixAt(leafNearCount++, leaf.matrix);
+              else leavesFar.setMatrixAt(leafFarCount++, leaf.matrix);
               leaf.translateY(-0.187);
               leaf.scale.set(0.084, 0.215, 0.448 * moverScale);
               leaf.updateMatrix();
-              stripes.setMatrixAt(4 * i + j, leaf.matrix);
+              stripes.setMatrixAt(stripeCount, leaf.matrix);
+              stripes.setColorAt(stripeCount, stripeColor);
+              stripeCount++;
+            }
+
+            for (let bIdx = 0; bIdx < moverRiderBatches.length; bIdx++) {
+              const parts = moverRiderBatches[bIdx].byCar[i];
+              if (!parts.length) continue;
+              const mesh = moverRiderBatches[bIdx].mesh;
+              let rc = riderCounts[bIdx];
+              for (let m = 0; m < parts.length; m++) {
+                combMat.multiplyMatrices(carScaledMat, parts[m].local);
+                mesh.setMatrixAt(rc, combMat);
+                mesh.setColorAt(rc, parts[m].color);
+                rc++;
+              }
+              riderCounts[bIdx] = rc;
             }
           }
-          if (id === 2) {
-            const cabin = g.getObjectByName("seats");
-            if (cabin) cabin.visible = !!state.platform || (riding && (state.passenger || state.doorOpen > 0));
-            if (!riding || i !== (state.passenger ? state.coach : 0)) return;
-          } else if (!riding || i !== (id === 0 ? state.boarded * 4 : 0)) return;
 
-          if (state.guest) {
-            camera.position
-              .set(
-                id === 2 ? (state.passenger ? 0.235 : 0.057) : id === 0 ? 0.32 * moverWidth : 0,
-                id === 2 ? (state.passenger ? 1.329 : 1.519) : id === 3 ? 1.163 : 1.621,
-                id === 2 ? (state.passenger ? 0.12 : -1.216) : id === 0 ? 0.8 * moverScale : 0.292
-              )
-              .applyQuaternion(g.quaternion)
-              .add(g.position);
-            camera.quaternion.copy(g.quaternion);
-            if (id === 0 && (d < 0 || d > length - 2)) {
-              // Enter through the open side before settling onto the rear
-              // bench. Reverse that path as the train reaches unloading.
-              const board = T.MathUtils.smoothstep(d < 0 ? d : -2 + length - d, -2, 0);
-              const cross = T.MathUtils.smoothstep(board, 0, 0.62);
-              const sit = T.MathUtils.smoothstep(board, 0.53, 1);
-              camera.position
-                .set(1.79 - (1.79 - 0.32 * moverWidth) * cross, 1.688 - 0.067 * sit, 0.8 * moverScale * sit)
-                .applyQuaternion(g.quaternion)
-                .add(p);
-              if (d < -2) {
-                camera.position.copy(wait.position);
-                camera.quaternion.copy(wait.quaternion);
-                camera.rotateY(2.17 * T.MathUtils.smoothstep(-d, 2, 6));
+          for (let c = 0; c < moverColors.length; c++) {
+            if (carGlb[c].length) {
+              for (const inst of carGlb[c]) {
+                inst.near.count = nearColorCounts[c];
+                inst.near.visible = nearColorCounts[c] > 0;
+                if (inst.near.visible) inst.near.instanceMatrix.needsUpdate = true;
+                inst.far.count = farColorCounts[c];
+                inst.far.visible = farColorCounts[c] > 0;
+                if (inst.far.visible) inst.far.instanceMatrix.needsUpdate = true;
+              }
+            } else {
+              for (const fb of carFallback[c]) {
+                fb.copies.count = fbColorCounts[c] * fb.src.count;
+                fb.copies.visible = fb.copies.count > 0;
+                if (fb.copies.visible) fb.copies.instanceMatrix.needsUpdate = true;
               }
             }
-            if (id === 0) {
-              const { lean, heading, pitch } = seatView(d, orbit, tilt);
-              camera.translateX((lean > 0 ? -0.71 : -0.31) * lean);
-              camera.translateY(0.105 * Math.abs(lean));
-              camera.translateZ(-0.39 * Math.abs(lean));
-              camera.rotateY(heading);
-              camera.rotateX(pitch);
-            } else {
-              camera.rotateY(orbit);
-              camera.rotateX(tilt);
+          }
+          if (canopyGlb.length) {
+            for (const inst of canopyGlb) {
+              inst.near.count = canopyNearCount;
+              inst.near.visible = canopyNearCount > 0;
+              if (inst.near.visible) inst.near.instanceMatrix.needsUpdate = true;
+              inst.far.count = canopyFarCount;
+              inst.far.visible = canopyFarCount > 0;
+              if (inst.far.visible) inst.far.instanceMatrix.needsUpdate = true;
             }
           } else {
-            if (id === 2) {
-              const angle = orbit + (state.dock ? -0.848 : 0.846);
-              camera.position
-                .set(Math.sin(angle) * 11.3, 2.033 + tilt * 5, -Math.cos(angle) * 11.3)
-                .applyQuaternion(g.quaternion)
-                .add(p);
-              camera.lookAt(point(path, t - 4 / length).add(new T.Vector3(0, 0.83, 0)));
-              return;
+            for (const fb of canopyFallback) {
+              fb.copies.count = canopyFbCount * fb.src.count;
+              fb.copies.visible = fb.copies.count > 0;
+              if (fb.copies.visible) fb.copies.instanceMatrix.needsUpdate = true;
             }
-            const angle = orbit + 1.231;
-            rider.quaternion.copy(g.quaternion);
-            if (id === 0) rider.position.set(0.17 * moverWidth, -0.19, 0.906 * moverScale);
-            else rider.position.set(0.49, -0.45, 0.44);
-            rider.position.applyQuaternion(g.quaternion).add(g.position);
-            if (id === 0) {
-              // Keep the lens below the loading canopy and above the deck.
-              // Aim between the first two cars so the consist stays in shot.
-              const gap = Math.min(Math.abs(d), length - d);
-              // Follow from just behind the first roof inside the enclosed galleries.
-              const indoors = Math.max(
-                ...enclosures.map(
-                  ([a, b]) => T.MathUtils.smoothstep(d, a - 8, a - 2) * (1 - T.MathUtils.smoothstep(d, b + 2, b + 8))
-                )
-              );
-              // Pull inside the tree line through the orchard. Keep the
-              // outside view broad on the lagoon and the open avenue.
-              const woods = T.MathUtils.smoothstep(d, 648, 679) * (1 - T.MathUtils.smoothstep(d, 952, 980));
-              const radius = 4.22 + T.MathUtils.smoothstep(gap, 6, 15) * 1.04;
-              const reach = T.MathUtils.lerp(T.MathUtils.lerp(radius, 2.62, woods), 1.24, indoors);
-              const target = point(path, t - 1.545 / length);
-              camera.position
-                .set(
-                  Math.sin(angle) * reach,
-                  T.MathUtils.lerp(T.MathUtils.clamp(1.53 + tilt * 1.6, 0.67, 2.19), 2.38, indoors),
-                  Math.cos(angle) * reach
-                )
-                .applyQuaternion(g.quaternion)
-                .add(target);
-              camera.lookAt(target.x, target.y + 0.996, target.z);
-              return;
+          }
+          for (let bIdx = 0; bIdx < moverRiderBatches.length; bIdx++) {
+            const mesh = moverRiderBatches[bIdx].mesh;
+            mesh.count = riderCounts[bIdx];
+            mesh.visible = riderCounts[bIdx] > 0;
+            if (mesh.visible) {
+              mesh.instanceMatrix.needsUpdate = true;
+              if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
             }
+          }
+          drawbars.count = barCount;
+          drawbars.visible = barCount > 0;
+          if (drawbars.visible) drawbars.instanceMatrix.needsUpdate = true;
+          leavesNear.count = leafNearCount;
+          leavesNear.visible = leafNearCount > 0;
+          if (leavesNear.visible) leavesNear.instanceMatrix.needsUpdate = true;
+          leavesFar.count = leafFarCount;
+          leavesFar.visible = leafFarCount > 0;
+          if (leavesFar.visible) leavesFar.instanceMatrix.needsUpdate = true;
+          stripes.count = stripeCount;
+          stripes.visible = stripeCount > 0;
+          if (stripes.visible) {
+            stripes.instanceMatrix.needsUpdate = true;
+            if (stripes.instanceColor) stripes.instanceColor.needsUpdate = true;
+          }
+        }
+      }
+
+      // 2. Disneyland Monorail (id === 2)
+      {
+        const riding = state.id === 2;
+        const d = riding ? state.dock * monorailLen + state.travel : state.expressDistance;
+        joints.update(d);
+        const t = d / monorailLen;
+        expressCars.forEach((g, i) => {
+          const cabin = g.getObjectByName("seats");
+          if (cabin) cabin.visible = !!state.platform || (riding && (state.passenger || state.doorOpen > 0));
+          if (!riding || i !== (state.passenger ? state.coach : 0)) return;
+          const p = g.position;
+          if (state.guest) {
             camera.position
-              .set(Math.sin(orbit) * 4.6, T.MathUtils.clamp(2.03 + tilt * 2, 0.82, 2.81), Math.cos(orbit) * 4.6)
+              .set(state.passenger ? 0.235 : 0.057, state.passenger ? 1.329 : 1.519, state.passenger ? 0.12 : -1.216)
               .applyQuaternion(g.quaternion)
-              .add(g.position);
-            camera.lookAt(g.position.x, g.position.y + 0.791, g.position.z);
+              .add(p);
+            camera.quaternion.copy(g.quaternion);
+            camera.rotateY(orbit);
+            camera.rotateX(tilt);
+          } else {
+            const angle = orbit + (state.dock ? -0.848 : 0.846);
+            camera.position
+              .set(Math.sin(angle) * 11.3, 2.033 + tilt * 5, -Math.cos(angle) * 11.3)
+              .applyQuaternion(g.quaternion)
+              .add(p);
+            camera.lookAt(point(rides[2].path, t - 4 / monorailLen).add(monoLookOffset));
           }
         });
-        if (id === 0)
-          drawbars.instanceMatrix.needsUpdate =
-            leaves.instanceMatrix.needsUpdate =
-            stripes.instanceMatrix.needsUpdate =
-              true;
-      });
+      }
+
+      // 3. Autopia Roadster (id === 3)
+      {
+        const riding = state.id === 3;
+        if (riding || previous === 3 || previous === -2) {
+          const d = riding ? state.dock * autopiaLen + state.travel : 0;
+          const t = d / autopiaLen;
+          const p = point(rides[3].path, t);
+          roadsterCar.position.copy(p);
+          view.position.copy(p);
+          rides[3].path.getPointAt(((t + 1.39 / autopiaLen) % 1 + 1) % 1, autopiaLook);
+          view.lookAt(autopiaLook);
+          view.rotateY(Math.PI);
+          if (riding) {
+            const dir = rides[3].path.getTangentAt(((t % 1) + 1) % 1);
+            roadsterCar.position.x -= state.offset * dir.z;
+            roadsterCar.position.z += state.offset * dir.x;
+            view.rotateY(-state.steering * 0.106);
+            roadsterCar.getObjectByName("wheel")!.rotation.z = -state.steering * 0.881;
+          }
+          roadsterCar.quaternion.copy(view.quaternion);
+          if (riding) {
+            if (state.guest) {
+              camera.position.set(0, 1.163, 0.292).applyQuaternion(roadsterCar.quaternion).add(roadsterCar.position);
+              camera.quaternion.copy(roadsterCar.quaternion);
+              camera.rotateY(orbit);
+              camera.rotateX(tilt);
+            } else {
+              rider.quaternion.copy(roadsterCar.quaternion);
+              rider.position.set(0.49, -0.45, 0.44).applyQuaternion(roadsterCar.quaternion).add(roadsterCar.position);
+              camera.position
+                .set(Math.sin(orbit) * 4.6, T.MathUtils.clamp(2.03 + tilt * 2, 0.82, 2.81), Math.cos(orbit) * 4.6)
+                .applyQuaternion(roadsterCar.quaternion)
+                .add(roadsterCar.position);
+              camera.lookAt(roadsterCar.position.x, roadsterCar.position.y + 0.791, roadsterCar.position.z);
+            }
+          }
+        }
+      }
       previous = state.id;
     },
   };

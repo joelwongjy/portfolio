@@ -167,15 +167,18 @@ function approach(scene: T.Scene, b: Batch) {
   }
 }
 
-export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
+export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery, mobile = false) {
   const chaseDepth = new T.Uniform(0);
   const practice = pierLife(scene, k, scenery, obstacles, chaseDepth);
-  const b = new Batch(k);
+  const b = new Batch(k),
+    pads = new Batch(k, false);
   const lamp = new T.MeshBasicMaterial({ color: "#fff3af" });
   for (const [a, d, edge] of wharf) {
-    b.box("#bda38a", (a + d) / 2, -1.236, (quayEdge + edge) / 2, d - a, 2.46, quayEdge - edge);
-    for (let x = a + 3; x < d; x += 4) b.box("#ab9382", x, 0.001, (edge + quayEdge) / 2, 0.033, 0.008, quayEdge - edge);
-    for (let z = quayEdge - 4; z > edge; z -= 4) b.box("#ab9382", (a + d) / 2, 0.002, z, d - a, 0.008, 0.033);
+    pads.box("#bda38a", (a + d) / 2, -1.236, (quayEdge + edge) / 2, d - a, 2.46, quayEdge - edge);
+    for (let x = a + 3; x < d; x += 4)
+      pads.box("#ab9382", x, 0.001, (edge + quayEdge) / 2, 0.033, 0.008, quayEdge - edge);
+    for (let z = quayEdge - 4; z > edge; z -= 4)
+      pads.box("#ab9382", (a + d) / 2, 0.002, z, d - a, 0.008, 0.033);
   }
   // Low blue handrail and a timber cap wrap the landing on both sides.
   for (let i = 1; i < quayOutline.length; i++) {
@@ -228,7 +231,7 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     [197, 242],
     [306, 312],
   ])
-    b.box("#bda38a", (a + d) / 2, -1.236, (quayEdge + 85) / 2, d - a, 2.46, 85 - quayEdge);
+    pads.box("#bda38a", (a + d) / 2, -1.236, (quayEdge + 85) / 2, d - a, 2.46, 85 - quayEdge);
   for (const [a, d] of inlets) {
     // Timber rubbing strakes on the exposed sides of each jetty.
     for (const x of a === 157 ? [d] : [a, d]) {
@@ -254,11 +257,11 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     }
     obstacles.push({ x: (a + d) / 2, z: quayEdge, w: (d - a) / 2, d: 0.14 });
   }
-  b.box("#92bb61", 481, -1.25, 35, 338, 2.48, 530);
-  b.box("#f5c88b", 352, 0.006, 36, 81, 0.06, 13);
-  b.box("#edbc85", 422, 0.004, 36, 84, 0.052, 22);
-  b.box("#e4c296", 505, 0.024, -19, 43, 0.082, 29);
-  b.box("#e4c296", 514, 0.029, -33, 10, 0.084, 11);
+  pads.box("#92bb61", 481, -1.25, 35, 338, 2.48, 530);
+  pads.box("#f5c88b", 352, 0.006, 36, 81, 0.06, 13);
+  pads.box("#edbc85", 422, 0.004, 36, 84, 0.052, 22);
+  pads.box("#e4c296", 505, 0.024, -19, 43, 0.082, 29);
+  pads.box("#e4c296", 514, 0.029, -33, 10, 0.084, 11);
   approach(scene, b);
   ribbon(scene, promenade, 5.013, 0.066, "#e2bc85");
   for (const a of [-1, 1]) {
@@ -385,6 +388,8 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     [308, 19],
   ];
   const trunks = new Batch(k);
+  const palmMatrices: T.Matrix4[] = [];
+  const palmObj = new T.Object3D();
   palms.forEach(([x, z], i) => {
     const h = 6.389 + Math.sin(i) * 1.163;
     trunks.beam(wood, [x, 0, z], [x + 0.841, h, z], 0.382);
@@ -403,25 +408,27 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
         0.198
       );
     }
-    const tree = scenery.site("pier", "Palm", trunks.group, b.group);
-    tree.position.set(x, 0, z);
-    tree.rotation.y = i * 2.4;
-    tree.scale.y = h / 6.27;
+    palmObj.position.set(x, 0, z);
+    palmObj.rotation.set(0, i * 2.4, 0);
+    palmObj.scale.set(1, h / 6.27, 1);
+    palmObj.updateMatrix();
+    palmMatrices.push(palmObj.matrix.clone());
     b.shadow(x, 0.066, z, 5);
     obstacles.push({ x, z, w: 0.218, d: 0.218 });
   });
-  trunks.finish();
-  scene.add(b.finish());
-  const park = attractions(scene, k, obstacles, scenery);
+  scenery.instances("pier", "Palm", b.group, palmMatrices, trunks.finish());
+  scene.add(b.finish(56), pads.finish(56));
+  const park = attractions(scene, k, obstacles, scenery, mobile);
   return {
     ...park,
     chaseDepth,
     update: (...args: Parameters<typeof park.update>) => {
-      const state = args[0];
+      const state = args[0],
+        camera = args[1];
       const bass = state.accent("kick"),
         snare = state.accent("snare"),
         tick = state.accent("hat");
-      practice(state.elapsed, bass, snare);
+      practice(state.elapsed, bass, snare, camera.position);
       kick.group.scale.z = 1 + 0.044 * bass;
       hat.group.rotation.x = tick * 0.17 * Math.sin(state.ageOf("hat") * 56);
       sticks[0].rotation.x = -0.97 * (1 - snare);

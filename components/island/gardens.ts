@@ -9,7 +9,7 @@ import { visitor } from "./visitors";
 import { Batch, ivory, metal, wood } from "./shapes";
 
 const tau = Math.PI * 2;
-export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
+export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery, palms: T.Matrix4[]) {
   const k = b.kit,
     rand = randomSequence(5917);
   const rail = monorail.getSpacedPoints(1070),
@@ -139,10 +139,8 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     [548, -13],
     [554, -17],
   ]) {
-    const palm = models.site("pier", "Palm");
-    palm.position.set(x, 0, z);
-    palm.scale.setScalar(0.95 + rand() * 0.54);
-    b.group.add(palm);
+    const sc = 0.95 + rand() * 0.54;
+    palms.push(new T.Matrix4().makeScale(sc, sc, sc).setPosition(x, 0, z));
     shrub(x, z, 1.65, true);
     obstacles.push({ x, z, w: 0.52, d: 0.52 });
   }
@@ -303,6 +301,8 @@ function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
   );
   water.rotation.x = -Math.PI / 2;
   water.position.set(cx, 0.132, cz);
+  water.updateMatrix();
+  water.matrixAutoUpdate = false;
   b.group.add(water);
   for (let j = 0; j < 220; j++) {
     const a = (j * tau) / 220,

@@ -315,6 +315,6 @@ export function block(k: Palette, i: number, paints: ReturnType<typeof finishes>
         }
     }
   }
-  frontages.finish();
-  return b.finish();
+  frontages.finish(56);
+  return b.finish(56);
 }

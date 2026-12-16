@@ -3,8 +3,6 @@ import {
   ArrowUpIcon,
   Bars3Icon,
   CameraIcon,
-  EyeIcon,
-  EyeSlashIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   HandRaisedIcon,
@@ -67,15 +65,6 @@ export default function Home() {
   const passing = !state.walk && !train && Math.abs(state.speed) > 27;
   const editor = useRef<HTMLInputElement>(null);
   const audioChosen = useRef(false);
-  const [cleanView, setCleanView] = useState(false);
-  const touring = state.park?.ride === "PeopleMover" && !state.park.waiting;
-  const driving =
-    !!status && !train && !state.walk && !state.exhibit && !state.park?.onboard && !movie && !state.park?.rehearsing;
-  const clean = (!!state.exhibit || touring || driving) && cleanView;
-  const [held, setHeld] = useState<Partial<Controls>>({});
-  useEffect(() => {
-    setCleanView(false);
-  }, [state.exhibit, touring, driving]);
   const rehearsing = state.park?.rehearsing;
   const tape = state.tape;
   const playTape = () => {
@@ -87,12 +76,6 @@ export default function Home() {
       if (tape?.radio) return;
     }
     g.tape("radio");
-  };
-  const directions = {
-    W: state.walk ? "Forward" : "Gas",
-    A: "Left",
-    S: state.walk ? "Back" : "Brake or reverse",
-    D: "Right",
   };
   const hornLabel = state.fetch ? "Fetch" : state.walk ? "Wave" : "Honk";
   const [vlog, setVlog] = useState(false);
@@ -194,7 +177,6 @@ export default function Home() {
       .then(([m]) => {
         if (live && canvas.current) {
           const g = (game.current = m.start(canvas.current, setStatus));
-          g.input.onChange = setHeld;
           try {
             if (localStorage.getItem(paintKey) === "red") {
               setAlternate(true);
@@ -253,10 +235,6 @@ export default function Home() {
       }
       if (latest.current.park?.movie && ["Escape", "KeyQ", "KeyE"].includes(e.code)) {
         if (!e.repeat) visit();
-        return;
-      }
-      if (e.code === "KeyV" && !e.repeat && (driving || touring || latest.current.exhibit)) {
-        setCleanView((v) => !v);
         return;
       }
       if (ctrl || e.code === "Space") e.preventDefault();
@@ -332,11 +310,10 @@ export default function Home() {
       window.removeEventListener("blur", blur);
       window.removeEventListener("focus", focus);
     };
-  }, [panel, visit, driving, touring]);
+  }, [panel, visit]);
   function control(id: keyof Controls) {
     return {
       "data-control": id,
-      "data-held": !!held[id],
       onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
         if (e.code !== "Space" && e.code !== "Enter") return;
         e.preventDefault();
@@ -381,16 +358,16 @@ export default function Home() {
           {state.park?.platform ? "Exit" : state.far && state.walk ? "Return" : walkLabel}
         </button>
       )}
-      <button {...control("brake")} aria-label={autopia ? "Brake" : directions.S}>
+      <button {...control("brake")} aria-label={autopia ? "Brake" : state.walk ? "Back" : "Brake or reverse"}>
         <ArrowDownIcon />
       </button>
-      <button {...control("gas")} aria-label={directions.W}>
+      <button {...control("gas")} aria-label={state.walk ? "Forward" : "Gas"}>
         <ArrowUpIcon />
       </button>
     </div>
   );
   return (
-    <main ref={world} className={s.world} data-scenic={driving && clean}>
+    <main ref={world} className={s.world}>
       <Head>
         <title>Joel Wong · Coast Drive</title>
         <meta
@@ -458,7 +435,7 @@ export default function Home() {
             </h1>
           )}
           {!movie && !state.exhibit && (
-            <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu" data-clean={clean}>
+            <nav className={train ? s.top + " " + s.railMenu : s.top} aria-label="Game menu">
               <button
                 aria-label={audio ? "Mute" : "Enable audio"}
                 title={audio ? "Mute" : "Enable audio"}
@@ -497,16 +474,6 @@ export default function Home() {
                   </svg>
                 </button>
               )}
-              {(touring || driving) && (
-                <button
-                  className={s.rideView}
-                  aria-label={clean ? "Show controls" : driving ? "Scenic view" : "Hide controls"}
-                  title={clean ? "Show controls (V)" : driving ? "Scenic view (V)" : "Hide controls (V)"}
-                  onClick={() => setCleanView((v) => !v)}
-                >
-                  {clean ? <EyeIcon /> : <EyeSlashIcon />}
-                </button>
-              )}
               {!state.park?.onboard && (
                 <>
                   {train && (
@@ -526,12 +493,7 @@ export default function Home() {
               )}
             </nav>
           )}
-          {state.exhibit && (
-            <button className={s.clean} title="Toggle controls (V)" onClick={() => setCleanView(!clean)}>
-              {clean ? "Show controls" : "Hide controls"}
-            </button>
-          )}
-          {state.park?.onboard && !clean && (
+          {state.park?.onboard && (
             <div className={s.ride} role="group" aria-label={state.park.ride + " controls"}>
               <button onClick={() => game.current?.walk()}>Exit</button>
               {!inSpace && !state.park.waiting && (
@@ -654,12 +616,10 @@ export default function Home() {
                 )}
                 <div className={s.tips}>
                   <div>
-                    {Object.entries(directions).map(([l, label]) => (
-                      <button key={l} aria-label={label} aria-keyshortcuts={l} {...control(keys["Key" + l])}>
-                        <kbd>{l}</kbd>
-                      </button>
-                    ))}{" "}
-                    {state.walk ? "Walk" : "Drive"}
+                    {["W", "A", "S", "D"].map((l) => (
+                      <kbd key={l}>{l}</kbd>
+                    ))}
+                    <span>{state.walk ? "Walk" : "Drive"}</span>
                   </div>
                   {train ? (
                     <span>Mouse to look</span>
@@ -714,7 +674,7 @@ export default function Home() {
             ) : (
               <RailHud game={game.current!} status={state} open={() => show("rail")} />
             ))}
-          {state.caption && !clean && (
+          {state.caption && (
             <div className={s.caption} aria-live="polite">
               <strong>
                 {state.caption.title} <span>{state.caption.sub}</span>
@@ -809,7 +769,7 @@ export default function Home() {
               )}
             </div>
           )}
-          {(near === 0 || near === 2) && !train && !(clean && state.exhibit) && !passing && (
+          {(near === 0 || near === 2) && !train && !passing && (
             <div className={s.trail}>
               {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 

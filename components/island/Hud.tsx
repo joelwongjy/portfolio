@@ -8,7 +8,7 @@ import {
 } from "@heroicons/react/24/solid";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { organisationToLogo } from "@/constants/logos";
 import { aboutMe } from "@/data/aboutMe";
@@ -35,26 +35,28 @@ const outline = points(coast),
   tracks = points(rail.getSpacedPoints(128)),
   parkRoads = [pierRoad, promenade, arcadeWalk, motorWalk, ...rampForks].map((c) => points(c.getSpacedPoints(180)));
 
-export function Chart({ status, seen, big = false }: { status: Status; seen: number; big?: boolean }) {
-  const { x, z, yaw, parkedCar } = status;
-  const gap = parkedCar ? Math.hypot(parkedCar.x - x, parkedCar.z - z) : 0;
-  // Keep the parked car visible at the rim when walking beyond the minimap.
-  const pin = big ? 1 : Math.min(1, 49 / (gap || 1));
-  const east = x >= 296;
-  const island = x < 133;
+const MapBase = memo(function MapBase({
+  seen,
+  big,
+  left,
+  expanded,
+}: {
+  seen: number;
+  big: boolean;
+  left: number;
+  expanded: boolean;
+}) {
   const park = !!(seen & district.park);
   const station = !!(seen & district.station);
-  const left = island ? -100 : east ? 98 : 52;
-  const expanded = x >= 353 || (east && (z < -100 || z > 105));
   const labels: [number, number, string][] = [
-    [-65, -17, "Lighthouse"],
+    [-46, -39, "Lighthouse"],
     [63, -107, "Joel’s room"],
     [135, -7, "Cinema"],
     [53, 116, "Bay walk"],
     [-39, 43, "Market"],
-    [163, 9, "Pier"],
+    [154, 8, "Pier"],
   ];
-  if (seen & district.tutorial) labels.push([187, 17, "NUS"]);
+  if (seen & district.tutorial) labels.push([187, 45, "NUS"]);
   if (seen & district.van) labels.push([227, 71, "Film van"]);
   if (seen & district.studio) labels.push([239, 4, "After Hours"]);
   if (seen & district.openJio) labels.push([23, -34, "OpenJio"]);
@@ -63,10 +65,7 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
   if (seen & district.mountain) labels.push([447, 162, "Space Mtn"]);
   if (seen & district.lagoon) labels.push([499, -67, "Lagoon"]);
   return (
-    <svg
-      viewBox={big ? (expanded ? "99 -237 790 544" : left + " -135 390 268") : x - 70 + " " + (z - 70) + " 140 140"}
-      aria-hidden="true"
-    >
+    <>
       <rect x="-200" y="-310" width="1150" height="670" fill="#63bec9" />
       <polygon points={outline} stroke="#9dded7" strokeWidth="14" fill="#b8cb78" />
       <path
@@ -215,6 +214,25 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
           </g>
         </g>
       )}
+    </>
+  );
+});
+
+export function Chart({ status, seen, big = false }: { status: Status; seen: number; big?: boolean }) {
+  const { x, z, yaw, parkedCar } = status;
+  const gap = parkedCar ? Math.hypot(parkedCar.x - x, parkedCar.z - z) : 0;
+  // Keep the parked car visible at the rim when walking beyond the minimap.
+  const pin = big ? 1 : Math.min(1, 49 / (gap || 1));
+  const east = x >= 296;
+  const island = x < 133;
+  const left = island ? -100 : east ? 98 : 52;
+  const expanded = x >= 353 || (east && (z < -100 || z > 105));
+  return (
+    <svg
+      viewBox={big ? (expanded ? "99 -237 790 544" : left + " -135 390 268") : x - 70 + " " + (z - 70) + " 140 140"}
+      aria-hidden="true"
+    >
+      <MapBase seen={seen} big={big} left={left} expanded={expanded} />
       {parkedCar && gap > (big ? 14 : 20) && (
         <g transform={`translate(${x + (parkedCar.x - x) * pin} ${z + (parkedCar.z - z) * pin})`}>
           <rect x="-10" y="-10" width="20" height="20" rx="5" fill="#125687" stroke="#fff9e9" strokeWidth="2" />
@@ -241,19 +259,27 @@ function CoastNote({ seen }: { seen: number }) {
   return <p>From the market, cross the tracks toward the red monorail.</p>;
 }
 
-export function Dial({ speed }: { speed: number }) {
+const DialTicks = memo(function DialTicks() {
+  return (
+    <>
+      {Array.from({ length: 41 }, (_, i) => (
+        <path
+          key={i}
+          d={i % 5 ? "M60 9v4" : "M60 8v10"}
+          transform={"rotate(" + (i * 6.6 - 132) + " 60 60)"}
+          stroke={i >= 35 ? "#d23e29" : "#27464a"}
+          strokeWidth={i % 5 ? 1.3 : 2.6}
+        />
+      ))}
+    </>
+  );
+});
+
+export const Dial = memo(function Dial({ speed }: { speed: number }) {
   return (
     <div className={s.dial}>
       <svg viewBox="0 0 120 120">
-        {Array.from({ length: 41 }, (_, i) => (
-          <path
-            key={i}
-            d={i % 5 ? "M60 9v4" : "M60 8v10"}
-            transform={"rotate(" + (i * 6.6 - 132) + " 60 60)"}
-            stroke={i >= 35 ? "#d23e29" : "#27464a"}
-            strokeWidth={i % 5 ? 1.3 : 2.6}
-          />
-        ))}
+        <DialTicks />
         <path
           d="M60 26l-4 -16 4 -6 4 6z"
           fill="#e23f27"
@@ -264,7 +290,7 @@ export function Dial({ speed }: { speed: number }) {
       <small>{speed < 0 ? "R · " : ""}KM/H</small>
     </div>
   );
-}
+});
 export function TrainIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -604,8 +630,7 @@ export function Journal({
               <>
                 <p>WASD or arrows to move. F to get in or out of the car. E to use what’s nearby.</p>
                 <p>
-                  Drag to look around and scroll to zoom. Use the eye button or V for a scenic drive. H honks in the
-                  car. On foot, H waves or throws the ball.
+                  Drag to look around and scroll to zoom. H honks in the car. On foot, H waves or throws the ball.
                 </p>
                 <p>
                   On foot, C opens the camera. Z zooms and Space takes a photo. The last three hang beside the film van

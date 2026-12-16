@@ -15,7 +15,7 @@ import {
 import { allotment, atLot, bayRail, headland, inYard, sidewalks } from "./neighborhoods";
 import { Scenery } from "./scenery";
 import { careerSites } from "./trail";
-import { Batch, Palette, wood } from "./shapes";
+import { Batch, freezeStatic, Palette, wood } from "./shapes";
 
 function foliage(pine: boolean) {
   const rand = randomSequence(pine ? 630 : 71);
@@ -166,6 +166,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
   }));
   // Allow a full chase camera orbit on the road opposite the open plots.
   for (const plot of [allotment, headland]) viewpoints.push(atLot(plot, 0, plot.setback + 10.5));
+  const placePoints = places.slice();
   // Leave a sightline from the headland rail to the cutter off the point.
   const opening = { ...atLot(headland, 0, -8), w: 4.5, d: 4.6, yaw: headland.yaw };
   for (let i = 0; i < 1070; i++) {
@@ -178,7 +179,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       (x < 0 && z > -31) ||
       closest(p, roadPoints) < 6.94 ||
       closest(p, trackPoints) < 6.2 ||
-      closest(p, places.slice()) < 16
+      closest(p, placePoints) < 16
     )
       continue;
     const tree = rand() < 0.22 ? oak : pine;
@@ -226,7 +227,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       closest(p, trackPoints) < 2.06 ||
       inYard(x, z, 1.2) ||
       closest(p, paving) < 1.82 ||
-      closest(p, places.slice()) < 4.5
+      closest(p, placePoints) < 4.5
     )
       continue;
     const key = Math.floor(x / 26) + "/" + Math.floor(z / 26);
@@ -285,14 +286,14 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
     }
   }
   const groups = Array.from(patches.values(), (p) => {
-    const g = p.finish();
+    const g = freezeStatic(p.finish());
     const center = new T.Box3().setFromObject(g).getCenter(new T.Vector3());
     scene.add(g);
     return { g, center };
   });
   const grove = new T.Group();
   scenery.grove(grove, trees.finish(), placements);
-  scene.add(grove, shadows.finish(), small.finish());
+  scene.add(grove, freezeStatic(shadows.finish(48)), freezeStatic(small.finish(48)));
   // Bend tips in world space, keeping the stems rooted even on rotated instances.
   const wind = { value: 0 };
   k.foliage.onBeforeCompile = (shader) => {

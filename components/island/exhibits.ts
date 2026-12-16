@@ -6,7 +6,7 @@ import { atSupper, clamp, distance, height, Obstacle, places, Point, supperTable
 import { marketEntry, marketSign } from "./market";
 import { print } from "./prints";
 import { Scenery } from "./scenery";
-import { Batch, ink, ivory, Palette, wood } from "./shapes";
+import { Batch, freezeStatic, ink, ivory, Palette, wood } from "./shapes";
 
 import { visitor } from "./visitors";
 import { Demos } from "./demos";
@@ -159,7 +159,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
   const demo = new Demos();
   const entry = new Batch(k);
   marketEntry(entry, scenery, obstacles);
-  scene.add(entry.finish());
+  scene.add(freezeStatic(entry.finish()));
   const coast = careerSites.flatMap((site, i) => {
     const { model } = site;
     const [org, role, detail, color] = captions[model];
@@ -205,7 +205,8 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     obstacles.push({ x, z, w, d, yaw, overhang: 0.32 });
     let surprise = -10,
       attention = 0,
-      fanSpeed = 0;
+      fanSpeed = 0,
+      posed = false;
     return {
       x,
       z,
@@ -218,9 +219,13 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
         surprise = t;
       },
       update(t: number, dt: number, p: Point, viewing: boolean) {
-        fascia.group.visible = !backup.group.visible;
-        if (!backup.group.visible) prop.update(t);
-        const near = viewing || distance(p, site) < 9.6;
+        const loaded = !backup.group.visible;
+        fascia.group.visible = loaded;
+        const d = distance(p, site);
+        if (loaded) prop.update(t, viewing || d < 48);
+        if (posed && !viewing && d > 85 && fanSpeed < 0.001) return;
+        posed = true;
+        const near = viewing || d < 9.6;
         attention = clamp(attention + (near ? 1 : -1) * dt * 1.8, 0, 1);
         const open = attention * attention * (3 - 2 * attention);
         const elapsed = t - surprise;
