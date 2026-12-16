@@ -8,7 +8,6 @@ import { print } from "./prints";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 
-import { lookout } from "./lookout";
 import { visitor } from "./visitors";
 import { Demos } from "./demos";
 import { marketProp, terminals, wadioMonitor } from "./props";
@@ -158,7 +157,6 @@ function hotBowls(b: Batch) {
 
 export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles: Obstacle[]) {
   const demo = new Demos();
-  const tower = lookout(scene, k);
   const entry = new Batch(k);
   marketEntry(entry, scenery, obstacles);
   scene.add(entry.finish());
@@ -362,7 +360,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
   // Cut on reversals so the camera never swings across the road or the tram.
   const lastEye = new T.Vector3(),
     lastLook = new T.Quaternion();
-  let selection: typeof tower | (typeof coast)[number] | (typeof projectsInTown)[number] | undefined;
+  let selection: (typeof coast)[number] | (typeof projectsInTown)[number] | undefined;
   let previous: typeof selection;
   const from = new T.Vector3(),
     rotation = new T.Quaternion();
@@ -382,10 +380,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       selection = undefined;
     },
     next(place: number, p: Point) {
-      if (place === 1) {
-        selection = selection === tower ? undefined : tower;
-        return;
-      }
+      if (place !== 0 && place !== 2) return;
       if (place === 2 && atSupper(p)) {
         seatedAt = 0;
         selection = projectsInTown[2];
@@ -432,7 +427,6 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
         previous = selection;
       }
       if (!selection) return;
-      if (selection === tower) return tower.view(camera);
       const { x, y, z, yaw, center } = selection;
       const portrait = camera.aspect < 0.8;
       const wadio = selection === projectsInTown[1];

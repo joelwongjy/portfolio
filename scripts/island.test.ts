@@ -19,6 +19,7 @@ import {
   passage as rooms,
   rideShade,
 } from "../components/island/peopleMover";
+import { Resident } from "../components/island/routines";
 import { careerSites } from "../components/island/trail";
 import { DriveReel, islandFilmView } from "../components/island/driveIn";
 import { DriveInput } from "../components/island/input";
@@ -29,6 +30,7 @@ import {
   distance,
   land,
   nearPlace,
+  coastStamp,
   supperTable,
   Obstacle,
   pierRoad,
@@ -50,6 +52,11 @@ import {
 } from "../components/island/map";
 import {
   atLot,
+  headland,
+  headlandRail,
+  allotment,
+  bench,
+  beds,
   bayLamps,
   homeModel,
   bayRail,
@@ -73,7 +80,7 @@ test("All portfolio stops are reachable from the fast travel positions", () => {
   places.forEach((_, i) => {
     trip.jump(i);
     assert.ok(land(trip.car.x, trip.car.z));
-    assert.equal(nearPlace(trip.car), i);
+    assert.equal(nearPlace(trip.car), i === 1 ? -1 : i);
   });
   trip.jump(-1);
   assert.deepEqual(trip.car, spawn);
@@ -528,6 +535,9 @@ test("Buildings, porches and camps clear the entire road and railway width", () 
     ...bayLamps,
     bayRail,
     ...baySeating,
+    bench,
+    headlandRail,
+    ...beds,
     ...exportedFootprints(),
     ...homes.flatMap(gardenEdges),
     ...homes.map((h) => ({ ...h, w: 4, d: 3.85 })),
@@ -1609,7 +1619,7 @@ test("The road from the market meets the bridge and clears both moorings", () =>
 });
 
 test("The textured Blender exports retain both grain and finish UVs on every mesh", () => {
-  for (const pack of ["tomorrowland", "pier", "rollingstock"]) {
+  for (const pack of ["tomorrowland", "pier", "rollingstock", "bay", "streets"]) {
     const { meshes, accessors } = readPack(pack);
     for (const mesh of meshes)
       for (const { attributes } of mesh.primitives) {
@@ -1668,12 +1678,12 @@ test("Pavement and tracks stay dust free and the market prompt stays by the stal
   assert.equal(nearPlace({ x: 0, z: 55 }), 0);
 });
 
-test("Window masks survive mesh compression alongside the pier surface UVs", () => {
+test("Window masks survive mesh compression alongside the surface UVs", () => {
   for (const pack of ["streets", "coast", "bay", "pier"]) {
     const { meshes, accessors } = readPack(pack);
     for (const mesh of meshes)
       for (const { attributes } of mesh.primitives) {
-        const uv = accessors[attributes[pack === "pier" ? "TEXCOORD_2" : "TEXCOORD_0"]];
+        const uv = accessors[attributes[pack === "coast" ? "TEXCOORD_0" : "TEXCOORD_2"]];
         assert.equal(uv?.type, "VEC2", pack);
         assert.equal(uv.count, accessors[attributes.POSITION].count);
       }
@@ -1845,5 +1855,103 @@ test("The full lighthouse stays inside the drive-in frame throughout the opening
       const p = new Vector3(x, height(x, z) + y, z).project(lens);
       assert.ok(Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.9 && p.z > 0 && p.z < 1);
     }
+  }
+});
+
+test("The lighthouse is a drive-by landmark and the bay stamp still needs a walk", () => {
+  const trip = new Trip([]);
+  trip.jump(1);
+  for (const walking of [true, false]) {
+    assert.equal(coastStamp(trip.car, walking), 1);
+    assert.equal(nearPlace(places[1]), -1);
+    assert.equal(coastStamp(spawn, walking), undefined);
+  }
+  assert.equal(coastStamp(places[4], false), undefined);
+  assert.equal(coastStamp(places[4], true), 4);
+});
+
+test("The two open plots have clear paths from the pavement, with no retired walls or phantom flower boxes", () => {
+  const w = new Walker();
+  const obstacles = [...homes, ...homes.flatMap(gardenEdges), bench, headlandRail, ...beds];
+  for (const lot of [headland, allotment]) {
+    assert.ok(!homes.includes(lot));
+    assert.ok(!readPack("streets").nodes.some((node: { name: string }) => node.name === homeModel(lot)));
+    for (let d = 5.72; d >= -2.35; d -= 0.07) {
+      const p = atLot(lot, 0, d);
+      assert.ok(w.canMove(p.x, p.z, obstacles));
+    }
+  }
+  for (const name of ["Station22", "Ryokan", "Boatworks"]) {
+    const lot = homes.find((l) => homeModel(l) === name)!;
+    const p = atLot(lot, 2.45, 4.73);
+    assert.ok(w.canMove(p.x, p.z, obstacles), name);
+  }
+  for (const p of [bench, headlandRail, ...beds]) assert.ok(!w.canMove(p.x, p.z, obstacles));
+});
+
+test("Residents turn, pause at both ends and stay clear of the road, buildings and garden beds", () => {
+  const walls = [...homes, ...homes.flatMap(gardenEdges), ...bayLamps, bench, headlandRail, ...beds];
+  for (const job of ["gardener", "photographer", "shopper"] as const) {
+    const person = new Resident(job);
+    let visits = 0,
+      working = false;
+    const route = person.route;
+    for (let i = 0; i < 1800; i++) {
+      const last = { ...person.body },
+        yaw = person.yaw;
+      person.step(0.04, spawn);
+      const p = person.body;
+      assert.ok(distance(p, last) <= route.speed * 0.044, job + " speed");
+      assert.ok(Math.abs(person.yaw - yaw) < 0.16);
+      assert.ok(land(p.x, p.z) && !walls.some((w) => insideObstacle(p.x, p.z, w, 0.35)), job + " obstructed");
+      if (person.work > 0.95) {
+        if (!working) {
+          assert.ok(distance(p, route.point(route.ends[visits % 2])) < 0.001, job);
+          visits++;
+        }
+        assert.equal(distance(p, last), 0);
+        working = true;
+      } else working = false;
+    }
+    assert.ok(visits >= 3, job + " failed to come back");
+  }
+});
+
+test("The bay shopper yields to walkers, dogs and a parked car, then retraces the promenade", () => {
+  for (const who of ["walker", "dog", "car"]) {
+    const shopper = new Resident("shopper");
+    const p = shopper.route.point(27);
+    const car = who === "car" ? { ...p, yaw: 1.3 } : spawn;
+    let closest = Infinity,
+      retreated = false;
+    for (let i = 0; i < 550; i++) {
+      shopper.step(0.04, car, who === "walker" ? p : undefined, who === "dog" ? p : undefined);
+      const gap = distance(p, shopper.body);
+      assert.ok(gap >= 0.84 && !carOverlaps(car, shopper.body));
+      closest = Math.min(closest, gap);
+      if (closest < 4.5 && gap > 8) retreated = true;
+    }
+    assert.ok(retreated, who);
+  }
+});
+
+test("A neighboring doorstep never offers the desk, supper or the film through a wall", () => {
+  const park = new Park();
+  for (const h of homes) {
+    const name = homeModel(h);
+    for (const f of [3.7, 5.72]) {
+      const p = atLot(h, 0, f);
+      if (name === "Station22") assert.equal(nearPlace(p), 2);
+      else assert.ok([-1, 4].includes(nearPlace(p)), name);
+      assert.equal(park.status(p).action, "", name);
+    }
+  }
+  assert.equal(nearPlace({ x: 56, z: -89 }), -1);
+  for (const p of [
+    { x: 119, z: 9 },
+    { x: 105, z: -5 },
+  ]) {
+    assert.equal(nearPlace(p), -1);
+    assert.equal(park.nearby(p), -1);
   }
 });

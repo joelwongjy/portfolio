@@ -102,16 +102,7 @@ const { chromium } = require("playwright-core");
             stalls: { near: 0, vendor: "TikTok" },
             supper: { near: 2 },
             room: { near: 2 },
-            tower: { near: 1 },
-            lookout: {
-              near: 1,
-              exhibit: "Joel Wong",
-              caption: {
-                title: "Joel Wong",
-                sub: "Singapore",
-                detail: "I work on TikTok Shop. I also play drums and dance hip-hop.",
-              },
-            },
+            tower: { near: -1, x: -21, z: -18 },
             cinema: { near: 3 },
             cinemaWalk: { ...walk, near: 3, replay: true },
             film: { near: 3, replay: true },

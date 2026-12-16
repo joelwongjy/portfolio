@@ -3,7 +3,7 @@ import type { Drum } from "./tape";
 import { autopia, east, flight, monorail, mover, south } from "./anaheim";
 import { loading, mountainCenter, tour, passage } from "./peopleMover";
 import { flightSpeed } from "./flight";
-import { clamp, Controls, distance, places, Point, Trip } from "./map";
+import { atCinema, clamp, Controls, distance, places, Point, Trip } from "./map";
 
 export const carPitch = 6.692;
 export const driveTires = 517;
@@ -306,7 +306,7 @@ export class Park {
   }
   nearby(p: Point) {
     if (distance(p, rampEntry) < 6) return 0;
-    return discoveries.findIndex((d) => distance(p, d) < d.radius);
+    return discoveries.findIndex((d, i) => (i === 5 ? atCinema(p) : distance(p, d) < d.radius));
   }
   status(p: Point, onFoot = false, transferring = false): ParkStatus {
     const i = this.nearby(p);

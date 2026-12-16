@@ -27,7 +27,7 @@ for i in range(20):
     rays.append(Vector((r*cos(i*2.4), r*sin(i*2.4), z)))
 
 
-textured = source in {"Tomorrowland", "Pier", "RollingStock"}
+textured = source in {"Streets", "Bay", "Tomorrowland", "Pier", "RollingStock"}
 
 
 windows = source in {"Bay", "Streets", "Pier", "Coast"}
@@ -57,6 +57,19 @@ def pane(paint, center, seed):
 def finish(part, paint):
     # UV1 addresses the shared material table (roughness, metalness).
     # UV0 repeats in metres. Keep the grain fine on the coachwork.
+    if source in {"Bay", "Streets"}:
+        if paint in {"274657", "284057", "203949", "527781", "396475", "203c41", "526c77",
+                     "244858", "418093", "76b6ae", "4f7780", "5f7379"}:
+            return .16, .24, .42
+        if paint in {"d7a346", "f5b650", "91abb9"} or "bicycle" in part:
+            return .32, .54, .55
+        if "stone" in part or "plaster" in part or "planters" in part:
+            return .86, 0, 3.1
+        if "porch" in part or "timber" in part or "clapboard" in part or "cedar" in part:
+            return .67, 0, 1.75
+        if "lettering" in part or "enamel" in part:
+            return .35, .08, .68
+        return .74, 0, 1.38
     if paint in {"274657", "2b6884", "284057"}:
         return .17, .18, .48
     if paint in {"91abb9", "d7a346", "f5b650"} or "stanchion" in part or "rails and mast" in part:
@@ -135,7 +148,7 @@ def bake(root):
 # Keep the retired storefronts in the editable scene, off the download.
 pier_sites = {"SpireGate", "Tutorial", "FilmVan", "OrbitDiner", "Palm"}
 blocks = [bake(root) for root in list(bpy.context.scene.objects)
-          if root.type == "EMPTY" and (source != "Pier" or root.name in pier_sites)]
+          if root.type == "EMPTY" and root.name not in {"Pine125", "Garden97"} and (source != "Pier" or root.name in pier_sites)]
 for obj in list(bpy.context.scene.objects):
     if obj not in blocks:
         bpy.data.objects.remove(obj, do_unlink=True)

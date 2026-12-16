@@ -274,12 +274,23 @@ export const supperTable = {
   yaw: izakaya.yaw,
 };
 export const atSupper = (p: Point) => p.z > supperTable.z && distance(p, supperTable) < 9.25;
-export const nearPlace = (p: Point) =>
-  atSupper(p)
-    ? 2
-    : p.x >= -11 && p.x <= 7 && p.z > 5 && p.z < 60
-    ? 0
-    : places.findIndex((q, i) => i !== 0 && distance(p, q) < 19);
+// These are sights on the route. Neither interrupts driving with an action.
+export function coastStamp(p: Point, walking: boolean) {
+  if (distance(p, places[1]) < 14) return 1;
+  if (walking && distance(p, places[4]) < 6) return 4;
+}
+// Approach the desk from the street and the screen from the parking area.
+// A radius alone leaks actions through the backs of both buildings.
+export const atCinema = (p: Point) =>
+  p.x < places[3].x && Math.abs(p.z - places[3].z) < 10.5 && distance(p, places[3]) < 19;
+export function nearPlace(p: Point) {
+  if (atSupper(p)) return 2;
+  if (p.x >= -11 && p.x <= 7 && p.z > 5 && p.z < 60) return 0;
+  const desk = places[2];
+  if (p.z > desk.z && Math.abs(p.x - desk.x) < 7.5 && distance(p, desk) < 19) return 2;
+  if (atCinema(p)) return 3;
+  return distance(p, places[4]) < 19 ? 4 : -1;
+}
 
 export const pierRoad = curve([
   [96, 42],

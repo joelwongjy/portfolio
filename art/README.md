@@ -18,9 +18,9 @@ Each collection holds one model. Keep the named empty as its placement anchor an
 
 Use materials' viewport colors. Lettering is already geometry. The exporter applies modifiers, bakes short-range ambient occlusion into vertex colors and packs one mesh per anchor. The game supplies lighting, shadows, paths, collisions and animation. Renaming an anchor requires updating the game and its tests.
 
-The Pier, RollingStock and Tomorrowland exports share two UV sets. The first projects grain at a fixed scale in model space. The second selects roughness and metalness per face. The exporter assigns finishes using the Blender part and paint names in `finish()`. Check this mapping when renaming parts. Keep both sets in gltfpack. The renderer shares the surface maps and horizon reflection across the three packs.
+The Streets, Bay, Pier, RollingStock and Tomorrowland exports share two UV sets. The first projects grain at a fixed scale in model space. The second selects roughness and metalness per face. The exporter assigns finishes using the Blender part and paint names in `finish()`. Check this mapping when renaming parts. Keep both sets in gltfpack. The renderer shares the surface maps and horizon reflection across these packs.
 
-The window light mask uses the third UV set on Pier and the first on Bay, Coast and Streets. The horizontal coordinate stores the brightness of a pane at night. Keep trim at zero and update `pane()` when changing glass or shutter paint names.
+The window light mask uses the third UV set on Pier, Bay and Streets and the first on Coast. The horizontal coordinate stores the brightness of a pane at night. Pine125 and Garden97 stay in the editable scene only. Their plots now hold a lookout and vegetable beds. Keep trim at zero and update `pane()` when changing glass or shutter paint names.
 
 ## Rebuild a scene
 

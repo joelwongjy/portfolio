@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import { streetClock } from "./boulevard";
+import { openPlots } from "./plots";
 import { residences } from "./houses";
 import { height, Obstacle, places, randomSequence } from "./map";
 import { bayLamps, bayRail, baySeating, camps, shops } from "./neighborhoods";
@@ -178,6 +179,42 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   const tower = beacon(k);
   tower.scale.setScalar(0.81);
   building(scenery.site("coast", "Beacon", tower), places[1].x, places[1].z, 1.122, 2.6, 2.6);
+  // Light the lantern itself from every approach. Shield the inland
+  // half of the sweep so the beam never shines down the approach road.
+  const beaconLight = new T.Group();
+  beaconLight.position.set(places[1].x, height(places[1].x, places[1].z) + 13.56, places[1].z);
+  const glow = new T.Mesh(
+    new T.CylinderGeometry(1.413, 1.413, 1.33, 24),
+    new T.MeshBasicMaterial({
+      color: "#ffe192",
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const cone = new T.CylinderGeometry(3.67, 0.51, 41, 24, 1, true);
+  cone.rotateX(Math.PI / 2);
+  cone.translate(0, 0, 21.79);
+  const mist = new T.Mesh(
+    cone,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: { strength: { value: 0 } },
+      vertexShader: `varying float fade;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        float edge=abs(dot(normalMatrix*normal,normalize(p.xyz)));
+        fade=(1.-uv.y)*(1.-uv.y)*smoothstep(.0,.85,edge);
+        gl_Position=projectionMatrix*p;
+      }`,
+      fragmentShader: `varying float fade; uniform float strength;
+      void main(){gl_FragColor=vec4(1.,.85,.52,fade*strength);}`,
+    })
+  );
+  beaconLight.add(glow, mist);
+  scene.add(beaconLight);
   const room = places[2];
   obstacles.push({ x: room.x, z: room.z + 3.73, w: 4.84, d: 0.86 });
   const bay = places[4];
@@ -246,7 +283,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   }
   for (const [x, z, yaw, label] of [
     [5.34, 14, -0.26, "STATION →"],
-    [-11, -9, 0.643, "← LIGHTHOUSE"],
+    [-9.68, -4.4, 0.51, "← LIGHTHOUSE"],
     [48, -66, Math.PI, "MARKET →"],
     [96, 9, 1.032, "← PIER"],
     [47, 76, 0, "← MARKET"],
@@ -259,9 +296,12 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     g.position.set(x, height(x, z), z);
     g.rotation.y = yaw;
     scene.add(g);
+    obstacles.push({ x, z, w: 0.081, d: 0.081 });
   }
-  residences(scene, k, obstacles, scenery);
+  const sway = residences(scene, k, obstacles, scenery);
+  openPlots(scene, k, obstacles);
   // Enamel lamp posts mark the gaps between storefronts and the waterfront turn.
+  const lantern = new T.MeshLambertMaterial({ color: "#ffdf8b", emissive: "#ffd37b", emissiveIntensity: 0 });
   for (const { x, z } of bayLamps) {
     const y = height(x, z);
     b.cylinder(teal, x, y + 1.77, z, 0.119, 3.6);
@@ -270,7 +310,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     b.beam(teal, [x, y + 3.51, z], [x, y + 3.87, z - 0.31], 0.119);
     b.beam(teal, [x, y + 3.87, z - 0.31], [x, y + 3.87, z - 0.73], 0.119);
     b.add(k.cone, teal, x, y + 3.69, z - 0.73, 0.73, 0.43, 0.73);
-    b.ball("#ffdf8b", x, y + 3.37, z - 0.73, 0.44, 0.49, 0.44);
+    b.ball(lantern, x, y + 3.37, z - 0.73, 0.44, 0.49, 0.44);
   }
   const { x: bx, z: bz } = bayRail;
   for (let j = 0; j < 16; j++) b.box(j % 3 ? "#b4754d" : "#c88b62", bx, -0.061, bz - j * 0.237, 5.18, 0.476, 0.228);
@@ -334,7 +374,16 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
     scene.add(g);
     return g;
   });
-  return (t: number) => {
+  return (t: number, night: number) => {
+    sway(t);
+    const angle = (t * Math.PI) / 6;
+    const on = T.MathUtils.smoothstep(night, 0.22, 0.82);
+    lantern.emissiveIntensity = on * 1.5;
+    beaconLight.visible = on > 0;
+    glow.material.opacity = on * (0.58 + 0.31 * Math.cos(angle));
+    mist.rotation.y = angle;
+    mist.material.uniforms.strength.value = 0.32 * on * T.MathUtils.smoothstep(-Math.sin(angle), 0.07, 0.52);
+    mist.visible = mist.material.uniforms.strength.value > 0;
     updateClock();
     boats.forEach((g, i) => {
       g.rotation.x = Math.sin(t * 1.46 + i) * 0.048;

@@ -21,7 +21,7 @@ import { Chart, Dial, Journal, Panel } from "@/components/island/Hud";
 import { capturePointer } from "@/components/island/input";
 import s from "@/components/island/Island.module.css";
 import { atlasKey, explore, knownDistricts } from "@/components/island/discovery";
-import { atSupper, Controls, places, spawn } from "@/components/island/map";
+import { atSupper, coastStamp, Controls, places, spawn } from "@/components/island/map";
 import { projects } from "@/data/portfolio";
 import { hero } from "@/data/hero";
 
@@ -127,11 +127,11 @@ export default function Home() {
     },
     [stamps]
   );
-  // The waterfront is a walk, with no modal or pickup sound.
   useEffect(() => {
-    if (state.walk === "coast" && !state.park?.onboard && Math.hypot(state.x - places[4].x, state.z - places[4].z) < 6)
-      stamp(4);
-  }, [state.x, state.z, state.walk, state.park?.onboard, stamp]);
+    if (state.train || state.park?.onboard) return;
+    const id = coastStamp({ x: state.x, z: state.z }, state.walk === "coast");
+    if (id !== undefined) stamp(id);
+  }, [state.x, state.z, state.walk, state.train, state.park?.onboard, stamp]);
   const visit = useCallback(() => {
     const { near, train } = latest.current;
     if (latest.current.interchange) {
@@ -809,11 +809,11 @@ export default function Home() {
               )}
             </div>
           )}
-          {near >= 0 && near !== 3 && near !== 4 && !train && !(clean && state.exhibit) && !passing && (
+          {(near === 0 || near === 2) && !train && !(clean && state.exhibit) && !passing && (
             <div className={s.trail}>
               {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 
-              {!((supper || near === 1) && state.exhibit) && (
+              {!(supper && state.exhibit) && (
                 <button onClick={visit}>
                   <kbd>E</kbd>
                   {near === 0
@@ -822,15 +822,13 @@ export default function Home() {
                       : state.vendor
                       ? "Visit " + state.vendor
                       : "Browse stalls"
-                    : near === 2
-                    ? supper
-                      ? "Join for supper"
-                      : state.exhibit === "Wadio"
-                      ? "Try PeerPrep →"
-                      : state.exhibit
-                      ? "Try Wadio →"
-                      : "Look at my desk"
-                    : "Climb lighthouse"}
+                    : supper
+                    ? "Join for supper"
+                    : state.exhibit === "Wadio"
+                    ? "Try PeerPrep →"
+                    : state.exhibit
+                    ? "Try Wadio →"
+                    : "Look at my desk"}
                 </button>
               )}
               {exhibitProject && (

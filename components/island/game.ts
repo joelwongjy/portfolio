@@ -44,6 +44,7 @@ import { Batch, ivory, Palette } from "./shapes";
 import { Tape, tapeKey, drumBits, Drum } from "./tape";
 import { Sound } from "./sound";
 import { carriage, convertible } from "./vehicles";
+import { residents } from "./residents";
 import { village } from "./village";
 import { Walker, WalkKind } from "./walk";
 
@@ -204,7 +205,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     exposed = -10,
     finderPitch = 0;
   const bay = bayLife(scene, k);
-  const boats = village(scene, k, obstacles, scenery);
+  const updateVillage = village(scene, k, obstacles, scenery);
   const cinema = driveIn(scene, k, mobile);
   const sound = new Sound();
   const tape = new Tape();
@@ -225,6 +226,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     look = 0,
     lookUp = -0.129;
   const walls = obstacles.filter((o) => o.overhang !== undefined);
+  const neighbors = residents(scene, k, obstacles);
   const trip = new Trip(obstacles);
   const parked = { ...spawn, ...carSize };
   const footObstacles = [...obstacles, ...trip.trainObstacles, parked];
@@ -460,7 +462,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       placeTrain();
       amusement.chaseDepth.value = 0;
       amusement.update(park, camera, look, lookUp);
-      boats(time);
+      updateVillage(time, night);
 
       const walkerOnTrain = walking ? walker : undefined;
       if (walking) for (let i = 0; i < steps; i++) walker.step(dt / steps, controls, []);
@@ -550,6 +552,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     }
     const { speed, steering, car: p } = trip;
     const active = walking ? walker : trip.car;
+    neighbors.update(time, dt, trip.car, walking && !park.aboard ? walker : undefined, dog.pos);
     bay.update(time, active);
     if (dog.pos) {
       for (let i = 0; i < Math.ceil(dt / 0.035); i++) {
@@ -561,7 +564,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     film.sway(time);
     // Stage the screen before placing the live vehicles. The replay never
     // writes to the physics state or changes the parked car.
-    boats(time);
+    updateVillage(time, night);
     cinema.project(renderer, time, park.movie, (lens, shot) => {
       light(0.24);
       sky.update(time, lens, 0.24);
@@ -1227,6 +1230,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         return;
       }
       if (!riding && !park.aboard && !gallery.title && bay.call(time, walking ? walker : trip.car)) sound.reply();
+      if (!riding && !park.aboard && !gallery.title) neighbors.greet(time, walking ? walker : trip.car);
       gallery.honk(time, walking ? walker : trip.car);
       if (walking) {
         if (!gallery.title && dog.throwBall(walker)) {

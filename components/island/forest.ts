@@ -12,7 +12,7 @@ import {
   roadPoints,
   trackPoints,
 } from "./map";
-import { bayRail, inYard, sidewalks } from "./neighborhoods";
+import { allotment, atLot, bayRail, headland, inYard, sidewalks } from "./neighborhoods";
 import { Scenery } from "./scenery";
 import { careerSites } from "./trail";
 import { Batch, Palette, wood } from "./shapes";
@@ -124,7 +124,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
     place(tint === "#427735" || tint === "#36805a" ? "Spruce" : "Cedar", x, y, z, width / 10, h / 10, width / 10, yaw);
     trees.add(fir, tint, x, y, z, width, h, width, yaw, (detail() - 0.5) * 0.15);
     shadows.shadow(x, y + 0.051, z, h * 0.35);
-    obstacles.push({ x, z, w: h * 0.024, d: h * 0.024 });
+    obstacles.push({ x, z, w: h * 0.024, d: h * 0.024, overhang: width * 0.118 });
   }
   function oak(x: number, z: number, h: number) {
     const y = height(x, z);
@@ -144,7 +144,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       trees.add(crown, shade, xx + size * 0.35, yy + size * 0.14, zz, size * 0.63, size * 0.6, size * 0.72, a);
     }
     shadows.shadow(x, y + 0.072, z, h * 0.791);
-    obstacles.push({ x, z, w: h * 0.054, d: h * 0.054 });
+    obstacles.push({ x, z, w: h * 0.054, d: h * 0.054, overhang: h * 0.19 });
   }
   for (const [x, z, h] of [
     [-10.23, 46.1, 3.2],
@@ -164,6 +164,10 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
     x: x - 10.5 * Math.sin(yaw),
     z: z + 10.5 * Math.cos(yaw),
   }));
+  // Allow a full chase camera orbit on the road opposite the open plots.
+  for (const plot of [allotment, headland]) viewpoints.push(atLot(plot, 0, plot.setback + 10.5));
+  // Leave a sightline from the headland rail to the cutter off the point.
+  const opening = { ...atLot(headland, 0, -8), w: 4.5, d: 4.6, yaw: headland.yaw };
   for (let i = 0; i < 1070; i++) {
     const x = rand() * 176 - 42,
       z = rand() * 201 - 94,
@@ -183,6 +187,7 @@ export function forest(scene: T.Scene, k: Palette, obstacles: Obstacle[], scener
       closest(p, paving) < size * 0.24 + 0.8 ||
       inYard(x, z, size * (tree === oak ? 0.54 : 0.24)) ||
       closest(p, viewpoints) < 5 ||
+      insideObstacle(x, z, opening, 1) ||
       (z > bayRail.z && Math.abs(x - bayRail.x) < 6 + size * 0.28) ||
       (x > 89 && Math.abs(z - 42) < 8) ||
       // Keep branches clear of both faces of the pier sign.

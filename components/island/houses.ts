@@ -81,7 +81,53 @@ function cottage(k: Palette, lot: Home) {
   return b;
 }
 
+// Towels hang from a fixed line. Only the loose hems catch the sea breeze.
+function washing(k: Palette, group: T.Group, phase: number) {
+  const line = new Batch(k);
+  for (const side of [-1, 1]) line.beam(ink, [side * 2.05, 5.19, 2.87], [side * 2.05, 5.19, 3.72], 0.045);
+  const drop = (u: number) => 5.04 + 0.036 * u * u;
+  for (let i = -4; i < 4; i++)
+    line.beam(wood, [i * 0.51, drop(i * 0.51), 3.72], [(i + 1) * 0.51, drop((i + 1) * 0.51), 3.72], 0.016);
+  const fabric = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const sheets = [-1.18, -0.29, 0.83].map((x, i) => {
+    const width = [0.64, 0.87, 1.08][i],
+      length = [0.92, 0.65, 1.16][i];
+    for (const side of [-1, 1])
+      line.box("#d9a661", x + side * width * 0.4, drop(x + side * width * 0.4), 3.74, 0.04, 0.15, 0.058);
+    const geo = new T.PlaneGeometry(1, 1, 6, 6),
+      pos = geo.getAttribute("position");
+    const colors: number[] = [];
+    for (let j = 0; j < pos.count; j++) {
+      const stripe = (Math.floor(j / 7) === 5 || Math.floor(j / 7) === 1) && i !== 1;
+      new T.Color(stripe ? ivory : ["#398796", "#efb555", "#d4603e"][(i + phase) % 3]).toArray(colors, colors.length);
+    }
+    geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    const mesh = new T.Mesh(geo, fabric);
+    mesh.position.set(x, drop(x), 3.72);
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    return (t: number) => {
+      for (let j = 0; j < pos.count; j++) {
+        const u = (j % 7) / 6 - 0.5,
+          v = Math.floor(j / 7) / 6;
+        const sway = 0.19 * Math.sin(t * 1.76 + phase + x + u * 2 - v) + 0.063 * Math.cos(13 * u + t * 3.1 + v * 2);
+        pos.setXYZ(
+          j,
+          u * width,
+          drop(x + u * width) - drop(x) - v * length * (1 - sway * sway * 0.5),
+          v * sway + 0.028 * Math.sin(u * 13)
+        );
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+    };
+  });
+  group.add(line.finish());
+  return (t: number) => sheets.forEach((move) => move(t));
+}
+
 export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery: Scenery) {
+  const breeze: ((t: number) => void)[] = [];
   for (const lot of homes) {
     const { x, z, yaw, w, d } = lot;
     const home = cottage(k, lot);
@@ -98,32 +144,37 @@ export function residences(scene: T.Scene, k: Palette, obstacles: Obstacle[], sc
       const y = j === 0 ? 0 : level(0, f) - floor + 0.061;
       path.box(j === 0 ? wood : j % 2 ? "#dcc097" : "#edd1a4", 0, y - 0.18, f, j ? 1.45 : 1.94, 0.36, 0.434);
     }
-    for (const s of [-1, 1]) {
-      for (let j = 0; j < 5; j++) {
-        const a = s * (1.45 + j * 0.55),
-          f = 4.62;
-        const y = level(a, f) - floor;
-        home.box("#a5805f", a, y + 0.085, f, 0.56, 0.35, 0.56);
-        home.add(k.rock, j % 2 ? "#698d39" : "#538144", a, y + 0.46, f, 0.94, 0.72 + 0.1 * Math.sin(j), 0.85, j);
+    const name = homeModel(lot);
+    // The lightweight fallback shares the same footprint as the loaded scene.
+    const edges = gardenEdges(lot);
+    for (const edge of edges) {
+      const a = (edge.x - x) * Math.cos(yaw) - (edge.z - z) * Math.sin(yaw);
+      const f = (edge.x - x) * Math.sin(yaw) + (edge.z - z) * Math.cos(yaw);
+      home.box(wood, a, level(a, f) - floor + 0.12, f, edge.w * 2, 0.37, edge.d * 2);
+      home.add(k.rock, "#538144", a, level(a, f) - floor + 0.48, f, edge.w * 2, 0.69, edge.d * 2);
+    }
+    // Footings extend down to the sloping ground below the porch rail.
+    if (name !== "Station22" && (lot.district !== "bay" || name === "BayHouse")) {
+      for (const side of [-1, 1]) {
+        const shop = ["Hill238", "Garden118", "Pine137"].includes(name);
+        path.box(
+          "#84523c",
+          side * (shop ? 2.59 : 2.4),
+          shop ? -0.37 : -0.241,
+          shop ? 4.54 : 4.437,
+          shop ? 2.51 : 2.335,
+          shop ? 0.885 : 0.964,
+          0.46
+        );
       }
     }
-    const y = level(-1.25, 4.96) - floor;
-    home.box(wood, -1.25, y + 0.51, 4.96, 0.11, 1.06, 0.11);
-    home.box("#be4630", -1.25, y + 1.03, 4.96, 0.53, 0.44, 0.32);
-    home.box(ink, -1.25, y + 1.08, 5.13, 0.34, 0.061, 0.028);
-    if (lot.index % 2 === 0) {
-      const lampY = level(3.58, 4.55) - floor;
-      home.cylinder(ink, 3.58, lampY + 1.53, 4.55, 0.088, 3.12);
-      home.cylinder(ink, 3.58, lampY + 0.34, 4.55, 0.19, 0.74);
-      home.box(ink, 3.58, lampY + 3.11, 4.84, 0.096, 0.12, 0.72);
-      home.add(k.cone, ink, 3.58, lampY + 2.99, 5.1, 0.58, 0.26, 0.58);
-      home.ball("#ffe69b", 3.58, lampY + 2.79, 5.1, 0.32);
-    }
-    const group = scenery.site(bay ? "bay" : "streets", homeModel(lot), home.finish());
+    const group = scenery.site(bay ? "bay" : "streets", name, home.finish());
+    if (["Pine173", "Hill226", "Garden134"].includes(name)) breeze.push(washing(k, group, breeze.length));
     group.add(path.finish());
     group.position.set(x, floor, z);
     group.rotation.y = yaw;
     scene.add(group);
-    obstacles.push({ x, z, yaw, w, d, overhang: 1.18 }, ...gardenEdges(lot));
+    obstacles.push({ x, z, yaw, w, d, overhang: 1.18 }, ...edges);
   }
+  return (t: number) => breeze.forEach((sway) => sway(t));
 }

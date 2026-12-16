@@ -22,14 +22,17 @@ export class Scenery {
     }
   }
   private material(pack: Pack, geo: T.BufferGeometry) {
-    const base = geo.hasAttribute("uv1")
+    const detailed = geo.hasAttribute("uv1");
+    const base = detailed
       ? (this.finish ??= parkFinish(this.horizon))
       : new T.MeshLambertMaterial({ vertexColors: true });
-    const pier = pack === "pier";
-    if (!(pier || pack === "streets" || pack === "bay" || pack === "coast") || !geo.hasAttribute(pier ? "uv2" : "uv"))
+    if (
+      !(pack === "pier" || pack === "streets" || pack === "bay" || pack === "coast") ||
+      !geo.hasAttribute(detailed ? "uv2" : "uv")
+    )
       return base;
-    const paint = pier ? base.clone() : base;
-    paint.emissiveMap = windowLight(pier ? 2 : 0);
+    const paint = detailed ? base.clone() : base;
+    paint.emissiveMap = windowLight(detailed ? 2 : 0);
     paint.emissive.set(0xffffff);
     paint.emissiveIntensity = 0;
     this.lit.push(paint);

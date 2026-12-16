@@ -449,9 +449,9 @@ export function Journal({
                       } else show(i);
                     }}
                   >
-                    <b style={{ background: p.color }}>{stamps.includes(i) ? "✓" : i + 1}</b>
+                    <b style={{ background: p.color }}>{panel === "map" && stamps.includes(i) ? "✓" : i + 1}</b>
                     <strong>{panel === "map" ? (i === 0 ? "Farmers’ Market" : p.name) : p.section}</strong>
-                    <span>{panel === "map" ? p.section : i === 0 ? "Farmers’ Market" : p.name}</span>
+                    {i !== 1 && <span>{panel === "map" ? p.section : i === 0 ? "Farmers’ Market" : p.name}</span>}
                     <ChevronRightIcon />
                   </button>
                 )
@@ -533,17 +533,19 @@ export function Journal({
         {typeof panel === "number" && (
           <>
             <Details id={panel} />
-            <button
-              className={s.row}
-              onClick={() => {
-                if (panel === 0) game?.market();
-                else game?.jump(panel);
-                show(null);
-              }}
-            >
-              <MapIcon />
-              Visit {panel === 0 ? "Farmers’ Market" : place?.name}
-            </button>
+            {panel !== 1 && (
+              <button
+                className={s.row}
+                onClick={() => {
+                  if (panel === 0) game?.market();
+                  else game?.jump(panel);
+                  show(null);
+                }}
+              >
+                <MapIcon />
+                Visit {panel === 0 ? "Farmers’ Market" : place?.name}
+              </button>
+            )}
           </>
         )}
         {panel === "rail" && (

@@ -11,7 +11,7 @@ export const streets = [
   { district: "garden", road: 3, side: -1, doors: [92, 111, 140] },
 ] as const;
 
-export const homes = streets.flatMap(({ district, road, side, doors }) => {
+const lots = streets.flatMap(({ district, road, side, doors }) => {
   return doors.map((metres, index) => ({
     ...frontage(road, side, metres),
     road,
@@ -22,7 +22,10 @@ export const homes = streets.flatMap(({ district, road, side, doors }) => {
     d: 2.9,
   }));
 });
-export type Home = (typeof homes)[number];
+export const headland = lots.find((lot) => lot.district === "pine" && lot.metres === 125)!;
+export const allotment = lots.find((lot) => lot.district === "garden" && lot.metres === 92)!;
+export const homes = lots.filter((lot) => lot !== headland && lot !== allotment);
+export type Home = (typeof lots)[number];
 
 export function atLot(p: Home, across: number, forward: number) {
   const s = Math.sin(p.yaw),
@@ -66,13 +69,37 @@ export const bayLamps = [
   { x: 9.43, z: 96.71 },
 ].map((p) => ({ ...p, w: 0.16, d: 0.16 }));
 
-export const gardenEdges = (lot: Home) =>
-  [-1, 1].map((side) => ({
-    ...atLot(lot, 2.54 * side, 4.62),
+export function gardenEdges(lot: Home): Obstacle[] {
+  // The inn has an open colonnade, the boat shop has oars and the
+  // izakaya has stools. Only the other plots have flower boxes.
+  const name = homeModel(lot);
+  if (name === "Station22")
+    return [-1, 1].map((side) => ({ ...atLot(lot, side * 1.46, 2.95), yaw: lot.yaw, w: 0.37, d: 0.37 }));
+  if (name === "Ryokan")
+    return [-3.23, -1.16, 1.16, 3.23].map((x) => ({ ...atLot(lot, x, 4.04), yaw: lot.yaw, w: 0.15, d: 0.15 }));
+  if (name === "Boatworks")
+    return [-1, 1].map((side) => ({ ...atLot(lot, side * 2.13, 4.1), yaw: lot.yaw, w: 0.85, d: 0.19 }));
+  const shop = ["Hill238", "Garden118", "Pine137"].includes(name);
+  return [-1, 1].map((side) => ({
+    ...atLot(lot, side * (shop ? 2.59 : 2.36), shop ? 4.54 : 4.23),
     yaw: lot.yaw,
-    w: 1.48,
-    d: 0.37,
+    w: shop ? 1.31 : 1.23,
+    d: shop ? 0.29 : 0.54,
   }));
+}
+
+export const beds = [-2.08, 0, 2.08].flatMap((f) =>
+  [-1, 1].map((side) => ({
+    ...atLot(allotment, side * 2.12, f),
+    yaw: allotment.yaw,
+    w: 1.36,
+    d: 0.59,
+    side,
+    f,
+  }))
+);
+export const bench = { ...atLot(headland, -1.94, 0.38), yaw: headland.yaw, w: 1.29, d: 0.43 };
+export const headlandRail = { ...atLot(headland, 0, -2.76), yaw: headland.yaw, w: 3.93, d: 0.095 };
 
 export const camps = [
   { x: 24, z: 31 },
@@ -98,7 +125,7 @@ const yards: Obstacle[] = [
   { x: 8, z: 100.43, w: 2.64, d: 2.25 },
   ...bayLamps,
   { x: 54, z: 94, w: 6.1, d: 5.8 },
-  ...homes.map((h) => ({ ...atLot(h, 0, 1.4), yaw: h.yaw, w: 4.4, d: 5.4 })),
+  ...lots.map((h) => ({ ...atLot(h, 0, 1.4), yaw: h.yaw, w: 4.4, d: 5.4 })),
   ...shops.map((s) => ({ ...s, w: 6.1, d: 5.8 })),
   { x: 28, z: 42, w: 9, d: 12 },
   { x: 20, z: 29, w: 5, d: 2.2 },
