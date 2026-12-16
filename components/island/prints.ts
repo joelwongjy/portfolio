@@ -222,10 +222,9 @@ export function notices() {
   };
 }
 
-// Two crops of the same screen print. The market edition points through
-// the level crossing, the wider one fills the drive-in between films.
-export function parkPrint(arrow = false) {
-  return print(1536, arrow ? 976 : 728, (c) => {
+// The market print points through the level crossing.
+export function parkPrint() {
+  return print(1536, 976, (c) => {
     const navy = "#112d48",
       paper = "#fff2cd",
       sun = "#ffbd54",
@@ -233,7 +232,7 @@ export function parkPrint(arrow = false) {
     c.fillStyle = navy;
     c.fillRect(0, 0, 1536, 976);
     c.fillStyle = paper;
-    c.fillRect(12, 12, 1512, arrow ? 952 : 704);
+    c.fillRect(12, 12, 1512, 952);
     c.save();
     c.beginPath();
     c.rect(25, 25, 1486, 678);
@@ -325,13 +324,68 @@ export function parkPrint(arrow = false) {
     c.fillRect(0, 35, 821, 8);
     dot(c, 826, 53, 9, paper);
     c.restore();
-    if (arrow) {
-      c.fillStyle = navy;
-      c.fillRect(25, 716, 1486, 235);
-      c.font = "400 161px Audiowide, sans-serif";
-      c.fillStyle = paper;
-      c.fillText("MONORAIL", 79, 892, 1089);
-      polygon(c, sun, 1228, 806, 1341, 806, 1341, 754, 1464, 833, 1341, 911, 1341, 858, 1228, 858);
-    }
+
+    c.fillStyle = navy;
+    c.fillRect(25, 716, 1486, 235);
+    c.font = "400 161px Audiowide, sans-serif";
+    c.fillStyle = paper;
+    c.fillText("MONORAIL", 79, 892, 1089);
+    polygon(c, sun, 1228, 806, 1341, 806, 1341, 754, 1464, 833, 1341, 911, 1341, 858, 1228, 858);
   });
+}
+
+// The still is from the CAPT open house thumbnail on Joel's channel.
+// Leave YouTube unloaded until the player actually asks to watch a vlog.
+export function cinemaPrint() {
+  const paper = "#fff1c9",
+    night = "#132d3c",
+    orange = "#ffac47";
+  const poster = print(2048, 972, (c) => {
+    c.fillStyle = night;
+    c.fillRect(0, 0, 2048, 972);
+    c.fillStyle = paper;
+    c.fillRect(24, 24, 2000, 924);
+    c.fillStyle = "#993027";
+    c.fillRect(37, 37, 1974, 898);
+    c.fillStyle = paper;
+    c.font = "700 74px Barlow, sans-serif";
+    c.fillText("JOEL WONG", 116, 205);
+    c.fillRect(118, 244, 605, 6);
+    c.font = "bold 178px Georgia,serif";
+    c.fillText("Life at", 103, 444, 645);
+    c.fillStyle = orange;
+    c.font = "bold 275px Georgia,serif";
+    c.fillText("NUS", 91, 686, 655);
+    c.fillRect(118, 750, 605, 6);
+    c.fillStyle = paper;
+    c.font = "700 60px Barlow,sans-serif";
+    c.fillText("CAMPUS VLOGS", 117, 849);
+    c.save();
+    c.translate(1408, 484);
+    c.rotate(-0.062);
+    c.fillStyle = night;
+    c.fillRect(-578, -397, 1156, 794);
+    for (const side of [-1, 1])
+      for (let i = -9; i <= 9; i++) {
+        c.fillStyle = paper;
+        c.beginPath();
+        c.roundRect(i * 59 - 17, side * 357 - 19, 34, 38, 5);
+        c.fill();
+      }
+    c.restore();
+  });
+  const still = new Image();
+  still.onload = () => {
+    const c = (poster.map!.image as HTMLCanvasElement).getContext("2d")!;
+    c.save();
+    c.translate(1408, 484);
+    c.rotate(-0.062);
+    const w = still.naturalWidth,
+      h = still.naturalHeight;
+    c.drawImage(still, w * 0.566, h * 0.519, w * 0.317, h * 0.315, -550, -309, 1100, 618);
+    c.restore();
+    poster.map!.needsUpdate = true;
+  };
+  still.src = "/projects/youtube.jpg";
+  return poster;
 }

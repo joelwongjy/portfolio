@@ -221,7 +221,7 @@ export function village(scene: T.Scene, k: Palette, obstacles: Obstacle[], scene
   const boardX = 5.28,
     boardZ = 36.64;
   board.round("#163444", 0, 2.288, 0, 3.96, 2.56, 0.164, 0.079);
-  board.add(k.plane, parkPrint(true), 0, 2.288, 0.086, 3.9, 2.478);
+  board.add(k.plane, parkPrint(), 0, 2.288, 0.086, 3.9, 2.478);
   for (const side of [-1, 1]) {
     board.cylinder(teal, side * 1.485, 0.474, 0, 0.14, 1.28);
     board.cylinder(gold, side * 1.485, 0.834, 0, 0.17, 0.1);

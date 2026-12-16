@@ -1,6 +1,6 @@
 import * as T from "three";
 
-import { postcard, parkPrint } from "./prints";
+import { postcard, cinemaPrint } from "./prints";
 import { Batch, ink, ivory, wood } from "./shapes";
 
 const red = "#e54526",
@@ -55,7 +55,7 @@ export function shopfront(b: Batch, label: string) {
 
 export function marquee(b: Batch, cy: number) {
   const k = b.kit;
-  const art = parkPrint();
+  const art = cinemaPrint();
   b.add(k.plane, art, 114.544, cy + 5.115, 9, 15.88, 7.529, 1, -half);
   const lamp = new T.MeshBasicMaterial({ color: "#ffefaf" });
   for (const a of [-1, 1]) {

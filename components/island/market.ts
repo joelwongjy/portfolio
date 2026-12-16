@@ -9,7 +9,7 @@ const signs: Record<string, [string, number, number, number, number, number, num
   Orchard: ["gdsc.png", 0, 0.818, 0.819, 3.36, 0.566, 7.38],
   Volunteer: ["bantu.png", 0, 1.767, 0.705, 1.864, 0.474, 3.33],
   Florist: ["gdsc.png", 0, 0.818, 0.819, 3.36, 0.566, 7.38],
-  Java: ["nus.png", 0, 0.818, 0.819, 3.36, 0.566, 5.6],
+  Java: ["nus.png", 0.088, 0.854, 0.819, 1.906, 0.417, 5.6],
   Parcel: ["shopee.png", -1.23, 0.996, 0.839, 1.206, 0.425, 2.84],
   Assembly: ["propel.svg", -0.49, 0.996, 0.684, 1.97, 0.531, 2.76],
   Lock: ["kisi.png", -1.029, 2.987, 0.908, 1.94, 0.469, 3.76],

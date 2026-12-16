@@ -1130,7 +1130,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       walking = true;
       const stop = parkStops[index];
       walker.coast(stop, stop.yaw);
-      walker.pitch = index === 3 ? -0.195 : index === 2 ? 0.074 : index === 1 ? 0.126 : 0.183;
+      walker.pitch = index === 3 ? -0.287 : index === 2 ? 0.074 : index === 1 ? 0.126 : 0.183;
       // The entrance lettering extends across the whole facade. Leave room
       // for both ends on portrait screens without changing the ride camera.
       const portrait = clamp((0.66 - camera.aspect) / 0.2, 0, 1);
@@ -1140,7 +1140,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
             ? 1.062
             : 0.91
           : index === 3
-          ? 0.82
+          ? 0.935
           : index === 0
           ? 1.29 + 0.42 * portrait
           : 1.21 + 0.66 * portrait;
@@ -1148,7 +1148,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     },
     interchange() {
       park.leave(trip);
-      transfer(320.9, 28, Math.PI / 2);
+      transfer(317, 33.1, 0);
+      walker.pitch = 0.053;
+      zoom = 0.979;
       resetInput();
     },
     jump(id: number) {

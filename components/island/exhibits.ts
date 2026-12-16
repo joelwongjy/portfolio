@@ -8,6 +8,7 @@ import { print } from "./prints";
 import { Scenery } from "./scenery";
 import { Batch, ink, ivory, Palette, wood } from "./shapes";
 
+import { lookout } from "./lookout";
 import { visitor } from "./visitors";
 import { Demos } from "./demos";
 import { marketProp, terminals, wadioMonitor } from "./props";
@@ -15,19 +16,24 @@ import { careerSites } from "./trail";
 
 // Keep each role tied to its own counter, vendor, props and camera.
 const captions = {
-  ShopBag: ["tiktok", "", "I work on the frontend of TikTok Shop in Singapore.", "#1c3441"],
-  Lock: ["kisi", "", "My code let other apps unlock doors through Kisi.", "#254f9a"],
-  Assembly: ["propel", "", "At Propel I moved screens from React to Salesforce Lightning.", "#155c79"],
-  Parcel: ["shopee", "", "I worked on Shopee’s product pages on the web.", "#be4121"],
+  ShopBag: ["tiktok", "", "I build TikTok Shop’s web pages in Singapore.", "#1c3441"],
+  Lock: ["kisi", "", "I connected other apps to Kisi so they could unlock real doors.", "#254f9a"],
+  Assembly: ["propel", "", "I moved React screens to Salesforce Lightning and sped up page loads.", "#155c79"],
+  Parcel: ["shopee", "", "I worked on product pages for Shopee’s Orders team.", "#be4121"],
   Florist: [
     "gdsc",
     "Lead (President)",
-    "Our club at NUS had 74 members. We built apps for local charities.",
+    "I led a club of 74 students. We started three projects for local charities.",
     "#31569a",
   ],
-  Java: ["nus", "", "I taught Java tutorials for CS2030S and CS2030.", "#315276"],
-  Orchard: ["gdsc", "Software Engineer", "Six of us built a survey tool for CampusImpact teachers.", "#235b97"],
-  Volunteer: ["bantu", "", "It took me a month to redesign and rebuild bantu.life.", "#117961"],
+  Java: ["nus", "", "I taught Java and made the NUS Honour List of Tutors.", "#315276"],
+  Orchard: [
+    "gdsc",
+    "Software Engineer",
+    "Six of us spent a year building a survey tool for CampusImpact teachers.",
+    "#235b97",
+  ],
+  Volunteer: ["bantu", "", "I rebuilt bantu.life in a month so charities could manage their volunteers.", "#117961"],
 };
 
 const builds = [
@@ -35,21 +41,21 @@ const builds = [
     "PeerPrep",
     "Pair",
     "CS3219",
-    "We built a shared editor so two students could practise a coding interview together.",
+    "We paired students for mock interviews. Both could type in the same editor.",
     "#235d7c",
   ],
   [
     "Wadio",
     "Calendar",
     "My first app",
-    "I wanted to know how many days of National Service I had left. That’s how I learnt to code.",
+    "I spent four months building a countdown to the end of National Service. It’s had over 10,000 downloads.",
     "#b8442c",
   ],
   [
     "OpenJio",
     "Supper",
     "NUS Orbital",
-    "At NUS, whoever was getting supper could open an order. The rest of us added what we wanted.",
+    "I built OpenJio at NUS so we could put all our supper orders in one place.",
     "#117662",
   ],
 ].map(([title, model, sub, detail, color]) => ({
@@ -152,6 +158,7 @@ function hotBowls(b: Batch) {
 
 export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles: Obstacle[]) {
   const demo = new Demos();
+  const tower = lookout(scene, k);
   const entry = new Batch(k);
   marketEntry(entry, scenery, obstacles);
   scene.add(entry.finish());
@@ -176,18 +183,10 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     bird.scale.setScalar(scale);
     const prop = marketProp(info.model, k, demo);
     b.group.add(set, bird);
-    if (info.model !== "Parcel") b.group.add(prop.group);
+    if (info.model !== "Parcel") set.add(prop.group);
     const fascia = new Batch(k);
     marketSign(fascia, info.model, info.title);
     b.group.add(fascia.finish());
-    if (["ShopBag", "Assembly", "Lock", "Java"].includes(info.model)) {
-      for (const side of [-1, 1]) {
-        const crate = scenery.site("exhibits", side < 0 ? "Lemons" : "Tomatoes");
-        crate.position.set(side * 1.31, 0.183, 0.936);
-        crate.rotation.y = side * 0.066;
-        b.group.add(crate);
-      }
-    }
     const cargo = info.model === "Parcel" ? scenery.site("exhibits", "Cargo") : undefined;
     const fan = info.model === "Assembly" ? scenery.site("exhibits", "Fan") : undefined;
     const gate = info.model === "Lock" ? scenery.site("exhibits", "Barrier") : undefined;
@@ -207,7 +206,8 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     scene.add(b.finish());
     obstacles.push({ x, z, w, d, yaw, overhang: 0.32 });
     let surprise = -10,
-      attention = 0;
+      attention = 0,
+      fanSpeed = 0;
     return {
       x,
       z,
@@ -221,8 +221,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       },
       update(t: number, dt: number, p: Point, viewing: boolean) {
         fascia.group.visible = !backup.group.visible;
-        if (backup.group.visible) prop.group.visible = false;
-        else prop.update(t);
+        if (!backup.group.visible) prop.update(t);
         const near = viewing || distance(p, site) < 9.6;
         attention = clamp(attention + (near ? 1 : -1) * dt * 1.8, 0, 1);
         const open = attention * attention * (3 - 2 * attention);
@@ -235,7 +234,11 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
         bird.rotation.z = (cargo ? 0.1 : 0.26) * rock;
         bird.position.y = perch[1] + hop * (cargo ? 0.05 : gate ? 0.11 : 0.23);
         bird.scale.y = scale * (1 + 0.018 * Math.sin(3 * t + i));
-        if (fan && demo.spinning) fan.rotation.z -= dt * 25;
+        if (fan) {
+          fanSpeed = T.MathUtils.damp(fanSpeed, demo.spinning ? 1 : 0, demo.spinning ? 3.6 : 1.8, dt);
+          fan.rotation.z -= dt * fanSpeed * 23;
+          bird.rotation.z -= (0.18 + 0.046 * Math.sin(t * 22)) * fanSpeed;
+        }
         if (gate) gate.rotation.z = T.MathUtils.damp(gate.rotation.z, demo.unlocked ? 1.33 : 0, 6, dt);
       },
     };
@@ -355,7 +358,15 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
   let seatedAt = 0;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   let seated = 0;
-  let selection: (typeof coast)[number] | (typeof projectsInTown)[number] | undefined;
+  // Slide between neighbouring counters on the same side of the aisle.
+  // Cut on reversals so the camera never swings across the road or the tram.
+  const lastEye = new T.Vector3(),
+    lastLook = new T.Quaternion();
+  let selection: typeof tower | (typeof coast)[number] | (typeof projectsInTown)[number] | undefined;
+  let previous: typeof selection;
+  const from = new T.Vector3(),
+    rotation = new T.Quaternion();
+  let slide = 1;
   return {
     get controls() {
       if (!selection) return;
@@ -371,6 +382,10 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       selection = undefined;
     },
     next(place: number, p: Point) {
+      if (place === 1) {
+        selection = selection === tower ? undefined : tower;
+        return;
+      }
       if (place === 2 && atSupper(p)) {
         seatedAt = 0;
         selection = projectsInTown[2];
@@ -408,7 +423,16 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       }
       for (const item of coast) item.update(t, dt, p, item === selection);
       for (const item of projectsInTown) item.update(t, dt, p, item === selection);
+      if (previous !== selection) {
+        const adjacent =
+          previous && selection && distance(previous, selection) < 8 && Math.abs(previous.yaw - selection.yaw) < 0.45;
+        slide = adjacent && !still.matches ? 0 : 1;
+        from.copy(lastEye);
+        rotation.copy(lastLook);
+        previous = selection;
+      }
       if (!selection) return;
+      if (selection === tower) return tower.view(camera);
       const { x, y, z, yaw, center } = selection;
       const portrait = camera.aspect < 0.8;
       const wadio = selection === projectsInTown[1];
@@ -429,10 +453,23 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       const project = projectsInTown.some((item) => selection === item);
       const d = Math.max(
         project ? 2.19 : 4.25,
-        Math.max(width * (project ? 1.04 : 1.25), (width * (project ? 0.91 : 1.035)) / camera.aspect) / tan
+        Math.max(width * (project ? 1.04 : 1.34), (width * (project ? 0.91 : 1.088)) / camera.aspect) / tan
       );
-      camera.position.set(x + Math.sin(yaw) * d, y + center + d * 0.159, z + Math.cos(yaw) * d);
-      camera.lookAt(x - (wadio ? (portrait ? 0.7 : 0.628) : 0), y + center - d * tan * (portrait ? 0.198 : 0.174), z);
+      const elevation = project ? 0.159 : 0.119;
+      camera.position.set(x + Math.sin(yaw) * d, y + center + d * elevation, z + Math.cos(yaw) * d);
+      camera.lookAt(
+        x - (wadio ? (portrait ? 0.7 : 0.628) : 0),
+        y + center - d * tan * (portrait ? 0.173 : project ? 0.174 : 0.226),
+        z
+      );
+      if (slide < 1) {
+        slide = Math.min(1, slide + dt / 0.48);
+        const blend = T.MathUtils.smoothstep(slide, 0, 1);
+        camera.position.lerp(from, 1 - blend);
+        camera.quaternion.slerp(rotation, 1 - blend);
+      }
+      lastEye.copy(camera.position);
+      lastLook.copy(camera.quaternion);
     },
   };
 }

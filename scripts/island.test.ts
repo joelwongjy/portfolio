@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { Object3D, Vector3, Box3, Triangle } from "three";
+import { Object3D, PerspectiveCamera, Vector3, Box3, Triangle } from "three";
 import { alignExpress, gangways } from "../components/island/express";
 import { flightFrame, sample } from "../components/island/flight";
 import { flight, cues, mover, monorail } from "../components/island/anaheim";
@@ -20,7 +20,7 @@ import {
   rideShade,
 } from "../components/island/peopleMover";
 import { careerSites } from "../components/island/trail";
-import { DriveReel } from "../components/island/driveIn";
+import { DriveReel, islandFilmView } from "../components/island/driveIn";
 import { DriveInput } from "../components/island/input";
 import {
   clear,
@@ -748,6 +748,9 @@ test("The pier, boats, woodland and railway have matching scenery templates", ()
       "Rescue",
       "Courier",
       "PilotBird",
+      "Tutor",
+      "Grower",
+      "FloristBird",
       "Guard",
       "Chef",
       "ShopBag",
@@ -1207,7 +1210,7 @@ test("Switching away from a moving monorail lets it complete its leg", () => {
   assert.equal(park.parkedDock, secondStation);
 });
 
-import { passage } from "../components/island/lagoon";
+import { lagoonCenter, lagoonView, lagoonDock, passage } from "../components/island/lagoon";
 test("Lagoon boats dwell at the dock without overlapping on approach", () => {
   assert.equal(passage(3.9, 0).angle, 0);
   assert.equal(passage(4, 0).speed, 0);
@@ -1814,4 +1817,33 @@ test("Kick, snare and hi-hat retain separate animation clocks on a shared beat",
   assert.equal(p.ageOf("hat"), p.ageOf("kick"));
   assert.equal(p.accent("snare"), 1);
   assert.ok(p.accent("kick") > 0.5 && p.accent("kick") < 0.6);
+});
+
+test("The lagoon shortcut faces open water, and both bankside approaches unlock it", () => {
+  const { x, z, yaw } = lagoonView;
+  const range = distance(lagoonView, lagoonCenter);
+  assert.ok(range > 34 && range < 37);
+  assert.ok(Math.hypot(x + range * Math.sin(yaw) - lagoonCenter.x, z - range * Math.cos(yaw) - lagoonCenter.z) < 1.5);
+  for (const p of [lagoonDock, lagoonView, { x: 496, z: -24 }]) {
+    assert.ok(explore(0, p) & district.lagoon);
+    assert.equal(explore(0, { ...p, park: { onboard: true } }) & district.lagoon, 0);
+  }
+});
+test("Each market counter has its own modelled vendor", () => {
+  const pack = readPack("exhibits");
+  assert.equal(new Set(careerSites.map((s) => s.bird)).size, careerSites.length);
+  for (const site of careerSites) assert.ok(pack.nodes.some((n: { name: string }) => n.name === site.bird));
+});
+
+test("The full lighthouse stays inside the drive-in frame throughout the opening shot", () => {
+  const lens = new PerspectiveCamera(40, 15.86 / 7.509, 0.15, 510);
+  const { x, z } = places[1];
+  for (let frame = 0; frame < 6 * 18; frame++) {
+    islandFilmView(lens, frame / 18);
+    lens.updateMatrixWorld();
+    for (const y of [0, 16.5]) {
+      const p = new Vector3(x, height(x, z) + y, z).project(lens);
+      assert.ok(Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.9 && p.z > 0 && p.z < 1);
+    }
+  }
 });

@@ -1,3 +1,4 @@
+import { lagoonDock } from "./lagoon";
 import { distance, Point, supperTable } from "./map";
 import { rampEntry, discoveries, parkStops } from "./park";
 
@@ -32,6 +33,7 @@ export function explore(seen: number, p: Point & { train?: unknown; park?: { onb
   if (Math.hypot(p.x - 187, p.z - 31) < 16) seen |= district.tutorial;
   if (Math.hypot(p.x - 228, p.z - 51) < 14) seen |= district.van;
   if (distance(p, rampEntry) < 6) seen |= district.mover;
+  if (distance(p, lagoonDock) < 11) seen |= district.lagoon;
   parkStops.forEach((stop, i) => {
     if (distance(p, stop) <= [12, 18, 11, 10][i]) seen |= stopBits[i];
   });

@@ -68,8 +68,8 @@ const { chromium } = require("playwright-core");
             caption = {
               title: "TikTok",
               sub: "Frontend Engineer",
-              dates: "2025 – Present",
-              detail: "I work on product experiences for TikTok.",
+              dates: "Jul 2024 – Present",
+              detail: "I build TikTok Shop’s web pages in Singapore.",
             },
             market = { near: 0, exhibit: "TikTok", caption },
             walk = { walk: "coast", canFrame: true, far: true },
@@ -89,7 +89,7 @@ const { chromium } = require("playwright-core");
             waitingTrain: { park: { platform: true, action: "Board cabin" }, walk: "coast" },
             arrive: { train: { ...train, index: 6, action: "Open doors" } },
             cabWide: { train: { ...train, index: 6, cab: false } },
-            marketDispatch: { near: 0, vendor: "Singapore Post" },
+            marketDispatch: { near: 0, vendor: "GDSC NUS" },
             longPrompt: { park: { action: "Board Space Mountain" } },
             video: { near: 3, park: { movie: true } },
             rideComplete: { park: { ...ride, ride: "Monorail", locked: true, power: 0 } },
@@ -101,7 +101,19 @@ const { chromium } = require("playwright-core");
             transfer: { ...walk, interchange: true },
             stalls: { near: 0, vendor: "TikTok" },
             supper: { near: 2 },
-            room: { near: 1 },
+            room: { near: 2 },
+            tower: { near: 1 },
+            lookout: {
+              near: 1,
+              exhibit: "Joel Wong",
+              caption: {
+                title: "Joel Wong",
+                sub: "Singapore",
+                detail: "I work on TikTok Shop. I also play drums and dance hip-hop.",
+              },
+            },
+            cinema: { near: 3 },
+            cinemaWalk: { ...walk, near: 3, replay: true },
             film: { near: 3, replay: true },
             movie: { near: 3, park: { movie: true } },
             mover: { park: { ...ride, ride: "PeopleMover" } },
@@ -134,6 +146,29 @@ const { chromium } = require("playwright-core");
                 'button,a,input,[data-control],[class*="wordmark"],[class*="_dial_"]'
               ),
             ].filter((x) => x.offsetWidth > 0 && getComputedStyle(x).visibility !== "hidden");
+            // Hidden controls bypass the size and overlap checks below.
+            if (
+              [
+                "drive",
+                "cinema",
+                "cinemaWalk",
+                "film",
+                "tower",
+                "transfer",
+                "stalls",
+                "supper",
+                "room",
+                "walking",
+                "station",
+              ].includes(name) &&
+              !nodes.some((n) => n.ariaLabel === "Open coast map")
+            )
+              failures.push([name, "Open coast map", "missing"]);
+            if (
+              ["cinema", "film", "drive", "tower", "station"].includes(name) &&
+              !nodes.some((n) => n.matches('[class*="_dial_"]'))
+            )
+              failures.push([name, "Speedometer", "missing"]);
             if (!nodes.length) failures.push([name, "No visible controls", "missing"]);
             const boxes = nodes.map((n) => n.getBoundingClientRect());
             const label = (n) => (n.ariaLabel || n.innerText || n.tagName).replace(/\s+/g, " ").slice(0, 35);

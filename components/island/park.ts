@@ -1,3 +1,4 @@
+import { lagoonView } from "./lagoon";
 import type { Drum } from "./tape";
 import { autopia, east, flight, monorail, mover, south } from "./anaheim";
 import { loading, mountainCenter, tour, passage } from "./peopleMover";
@@ -77,7 +78,7 @@ export const parkStops = [
   { name: "PeopleMover", x: loading.x, z: loading.z + 18, yaw: 0 },
   { name: "Space Mountain", x: mountainCenter.x, z: 215, yaw: 0 },
   { name: "Tomorrowland Monorail", x: 514, z: -15, yaw: 0 },
-  { name: "Submarine Lagoon", x: 496, z: -24, yaw: 0.515 },
+  { name: "Submarine Lagoon", ...lagoonView },
 ] as const;
 export const moverColors = ["Lemon", "Sky", "Poppy", "Mint"] as const;
 export const moverPaint = ["#f8c72e", "#2879ba", "#db3a32", "#5cbb9e"] as const;

@@ -714,8 +714,6 @@
     box-shadow: var(--shadow);
     border-radius: 30px;
   }
-  .world:has(.trail button:nth-child(2)) .map,
-  .world:has(.trail button:nth-child(2)) .dial,
   .world:has(.visit, .trail) .honk {
     display: none;
   }
@@ -1387,12 +1385,12 @@
   .world:has(.visit.extra) :is(.map, .dial) {
     display: none;
   }
-  .world:has(.lines) :is(.map, .dial) {
+  .world:has(.lines, .trail button:nth-child(2)) :is(.map, .dial) {
     width: 60px;
     font-size: 22px;
     bottom: calc(var(--above-controls) + 74px);
   }
-  .world:has(.lines) .map span {
+  .world:has(.lines, .trail button:nth-child(2)) .map span {
     font-size: 10px;
   }
 }

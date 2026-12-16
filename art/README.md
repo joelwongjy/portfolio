@@ -39,7 +39,7 @@ Use M in the game to jump to a landmark. Follow the roads for the street frontag
 
 Keep the suspended car centred on its floor. The driving end faces positive Z and is turned around for the opposite cab. Park express cars face negative Z. The game supplies glazing, the working doors, seats and controls. Keep both cabs hollow and check sightlines in pilot and passenger views after exporting.
 
-Use the Monorail interchange entry on either map to walk between the platforms. The farmers’ market runs along the station road. Keep the delivery load separate for the shipping label, and the fan, barrier and gulls separate for animation. Market logos use the original files in `public` and are applied in `market.ts`.
+Use the Monorail interchange entry on either map to walk between the platforms. The farmers’ market runs along the station road. The coffee stall uses Tutor, the flower stand uses FloristBird and the orchard uses Grower. Their feet sit at the anchor origin. Keep the delivery load separate for the shipping label, and the fan, barrier and gulls separate for animation. Market logos use the original files in `public` and are applied in `market.ts`.
 
 The lagoon canopy follows the curved platform one bay at a time. OrbitJets rotates around the central mast. Keep its origin on the axis. The Lemon, Sky, Poppy and Mint PeopleMover bodies share an origin on the guideway and face negative Z in the game. Keep both facing benches and the four canopy posts in the asset. The game adds the moving doors and passengers separately.
 

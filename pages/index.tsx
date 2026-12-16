@@ -158,8 +158,7 @@ export default function Home() {
       if (near !== 3) game.current?.sound.stamp();
     }
     if (near === 3) game.current?.discover();
-    else if (near === 0 || near === 2) game.current?.inspect(near);
-    else show(near);
+    else game.current?.inspect(near);
   }, [stamps, stamp]);
   useEffect(() => {
     const root = world.current!;
@@ -786,9 +785,16 @@ export default function Home() {
             <div className={s.trail + (movie ? " " + s.screening : "")}>
               <button onClick={visit}>
                 <kbd>{movie ? "Esc" : "E"}</kbd>
-                {movie ? "Back" : state.replay ? "Replay your drive" : "Watch film"}
+                {movie ? "Back" : state.replay ? "Replay your drive" : "Island film"}
               </button>
-              {movie && <button onClick={() => setVlog(!vlog)}>{vlog ? "Back to film" : "NUS vlog"}</button>}
+              <button
+                onClick={() => {
+                  if (!movie) visit();
+                  setVlog(!vlog);
+                }}
+              >
+                {movie && vlog ? "Back to film" : "NUS vlog"}
+              </button>
               {movie && vlog ? (
                 <a href={"https://www.youtube.com/watch?v=" + vlogId} target="_blank" rel="noreferrer">
                   YouTube ↗
@@ -807,7 +813,7 @@ export default function Home() {
             <div className={s.trail}>
               {state.exhibit && <button onClick={() => game.current?.returnToRoad()}>Back</button>}
 
-              {!(supper && state.exhibit) && (
+              {!((supper || near === 1) && state.exhibit) && (
                 <button onClick={visit}>
                   <kbd>E</kbd>
                   {near === 0
@@ -824,7 +830,7 @@ export default function Home() {
                       : state.exhibit
                       ? "Try Wadio →"
                       : "Look at my desk"
-                    : places[near].section}
+                    : "Climb lighthouse"}
                 </button>
               )}
               {exhibitProject && (

@@ -65,12 +65,14 @@ const site = places[3];
 const center = new T.Vector3(site.x - 0.502, height(site.x, site.z) + 5.115, site.z);
 
 // A short coastal establishing sequence for visitors arriving by map.
-function coast(camera: T.PerspectiveCamera, t: number) {
+export function islandFilmView(camera: T.PerspectiveCamera, t: number) {
   const u = (t % 6) / 6;
   switch (Math.floor(t / 6) % 3) {
     case 0:
-      camera.position.set(-55 + u * 9, 11 + u * 3, -8 - u * 6);
-      camera.lookAt(-28, 6, -23);
+      // Keep the entire lantern in the wide screen as the lens tracks
+      // around the point. The market opens up behind the tower.
+      camera.position.set(-59 + u * 8, 14 + u * 3, -2 + u * 7);
+      camera.lookAt(-28, 10.4, -23);
       break;
     case 1:
       camera.position.set(68 - 21 * u, 9 + 3 * u, 123);
@@ -141,7 +143,7 @@ export function driveIn(scene: T.Scene, k: Palette, mobile: boolean) {
       if (shot) {
         lens.position.copy(shot.eye);
         lens.lookAt(shot.x, height(shot.x, shot.z) + 1.92, shot.z);
-      } else coast(lens, age);
+      } else islandFilmView(lens, age);
 
       // Render only while seated. Keep the projection itself out of the
       // second pass, including on a replay of the cinema approach.

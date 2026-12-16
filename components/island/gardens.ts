@@ -1,9 +1,9 @@
 import * as T from "three";
 
-import { autopia, east, monorail, mover, south } from "./anaheim";
+import { autopia, monorail, mover } from "./anaheim";
 import { nearArcade, closest, Obstacle, randomSequence } from "./map";
 import { Scenery } from "./scenery";
-import { passage } from "./lagoon";
+import { lagoonCenter, passage } from "./lagoon";
 
 import { visitor } from "./visitors";
 import { Batch, ivory, metal, wood } from "./shapes";
@@ -75,7 +75,7 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
     const s = (j % 2 ? 1 : -1) * (3.38 + rand() * 2.5),
       x = p.x + s * v.z,
       z = p.z - s * v.x;
-    if (closest({ x, z }, road) < 3.146 || z > -9 || Math.hypot(x - east(1648), z - south(489)) < 35) continue;
+    if (closest({ x, z }, road) < 3.146 || z > -9 || Math.hypot(x - lagoonCenter.x, z - lagoonCenter.z) < 35) continue;
     shrub(x, z, 0.78 + rand() * 0.66, j % 5 === 0);
     if (closest({ x, z }, paths) > 3.41 && j % 3) tree(x, z, 4.632 + rand() * 4.162);
   }
@@ -217,7 +217,7 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
       x < 350 ||
       x > 642 ||
       Math.abs(z - 36) < 9 ||
-      Math.hypot(x - east(1648), z - south(489)) < 36 ||
+      Math.hypot(x - lagoonCenter.x, z - lagoonCenter.z) < 36 ||
       (x > 385 && x < 471 && z > 195 && z < 251) ||
       closest({ x, z }, paths) < 4.55 ||
       closest({ x, z }, road) < 4.1 ||
@@ -271,8 +271,8 @@ export function gardens(b: Batch, obstacles: Obstacle[], models: Scenery) {
 function lagoon(b: Batch, obstacles: Obstacle[], models: Scenery) {
   const k = b.kit,
     rand = randomSequence(73),
-    cx = east(1648),
-    cz = south(489);
+    cx = lagoonCenter.x,
+    cz = lagoonCenter.z;
   const time = { value: 0 };
   const water = new T.Mesh(
     new T.CircleGeometry(32.8, 124),

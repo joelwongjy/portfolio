@@ -21,6 +21,7 @@ import type { Game, Status } from "./game";
 import s from "./Island.module.css";
 import { rampForks, arcadeWalk, motorWalk, coast, quayOutline, pierRoad, places, promenade, rail, roads } from "./map";
 import { homes } from "./neighborhoods";
+import { lagoonDock, lagoonView } from "./lagoon";
 import { parkStops } from "./park";
 import { mover, monorail } from "./anaheim";
 import { careerSites } from "./trail";
@@ -75,7 +76,12 @@ export function Chart({ status, seen, big = false }: { status: Status; seen: num
         strokeWidth="4"
       />
       <rect x="312" y="-230" width="338" height="530" fill="#97c17b" />
-      <path d="M496 -31L514 -15" fill="none" stroke="#fff3cb" strokeWidth="8" />
+      <path
+        d={`M${lagoonView.x} ${lagoonView.z} L${lagoonDock.x} ${lagoonDock.z} L514 -15`}
+        fill="none"
+        stroke="#fff3cb"
+        strokeWidth="8"
+      />
       <path d="M317 77V28H303M317 28H332V36M332 36H452" fill="none" stroke="#fff3cb" strokeWidth="8" />
       {parkRoads.map((line, i) => (
         <polyline key={i} fill="none" points={line} stroke="#fff2d1" strokeWidth="8" />

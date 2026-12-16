@@ -511,8 +511,8 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
   lineBoard(b, 317, 3.35, 77.09, 4.55, 0.89, bothLines("up", "up"));
 
   for (const { x, z, width, front, back } of interchangeBoards) {
-    b.box(blue, x, y + 2.44, z, width, 0.938, 0.134);
-    lineBoard(b, x, y + 2.44, z + 0.072, width - 0.041, 0.893, bothLines(front[0], front[1]));
+    b.box(blue, x, y + 2.89, z, width, 0.938, 0.134);
+    lineBoard(b, x, y + 2.89, z + 0.072, width - 0.041, 0.893, bothLines(front[0], front[1]));
     const directions: WayfindingRow[] =
       back.length === 2
         ? [
@@ -520,7 +520,7 @@ function interchange(b: Batch, obstacles: Obstacle[]) {
             ["Exit", back[1], blue],
           ]
         : [["Exit", back[0], blue]];
-    lineBoard(b, x, y + 2.44, z - 0.072, width - 0.041, 0.893, directions, Math.PI);
-    for (const side of [-1, 1]) b.box(teal, x + side * (width / 2 - 0.115), y + 1.085, z, 0.086, 2.14, 0.086);
+    lineBoard(b, x, y + 2.89, z - 0.072, width - 0.041, 0.893, directions, Math.PI);
+    for (const side of [-1, 1]) b.box(teal, x + side * (width / 2 - 0.115), y + 1.29, z, 0.086, 2.58, 0.086);
   }
 }

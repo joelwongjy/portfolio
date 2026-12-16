@@ -34,7 +34,41 @@ export function marketProp(model: string, k: Palette, demo: Demos) {
       light.visible = demo.live;
       display.group.visible = !demo.live;
     };
+  } else if (model === "Lock") {
+    const signal = new T.MeshBasicMaterial();
+    const led = new T.Mesh(k.disc, signal);
+    led.position.set(-0.13, 1.322, 1.22);
+    led.scale.set(0.171, 0.018, 0.171);
+    led.rotation.x = Math.PI / 2;
+    group.add(led);
+    update = () => {
+      signal.color.set(demo.unlocked ? "#51ffd2" : "#ff563d");
+    };
   } else if (model === "Java") {
+    // The A-frame doubles as the tutorial timetable.
+    const menu = new Batch(k);
+    for (const s of [-1, 1]) {
+      menu.box(ink, 1.156 + s * 0.417, 0.587, 1.062, 0.075, 0.917, 0.078, 0, -0.23);
+      menu.box(ink, 1.156 + s * 0.417, 0.587, 0.84, 0.075, 0.917, 0.078, 0, 0.23);
+    }
+    menu.box("#b57742", 1.156, 0.645, 1.066, 0.943, 0.827, 0.077, 0, -0.23);
+    const lesson = print(512, 448, (c) => {
+      c.fillStyle = "#163431";
+      c.fillRect(0, 0, 512, 448);
+      c.textAlign = "center";
+      c.fillStyle = "#ffc460";
+      c.font = "bold 149px Georgia";
+      c.fillText("Java", 256, 145);
+      c.fillStyle = ivory;
+      c.fillRect(49, 198, 414, 5);
+      c.font = "700 87px Barlow";
+      c.fillText("CS2030S", 256, 307);
+      c.fillText("CS2030", 256, 404);
+    });
+    menu.add(k.plane, lesson, 1.156, 0.657, 1.112, 0.856, 0.741, 1, 0, -0.23);
+    menu.group.position.set(0.46, 0.051, 0.16);
+    menu.group.scale.set(0.817, 0.767, 0.817);
+    group.add(menu.finish());
     // Fine tendrils rise from the two filled cups below the espresso machine.
     const steam = new T.MeshBasicMaterial({ color: "#fff8e9", transparent: true, opacity: 0.39, depthWrite: false });
     const vapour = new T.InstancedMesh(k.ball, steam, 12);
