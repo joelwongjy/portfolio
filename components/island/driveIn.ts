@@ -3,7 +3,15 @@ import { distance, height, places, spawn } from "./map";
 import type { Palette } from "./shapes";
 
 const fps = 18;
-type Motion = { spin: number; wheelAngle: number; steering: number; speed: number; braking: boolean };
+type Motion = {
+  pitch?: number;
+  roll?: number;
+  spin: number;
+  wheelAngle: number;
+  steering: number;
+  speed: number;
+  braking: boolean;
+};
 const stopped: Motion = { spin: 0, wheelAngle: 0, steering: 0, speed: 0, braking: false };
 type Shot = typeof spawn & Motion & { eye: T.Vector3; rail: number; time: number };
 
@@ -34,6 +42,8 @@ export class DriveReel {
           yaw: last.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * u,
           rail: mix(last.rail, rail),
           eye: last.eye.clone().lerp(eye, u),
+          pitch: mix(last.pitch ?? 0, motion.pitch ?? 0),
+          roll: mix(last.roll ?? 0, motion.roll ?? 0),
           spin: mix(last.spin, motion.spin),
           wheelAngle: mix(last.wheelAngle, motion.wheelAngle),
           steering: mix(last.steering, motion.steering),

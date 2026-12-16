@@ -182,7 +182,7 @@ export function trainAt(d: number) {
 
 // Separating axes of the two oriented footprints. The car can face across
 // the tracks, so its bumpers, not just its centre, must clear the train.
-const wheelbase = 2 * 1.639 * 1.104;
+export const wheelbase = 2 * 1.639 * 1.104;
 export const carSize = { w: 1.435, d: 3.19 };
 const carRadius = Math.hypot(carSize.w, carSize.d);
 export function carOverlaps(car: Point & { yaw: number }, obstacle: Obstacle) {
@@ -415,11 +415,41 @@ export class Trip {
   car = { ...spawn };
   speed = 0;
   steering = 0;
+  pitch = 0;
+  roll = 0;
+  private pitchRate = 0;
+  private rollRate = 0;
+  private brakeHeld = false;
+  braking = false;
+  impact = 0;
+  load = 0;
+  gear = 1;
+  odometer = 0;
+  park() {
+    this.speed = this.steering = this.load = this.impact = 0;
+    this.pitch = this.roll = this.pitchRate = this.rollRate = 0;
+    this.brakeHeld = this.braking = false;
+    this.gear = 1;
+  }
+  // Resolve load transfer on the same short steps as the axle, including
+  // after the wheels stop. Positive pitch lifts the nose, positive roll
+  // compresses the left springs on a right turn.
+  private settle(dt: number, acceleration: number) {
+    const pitch = clamp(acceleration * 0.0032, -0.048, 0.036);
+    const roll = clamp(((this.speed ** 2 * Math.tan(this.wheelAngle)) / wheelbase) * 0.006, -0.063, 0.063);
+    this.pitchRate += ((pitch - this.pitch) * 155 - this.pitchRate * 17) * dt;
+    this.rollRate += ((roll - this.roll) * 112 - this.rollRate * 15) * dt;
+    this.pitch += this.pitchRate * dt;
+    this.roll += this.rollRate * dt;
+  }
   trainDistance = 0;
   readonly coaches = [trainAt(0), trainAt(-coachSpacing)];
   readonly connector = gangway(this.coaches[0], this.coaches[1]);
   readonly trainObstacles = [...this.coaches, this.connector];
   private trainSpeed = 0;
+  get tramSpeed() {
+    return this.trainSpeed;
+  }
   private positionTrain(d: number) {
     this.trainDistance = d;
     this.coaches.forEach((coach, i) => Object.assign(coach, trainAt(d - i * coachSpacing)));
@@ -474,38 +504,76 @@ export class Trip {
       // On fast travel, let the rear carriage clear the station entrance.
       if (id === 0 && distance(trainAt(this.trainDistance), places[0]) < 32) this.positionTrain(31);
     }
-    this.speed = this.steering = 0;
+    this.park();
+  }
+  releaseBrake() {
+    this.brakeHeld = false;
   }
   step(dt: number, input: Controls) {
+    if (dt <= 0) return;
     // Bound integration even for slow frames and callers outside the render loop.
     if (dt > 0.01) {
       const n = Math.ceil(dt / 0.01);
       for (let i = 0; i < n; i++) this.step(dt / n, input);
       return;
     }
-    const throttle = Number(input.gas) - Number(input.brake);
-    const braking = throttle * this.speed < 0;
+    const previous = this.speed;
+    // Braking to a standstill keeps the brake applied. A fresh press at
+    // rest selects reverse. Both pedals together always request a stop.
+    if (!input.brake) this.brakeHeld = false;
+    else if (previous > 0 || input.gas) this.brakeHeld = true;
+    this.braking = this.brakeHeld || (input.gas && previous < 0);
+    const throttle = this.braking ? 0 : Number(input.gas) - Number(input.brake);
+    this.impact *= Math.exp(-dt * 8);
     if (throttle) this.departed = true;
     this.moveTrain(dt);
     const v = this.car;
     const lane =
+      nearArcade(v.x, v.z) ||
       (v.x >= 96 && Math.abs(v.z - (42 - 6 * clamp((v.x - 271) / 40, 0, 1))) < 5.45) ||
       Math.abs(v.x - 208) < 6 ||
       (v.x <= 110 && closest(v, roadPoints) < 4.6);
     // Let the Chevy open up on the causeway, easing off before the station curve.
     const openRoad =
-      lane && throttle > 0 && !braking && Math.abs(v.z - 42) < 5.3
-        ? clamp(Math.min((v.x - 92) / 32, (300 - v.x) / 42), 0, 1)
-        : 0;
-    this.speed += throttle * (braking ? 14 : 9 + 4 * openRoad) * dt;
-    this.speed *= Math.exp(-dt * (throttle ? (lane ? 0.49 - 0.055 * openRoad : 0.88) : 1.55));
-    this.speed = Math.max(-6, this.speed);
-    if (!throttle && Math.abs(this.speed) < 0.07) this.speed = 0;
-    this.steering += (Number(input.right) - Number(input.left) - this.steering) * (1 - Math.exp(-dt * 10));
+      lane && throttle > 0 && Math.abs(v.z - 42) < 5.3 ? clamp(Math.min((v.x - 92) / 32, (300 - v.x) / 42), 0, 1) : 0;
+    const magnitude = Math.abs(previous);
+    const grip = lane ? 1 : 0.74;
+    if (this.braking || !throttle) {
+      // A rolling stop uses much less deceleration than the service brake.
+      const drag = this.braking ? 14.5 * grip : (lane ? 1.12 : 2.25) + magnitude * (lane ? 0.5 : 0.8);
+      this.speed = Math.sign(previous) * Math.max(0, magnitude - drag * dt);
+    } else {
+      const thrust = (9 + 4 * openRoad) * grip;
+      const resistance = lane ? 0.49 - 0.055 * openRoad : 0.7;
+      this.speed = Math.max(-4.6, (previous + throttle * thrust * dt) * Math.exp(-dt * resistance));
+    }
+    this.load += (Math.abs(throttle) - this.load) * (1 - Math.exp(-dt * 9));
+    // Separate upshift and downshift thresholds avoid hunting on bends.
+    this.gear =
+      this.gear === 1
+        ? this.speed > 8
+          ? 2
+          : 1
+        : this.gear === 2
+        ? this.speed < 6.1
+          ? 1
+          : this.speed > 16
+          ? 3
+          : 2
+        : this.speed < 13
+        ? 2
+        : 3;
+    const direction = Number(input.right) - Number(input.left);
+    const response = !direction || direction * this.steering < 0 ? 13 : 10 - 4 * clamp(magnitude / 19, 0, 1);
+    this.steering += (direction - this.steering) * (1 - Math.exp(-dt * response));
     // Integrate around the rear axle. Wheel angle falls with speed and
     // reversing follows the same arc backwards. Never slide along world axes.
     const travel = this.speed * dt;
-    if (!travel) return;
+    if (!travel) {
+      this.speed = 0;
+      this.settle(dt, 0);
+      return;
+    }
     const turn = (travel * Math.tan(this.wheelAngle)) / wheelbase;
     const mid = v.yaw + turn / 2;
     const next = {
@@ -520,12 +588,19 @@ export class Trip {
       stair(next.x, next.z) ||
       this.obstacles.some((o) => carOverlaps(next, o))
     ) {
-      this.speed = 0;
+      if (magnitude > 1.3) {
+        this.impact = magnitude;
+        this.pitchRate -= clamp(previous * 0.057, -0.42, 0.82);
+      }
+      this.speed = this.load = 0;
+      this.settle(dt, 0);
       return;
     }
+    this.odometer += travel;
+    this.settle(dt, (this.speed - previous) / dt);
     Object.assign(v, next);
   }
   get wheelAngle() {
-    return this.steering * Math.atan(wheelbase / (5.45 + 0.037 * this.speed ** 2));
+    return this.steering * Math.atan(wheelbase / (5.45 + 0.077 * this.speed ** 2));
   }
 }

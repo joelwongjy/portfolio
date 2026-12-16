@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { wheelbase } from "./map";
 import { Batch, glass, ink, ivory, metal, Palette } from "./shapes";
 
 const half = Math.PI / 2,
@@ -28,7 +29,21 @@ export function convertible(k: Palette) {
   b.round(chrome, 0, 1.227, -1.109, 2.163, 0.074, 0.086, 0.036);
   b.beam(chrome, [0, 1.925, -0.825], [0, 1.8, -0.804], 0.038);
   b.round(ink, 0, 1.789, -0.808, 0.332, 0.12, 0.061, 0.026);
-  b.add(new T.TorusGeometry(0.262, 0.028, 8, 29), ivory, -0.488, 1.38, -0.667, 1, 1, 1, 0, 0.514);
+  const column = new T.Group(),
+    rim = new Batch(k);
+  column.position.set(-0.488, 1.38, -0.667);
+  column.rotation.x = 0.514;
+  rim.add(new T.TorusGeometry(0.262, 0.025, 8, 32), ivory, 0, 0, 0);
+  rim.cylinder(chrome, 0, 0, 0, 0.108, 0.072, half);
+  for (const angle of [0, Math.PI, -half])
+    rim.beam(chrome, [0, 0, 0], [0.25 * Math.cos(angle), 0.25 * Math.sin(angle), 0], 0.026);
+  column.add(rim.finish());
+  b.group.add(column);
+  const arms: { shoulder: T.Vector3; hand: T.Vector3; palm: T.Mesh; arm: T.Mesh }[] = [];
+  const skin = new T.MeshLambertMaterial({ color: "#bf7245" });
+  const up = new T.Vector3(0, 1, 0),
+    reach = new T.Vector3();
+  const ears: T.Group[] = [];
   // Driver in shades, and the co-pilot with floppy ears.
   const seated = new Batch(k);
   seated.ball("#23877c", -0.49, 1.413, -0.064, 0.696, 0.581, 0.497);
@@ -49,6 +64,7 @@ export function convertible(k: Palette) {
   puppy.ball(ink, 0, -0.022, -0.385, 0.123, 0.097, 0.093);
   puppy.ball("#ec7773", 0, -0.186, -0.329, 0.1, 0.139, 0.055);
   const headlights = new T.MeshPhongMaterial({ color: "#fff7ce", emissive: "#fff1c9", emissiveIntensity: 0 });
+  const backup = new T.MeshPhongMaterial({ color: "#fff9da", emissive: "#ffefb0", emissiveIntensity: 0 });
   const lamps = new T.MeshPhongMaterial({ color: "#bb1e16", emissive: "#ff3219", emissiveIntensity: 0.08 });
   for (const s of [-1, 1]) {
     driver.ball("#cd8454", s * 0.232, -0.018, 0.004, 0.089, 0.147, 0.103);
@@ -56,9 +72,20 @@ export function convertible(k: Palette) {
     driver.box(ink, s * 0.232, 0.046, -0.09, 0.032, 0.036, 0.22);
     driver.ball("#668899", s * 0.134, 0.05, -0.26, 0.082, 0.018, 0.014);
     driver.ball("#392822", s * 0.166, 0.174, -0.133, 0.238, 0.22, 0.219);
-    seated.beam("#bf7245", [-0.49 + s * 0.217, 1.421, -0.104], [-0.49 + s * 0.213, 1.44, -0.611], 0.131);
-    seated.ball("#cd8454", -0.49 + s * 0.213, 1.455, -0.605, 0.164);
-    puppy.ball("#9e501f", s * 0.256, -0.034, 0.031, 0.194, 0.416, 0.311);
+    const shoulder = new T.Vector3(-0.49 + s * 0.217, 1.445, -0.104);
+    const hand = new T.Vector3(s * 0.249, 0.073, 0.016);
+    const arm = new T.Mesh(k.pole, skin);
+    seated.group.add(arm);
+    const palm = new T.Mesh(k.ball, skin);
+    palm.position.copy(hand);
+    palm.scale.setScalar(0.145);
+    seated.group.add(palm);
+    arms.push({ shoulder, hand, palm, arm });
+    const ear = new Batch(k);
+    ear.ball("#9e501f", s * 0.028, -0.153, 0.018, 0.193, 0.398, 0.282);
+    ear.group.position.set(s * 0.228, 0.115, 0.014);
+    puppy.group.add(ear.finish());
+    ears.push(ear.group);
     puppy.ball(ink, s * 0.121, 0.063, -0.259, 0.077);
     puppy.ball(ivory, s * 0.116, 0.077, -0.292, 0.024);
     b.round(leather, s * 0.487, 1.279, 0.4, 0.109, 0.043, 0.099, 0.018);
@@ -79,7 +106,7 @@ export function convertible(k: Palette) {
     b.round(chrome, s * 1.019, 1.144, 2.599, 0.356, 0.87, 0.174, 0.085, 0, 0.088);
     b.round(lamps, s * 1.019, 1.169, 2.69, 0.248, 0.637, 0.12, 0.056, 0, 0.088);
     b.cylinder(chrome, s * 1.013, 0.904, 2.711, 0.298, 0.169, half);
-    b.cylinder(lamps, s * 1.013, 0.904, 2.805, 0.221, 0.107, half);
+    b.cylinder(backup, s * 1.013, 0.904, 2.805, 0.221, 0.107, half);
     b.cylinder(chrome, s * 0.912, 1.022, -2.554, 0.513, 0.198, half);
     b.cylinder(headlights, s * 0.912, 1.022, -2.663, 0.391, 0.047, half);
     b.round(chrome, 0, 0.466, s * 2.553, 2.431, 0.239, 0.382, 0.119);
@@ -95,7 +122,7 @@ export function convertible(k: Palette) {
     b.beam("#ffbd37", [0, 0.927, 2.646], [s * 0.578, 1.111, 2.645], 0.045);
     for (const t of [-1, 1]) {
       const z = t * 1.639;
-      b.cylinder(tyre, s * 1.135, 0.471, z, 0.948, 0.119, 0, half);
+      b.cylinder(ink, s * 1.135, 0.51, z, 0.912, 0.119, 0, half);
       const wheel = new Batch(k);
       wheel.cylinder(tyre, 0, 0, 0, 0.861, 0.343, 0, half);
       for (const [diam, offset, color] of [
@@ -105,9 +132,16 @@ export function convertible(k: Palette) {
       ] as const)
         wheel.cylinder(color, s * offset, 0, 0, diam, 0.036, 0, half);
       wheel.ball(chrome, s * 0.218, 0, 0, 0.14, 0.324, 0.324);
-      const group = wheel.finish();
-      group.position.set(s * 1.064, 0.432, z);
-      b.group.add(group);
+      const group = wheel.finish(),
+        wheelTrim = new Batch(k, false);
+      group.position.set(s * 1.064, 0.432, (t * wheelbase) / 2);
+      // A small valve stem and five lugs make rotation visible at low speed.
+      for (let i = 0; i < 5; i++) {
+        const theta = (i * 2 * Math.PI) / 5;
+        wheelTrim.ball(ink, s * 0.265, 0.097 * Math.sin(theta), 0.097 * Math.cos(theta), 0.029);
+      }
+      wheelTrim.ball(ink, s * 0.194, 0.3, 0, 0.036);
+      group.add(wheelTrim.finish());
       wheels.push(group);
     }
   }
@@ -135,14 +169,46 @@ export function convertible(k: Palette) {
   for (let i = -7; i <= 7; i++) b.box(chrome, i * 0.084, 0.795, -2.67, 0.028, 0.281, 0.031);
   b.sign("JOEL  •  57", 0, 0.675, 2.681, 0.686, 0.246, "#ffdf8a", ink);
   b.cylinder(chrome, 0, 1.066, 2.637, 0.158, 0.062, half);
+  const chassis = new T.Group();
+  const shell = b.finish();
+  shell.name = "Convertible body";
+  shell.scale.z = 1.104;
+  chassis.name = "Convertible";
+  chassis.add(shell, ...wheels);
   return {
-    body: b.finish(),
+    body: chassis,
+    shell,
     occupant,
     coPilot,
     dog,
     head,
     wheels,
+    pose(spin: number, wheelAngle: number, pitch = 0, roll = 0) {
+      shell.rotation.set(pitch, 0, roll);
+      // The two front wheels point at the same instantaneous turn centre.
+      const curvature = Math.tan(wheelAngle) / wheelbase;
+      wheels.forEach((wheel, i) => {
+        const yaw = i % 2 === 0 ? Math.atan2(wheelbase * curvature, 1 - wheel.position.x * curvature) : 0;
+        wheel.rotation.set(spin, -yaw, 0, "YXZ");
+      });
+      rim.group.rotation.z = -wheelAngle * 1.27;
+      column.updateMatrix();
+      for (const { arm, hand, palm, shoulder } of arms) {
+        reach.copy(hand).applyQuaternion(rim.group.quaternion).applyMatrix4(column.matrix);
+        palm.position.copy(reach);
+        arm.position.lerpVectors(shoulder, reach, 0.5);
+        reach.sub(shoulder);
+        arm.scale.set(0.126, reach.length(), 0.126);
+        arm.quaternion.setFromUnitVectors(up, reach.normalize());
+      }
+    },
     animate(time: number, speed: number, steering: number, braking: boolean, dipped = 0) {
+      backup.emissiveIntensity = speed < -0.05 ? 1.75 : 0;
+      const air = Math.min(1, Math.abs(speed) / 17);
+      ears.forEach((ear, i) => {
+        ear.rotation.x = -air * (1.14 + 0.18 * Math.sin(time * 16 + 1.8 * i) + 0.115 * Math.sin(time * 23));
+        ear.rotation.z = (i ? 1 : -1) * (0.07 + air * 0.36);
+      });
       head.rotation.y = -steering * 0.39;
       head.rotation.z = steering * speed * 0.004;
       dog.rotation.y =

@@ -1,3 +1,4 @@
+import type { Drum } from "./tape";
 import { autopia, east, flight, monorail, mover, south } from "./anaheim";
 import { loading, mountainCenter, tour, passage } from "./peopleMover";
 import { flightSpeed } from "./flight";
@@ -258,8 +259,16 @@ export class Park {
   elapsed = 0;
   movie = false;
   record = false;
-  instrument: "kick" | "snare" | "hat" = "snare";
-  drumAt = -10;
+  private strikes: Record<Drum, number> = { kick: -10, snare: -10, hat: -10 };
+  strike(part: Drum) {
+    this.strikes[part] = this.elapsed;
+  }
+  ageOf(part: Drum) {
+    return this.elapsed - this.strikes[part];
+  }
+  accent(part: Drum) {
+    return Math.exp(-10 * this.ageOf(part));
+  }
   result = "";
   get waiting() {
     return this.id === 0 && this.travel < -2;
@@ -375,7 +384,7 @@ export class Park {
     this.guest = true;
     this.speed = this.travel = 0;
     this.result = "";
-    trip.speed = trip.steering = 0;
+    trip.park();
   }
   interact(p: Point, trip: Trip, onFoot = false) {
     if (this.movie) {
@@ -412,7 +421,7 @@ export class Park {
     }
     const i = this.nearby(p);
     if (i < 0) return;
-    trip.speed = 0;
+    trip.park();
     if (i <= 3 || i === 6) {
       this.guest = true;
       this.id = i === 6 ? 2 : i;

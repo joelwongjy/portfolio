@@ -3,6 +3,15 @@
 export const tapeKey = "coast-drums-v1";
 export const drumBits = { kick: 1, snare: 2, hat: 4 } as const;
 export type Drum = keyof typeof drumBits;
+// The house drummer and the recorded take share a clock with the dancers.
+export function houseBeat(tick: number) {
+  const n = tick % 16;
+  return (
+    ([0, 3, 8, 11, 14].includes(n) ? drumBits.kick : 0) |
+    (n % 8 === 4 ? drumBits.snare : 0) |
+    (n % 2 === 0 ? drumBits.hat : 0)
+  );
+}
 export class Tape {
   recording = false;
   radio = false;
@@ -37,10 +46,11 @@ export class Tape {
   }
   // Live taps sound immediately. Don't double-trigger a tap just before
   // the quantized beat, or replay missed notes after a pause.
-  read(time: number) {
+  read(time: number, house = false) {
     const t = Math.floor(time * 4);
     if (this.lastTick === t) return 0;
     this.lastTick = t;
+    if (house) return houseBeat(t);
     return Number(this.pattern[t % 16]) & ~(t === this.liveTick ? this.liveMask : 0);
   }
 }

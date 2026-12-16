@@ -1242,9 +1242,16 @@ test("A live order travels between two stalls exactly once", () => {
   assert.equal(demo.product, "Salmon");
   assert.equal(demo.act("ShopBag", 0), "Parcel");
   assert.ok(demo.packed);
+  assert.equal(demo.deliveredFish, "");
   demo.act("Parcel", 0);
   assert.ok(!demo.packed);
+  assert.equal(demo.deliveredFish, "Salmon");
   assert.equal(demo.act("Parcel", 0), "ShopBag");
+  demo.act("ShopBag", 0);
+  demo.act("ShopBag", 0);
+  assert.equal(demo.deliveredFish, "Salmon");
+  demo.act("Parcel", 0);
+  assert.equal(demo.deliveredFish, "Tuna");
   demo.act("Lock", 0);
   assert.ok(demo.unlocked);
   demo.act("Lock", 0);
@@ -1498,7 +1505,8 @@ test("The map records individual stops without spoiling the next one", () => {
   assert.equal(explore(0, { x: 228, z: 42 }), district.pier | district.studio | district.van);
 });
 
-import { Tape } from "../components/island/tape";
+import { Tape, houseBeat } from "../components/island/tape";
+import { bearing, engineTone } from "../components/island/roadSound";
 import { Companion } from "../components/island/companion";
 
 test("A take loops across both bars, layers hits, and never doubles a live tap", () => {
@@ -1717,4 +1725,93 @@ test("The wharf ends at the quay and the short stair connects both ways", () => 
   walker.yaw = -Math.PI / 2;
   for (let i = 0; i < 280; i++) walker.step(0.01, { ...released, gas: true }, []);
   assert.ok(!walker.concourse && Math.abs(walker.x - 302) < 0.1);
+});
+
+function causewayDrive(speed: number) {
+  const trip = new Trip([]);
+  trip.car = { x: 140, z: 42, yaw: Math.PI / 2 };
+  trip.speed = speed;
+  return trip;
+}
+test("Holding the brake stops the car until the last finger lifts and presses again", () => {
+  const t = causewayDrive(15);
+  const input = new DriveInput(() => t.releaseBrake());
+  input.press(1, "brake");
+  t.step(0, input.controls);
+  assert.equal(t.speed, 15);
+  t.step(0.35, input.controls);
+  assert.ok(t.pitch < -0.02);
+  t.step(1, input.controls);
+  assert.equal(t.speed, 0);
+  const stopped = t.odometer;
+  input.press(2, "brake");
+  input.release(1);
+  t.step(1, input.controls);
+  assert.equal(t.odometer, stopped);
+  assert.ok(t.braking && Math.abs(t.pitch) < 0.0001);
+  input.release(2);
+  input.press(2, "brake");
+  t.step(1, input.controls);
+  assert.ok(t.speed < 0 && t.speed >= -4.6 && !t.braking);
+  assert.ok(t.odometer < stopped);
+  t.park();
+  assert.equal(t.pitch, 0);
+  assert.equal(t.load, 0);
+  assert.equal(t.speed, 0);
+});
+test("Coasting keeps momentum, both pedals brake, and steering eases at speed", () => {
+  const slow = causewayDrive(5),
+    fast = causewayDrive(18),
+    coast = causewayDrive(18);
+  slow.steering = fast.steering = 1;
+  assert.ok(slow.wheelAngle > fast.wheelAngle * 2);
+  fast.steering = 0;
+  coast.step(0.6, released);
+  fast.step(0.6, { ...released, gas: true, brake: true });
+  assert.ok(coast.speed > fast.speed + 2);
+  assert.ok(coast.odometer > fast.odometer);
+  fast.step(2, { ...released, gas: true, brake: true });
+  assert.equal(fast.speed, 0);
+});
+test("Slow frames preserve cornering, load transfer and distance travelled", () => {
+  const run = (hz: number) => {
+    const t = causewayDrive(10);
+    for (let i = 0; i < hz / 2; i++) t.step(1 / hz, { ...released, gas: true, right: true });
+    return t;
+  };
+  const base = run(120);
+  assert.ok(base.roll > 0.03 && base.pitch > 0.01);
+  for (const hz of [12, 30, 60]) {
+    const t = run(hz);
+    assert.ok(distance(t.car, base.car) < 0.04);
+    assert.ok(Math.abs(t.roll - base.roll) < 0.003);
+    assert.ok(Math.abs(t.odometer - base.odometer) < 0.04);
+  }
+});
+test("A shift drops the engine pitch, throttle opens the intake and turning reverses the stereo field", () => {
+  const low = engineTone(9, 1, 1),
+    high = engineTone(9, 2, 1),
+    coast = engineTone(9, 2, 0);
+  assert.ok(low.frequency > high.frequency);
+  assert.ok(high.level > coast.level && high.cutoff > coast.cutoff);
+  const listener = { x: 1, z: 1 },
+    wave = { x: 10, z: 1 };
+  assert.equal(bearing(listener, 0, wave), 1);
+  assert.equal(bearing(listener, Math.PI, wave), -1);
+  assert.equal(bearing(listener, 0, listener), 0);
+});
+test("Kick, snare and hi-hat retain separate animation clocks on a shared beat", () => {
+  const tape = new Tape(),
+    p = new Park();
+  assert.equal(tape.read(0, true), 5);
+  assert.equal(tape.read(0.1, true), 0);
+  assert.equal(houseBeat(3), 1);
+  assert.equal(tape.read(1, true), 6);
+  p.strike("kick");
+  p.strike("hat");
+  p.elapsed += 0.06;
+  p.strike("snare");
+  assert.equal(p.ageOf("hat"), p.ageOf("kick"));
+  assert.equal(p.accent("snare"), 1);
+  assert.ok(p.accent("kick") > 0.5 && p.accent("kick") < 0.6);
 });

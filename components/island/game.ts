@@ -144,14 +144,14 @@ function motion(scene: T.Scene, k: Palette) {
   };
 }
 const posRotation = (yaw: number) => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -yaw);
-function place(g: T.Object3D, p: { x: number; z: number; yaw: number }, lift: number, roll = 0) {
+function place(g: T.Object3D, p: { x: number; z: number; yaw: number }, lift: number) {
   const { x, z, yaw } = p,
     s = Math.sin(yaw),
     c = Math.cos(yaw);
   const slope = (height(x + s, z - c) - height(x - s, z + c)) * 0.5;
   const tilt = (height(x + c, z + s) - height(x - c, z - s)) * 0.5;
   g.position.set(x, height(x, z) + lift, z);
-  g.rotation.set(Math.atan(slope), -yaw, Math.atan(tilt) + roll, "YXZ");
+  g.rotation.set(Math.atan(slope), -yaw, Math.atan(tilt), "YXZ");
 }
 
 export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void) {
@@ -197,7 +197,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const depths = landscape(scene, k);
   const sky = atmosphere(scene, depths);
   const scenery = new Scenery(k.horizon);
-  const exposeFilm = filmLine(scene, k, obstacles);
+  const film = filmLine(scene, k, obstacles);
   let lens = 0,
     shutter = false,
     proof = "",
@@ -229,7 +229,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const parked = { ...spawn, ...carSize };
   const footObstacles = [...obstacles, ...trip.trainObstacles, parked];
   const car = convertible(k);
-  car.body.scale.z = 1.104;
+  car.pose(0, 0);
+  car.shell.add(film.keepsake);
   const dog = new Companion();
   const showDog = retriever(scene, k, car.dog);
   const passenger = car.occupant.clone();
@@ -278,12 +279,12 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   const shadow = new Batch(k, false);
   shadow.shadow(0, 0, 0, 4.42, 7.82);
   shadow.shadow(0, 0.003, 0, 3.79, 7.12);
-  for (const wheel of car.wheels)
-    shadow.shadow(wheel.position.x, 0.006, wheel.position.z * car.body.scale.z, 0.9, 1.32);
+  for (const wheel of car.wheels) shadow.shadow(wheel.position.x, 0.006, wheel.position.z, 0.9, 1.32);
   const contact = shadow.finish();
   scene.add(car.body, contact, ...train);
   const effects = motion(scene, k);
-  const input = new DriveInput();
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const input = new DriveInput(() => trip.releaseBrake());
   const controls = input.controls;
   const sim = new Service();
   const walker = new Walker();
@@ -314,11 +315,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
   let riding = false,
     cab = true,
     orbit = 0,
-    lean = 0,
-    wheelSpin = 0;
-  function setWheels(spin: number, wheelAngle: number) {
-    car.wheels.forEach((wheel, i) => wheel.rotation.set(spin, i % 2 === 0 ? -wheelAngle : 0, 0, "YXZ"));
-  }
+    speedView = 0,
+    turnView = 0;
   let pitch = -0.306,
     railZoom = 1,
     operating = false;
@@ -380,6 +378,15 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       lens = 0;
       shutter = false;
     }
+    const chasing = !riding && !walking && !park.aboard && !park.movie && !park.record && !gallery.title;
+    const followCar = chasing && !reducedMotion.matches && !held && time > manualUntil;
+    speedView =
+      chasing && !reducedMotion.matches
+        ? T.MathUtils.damp(speedView, T.MathUtils.smoothstep(trip.speed, 6, 26), 3.2, dt)
+        : 0;
+    turnView = chasing
+      ? T.MathUtils.damp(turnView, followCar ? trip.steering * T.MathUtils.smoothstep(trip.speed, 1, 11) : 0, 5.8, dt)
+      : 0;
     const fov = lens
       ? 2 * T.MathUtils.radToDeg(Math.atan((camera.aspect < 1 ? 0.94 : 0.57) / lens))
       : park.id === 2 && park.passenger
@@ -394,7 +401,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       ? clamp((2 * Math.atan(0.881 / camera.aspect) * 180) / Math.PI, 71, 134) * railZoom
       : walking
       ? clamp(84 / Math.pow(camera.aspect, 0.34), 63, 96)
-      : clamp(53 / Math.pow(camera.aspect / 1.55, 0.43), 48, 77);
+      : clamp(53 / Math.pow(camera.aspect / 1.55, 0.43), 48, 77) + 4.2 * speedView;
     const near = riding || park.aboard || lens ? 0.041 : 0.15;
     if (camera.fov !== fov || camera.near !== near) {
       camera.near = near;
@@ -441,6 +448,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       car.coPilot.visible = true;
       showDog(dog, time, false);
       car.occupant.visible = false;
+      car.pose(-trip.odometer / 0.431, 0);
       car.animate(time, 0, 0, false);
       player.body.visible = false;
       car.body.visible = contact.visible = true;
@@ -550,6 +558,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       }
     }
     park.updateVenue(active);
+    film.sway(time);
     // Stage the screen before placing the live vehicles. The replay never
     // writes to the physics state or changes the parked car.
     boats(time);
@@ -564,8 +573,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       car.coPilot.visible = true;
       car.body.visible = contact.visible = !!shot;
       if (shot) {
-        place(car.body, shot, 0.065, shot.steering * shot.speed * 0.005);
-        setWheels(shot.spin, shot.wheelAngle);
+        place(car.body, shot, 0.065);
+        car.pose(shot.spin, shot.wheelAngle, shot.pitch, shot.roll);
         car.animate(shot.time, shot.speed, shot.steering, shot.braking);
         place(contact, shot, 0.083);
         car.occupant.visible = true;
@@ -573,22 +582,20 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       placeTrain(shot?.rail);
     });
     const v = speed;
-    const braking = v >= 0 ? controls.brake : controls.gas;
+    const braking = trip.braking;
     const driving = !walking && !park.aboard && !park.movie && !park.record && !gallery.title;
     const dipped = driving ? T.MathUtils.smoothstep(night, 0.23, 0.8) : 0;
     car.animate(time, v, steering, driving && braking, dipped);
-    place(car.body, p, 0.065 + 0.012 * Math.sin(time * 2), steering * v * 0.005);
-    lean +=
-      ((walking || park.aboard ? 0 : Number(controls.gas) - Number(controls.brake)) - lean) * (1 - Math.exp(-dt * 5));
-    car.body.rotation.x += lean * 0.028;
+    place(car.body, p, 0.065);
+    const wheelSpin = -trip.odometer / 0.431;
+    car.pose(wheelSpin, trip.wheelAngle, trip.pitch, trip.roll);
     if (dipped > 0) {
       beam.intensity = 31 * dipped;
-      car.body.localToWorld(beam.position.set(0, 1.04, -2.69));
-      car.body.localToWorld(beam.target.position.set(0, -0.5, -13));
+      car.shell.localToWorld(beam.position.set(0, 1.04, -2.69));
+      car.shell.localToWorld(beam.target.position.set(0, -0.5, -13));
     }
     place(contact, p, 0.083);
-    wheelSpin -= (v * dt) / 0.441;
-    setWheels(wheelSpin, trip.wheelAngle);
+
     placeTrain();
     if (Math.abs(speed) > 0.5 && !held && time > manualUntil) {
       returning = true;
@@ -643,7 +650,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       cameraRise = 0;
       arm = Infinity;
     }
-    camera.lookAt(focus.x, focus.y + framing * 0.13, focus.z);
+    const lead = Math.min(1, framing / 10) * turnView * 0.65;
+    camera.lookAt(focus.x + Math.cos(yaw) * lead, focus.y + framing * 0.13, focus.z + Math.sin(yaw) * lead);
     if (walking && park.platform) {
       camera.position.set(walker.x, park.platform.point.y + 1.644 + 0.038 * Math.sin(walker.stride), walker.z);
       camera.rotation.set(walker.pitch, -walker.yaw, 0, "YXZ");
@@ -682,28 +690,27 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
             0.44 * (1 - T.MathUtils.smoothstep(distance, 5, 31))
           );
       const custom = tape.saved || tape.recording;
-      sound.jukebox(time, volume, !custom);
-      const notes = tape.read(time);
+      sound.jukebox(time, volume);
+      const notes = tape.read(time, !custom);
       if (notes && volume > 0.01)
         for (const part of ["kick", "hat", "snare"] as const) {
           if (!(notes & drumBits[part])) continue;
           sound.drum(part, volume);
-          if (park.record) {
-            park.instrument = part;
-            park.drumAt = park.elapsed;
-          }
+          park.strike(part);
         }
     }
     amusement.chaseDepth.value = driving ? camera.position.distanceTo(focus) : 0;
     amusement.update(park, camera, look, lookUp);
     practical.distance = 9;
     if (park.record) {
-      camera.position.set(229.7, 2.52, camera.aspect < 0.75 ? 36.95 : 35.337);
+      camera.position.set(229.35, 2.94, camera.aspect < 0.75 ? 36.95 : 35.24);
       camera.lookAt(230.19, 1.25, 31.6);
       player.body.visible = car.body.visible = contact.visible = false;
       practical.position.set(230.4, 4.28, 33.17);
       practical.color.set("#ffd091");
-      practical.intensity = 21 + 2 * Math.cos(time * 4 * Math.PI) + 8 * Math.exp(-12 * (park.elapsed - park.drumAt));
+      practical.intensity = reducedMotion.matches
+        ? 21
+        : 21 + 2 * Math.cos(time * 4 * Math.PI) + 8 * park.accent("kick") + 5 * park.accent("snare");
     } else if (gallery.stall) {
       const { x, y, z, yaw } = gallery.stall;
       practical.position.set(x + Math.sin(yaw) * 1.7, y + 2.76, z + Math.cos(yaw) * 1.7);
@@ -726,6 +733,8 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     else if (!walking && !park.aboard && !gallery.title && Math.abs(speed) > 1)
       cinema.reel.record(time, p, trip.trainDistance, camera.position, {
         spin: wheelSpin,
+        pitch: trip.pitch,
+        roll: trip.roll,
         wheelAngle: trip.wheelAngle,
         steering,
         speed,
@@ -762,13 +771,23 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       park.waiting ? 0 : park.aboard ? park.speed : Math.abs(speed),
       park.aboard && park.id !== 1,
       park.id === 1,
-      park.id === 0 ? park.travel : undefined
+      park.id === 0 ? park.travel : undefined,
+      park.aboard || park.movie || park.record || gallery.title
+        ? undefined
+        : {
+            listener: active,
+            yaw: walking ? walker.yaw : yaw,
+            trip,
+            driving,
+            stride: walking ? walker.stride : undefined,
+            time,
+          }
     );
     if (park.id === 2 && park.guest && !park.passenger) amusement.rearview(renderer, scene, time);
     renderer.render(park.id === 1 ? amusement.interior : scene, camera);
     if (shutter && lens) {
       shutter = false;
-      proof = exposeFilm(canvas);
+      proof = film.expose(canvas);
       exposed = time;
       updated = -1;
     }
@@ -1018,7 +1037,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       if (paused === value) return;
       paused = value;
       resetInput();
-      sound.update(0, false);
+      sound.pause(value);
     },
     pilot(delta: number) {
       park.setHandle(park.handle + delta);
@@ -1052,9 +1071,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
         if (park.active) sound.dispatch();
       } else if (park.nearby(walking ? walker : trip.car) === 5) sound.projector(park.movie);
       else if (park.id === 0) sound.doors(true);
-      else if (park.nearby(walking ? walker : trip.car) === 4) {
-        if (park.record) sound.snare();
-      } else if (park.active) sound.horn(true);
+      else if (park.active) sound.horn(true);
       else if (park.restraint) sound.doors(false);
       resetInput();
     },
@@ -1070,8 +1087,9 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       updated = -1;
     },
     inspect(place: number) {
-      trip.speed = 0;
+      trip.park();
       gallery.next(place, walking ? walker : trip.car);
+      if (gallery.title === "OpenJio") sound.supper();
       updated = -1;
     },
     returnToRoad() {
@@ -1193,8 +1211,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     },
     drum(part: Drum) {
       if (!park.record) return;
-      park.drumAt = park.elapsed;
-      park.instrument = part;
+      park.strike(part);
       sound.drum(part);
       if (tape.recording) {
         tape.hit(part, time);
@@ -1223,7 +1240,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
     switchVehicle() {
       park.leave(trip);
       if (riding) stationWalk = walking;
-      else trip.speed = 0;
+      else trip.park();
       riding = !riding;
       walking = riding && stationWalk;
       resetInput();
@@ -1268,7 +1285,7 @@ export function start(canvas: HTMLCanvasElement, notify: (state: Status) => void
       } else {
         if (!walking) {
           if (!walker.dismount(trip.car, [...obstacles, ...trip.trainObstacles])) return;
-          trip.speed = trip.steering = 0;
+          trip.park();
         } else {
           if (Math.hypot(walker.x - trip.car.x, walker.z - trip.car.z) > 4.5)
             canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 330 });

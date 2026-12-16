@@ -14,7 +14,8 @@ export type Demo = {
 
 export class Demos {
   private sale: "closed" | "live" | "packed" | "delivered" = "closed";
-  product = "";
+  product: "Salmon" | "Tuna" | "" = "";
+  deliveredFish: "Salmon" | "Tuna" | "" = "";
   code = "";
   date: string;
   unlocked = false;
@@ -45,7 +46,7 @@ export class Demos {
           ? { buttons: ["Send parcel"], message: this.product + " aboard" }
           : {
               buttons: ["Fish stall"],
-              message: this.sale === "delivered" ? this.product + " delivered" : "No orders yet",
+              message: this.sale === "delivered" ? this.product + " delivered to the izakaya" : "No orders yet",
             };
       case "Lock":
         return {
@@ -75,6 +76,7 @@ export class Demos {
         break;
       case "Parcel":
         if (!this.packed) return "ShopBag";
+        this.deliveredFish = this.product;
         this.sale = "delivered";
         break;
       case "Lock":

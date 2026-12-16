@@ -1,8 +1,11 @@
+import { RoadSound, Street } from "./roadSound";
 import { cues } from "./anaheim";
 import { driveTires, moverLength } from "./park";
 import { enclosures } from "./peopleMover";
 export class Sound {
   private context?: AudioContext;
+  private master?: GainNode;
+  private street?: RoadSound;
   private breeze?: GainNode;
   private noise?: AudioBuffer;
   private motor?: OscillatorNode;
@@ -21,6 +24,9 @@ export class Sound {
       return;
     }
     const ctx = (this.context = new AudioContext());
+    this.master = ctx.createGain();
+    this.master.gain.value = 0.85;
+    this.master.connect(ctx.destination);
     const noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
     const samples = noise.getChannelData(0);
     let last = 0;
@@ -32,14 +38,16 @@ export class Sound {
     wind.buffer = noise;
     wind.loop = true;
     this.noise = noise;
+    this.street = new RoadSound(ctx, this.master, noise);
     this.breeze = ctx.createGain();
-    wind.connect(this.breeze).connect(ctx.destination);
+    this.breeze.gain.value = 0;
+    wind.connect(this.breeze).connect(this.master!);
     wind.start();
     this.motor = ctx.createOscillator();
     this.motor.type = "triangle";
     this.volume = ctx.createGain();
     this.volume.gain.value = 0;
-    this.motor.connect(this.volume).connect(ctx.destination);
+    this.motor.connect(this.volume).connect(this.master!);
     this.motor.start();
   }
   private note(f: number, t: number, duration: number, v: number) {
@@ -52,7 +60,7 @@ export class Sound {
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.exponentialRampToValueAtTime(v, start + 0.014);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    o.connect(gain).connect(ctx.destination);
+    o.connect(gain).connect(this.master!);
     o.start(start);
     o.stop(start + duration);
   }
@@ -78,8 +86,16 @@ export class Sound {
     filter.frequency.value = hz;
     gain.gain.setValueAtTime(level, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + sec);
-    sample.connect(filter).connect(gain).connect(ctx.destination);
+    sample.connect(filter).connect(gain).connect(this.master!);
     sample.start(ctx.currentTime, Math.random() * 2, sec);
+  }
+  supper() {
+    // The bowl touches the table, then the chopsticks knock its rim.
+    this.burst(267, 0.126, 1.28);
+    for (const f of [812, 1786, 2904]) {
+      this.note(f, 0.062, 0.44, (0.019 * 812) / f);
+      this.note(f * 1.027, 0.31, 0.23, (0.014 * 812) / f);
+    }
   }
   shutter() {
     this.burst(1850, 0.084, 4);
@@ -98,7 +114,7 @@ export class Sound {
       amp.gain.setValueAtTime(0, at);
       amp.gain.linearRampToValueAtTime(0.026, at + 0.06);
       amp.gain.linearRampToValueAtTime(0, at + 0.211);
-      voice.connect(amp).connect(c.destination);
+      voice.connect(amp).connect(this.master!);
       voice.start(at);
       voice.stop(at + 0.22);
     }
@@ -160,16 +176,10 @@ export class Sound {
     this.note(181, 0, 0.162, 0.116 * level);
   }
   private nextRecord = 0;
-  jukebox(time: number, volume = 1, houseDrums = true) {
+  jukebox(time: number, volume = 1) {
     if (!this.on || volume < 0.01 || time < this.nextRecord) return;
     const n = Math.floor(time / 0.25) % 32;
     const root = [196, 196, 261.63, 293.66][Math.floor(n / 8)];
-    if (houseDrums && [0, 3, 8, 11, 14].includes(n % 16)) {
-      this.note(67, 0, 0.24, 0.14 * volume);
-      this.burst(140, 0.13, 2.8 * volume);
-    }
-    if (houseDrums && n % 8 === 4) this.burst(1110, 0.24, 5 * volume);
-    if (houseDrums && n % 2 === 0) this.burst(5200, 0.084, 4 * volume);
     const degree = [0, 4, 7, 9, 12, 9, 7, 4][n % 8];
     this.note(root * Math.pow(2, degree / 12), 0, 0.32, 0.066 * volume);
     if (n % 2 === 0) this.note(root / 2, 0, 0.39, 0.086 * volume);
@@ -179,9 +189,20 @@ export class Sound {
   stamp() {
     [523, 659, 784, 1046].forEach((f, i) => this.note(f, i * 0.077, 0.55, 0.075));
   }
-  update(speed: number, train: boolean, flight = false, belt?: number) {
+  pause(paused: boolean) {
+    if (this.context && this.master)
+      this.master.gain.setTargetAtTime(paused ? 0 : 0.85, this.context.currentTime, 0.018);
+  }
+  update(speed: number, train: boolean, flight = false, belt?: number, street?: Street) {
     const ctx = this.context;
     if (!ctx || !this.on || !this.volume || !this.motor) return;
+    this.street?.update(street);
+    if (street) {
+      this.lastTire = undefined;
+      this.breeze?.gain.setTargetAtTime(0.09 + Math.min(1.4, (speed / 24) ** 2), ctx.currentTime, 0.27);
+      this.volume.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      return;
+    }
     // These cars coast over rubber drives in the track. Trigger the
     // brief contact sound at the same distances as the visible tires.
     if (belt !== undefined) {
@@ -197,7 +218,11 @@ export class Sound {
       return;
     }
     this.lastTire = undefined;
-    this.breeze?.gain.setTargetAtTime(flight ? 0.23 + 1.65 * (speed / 14.3) ** 2 : 1, ctx.currentTime, 0.25);
+    this.breeze?.gain.setTargetAtTime(
+      flight ? 0.23 + 1.65 * (speed / 14.3) ** 2 : train ? 0.28 + Math.min(speed / 24, 0.7) : 0.035,
+      ctx.currentTime,
+      0.25
+    );
     if (flight) speed = 0;
     this.motor.frequency.setTargetAtTime(41 + speed * (train ? 5 : 3.4), ctx.currentTime, 0.09);
     this.volume.gain.setTargetAtTime(Math.min(speed * 0.014, train ? 0.019 : 0.053), ctx.currentTime, 0.06);

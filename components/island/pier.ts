@@ -283,7 +283,11 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   studio.position.set(228, 0, 24);
   scene.add(studio);
   // Floor kit at the front of the rehearsal space.
-  visitor(b, 230.31, 0.046, 31.27, -0.24, 3);
+  // The player can see both wrists over the rack toms. Keep the sticks
+  // in the hands, with a different contact point on the snare and hats.
+  visitor(b, 230.31, 0.814, 31.26, 0, 3, "drummer");
+  b.cylinder(ink, 230.31, 0.7, 31.26, 0.54, 0.12);
+  b.cylinder(metal, 230.31, 0.37, 31.26, 0.08, 0.64);
   // Woven mat, cable and stage lip join the kit to the room.
   b.box("#922e29", 229.925, 0.065, 31.224, 4.618, 0.052, 3.713);
   for (const side of [-1, 1])
@@ -331,9 +335,21 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
   scene.add(hat.finish());
   const sticks = [-1, 1].map((side) => {
     const stick = new Batch(k);
-    stick.beam(ivory, [0, 0, 0], [side * 0.28, 0.29, 0.52], 0.038);
-    stick.group.position.set(230.31 + side * 0.26, 1.13, 31.51);
+    const hatSide = side > 0;
+    const x = 230.31 + side * 0.36,
+      y = hatSide ? 1.44 : 1.298,
+      z = 31.595;
+    const contact = new T.Vector3(hatSide ? 230.87 : 229.62, hatSide ? 1.62 : 1.146, hatSide ? 31.905 : 32.046);
+    const tip = contact.sub(new T.Vector3(x, y, z));
+    const handle = tip.clone().multiplyScalar(-0.18);
+    stick.beam("#efb56c", handle.toArray(), tip.toArray(), 0.034);
+    stick.ball(ivory, tip.x, tip.y, tip.z, 0.048);
+    stick.ball("#c07c59", 0, 0, 0, 0.157);
+    stick.group.position.set(x, y, z);
     scene.add(stick.finish());
+    const shoulderX = 230.31 + side * 0.246;
+    b.beam("#7294d3", [shoulderX, 1.337, 31.28], [x, 1.119, 31.338], 0.161);
+    b.beam("#c07c59", [x, 1.119, 31.338], [x, y, z], 0.122);
     return stick.group;
   });
   obstacles.push({ x: 230.28, z: 31.93, w: 1.38, d: 0.78 });
@@ -402,18 +418,14 @@ export function pier(scene: T.Scene, k: Palette, obstacles: Obstacle[], scenery:
     chaseDepth,
     update: (...args: Parameters<typeof park.update>) => {
       const state = args[0];
-      practice(state.elapsed);
-      const age = state.elapsed - state.drumAt;
-      const hit = state.record ? Math.exp(-12 * age) : 0;
-      kick.group.scale.z = 1 + (state.instrument === "kick" ? hit * 0.276 : 0);
-      hat.group.rotation.x = state.instrument === "hat" ? hit * 0.315 * Math.cos(age * 56) : 0;
-      sticks.forEach((stick, i) => {
-        stick.rotation.x = state.record
-          ? 0.37 +
-            0.34 * Math.cos(state.elapsed * 4 * Math.PI + i * Math.PI) +
-            (state.instrument === "snare" ? 0.66 * hit : 0)
-          : 0.32;
-      });
+      const bass = state.accent("kick"),
+        snare = state.accent("snare"),
+        tick = state.accent("hat");
+      practice(state.elapsed, bass, snare);
+      kick.group.scale.z = 1 + 0.044 * bass;
+      hat.group.rotation.x = tick * 0.17 * Math.sin(state.ageOf("hat") * 56);
+      sticks[0].rotation.x = -0.97 * (1 - snare);
+      sticks[1].rotation.x = -0.47 * (1 - tick);
       park.update(...args);
     },
   };

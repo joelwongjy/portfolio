@@ -151,13 +151,13 @@ function practice(k: Palette, j: number) {
   root.rotation.y = (1 - j) * 0.173;
   return {
     root,
-    step(t: number) {
+    step(t: number, kick: number, snare: number) {
       const beat = (t - j * 0.041) * Math.PI * 2;
       const shift = Math.cos(beat),
         bounce = Math.sin(beat * 2);
-      const hip = 0.811 + 0.059 * bounce;
+      const hip = 0.811 + 0.059 * bounce - 0.064 * kick;
       upper.group.position.set(0.192 * shift, hip, 0);
-      upper.group.rotation.set(0.123 + 0.086 * bounce, 0.34 * Math.sin(beat), -0.18 * shift);
+      upper.group.rotation.set(0.123 + 0.086 * bounce + 0.15 * kick, 0.34 * Math.sin(beat), -0.18 * shift);
       for (const { s, arm, leg, calf, shoe } of limbs) {
         const lift = Math.max(0, -s * shift);
         const ankle = 0.125 + 0.159 * lift;
@@ -175,7 +175,7 @@ function practice(k: Palette, j: number) {
             "ZXY"
           );
         }
-        arm.rotation.z = s * (0.55 + 0.42 * Math.sin(beat * 2)) - 0.48 * shift;
+        arm.rotation.z = s * (0.55 + 0.42 * Math.sin(beat * 2) + 0.52 * snare) - 0.48 * shift;
         arm.rotation.x = -0.41 - s * 0.72 * Math.sin(beat) + 0.42 * Math.cos(beat * 0.5);
       }
     },
@@ -333,10 +333,10 @@ export function pierLife(scene: T.Scene, k: Palette, models: Scenery, obstacles:
   sightline(flare, depth);
   const haze = new T.Points(halos, flare);
   scene.add(b.finish(), pools.finish(), haze);
-  return (time: number) => {
+  return (time: number, kick: number, snare: number) => {
     light.opacity = blueHour(time) * 0.72;
     flare.opacity = light.opacity * 0.84;
     haze.visible = pools.group.visible = light.opacity > 0.02;
-    trio.forEach((d) => d.step(time));
+    trio.forEach((d) => d.step(time, kick, snare));
   };
 }

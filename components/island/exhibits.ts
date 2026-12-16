@@ -61,6 +61,95 @@ const builds = [
   dates: "",
 }));
 
+// A duplicate of the group order left in the clip at the kitchen pass.
+function supperOrder(b: Batch, demo: Demos) {
+  const paper = print(512, 684, (c) => {
+    c.fillStyle = "#fff5db";
+    c.fillRect(0, 0, 512, 684);
+    c.fillStyle = "#862f27";
+    c.font = "bold 94px Georgia, serif";
+    c.fillText("OpenJio", 43, 151);
+    c.fillStyle = "#243637";
+    c.font = "700 53px Barlow";
+    c.fillText("NUS   /   ORBITAL", 46, 227);
+    for (const y of [265, 506]) for (let x = 44; x < 464; x += 22) c.fillRect(x, y, 14, 4);
+    c.font = "700 70px Barlow";
+    c.fillText("3 × Ramen", 45, 366);
+    c.font = "700 48px Barlow";
+    c.fillText("Extra egg", 46, 447);
+    c.save();
+    c.translate(255, 595);
+    c.rotate(-0.09);
+    c.lineWidth = 6;
+    c.strokeStyle = c.fillStyle = "#117064";
+    c.strokeRect(-160, -52, 320, 90);
+    c.textAlign = "center";
+    c.font = "700 62px Barlow";
+    c.fillText("PICKED UP", 0, 13);
+    c.restore();
+  });
+  b.add(b.kit.plane, paper, 0, 1.86, -1.32, 0.52, 0.69, 1, 0, 0, -0.04);
+  b.cylinder(ink, 0, 1.18, -1.403, 0.045, 2.096);
+  b.box(ink, 0, 2.187, -1.372, 0.07, 0.07, 0.147);
+  b.box(ink, 0.014, 2.197, -1.308, 0.192, 0.072, 0.042);
+  b.box("#d5ba77", 0.014, 2.224, -1.305, 0.083, 0.081, 0.044);
+
+  // The kitchen keeps the last delivery on the table until its replacement
+  // arrives. A new livestream or a package still on the truck leaves it alone.
+  const board = new Batch(b.kit);
+  const fish = new T.MeshPhongMaterial({ shininess: 42 });
+  for (const side of [-1, 1]) board.box(wood, side * 0.263, 1.057, -0.263, 0.067, 0.113, 0.337);
+  board.round("#e8ad65", 0, 1.148, -0.263, 0.749, 0.083, 0.413, 0.027);
+  for (const i of [-1, 0, 1]) {
+    const x = i * 0.217;
+    board.round(ivory, x, 1.25, -0.263, 0.161, 0.119, 0.264, 0.051);
+    board.round(fish, x, 1.329, -0.263, 0.179, 0.073, 0.333, 0.035);
+    for (const j of [-1, 0, 1]) board.box("#ffddbf", x, 1.366, -0.263 + 0.082 * j, 0.128, 0.005, 0.012, 0.43);
+  }
+  board.group.name = "Market delivery";
+  board.group.visible = false;
+  b.group.add(board.finish());
+  let served = "";
+  return () => {
+    if (served === demo.deliveredFish) return;
+    served = demo.deliveredFish;
+    board.group.visible = true;
+    fish.color.set(served === "Salmon" ? "#ff713f" : "#b92e45");
+    const c = (paper.map!.image as HTMLCanvasElement).getContext("2d")!;
+    c.fillStyle = "#fff5db";
+    c.fillRect(40, 390, 454, 97);
+    c.fillStyle = "#243637";
+    c.fillText("3 × " + served + " nigiri", 46, 447, 427);
+    paper.map!.needsUpdate = true;
+  };
+}
+
+function hotBowls(b: Batch) {
+  const clock = { value: 0 };
+  const vapor = new T.ShaderMaterial({
+    uniforms: { clock },
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    vertexShader: `varying vec2 st;
+      void main(){st=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 st; uniform float clock;
+      void main(){
+        float a=0.;
+        for(int i=0;i<3;i++){
+          float p=float(i)*2.09, h=st.y;
+          float curl=sin(p+6.*h-clock*1.93)+.4*sin(11.*h-clock*2.85-p);
+          float dx=(st.x-.30-.20*float(i)-(.028+.055*h)*curl)/(.052+.09*h);
+          a+=exp(-dx*dx)*(.52+.36*cos(p+h*9.-clock*3.));
+        }
+        gl_FragColor=vec4(1.,.94,.83,.29*a*smoothstep(0.,.16,st.y)*(1.-smoothstep(.2,1.,st.y)));
+      }`,
+  });
+  for (const side of [-1, 0, 1])
+    b.add(b.kit.plane, vapor, side * 0.754, 1.72, side ? -0.077 : 0.482, 0.61, 0.78, 1, side * 0.38);
+  return (time: number) => (clock.value = time);
+}
+
 export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles: Obstacle[]) {
   const demo = new Demos();
   const entry = new Batch(k);
@@ -164,7 +253,8 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       : deskY;
     const b = new Batch(k);
     b.group.position.set(x, y, z);
-    if (supper) {
+    const stool = supper ? new Batch(k) : undefined;
+    if (stool) {
       b.group.rotation.y = supperTable.yaw;
       b.group.scale.setScalar(0.8);
       b.cylinder(ink, 0, 0.433, 0, 0.207, 0.879);
@@ -172,17 +262,25 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       b.cylinder("#643526", 0, 0.896, 0, 2.338, 0.152);
       b.cylinder("#df9759", 0, 0.978, 0, 2.297, 0.05);
       for (const side of [-1, 0, 1]) {
+        b.shadow(side * 0.754, 1.006, side ? -0.077 : 0.482, side ? 0.71 : 0.83);
         const dx = 1.46 * side;
         const dz = side ? 0 : 1.46;
-        b.cylinder("#5d2722", dx, 0.304, dz, 0.563, 0.582);
-        b.cylinder("#983621", dx, 0.599, dz, 0.659, 0.092);
+        const seat = side ? b : stool;
+        seat.cylinder("#5d2722", dx, 0.304, dz, 0.563, 0.582);
+        seat.cylinder("#983621", dx, 0.599, dz, 0.659, 0.092);
         if (!side) continue;
         for (let j = 0; j < 2; j++) {
           b.cylinder(j ? "#dfad65" : "#914b32", 0.476 * side + j * 0.214, 1.141, -0.697, 0.163, 0.274);
           b.cylinder(ivory, 0.476 * side + j * 0.214, 1.287, -0.697, 0.171, 0.036);
         }
       }
-      obstacles.push({ x, z: z + 1.17, w: 0.33, d: 0.33 });
+      b.group.add(stool.finish());
+      obstacles.push({
+        x: x + 1.17 * Math.sin(supperTable.yaw),
+        z: z + 1.17 * Math.cos(supperTable.yaw),
+        w: 0.33,
+        d: 0.33,
+      });
     }
     if (i === 0) {
       for (const side of [-1, 1]) {
@@ -193,11 +291,13 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       }
     }
     const model = scenery.site("exhibits", info.model);
-    model.scale.setScalar([0.932, 0.676, 0.541][i]);
-    model.position.set(0, [1.72, 1.802, 1.267][i], supper ? 0.482 : -0.101);
+    model.scale.setScalar([0.932, 0.676, 0.457][i]);
+    model.position.set(0, [1.72, 1.802, 1.225][i], supper ? 0.482 : -0.101);
     b.group.add(model);
     const sync = i === 0 ? terminals(model, k, demo) : undefined;
+    const steam = supper ? hotBowls(b) : undefined;
     const diners: ((t: number, viewing: boolean) => void)[] = [];
+    const serve = supper ? supperOrder(b, demo) : undefined;
     if (supper) {
       for (const side of [-1, 1]) {
         const bowl = scenery.site("exhibits", "Supper");
@@ -230,6 +330,9 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       center: [1.75, 1.87, 2.47][i],
       width: [1.641, 1.322, 3.61][i],
       update(t: number, dt: number, p: Point, viewing: boolean) {
+        if (stool) stool.group.position.z = viewing ? -0.84 * seated : 0;
+        serve?.();
+        steam?.(t);
         for (const look of diners) look(t, viewing);
         sync?.();
         if (!days || (!viewing && distance(p, { x, z }) > 12)) return;
@@ -249,6 +352,9 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       },
     };
   });
+  let seatedAt = 0;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let seated = 0;
   let selection: (typeof coast)[number] | (typeof projectsInTown)[number] | undefined;
   return {
     get controls() {
@@ -266,6 +372,7 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
     },
     next(place: number, p: Point) {
       if (place === 2 && atSupper(p)) {
+        seatedAt = 0;
         selection = projectsInTown[2];
         return;
       }
@@ -295,6 +402,10 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       return selection?.info;
     },
     update(t: number, dt: number, p: Point, camera: T.PerspectiveCamera) {
+      if (selection === projectsInTown[2]) {
+        seatedAt += dt;
+        seated = still.matches ? 1 : T.MathUtils.smoothstep(seatedAt, 0.15, 1.3);
+      }
       for (const item of coast) item.update(t, dt, p, item === selection);
       for (const item of projectsInTown) item.update(t, dt, p, item === selection);
       if (!selection) return;
@@ -304,6 +415,17 @@ export function exhibits(scene: T.Scene, k: Palette, scenery: Scenery, obstacles
       // Keep the monitor and the calendar in frame together.
       const width = wadio && portrait ? 1.67 : selection.width;
       const tan = Math.tan((camera.fov * Math.PI) / 360);
+      if (selection === projectsInTown[2]) {
+        // The third stool faces the counter. Clear the chopsticks and
+        // keep both friends in shot on tall phones.
+        const seat = Math.max(2.08, 1.49 / (tan * camera.aspect));
+        const entrance = Math.max(5.6, 3.45 / (tan * camera.aspect));
+        const reach = T.MathUtils.lerp(entrance, seat, seated);
+        const eye = T.MathUtils.lerp(3.31, 1.8 + 0.22 * (seat - 2.08), seated);
+        camera.position.set(x + reach * Math.sin(yaw), y + eye, z + reach * Math.cos(yaw));
+        camera.lookAt(x, y + T.MathUtils.lerp(1.85, 0.88, seated), z);
+        return;
+      }
       const project = projectsInTown.some((item) => selection === item);
       const d = Math.max(
         project ? 2.19 : 4.25,

@@ -13,6 +13,8 @@ export function capturePointer(target: Element, id: number) {
 export class DriveInput {
   readonly controls: Controls = { left: false, right: false, gas: false, brake: false };
   onChange?: (controls: Controls) => void;
+  // A quick release and second press can both arrive between frames.
+  constructor(private brakeReleased?: () => void) {}
   private held = new Map<Source, keyof Controls | undefined>();
 
   press(source: Source, action: keyof Controls) {
@@ -39,10 +41,12 @@ export class DriveInput {
 
   private update() {
     const c = this.controls;
+    const braking = c.brake;
     c.left = c.right = c.gas = c.brake = false;
     this.held.forEach((action) => {
       if (action) c[action] = true;
     });
+    if (braking && !c.brake) this.brakeReleased?.();
     this.onChange?.({ ...c });
   }
 }
