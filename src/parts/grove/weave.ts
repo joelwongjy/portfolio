@@ -1,0 +1,137 @@
+import * as T from "three";
+
+export type N3 = [number, number, number];
+export type Tint = [number, number, number];
+export type Spray = { at: N3; dir: N3; out: N3; size: number; cell: number; tint: Tint; rank: number; ao?: number; flex?: number; shine?: number; soft?: number; lie?: boolean; quarter?: number; hang?: boolean; wide?: number; bend?: number; mid?: boolean };
+export type Shape = { geometry: T.BufferGeometry; ranks: Float32Array };
+
+export const GROVE = 16, BARK = 32, REACH = 8, FINE = 50;
+export const hex = (s: string): Tint => { const c = new T.Color(s); return [c.r, c.g, c.b]; };
+export const vary = (c: Tint, r: () => number, a = 0.18): Tint => { const k = 1 + (r() - 0.5) * 2 * a, w = (r() - 0.5) * a * 0.7; return [c[0] * k * (1 + w), c[1] * k, c[2] * k * (1 - w)]; };
+const unit = (x: number, y: number, z: number): N3 => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+
+export class Weave {
+  p: number[] = []; n: number[] = []; u: number[] = []; c: number[] = []; k: number[] = []; o: number[] = [];
+  faces: { rank: number; i: number[] }[] = [];
+  constructor(public r: () => number) {}
+  get count() { return this.p.length / 3; }
+
+  point(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, t: Tint, ao: number, flex: number, phase: number, shine: number, rx: number, ry: number, rz: number, rank: number) {
+    this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.c.push(t[0], t[1], t[2]); this.k.push(ao, flex, phase, shine); this.o.push(x - rx, y - ry, z - rz, rank);
+    return this.p.length / 3 - 1;
+  }
+
+  spray(s: Spray) {
+    const { r } = this, [dx, dy, dz] = unit(...s.dir), [ox, oy, oz] = s.out, j = s.lie ? 0.25 : 1.4;
+    let fx = ox + (r() - 0.5) * j, fy = oy + (r() - 0.5) * j, fz = oz + (r() - 0.5) * j;
+    const along = fx * dx + fy * dy + fz * dz;
+    [fx, fy, fz] = unit(fx - dx * along, fy - dy * along, fz - dz * along);
+    const sx = dy * fz - dz * fy, sy = dz * fx - dx * fz, sz = dx * fy - dy * fx;
+    const size = s.size, wide = size * (s.wide ?? 1), soft = s.soft ?? 0.45, bend = (s.bend ?? 0.2) * size, own = s.cell >= GROVE, cell = own ? s.cell - GROVE : s.cell;
+    const span = s.quarter === undefined ? 0.25 : 0.125, cx = (cell % 4) * 0.25 + ((s.quarter ?? 0) % 2) * span, cy = Math.floor(cell / 4) * 0.25 + ((s.quarter ?? 0) >> 1) * span, pad = own ? 0.0025 : 0.004, flip = r() < 0.5, phase = r(), flex = s.flex ?? 0.5;
+    const back = s.mid ? 0.5 : 0, [ax, ay, az] = s.at, mx = ax + dx * size * (0.5 - back), my = ay + dy * size * (0.5 - back), mz = az + dz * size * (0.5 - back), id: number[] = [];
+    for (let q = 0; q < 4; q++) {
+      const a = q & 1, b = q >> 1, x = (a - 0.5) * wide, y = (b - back) * size, sag = b * bend, [nx, ny, nz] = unit((fx + sx * (a - 0.5) * 0.7 + dx * (b - 0.5) * 0.4) * (1 - soft) + ox * soft, (fy + sy * (a - 0.5) * 0.7 + dy * (b - 0.5) * 0.4) * (1 - soft) + oy * soft, (fz + sz * (a - 0.5) * 0.7 + dz * (b - 0.5) * 0.4) * (1 - soft) + oz * soft);
+      const u = cx + pad + (flip ? 1 - a : a) * (span - pad * 2), v = 1 - (cy + pad + (s.hang ? b : 1 - b) * (span - pad * 2));
+      id.push(this.point(ax + dx * y + sx * x - fx * sag, ay + dy * y + sy * x - fy * sag, az + dz * y + sz * x - fz * sag, nx, ny, nz, u + (own ? 1 : 0), v, s.tint, s.ao ?? 1, flex * (0.35 + 0.65 * b), phase, s.shine ?? 0.5, mx, my, mz, s.rank));
+    }
+    this.faces.push({ rank: s.rank, i: [id[0], id[1], id[3], id[0], id[3], id[2]] });
+  }
+
+  tube(line: number[], sides: number, tint: Tint, rank: number, flex = 0, ao = 1) {
+    const n = line.length / 4, spin = this.r() * 7;
+    let sx = 1, sy = 0, sz = 0.01, long = this.r() * 5, last: number[] = [];
+    for (let j = 0; j < n; j++) {
+      const a = Math.max(0, j - 1) * 4, b = Math.min(n - 1, j + 1) * 4, q = j * 4, [dx, dy, dz] = unit(line[b] - line[a], line[b + 1] - line[a + 1], line[b + 2] - line[a + 2]);
+      let d = sx * dx + sy * dy + sz * dz;
+      [sx, sy, sz] = unit(sx - dx * d, sy - dy * d, sz - dz * d);
+      const tx = dy * sz - dz * sy, ty = dz * sx - dx * sz, tz = dx * sy - dy * sx, rad = line[q + 3];
+      if (j) long += Math.hypot(line[q] - line[q - 4], line[q + 1] - line[q - 3], line[q + 2] - line[q - 2]);
+      const row: number[] = [];
+      for (let s = 0; s <= sides; s++) {
+        const t = (s / sides) * Math.PI * 2, c = Math.cos(t), w = Math.sin(t), nx = sx * c + tx * w, ny = sy * c + ty * w, nz = sz * c + tz * w;
+        row.push(this.point(line[q] + nx * rad, line[q + 1] + ny * rad, line[q + 2] + nz * rad, nx, ny, nz, 2.001 + (((s / sides) * Math.max(1, Math.round(line[3] * 9)) + spin) % 50) , long * 0.8, tint, ao, flex * (j / Math.max(1, n - 1)), 0.5, 0.1, line[q], line[q + 1], line[q + 2], rank));
+      }
+      if (j) for (let s = 0; s < sides; s++) this.faces.push({ rank, i: [last[s], row[s + 1], last[s + 1], last[s], row[s], row[s + 1]] });
+      last = row;
+    }
+  }
+
+  slab(a: N3, b: N3, c: N3, d: N3, n: N3, tint: Tint, ao: number, leaf = 0) {
+    const id = [a, b, c, d].map((p) => this.point(...p, ...n, leaf ? 90 : 40 + (p[0] + p[2]) * 0.6, leaf ? 1 / leaf : p[1] * 0.6, tint, ao, 0, 0, 0.1, ...p, 0));
+    this.faces.push({ rank: 0, i: [id[0], id[1], id[2], id[0], id[2], id[3]] });
+  }
+
+  build(): Shape {
+    this.faces.sort((a, b) => a.rank - b.rank);
+    const g = new T.BufferGeometry(), n = this.count, index = new Uint32Array(this.faces.length * 6), ranks = new Float32Array(this.faces.length);
+    this.faces.forEach((f, j) => { index.set(f.i, j * 6); ranks[j] = f.rank; });
+    const bytes = (v: number[], by: number) => { const o = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let q = 0; q < by; q++) o[i * 4 + q] = Math.max(-127, Math.min(127, Math.round(v[i * by + q] * 127))); return o; };
+    const paint = new Uint8Array(n * 4), kind = new Uint8Array(n * 4), root = new Int16Array(n * 4);
+    for (let i = 0; i < n; i++) for (let q = 0; q < 4; q++) {
+      paint[i * 4 + q] = q === 3 ? 255 : Math.max(0, Math.min(255, Math.round(Math.sqrt(Math.max(0, this.c[i * 3 + q]) / 2) * 255)));
+      kind[i * 4 + q] = Math.max(0, Math.min(255, Math.round(this.k[i * 4 + q] * 255)));
+      root[i * 4 + q] = Math.round(Math.max(-1, Math.min(1, q === 3 ? this.o[i * 4 + 3] : this.o[i * 4 + q] / REACH)) * 32767);
+    }
+    g.setAttribute("position", new T.BufferAttribute(new Float32Array(this.p), 3));
+    g.setAttribute("normal", new T.BufferAttribute(bytes(this.n, 3), 4, true));
+    g.setAttribute("uv", new T.BufferAttribute(new Float32Array(this.u), 2));
+    g.setAttribute("paint", new T.BufferAttribute(paint, 4, true));
+    g.setAttribute("kind", new T.BufferAttribute(kind, 4, true));
+    g.setAttribute("root", new T.BufferAttribute(root, 4, true));
+    g.setIndex(new T.BufferAttribute(index, 1));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    this.p = this.n = this.u = this.c = this.k = this.o = []; this.faces = [];
+    return { geometry: g, ranks };
+  }
+}
+
+const eye = new T.Vector3(), M = new T.Matrix4();
+export type Plant = { shape: number; x: number; y: number; z: number; yaw: number; size: number; tint: Tint; near: number; tilt?: number };
+type Inner = { _multiDrawCounts: Int32Array; _multiDrawCount: number; _indirectTexture: T.DataTexture; _updateDrawParameters(c: T.Camera, g: T.BufferGeometry, m: T.Material): void };
+
+export class Thicket extends T.BatchedMesh {
+  spots: { x: number; y: number; z: number; near: number; cast: boolean; ranks: Float32Array }[] = [];
+  drawn = 0; seen = 0; mirrored = 0;
+  constructor(shapes: Shape[], plants: Plant[], material: T.Material, public depth: T.Material, public full: { value: number }, private want: { value: number }, private gaze: T.Camera, public shade: { value: number }, private dense: number) {
+    super(plants.length, shapes.reduce((n, s) => n + s.geometry.attributes.position.count, 0), shapes.reduce((n, s) => n + s.geometry.index!.count, 0), material);
+    const ids = shapes.map((s) => { const id = this.addGeometry(s.geometry); s.geometry.dispose(); return id; }), up = new T.Vector3(0, 1, 0), lean = new T.Vector3(1, 0, 0), q = new T.Quaternion(), w = new T.Quaternion();
+    for (const p of plants) {
+      const i = this.addInstance(ids[p.shape]);
+      this.setMatrixAt(i, M.compose(new T.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw).multiply(w.setFromAxisAngle(lean, p.tilt ?? 0)), new T.Vector3(p.size, p.size, p.size)));
+      this.setColorAt(i, new T.Vector4(...p.tint, Math.abs(p.near)));
+      this.spots[i] = { x: p.x, y: p.y, z: p.z, near: Math.abs(p.near), cast: p.near > 0, ranks: shapes[p.shape].ranks };
+    }
+    this.customDepthMaterial = depth;
+    this.castShadow = this.receiveShadow = true;
+    this.sortObjects = true;
+    this.computeBoundingSphere();
+    this.computeBoundingBox();
+  }
+  private trim(fixed: number) {
+    const me = this as unknown as Inner, seat = me._indirectTexture.image.data as unknown as Uint32Array;
+    this.drawn = 0;
+    for (let j = 0; j < me._multiDrawCount; j++) {
+      const s = this.spots[seat[j]], k = fixed || Math.min(1, (s.near / Math.max(0.1, Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z))) ** 2) * this.full.value;
+      let a = 0, b = s.ranks.length;
+      while (a < b) { const m = (a + b) >> 1; if (s.ranks[m] < k) a = m + 1; else b = m; }
+      if (fixed && !s.cast) a = 0;
+      me._multiDrawCounts[j] = a * 6;
+      this.drawn += a * 2;
+    }
+  }
+  override onBeforeRender = (_: T.WebGLRenderer, __: T.Scene, camera: T.Camera, geometry: T.BufferGeometry, material: T.Material) => {
+    (this as unknown as Inner)._updateDrawParameters(camera, geometry, material);
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    const main = camera === this.gaze;
+    this.full.value = main ? this.want.value : this.want.value * 0.35;
+    this.trim(0);
+    if (main) this.seen = this.drawn; else this.mirrored += this.drawn;
+  };
+  override onBeforeShadow = (_: T.WebGLRenderer, __: T.Object3D, ___: T.Camera, camera: T.Camera, geometry: T.BufferGeometry, material: T.Material) => {
+    (this as unknown as Inner)._updateDrawParameters(camera, geometry, material);
+    const box = camera as T.OrthographicCamera, wide = box.right - box.left;
+    this.shade.value = this.dense * Math.min(1, Math.max(0.2, (FINE / wide) ** 2));
+    this.trim(this.shade.value);
+  };
+}

@@ -1,0 +1,10 @@
+import * as T from "three";
+import { frame, LENGTH, point, S, pace, lean, slope } from "./parts/launch/path";
+const inv = new T.Matrix4(), v = new T.Vector3(), step = 0.5, n = Math.floor(LENGTH / step);
+const marks = Object.fromEntries(Object.entries(S).map(([k, x]) => [k, +(x as number).toFixed(1)])); console.log(LENGTH.toFixed(1), marks);
+const test = (name: string, a: number, b: number, hit: (x: number, y: number) => boolean) => { const out: string[] = []; for (let s = a; s < b; s += step) { frame(s, inv).invert(); for (let i = 0; i < n; i++) { const q = i * step; if (Math.abs(q - s) < 9 || Math.abs(q - s) > LENGTH - 9) continue; point(q, v).applyMatrix4(inv); if (Math.abs(v.z) < 0.6 && [[-0.9, -0.5], [0.9, -0.5], [-0.8, 1.7], [0.8, 1.7]].some(([dx, dy]) => hit(v.x + dx, v.y + dy))) { const p = point(s, new T.Vector3()); out.push(`${s.toFixed(0)}@${(q as number).toFixed(0)}(${v.x.toFixed(1)},${v.y.toFixed(1)})[${p.x.toFixed(0)},${p.y.toFixed(0)},${p.z.toFixed(0)}]`); } } } console.log(name, out.length, out.filter((_, i) => i % Math.ceil(out.length / 12) === 0).join(" ")); };
+const disc = (r: number, h = 0.85) => (x: number, y: number) => Math.hypot(x, y - h) < r;
+test("lift1 box", S.gate, S.one, (x, y) => Math.abs(x) < 1.95 && y > -0.75 && y < 2.75);
+test("lift1 arc", S.one, S.oneTop, disc(1.85)); test("lift2 3.1", S.two, S.twoTop, disc(3.1, 0.9)); test("lift2 2.6", S.two, S.twoTop, disc(2.6, 0.9)); test("lift2 2.2", S.two, S.twoTop, disc(2.2, 0.9));
+test("home tube", S.home, S.slow + 2, disc(2.1)); test("tail box", S.slow + 2, S.back, (x, y) => Math.abs(x) < 1.95 && y > -0.75 && y < 2.75);
+let t = 0; const at: string[] = []; for (let s = S.stop, k = 0; s < S.stop + LENGTH; s += 0.25) { t += 0.25 / Math.max(1, pace(s)); if (t > k * 5) { const p = point(s, v); at.push(`${k * 5}s s${(s % LENGTH).toFixed(0)} v${pace(s).toFixed(1)} y${p.y.toFixed(1)} lean${lean(s).toFixed(2)}`); k++; } } console.log(at.join(" | ")); void slope;

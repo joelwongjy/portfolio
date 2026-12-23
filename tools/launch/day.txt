@@ -1,0 +1,6 @@
+import { Motion } from "./parts/launch/motion";
+import { LENGTH, S, wrap } from "./parts/launch/path";
+const m = new Motion(), h = 1 / 60; let gap = 1e9, stuck = 0, laps: number[] = [], out: number[] = m.trains.map(() => -1), top = 0; const phase: Record<string, number> = {}; let last = 0;
+for (let i = 0; i < 1800 / h; i++) { const was = m.trains.map((t) => t.s); m.step(h); const now = i * h;
+  m.trains.forEach((t, k) => { gap = Math.min(gap, m.ahead(k)); top = Math.max(top, t.v); if (was[k] === S.stop && t.s !== S.stop) out[k] = now; if (t.s === S.stop && was[k] !== S.stop && out[k] >= 0) { laps.push(now - out[k]); } if (!t.still && t.v < 0.05) stuck += h; if (k === 0 && now < 400) for (const n of ["one", "oneTop", "two", "twoTop", "three", "top", "home", "back"] as const) if (was[0] < S[n] && t.s >= S[n] && !(n in phase) && out[0] >= 0) phase[n] = +(now - out[0]).toFixed(1); }); }
+laps = laps.map((l) => +l.toFixed(1)); console.log({ LENGTH: +LENGTH.toFixed(1), rides: laps.length, min: Math.min(...laps), max: Math.max(...laps), closest: +gap.toFixed(1), top: +top.toFixed(1), waitingOnTrack: +stuck.toFixed(1), phase }); void wrap; void last;

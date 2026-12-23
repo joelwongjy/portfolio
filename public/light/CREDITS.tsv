@@ -1,0 +1,4 @@
+light/sky.bin	Kloofendal 43d Clear + Kloofendal 48d Partly Cloudy (Pure Sky), merged	Greg Zaal	CC0 1.0	https://polyhaven.com/a/kloofendal_43d_clear_puresky
+light/pack.webp	Large Sandstone Blocks 01, Roof Slates 02, Castle Brick 02 White (luminance packed)	Poly Haven	CC0 1.0	https://polyhaven.com/a/large_sandstone_blocks_01
+light/trees.webp, light/trees_lit.webp	Rendered from Island Tree 01/02, Jacaranda Tree, Fir Sapling Medium, Tree Small 02, Searsia Burchellii	Poly Haven	CC0 1.0	https://polyhaven.com/models/trees
+light/clouds.webp, road/grit.webp, road/wear.webp	Made for this project (src/parts/light/bake-clouds.mjs, src/parts/road/bake-grit.mjs)	-	Original	-

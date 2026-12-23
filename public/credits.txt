@@ -1,0 +1,272 @@
+CREDITS
+
+This is a fan-made portfolio. It is not affiliated with, endorsed by or sponsored by The Walt Disney Company.
+Disneyland, its attractions and its characters are trademarks and copyrights of their owners.
+
+Map data © OpenStreetMap contributors, Open Database License, https://www.openstreetmap.org/copyright
+
+MATERIALS, MODELS, SOUND AND LETTERING
+
+asphalt_04 · Poly Haven · CC0 1.0
+Asphalt031 · ambientCG · CC0 1.0
+short_bricks_floor · Poly Haven · CC0 1.0
+Concrete049 · ambientCG · CC0 1.0
+LeafSet022 · ambientCG · CC0 1.0
+LeafSet030 · ambientCG · CC0 1.0
+gravel_concrete_03 · Poly Haven · CC0 1.0
+WoodSiding009 · ambientCG · CC0 1.0
+red_brick_03 · Poly Haven · CC0 1.0
+painted_plaster_wall · Poly Haven · CC0 1.0
+roof_slates_03 · Poly Haven · CC0 1.0
+white_sandstone_bricks_03 · Poly Haven · CC0 1.0
+brick_wall_13 · Poly Haven · CC0 1.0
+PaintedMetal010 · ambientCG · CC0 1.0
+japanese_zelkova_bark · Poly Haven · CC0 1.0
+wood_table_001 · Poly Haven · CC0 1.0
+leafy_grass · Poly Haven · CC0 1.0
+wood_chips · Poly Haven · CC0 1.0
+wood_peeling_paint_weathered · Poly Haven · CC0 1.0
+walnut_veneer · Poly Haven · CC0 1.0
+wood_floor · Poly Haven · CC0 1.0
+marble_01 · Poly Haven · CC0 1.0
+Tiles069 · ambientCG · CC0 1.0
+Fabric066 · ambientCG · CC0 1.0
+rock_boulder_dry · Poly Haven · CC0 1.0
+Grass001 · ambientCG · CC0 1.0
+Eight trees rendered from this project's own tree generator, with leaf and bark textures already credited in green and grove · Own work · Own work · src/parts/beds/make/trees.mjs
+Palm fronds and bark, drawn by script · Own work · Own work · src/parts/beds/make/palm.mjs
+Horse Statue 01 (reposed; new tail, hind leg, saddlery added) · Poly Haven · CC0 · https://polyhaven.com/a/horse_statue_01
+Cliff Side · Poly Haven · CC0 1.0 · https://polyhaven.com/a/cliff_side
+Old Standard · Alexey Kryukov · OFL 1.1 · https://github.com/google/fonts/tree/main/ofl/oldstandardtt
+Abril Fatface · TypeTogether · OFL 1.1 · https://github.com/google/fonts/tree/main/ofl/abrilfatface
+League Gothic · The League of Moveable Type · OFL 1.1 · https://github.com/theleagueof/league-gothic
+Pinyon Script · Nicole Fally · OFL 1.1 · https://github.com/SorkinType/Pinyon
+Paper001, Paper002 and Paper003 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=Paper002
+Paper006 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=Paper006
+Our own render of a television, with Walnut Veneer grain · Poly Haven · CC0 1.0 · https://polyhaven.com/a/walnut_veneer
+Righteous · Brian J. Bonislawsky (Astigmatic) · OFL 1.1 · https://fonts.google.com/specimen/Righteous
+Jost · The Jost Project Authors · OFL 1.1 · https://fonts.google.com/specimen/Jost
+LeafSet002 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet002
+LeafSet017 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet017
+LeafSet022 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet022
+LeafSet024 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet024
+LeafSet025 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet025
+Foliage001 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=Foliage001
+PaintedMetal010 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=PaintedMetal010
+Abril Fatface · TypeTogether · OFL 1.1 · https://fonts.google.com/specimen/Abril+Fatface
+Goudy Bookletter 1911 · Barry Schwartz · OFL 1.1 · https://fonts.google.com/specimen/Goudy+Bookletter+1911
+Limelight · Sorkin Type Co · OFL 1.1 · https://fonts.google.com/specimen/Limelight
+Alfa Slab One · JM Sole · OFL 1.1 · https://fonts.google.com/specimen/Alfa+Slab+One
+Fir Tree 01 · Poly Haven · CC0 · https://polyhaven.com/a/fir_tree_01
+Pine Tree 01 · Poly Haven · CC0 · https://polyhaven.com/a/pine_tree_01
+Jacaranda Tree · Poly Haven · CC0 · https://polyhaven.com/a/jacaranda_tree
+Shrub 02 · Poly Haven · CC0 · https://polyhaven.com/a/shrub_02
+Fern 02 · Poly Haven · CC0 · https://polyhaven.com/a/fern_02
+Periwinkle Plant · Poly Haven · CC0 · https://polyhaven.com/a/periwinkle_plant
+Flower Ursinia · Poly Haven · CC0 · https://polyhaven.com/a/flower_ursinia
+LeafSet019 · ambientCG · CC0 · https://ambientcg.com/a/LeafSet019
+LeafSet002 · ambientCG · CC0 · https://ambientcg.com/a/LeafSet002
+Moss003 · ambientCG · CC0 · https://ambientcg.com/a/Moss003
+Bangers · The Bangers Project Authors · SIL OFL 1.1 (public/halls/fonts/OFL-bangers.txt) · https://fonts.google.com/specimen/Bangers
+Audiowide · Brian J. Bonislawsky (Astigmatic) · SIL OFL 1.1 (public/halls/fonts/OFL-audiowide.txt) · https://fonts.google.com/specimen/Audiowide
+Righteous · Brian J. Bonislawsky (Astigmatic) · SIL OFL 1.1 (public/halls/fonts/OFL-righteous.txt) · https://fonts.google.com/specimen/Righteous
+Michroma · The Michroma Project Authors · SIL OFL 1.1 (public/halls/fonts/OFL-michroma.txt) · https://fonts.google.com/specimen/Michroma
+Kloofendal 43d Clear + Kloofendal 48d Partly Cloudy (Pure Sky), merged · Greg Zaal · CC0 1.0 · https://polyhaven.com/a/kloofendal_43d_clear_puresky
+Large Sandstone Blocks 01, Roof Slates 02, Castle Brick 02 White (luminance packed) · Poly Haven · CC0 1.0 · https://polyhaven.com/a/large_sandstone_blocks_01
+Rendered from Island Tree 01/02, Jacaranda Tree, Fir Sapling Medium, Tree Small 02, Searsia Burchellii · Poly Haven · CC0 1.0 · https://polyhaven.com/models/trees
+Made for this project (src/parts/light/bake-clouds.mjs, src/parts/road/bake-grit.mjs) · Original
+Libre Franklin letter shapes on the shop sign · Impallari Type · OFL 1.1 · https://github.com/impallari/Libre-Franklin
+Microsoft Rocketbox Avatar Library, avatar textures (reduced, prints removed) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+Microsoft Rocketbox Avatar Library, meshes and animations (reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+Microsoft Rocketbox Avatar Library, face textures (reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+Microsoft Rocketbox Avatar Library, normal maps (reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+Asphalt 04 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/asphalt_04
+Asphalt031 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Asphalt031
+Short Bricks Floor · Poly Haven · CC0 1.0 · https://polyhaven.com/a/short_bricks_floor
+Concrete049 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Concrete049
+LeafSet022 · ambientCG · CC0 1.0 · https://ambientcg.com/a/LeafSet022
+LeafSet030 · ambientCG · CC0 1.0 · https://ambientcg.com/a/LeafSet030
+MakeHuman base mesh, rig and weights · MakeHuman / MPFB team · CC0 1.0 · https://github.com/makehumancommunity/mpfb2
+Knobby knuckles target · jujube · CC0 1.0 · http://www.makehumancommunity.org/node/170
+Hand fingers correction target · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/1590
+male_casualsuit04 jeans and shoes01 · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
+middleage_asian_male and old_asian_male skins, regraded · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
+Aksel skin normal map, reworked · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/850
+denim_fabric_04, faded · Poly Haven · CC0 1.0 · https://polyhaven.com/a/denim_fabric_04
+Libre Franklin · The Libre Franklin Project Authors · OFL 1.1 · https://github.com/google/fonts/tree/main/ofl/librefranklin
+CashRegister_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/CashRegister_01
+Camera_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/Camera_01
+alarm_clock_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/alarm_clock_01
+mantel_clock_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/mantel_clock_01
+vintage_oil_lamp · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_oil_lamp
+antique_ceramic_vase_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/antique_ceramic_vase_01
+ceramic_vase_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/ceramic_vase_02
+ceramic_vase_03 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/ceramic_vase_03
+brass_pot_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_pot_01
+brass_pan_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_pan_01
+brass_vase_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_vase_01
+brass_vase_03 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_vase_03
+brass_candleholders · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_candleholders
+tea_set_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/tea_set_01
+wicker_basket_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wicker_basket_01
+wicker_basket_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wicker_basket_02
+wooden_crate_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_crate_01
+wooden_crate_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_crate_02
+wine_barrel_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wine_barrel_01
+food_apple_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/food_apple_01
+lemon · Poly Haven · CC0 1.0 · https://polyhaven.com/a/lemon
+food_pears_asian_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/food_pears_asian_01
+jug_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/jug_01
+wooden_bucket_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_bucket_01
+vintage_suitcase · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_suitcase
+cardboard_box_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/cardboard_box_01
+hand_truck · Poly Haven · CC0 1.0 · https://polyhaven.com/a/hand_truck
+treasure_chest · Poly Haven · CC0 1.0 · https://polyhaven.com/a/treasure_chest
+book_encyclopedia_set_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/book_encyclopedia_set_01
+desk_lamp_arm_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/desk_lamp_arm_01
+vintage_telephone_wall_clock · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_telephone_wall_clock
+marble_bust_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/marble_bust_01
+ArmChair_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/ArmChair_01
+dining_chair_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/dining_chair_02
+WoodenTable_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/WoodenTable_01
+SchoolDesk_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/SchoolDesk_01
+SchoolChair_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/SchoolChair_01
+standing_chalkboard_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/standing_chalkboard_01
+hand_plane_no4 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/hand_plane_no4
+wooden_hammer_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_hammer_01
+handsaw_wood · Poly Haven · CC0 1.0 · https://polyhaven.com/a/handsaw_wood
+spinning_wheel_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/spinning_wheel_01
+vintage_wooden_drawer_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_wooden_drawer_01
+GothicCabinet_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/GothicCabinet_01
+pliers · Poly Haven · CC0 1.0 · https://polyhaven.com/a/pliers
+bench_vice_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/bench_vice_01
+gate_latch_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/gate_latch_01
+drill_press_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/drill_press_01
+vintage_hand_drill · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_hand_drill
+ornate_mirror_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/ornate_mirror_01
+postcard_set_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/postcard_set_01
+stationery_supplies · Poly Haven · CC0 1.0 · https://polyhaven.com/a/stationery_supplies
+magnifying_glass_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/magnifying_glass_01
+vintage_microscope · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_microscope
+filmstrip_projector_8mm · Poly Haven · CC0 1.0 · https://polyhaven.com/a/filmstrip_projector_8mm
+industrial_wall_lamp · Poly Haven · CC0 1.0 · https://polyhaven.com/a/industrial_wall_lamp
+potted_plant_04 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/potted_plant_04
+Lantern_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/Lantern_01
+standing_picture_frame_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/standing_picture_frame_01
+wooden_bookshelf_worn · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_bookshelf_worn
+wooden_display_shelves_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_display_shelves_01
+vintage_pocket_watch · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_pocket_watch
+round_spectacles · Poly Haven · CC0 1.0 · https://polyhaven.com/a/round_spectacles
+russian_food_cans_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/russian_food_cans_01
+oil_tin · Poly Haven · CC0 1.0 · https://polyhaven.com/a/oil_tin
+throw_pillows_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/throw_pillows_01
+wooden_stool_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_stool_01
+wall_clock · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wall_clock
+dutch_ship_medium · Poly Haven · CC0 1.0 · https://polyhaven.com/a/dutch_ship_medium
+side_table_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/side_table_01
+horse_statue_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/horse_statue_01
+Bevan (outlines) · The Bevan Project Authors (https://github.com/googlefonts/BevanFont) · SIL OFL 1.1 · https://fonts.google.com/specimen/Bevan
+Gravitas One (outlines) · Sorkin Type Co · SIL OFL 1.1 · https://fonts.google.com/specimen/Gravitas+One
+Sancreek (outlines) · The Sancreek Project Authors · SIL OFL 1.1 · https://fonts.google.com/specimen/Sancreek
+Abril Fatface (outlines) · TypeTogether · SIL OFL 1.1 · https://fonts.google.com/specimen/Abril+Fatface
+Goudy Bookletter 1911 (outlines) · Barry Schwartz · SIL OFL 1.1 · https://fonts.google.com/specimen/Goudy+Bookletter+1911
+Federo (outlines) · Cyreal · SIL OFL 1.1 · https://fonts.google.com/specimen/Federo
+Limelight (outlines) · Sorkin Type Co · SIL OFL 1.1 · https://fonts.google.com/specimen/Limelight
+IM Fell Double Pica SC (outlines) · Igino Marini (mail@iginomarini.com) · SIL OFL 1.1 · https://fonts.google.com/specimen/IM+Fell+Double+Pica+SC
+Great Vibes (outlines) · The Great Vibes Pro Project Authors · SIL OFL 1.1 · https://fonts.google.com/specimen/Great+Vibes
+small crowd outside hot weather · s9ames · https://freesound.org/s/199340/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+People  02.wav · VKProduktion · https://freesound.org/s/244947/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+folla_fiera.wav · Flylab · https://freesound.org/s/121877/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Amusement Park "Prater" in Vienna, Austria (1) · Alcappuccino · https://freesound.org/s/320469/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Birds 3 (city park) · giddster · https://freesound.org/s/387964/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+birds in caraguatatuba.WAV · Droeee · https://freesound.org/s/415971/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Water, mall fountain · giddster · https://freesound.org/s/387955/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Footsteps on concrete · callumgrgbrrgbrvb · https://freesound.org/s/431902/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Footsteps on Concrete.mp3 · harrietniamh · https://freesound.org/s/219673/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+WoodType_1_Footstep_Sneakers.wav · monte32 · https://freesound.org/s/405114/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+WoodType_1_Footstep_LeatherBoot.wav · monte32 · https://freesound.org/s/405112/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Pasos Tierra.wav · Camilo_Vargas13 · https://freesound.org/s/429802/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Horse and Carriage.mp3 · maadmacs · https://freesound.org/s/388391/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+56. Aleteo rápido2.wav · las98 · https://freesound.org/s/409779/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+antwerpen duiven vleugels.wav · NickPeeters · https://freesound.org/s/415019/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+wings2.wav · Godowan · https://freesound.org/s/240469/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Laugh Group of Children.wav · FunWithSound · https://freesound.org/s/416703/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+8 year old boy laughing mix · thenudo · https://freesound.org/s/434108/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+bird chirps5.wav · keweldog · https://freesound.org/s/184870/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Steam Whistle.mp3 · Bidone · https://freesound.org/s/71778/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+DoorBell3.wav · FrogPrince79 · https://freesound.org/s/203942/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Natural Metal Coin Sound 1.wav · shnur_ · https://freesound.org/s/400115/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Clad Quarter 6 · greenvwbeetle · https://freesound.org/s/423337/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Camera shutter sound.wav · TOMPARSONS · https://freesound.org/s/425245/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+The Entertainer · Scott Joplin (score, public domain); arranged and rendered for this project · Mutopia Project scores; VSCO 2 Community Edition instrument samples · CC0-1.0
+Peacherine Rag · Scott Joplin (score, public domain); arranged and rendered for this project · Mutopia Project scores; VSCO 2 Community Edition instrument samples · CC0-1.0
+Maple Leaf Rag · Scott Joplin (score, public domain); arranged and rendered for this project · Mutopia Project scores; VSCO 2 Community Edition instrument samples · CC0-1.0
+Sunflower Slow Drag · Scott Joplin (score, public domain); arranged and rendered for this project · Mutopia Project scores; VSCO 2 Community Edition instrument samples · CC0-1.0
+Elite Syncopations · Scott Joplin (score, public domain); arranged and rendered for this project · Mutopia Project scores; VSCO 2 Community Edition instrument samples · CC0-1.0
+Limelight · Nicole Fally, Sorkin Type · OFL 1.1 · https://fonts.google.com/specimen/Limelight
+ceramic_vase_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/ceramic_vase_01
+wooden_bowl_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_bowl_01
+brass_pot_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_pot_02
+carved_wooden_plate · Poly Haven · CC0 1.0 · https://polyhaven.com/a/carved_wooden_plate
+ceramic_vase_04 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/ceramic_vase_04
+brass_vase_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_vase_02
+carrot_cake · Poly Haven · CC0 1.0 · https://polyhaven.com/a/carrot_cake
+strawberry_chocolate_cake · Poly Haven · CC0 1.0 · https://polyhaven.com/a/strawberry_chocolate_cake
+metal_jug · Poly Haven · CC0 1.0 · https://polyhaven.com/a/metal_jug
+wooden_bowl_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_bowl_02
+brass_goblets · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_goblets
+carved_wooden_elephant · Poly Haven · CC0 1.0 · https://polyhaven.com/a/carved_wooden_elephant
+rubber_duck_toy · Poly Haven · CC0 1.0 · https://polyhaven.com/a/rubber_duck_toy
+football · Poly Haven · CC0 1.0 · https://polyhaven.com/a/football
+chess_set · Poly Haven · CC0 1.0 · https://polyhaven.com/a/chess_set
+baseball_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/baseball_01
+Ukulele_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/Ukulele_01
+food_lychee_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/food_lychee_01
+pot_enamel_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/pot_enamel_01
+brass_vase_04 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_vase_04
+potted_plant_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/potted_plant_02
+periwinkle_plant · Poly Haven · CC0 1.0 · https://polyhaven.com/a/periwinkle_plant
+planter_pot_clay · Poly Haven · CC0 1.0 · https://polyhaven.com/a/planter_pot_clay
+anthurium_botany_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/anthurium_botany_01
+watering_can_metal_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/watering_can_metal_01
+vintage_video_camera · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_video_camera
+standing_picture_frame_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/standing_picture_frame_02
+vintage_binocular · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_binocular
+fancy_picture_frame_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/fancy_picture_frame_01
+fancy_picture_frame_02 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/fancy_picture_frame_02
+fishermans_hat · Poly Haven · CC0 1.0 · https://polyhaven.com/a/fishermans_hat
+chemistry_set · Poly Haven · CC0 1.0 · https://polyhaven.com/a/chemistry_set
+brass_diya_lantern · Poly Haven · CC0 1.0 · https://polyhaven.com/a/brass_diya_lantern
+croissant · Poly Haven · CC0 1.0 · https://polyhaven.com/a/croissant
+hamburger_buns · Poly Haven · CC0 1.0 · https://polyhaven.com/a/hamburger_buns
+seadogs_compass · Poly Haven · CC0 1.0 · https://polyhaven.com/a/seadogs_compass
+vintage_grandfather_clock_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/vintage_grandfather_clock_01
+wooden_candlestick · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_candlestick
+Fabric066 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=Fabric066
+walnut_veneer · Poly Haven · CC0 1.0 · https://polyhaven.com/a/walnut_veneer
+
+Font licences are next to the fonts, for example drive/fonts/jost-OFL.txt.
+
+MICROSOFT ROCKETBOX AVATAR LIBRARY
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

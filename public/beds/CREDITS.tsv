@@ -1,0 +1,2 @@
+beds/trees.webp, beds/trees_n.webp	Eight trees rendered from this project's own tree generator, with leaf and bark textures already credited in green and grove	Own work	Own work	src/parts/beds/make/trees.mjs
+beds/palm.webp	Palm fronds and bark, drawn by script	Own work	Own work	src/parts/beds/make/palm.mjs

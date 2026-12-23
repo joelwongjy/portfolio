@@ -1,38 +1,28 @@
 {
   "name": "portfolio",
-  "version": "0.1.0",
   "private": true,
-  "engines": {
-    "node": ">=18.18.0"
-  },
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
-    "test": "tsc scripts/island.test.ts --outDir .cache/island --module commonjs --target es2020 --resolveJsonModule --esModuleInterop --skipLibCheck && node --test .cache/island/scripts/island.test.js"
+    "dev": "vite --port 4400 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "test": "node tools/robot.mjs"
   },
   "dependencies": {
-    "@heroicons/react": "^2.0.16",
-    "@types/node": "18.15.3",
-    "@types/react": "18.0.28",
-    "@types/react-dom": "18.0.11",
-    "@types/three": "^0.187.0",
-    "eslint": "8.36.0",
-    "eslint-config-next": "13.2.4",
-    "next": "13.2.4",
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
-    "three": "^0.187.0",
-    "typescript": "^5.9.3"
+    "three": "^0.187.0"
   },
   "devDependencies": {
-    "autoprefixer": "^10.4.14",
-    "eslint-config-prettier": "^8.7.0",
-    "eslint-plugin-simple-import-sort": "^10.0.0",
-    "postcss": "^8.4.21",
-    "prettier": "^2.8.4",
-    "prettier-plugin-tailwindcss": "^0.2.5",
-    "tailwindcss": "^3.2.7"
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

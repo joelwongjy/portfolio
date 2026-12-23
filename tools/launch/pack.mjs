@@ -1,0 +1,22 @@
+import { readFileSync, writeFileSync } from "node:fs";
+const { q, M } = JSON.parse(readFileSync("tools/launch/fit.json")), N = q.length, OFF = 19, K = 4;
+const p = q.map((_, i) => q[(i + OFF) % N]), at = (k) => (M[k] - OFF + N) % N;
+const t = p.map((o) => o[3]), seg = p.map((o, i) => { const n = p[(i + 1) % N]; return Math.hypot(n[0] - o[0], n[1] - o[1], n[2] - o[2]); });
+const raw = p.map((_, i) => { let d = 0, a = null, b = null, k = 0; for (let j = i - 3; j < i + 3; j++) { const m = (j + N) % N, n = (m + 1) % N; if (t[m] == null || t[n] == null || t[n] < t[m]) continue; k += t[n] - t[m]; d += seg[m]; } return k > 0 ? d / k : null; });
+const lift = (i) => (i >= at("one0") && i < at("one1")) || (i >= at("two0") && i < at("two1")) || (i >= at("three0") && i < at("three1"));
+let v = raw.map((x, i) => (i < at("one0") ? 3 : i >= at("one1") && i < at("two0") ? 5.2 : x ?? 2));
+const smooth = (w) => { v = v.map((_, i) => { let s = 0, n = 0; for (let j = -w; j <= w; j++) { const m = i + j; if (m < 0 || m >= N || lift(m) !== lift(i)) continue; const g = w + 1 - Math.abs(j); s += v[m] * g; n += g; } return s / n; }); };
+smooth(9);
+for (let i = 0; i < N; i++) if (lift(i)) v[i] = i < at("one1") ? 2.3 : 2.5;
+let T = 0, top = 0; for (let i = 0; i < N; i++) { T += seg[i] / Math.max(1, v[i]); top = Math.max(top, v[i]); }
+const n = Math.round(N / K), rows = Array.from({ length: n }, (_, j) => { const i = Math.round((j * N) / n) % N; return [...p[i].slice(0, 3).map((x) => Math.round(x * 100)), Math.round(v[i] * 10)]; });
+const cols = [0, 1, 2, 3].map((c) => { let w = 0; return rows.map((r) => { const d = r[c] - w; w = r[c]; return d; }).join(","); });
+const marks = Object.fromEntries(Object.keys(M).map((k) => [k, +(at(k) / N).toFixed(5)]));
+writeFileSync("src/parts/launch/line.ts", `export const COLS = [\n${cols.map((c) => `  "${c}",`).join("\n")}\n];\nexport const MARKS = ${JSON.stringify(marks).replace(/"/g, "").replace(/:/g, ": ").replace(/,/g, ", ")};\n`);
+console.log({ n, T, top, len: seg.reduce((a, b) => a + b), marks });
+const near = (f) => p.map((o, i) => [i, o]).filter(([, o]) => f(o));
+const show = (name, l) => console.log(name, l.length, l.slice(0, 6).map(([i, o]) => [i, ...o.slice(0, 3).map((x) => +x.toFixed(1))].join(" ")));
+const roof = (z) => { const b = z - 27.58; return -3.55 + (b < 23.8 ? 5.4 + (4 * (b - 20.4)) / 3.4 : b > 33.6 ? 5.4 + (4 * (37 - b)) / 3.4 : 9.4); };
+show("room", near(([x, y, z]) => x > -14.2 && x < 14.7 && z > 47.3 && z < 65.3 && y - 0.75 < roof(z) + 0.3 && Math.abs(z - 58.58) > 0.4));
+show("exit", near(([x, y, z]) => x > -18.6 && x < -14 && z < 65.5 && y < 3.6));
+show("lanes", near(([x, y, z]) => z < 49.3 && y < 7.6 && x < 19 && x > -14));
