@@ -19,8 +19,8 @@ import { buildSky } from "./sky";
 import { buildTrees } from "./trees";
 import { SUN_COLOUR, SUN_POWER } from "./tune";
 
-const LADDER: [number, boolean, boolean, number][] = [[1, true, false, 4], [1, true, false, 2], [1, false, false, 2], [0.85, false, false, 2], [0.7, false, true, 2]];
-const OUTPUT = [7.4e6, 6.6e6, 5.6e6, 4.4e6, 3.4e6];
+const LADDER: [number, boolean, boolean, number][] = [[1, true, false, 4], [1, true, false, 2], [1, false, false, 2], [0.85, false, false, 2], [0.7, false, true, 2], [0.6, false, true, 2]];
+const OUTPUT = 5.7e6;
 
 export const build: Build = async (ctx: Ctx) => {
   const { renderer, scene, camera, low, calm } = ctx;
@@ -148,12 +148,13 @@ export const build: Build = async (ctx: Ctx) => {
   const post = buildPost(ctx), thin = thinner(renderer);
   let sorting: Generator<void, void> | null = null;
   const still = query.has("still");
-  let level = 0, dirty = true, fresh = 0, lastTouch = 0, slow = 0, span = 0, frames = 0, lastFrame = 0, quick = 0, drops = 0, gpu = 0, drawn = { calls: 0, triangles: 0 }, shrunk = false;
+  let level = 0, dirty = true, fresh = 0, lastTouch = 0, slow = 0, span = 0, frames = 0, lastFrame = 0, quick = 0, drops = 0, topDrops = 0, settledAt = 0, bumps = 0, trial = 0, tries = 0, holdOn = 0, moved = 0, patience = 15000, gpu = 0, drawn = { calls: 0, triangles: 0 }, shrunk = false;
+  const fell = LADDER.map(() => 0);
   const settled = () => Boolean(document.documentElement.dataset.whole);
-  const area = () => innerWidth * innerHeight, fit = () => (post.blend && !still ? Math.sqrt(OUTPUT[level] / area()) : 9);
+  const area = () => innerWidth * innerHeight, fit = () => (post.blend && !still ? Math.sqrt(OUTPUT / area()) : 9);
   const share = () => { const r = renderer.getPixelRatio(), k = DENSITY[level] * (still ? 1 : Math.min(1, Math.sqrt(1.95e6 / area()))); return post.blend ? Math.min(1, ((settled() || still ? 1 : 0.88) * k) / r) : LADDER[level][0]; };
   const apply = () => {
-    post.set(share(), LADDER[level][1] || (post.blend && level < 4), low || renderer.getPixelRatio() >= 1.5 ? 2 : LADDER[level][3]);
+    post.set(share(), LADDER[level][1] || post.blend, low || renderer.getPixelRatio() >= 1.5 ? 2 : LADDER[level][3]);
     if (LADDER[level][2] && !shrunk) { shrunk = true; shadows.shrink(); }
   };
   const go = (n: number) => { level = n; const want = Math.min(devicePixelRatio, 2, fit()); if (post.blend && !still && Math.abs(want - renderer.getPixelRatio()) > 0.01) dispatchEvent(new Event("resize")); else apply(); };
@@ -168,16 +169,46 @@ export const build: Build = async (ctx: Ctx) => {
   const watch = (now: number) => {
     const gap = now - lastFrame;
     lastFrame = now;
-    if (still || document.hidden || gap > 3000 || ctx.time < 8 || !document.documentElement.dataset.whole) { slow = span = frames = 0; return; }
+    const busy = Boolean(job || sorting || dirty || ctx.parts.people?.refining);
+    if (still || document.hidden || gap > 3000 || ctx.time < 8 || !document.documentElement.dataset.whole || busy) {
+      slow = span = frames = bumps = 0;
+      if (document.documentElement.dataset.whole && !busy && !settledAt) settledAt = now;
+      return;
+    }
+    if (!settledAt) settledAt = now;
+    if (now - settledAt < 2000) { slow = span = frames = bumps = 0; return; }
+    if (gap > 60 && bumps < 2) { bumps++; return; }
     span += Math.min(gap, 300);
     frames++;
     if (span < 1000) return;
-    slow = span / frames > (low ? 30 : post.blend ? 17.4 : 18.8) ? slow + 1 : 0;
-    quick = span / frames < (post.blend ? 16.9 : 17.5) ? quick + 1 : 0;
-    const span0 = span / frames;
-    span = frames = 0;
-    if (slow >= (post.blend ? 2 : 3) && level < LADDER.length - 1) { drops++; slow = -1; go(level + 1); }
-    else if (quick >= (post.blend ? 9 + drops * 4 : 9) && level > 0 && (post.blend || drops < 3) && (!post.blend || level > 1 || span0 < 11)) { quick = 0; go(level - 1); }
+    const avg = span / frames;
+    span = frames = bumps = 0;
+    const tooSlow = avg > (low ? 30 : post.blend ? 18.1 : 20.0);
+    const fastEnough = avg < (post.blend ? 17.4 : 17.8);
+    slow = tooSlow ? slow + 1 : 0;
+    quick = fastEnough ? quick + 1 : Math.max(0, quick - (tooSlow ? 3 : 1));
+    if (post.blend && now - moved > 60000) { moved = now; fell.forEach((v, i) => { fell[i] = Math.max(0, v - 1); }); topDrops = Math.min(topDrops, 1); }
+    if (trial && ++tries >= 4) {
+      const idle = level === LADDER.length - 1 && avg > trial * 1.02;
+      trial = 0;
+      if (idle) { patience = Math.min(patience * 2, 240000); holdOn = now + patience; slow = quick = 0; moved = now; fell[level - 1]--; go(level - 1); return; }
+    }
+    if (slow >= (avg > 23 ? 1 : 2) && level < LADDER.length - 1 && now > holdOn) {
+      if (level === 0) topDrops++;
+      drops++;
+      fell[level]++;
+      if (post.blend) { trial = avg; tries = 0; }
+      slow = 0;
+      settledAt = now - 1200;
+      quick = 0;
+      moved = now;
+      go(level + 1);
+    } else if (quick >= (post.blend ? 3 + 3 * Math.min(fell[level - 1] ?? 0, 4) : 6) && level > 0 && (post.blend || drops < 3) && (level > 1 || topDrops < 2)) {
+      quick = 0;
+      trial = 0;
+      moved = now;
+      go(level - 1);
+    }
   };
 
   const warm = () => {
@@ -219,10 +250,20 @@ export const build: Build = async (ctx: Ctx) => {
     hour: (to: Hour) => { glow.light(low); hour.goal = to; },
     aim: () => renderer.setRenderTarget(post.hdr),
     async greet(o: T.Object3D) {
-      const all: T.Object3D[] = [], meshes: T.Object3D[] = [];
+      const all: T.Object3D[] = [], meshes: T.Object3D[] = [], seen = new Set<string>();
       o.traverse((q) => { all.push(q); if ((q as T.Mesh).geometry) meshes.push(q); });
-      for (let i = 0; i < meshes.length; i += 10) {
-        const batch = new Set(meshes.slice(i, i + 10)), kept = all.map((q) => [q, q.visible, q.frustumCulled, q.layers.mask] as const), target = renderer.getRenderTarget(), hush = scene.children.filter((c) => c.visible && !(c as T.Light).isLight && c !== group);
+      const keyOf = (m: T.Mesh) => `${[m.material].flat().map((k) => k.uuid).join()} ${m.type} ${(m as unknown as T.InstancedMesh).instanceColor ? 1 : 0} ${Object.keys(m.geometry.attributes).sort().join()}`;
+      const batches: T.Object3D[][] = [];
+      let cur: T.Object3D[] = [], freshKeys = 0;
+      for (const q of meshes) {
+        const m = q as T.Mesh, k = m.material ? keyOf(m) : "", isNew = Boolean(k && !seen.has(k));
+        if (cur.length >= 10 || (isNew && freshKeys >= 2 && cur.length > 0)) { batches.push(cur); cur = []; freshKeys = 0; }
+        if (isNew) { seen.add(k); freshKeys++; }
+        cur.push(q);
+      }
+      if (cur.length) batches.push(cur);
+      for (const list of batches) {
+        const batch = new Set(list), kept = all.map((q) => [q, q.visible, q.frustumCulled, q.layers.mask] as const), target = renderer.getRenderTarget(), hush = scene.children.filter((c) => c.visible && !(c as T.Light).isLight && c !== group);
         for (const q of all) { q.visible = true; q.frustumCulled = false; if ((q as T.Mesh).geometry && !batch.has(q)) q.layers.mask = 0; }
         for (const c of hush) c.visible = false;
         scene.add(o);
@@ -308,8 +349,8 @@ export const build: Build = async (ctx: Ctx) => {
       if (timer && q) { gl.endQuery(timer.TIME_ELAPSED_EXT); pending.push(q); }
       if (timer && pending[0] && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) { const ms = gl.getQueryParameter(pending[0], gl.QUERY_RESULT) / 1e6; gpu = gpu ? gpu * 0.9 + ms * 0.1 : ms; gl.deleteQuery(pending.shift()!); }
     },
-    quality: { get: () => level, set: (n: number) => { slow = -1; go(Math.max(0, Math.min(LADDER.length - 1, Math.round(n)))); }, levels: LADDER.length },
+    quality: { get: () => level, set: (n: number) => { slow = -1; trial = 0; go(Math.max(0, Math.min(LADDER.length - 1, Math.round(n)))); }, levels: LADDER.length },
     thin: thin.state,
-    stats: () => ({ level, scale: share(), ao: LADDER[level][1], gpu, ...drawn, calm }),
+    stats: () => ({ level, scale: share(), ao: LADDER[level][1] || post.blend, gpu, ...drawn, calm }),
   };
 };

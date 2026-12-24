@@ -12,7 +12,8 @@ export type Item = { person: number; row: number; lods: Range[] };
 const COMMON = /* glsl */ `
 uniform highp sampler2D uPose;
 uniform highp sampler2D uWho;
-attribute vec4 nt, bone, load, extra;
+attribute vec4 nt, bone, load, extra, nap;
+attribute vec2 seat;
 varying vec3 vRest;
 varying vec2 vAt;
 varying vec4 vExtra;
@@ -20,6 +21,15 @@ flat varying int vId;
 flat varying int vTag;
 flat varying float vFade;
 vec3 gPos, gNor;
+uniform highp sampler2DArray uMask;
+#ifdef DRESSED
+varying vec4 vBend;
+varying float vAside;
+#endif
+float turned(vec4 a0, vec4 a1, vec4 a2, int b, int row) {
+  vec3 c0 = texelFetch(uPose, ivec2(b * 3, row), 0).xyz, c1 = texelFetch(uPose, ivec2(b * 3 + 1, row), 0).xyz, c2 = texelFetch(uPose, ivec2(b * 3 + 2, row), 0).xyz;
+  return acos(clamp((dot(a0.xyz, c0) + dot(a1.xyz, c1) + dot(a2.xyz, c2)) / dot(a0.xyz, a0.xyz) * .5 - .5, -1., 1.));
+}
 uniform highp sampler2D uPast; uniform mat4 uSeen; varying vec4 vNow, vWas;
 void posed(int id) {
   vec4 a = texelFetch(uWho, ivec2(0, id), 0);
@@ -51,7 +61,8 @@ void posed(int id) {
     if (a.z > 0. && tag == 0) p += n * a.z * extra.x * (n.z > 0. && extra.y == 0. ? 1.35 : .8);
     float leg = smoothstep(cut.x - .01, cut.x + .05, extra.y) * step(cut.x, .98);
     float arm = smoothstep(cut.y - .01, cut.y + .05, extra.z) * step(cut.y, .98);
-    if (tag == 0) p -= n * extra.w * .08 * max(leg, arm);
+    if (tag == 0) p -= n * (extra.w * .08 * max(leg, arm) + .013 * arm * smoothstep(.72, .92, extra.z));
+    if (tag == 0 && leg > 0.) { float w = texelFetch(uWho, ivec2(10, id), 0).w; vec2 shin = vec2(floor(w) * .005 * (p.x > 0. ? 1. : -1.), fract(w) - .25); p.xz = mix(p.xz, shin + (p.xz - shin) * .64, smoothstep(.86, .955, extra.y)); }
     if (crown.w > 0. && tag > 0 && tag < 3) {
       vec3 r = vec3(.088, .092, .112) * crown.w;
       vec3 o = vec3(0., crown.yz);
@@ -87,6 +98,39 @@ void posed(int id) {
   vNow = uSeen * modelMatrix * vec4(gPos, 1.);
   vWas = uSeen * modelMatrix * vec4(dot(o0, v), dot(o1, v), dot(o2, v), 1.);
   gNor = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
+#ifdef DRESSED
+  vBend = vec4(0., 0., p.x > 0. ? n.x : -n.x, 0.);
+  vAside = n.z;
+#endif
+#ifdef DRESSED
+  float close_ = smoothstep(32., 24., distance(cameraPosition, gPos));
+#else
+  float close_ = 1.;
+#endif
+  if (tag == 0 && close_ > 0.) {
+    vec3 wear = smoothstep(vec3(.25), vec3(.65), textureLod(uMask, vec3(seat, a.y), 0.).rgb);
+    float side = p.x > 0. ? 0. : 4., shorts = step(cut.x, .98), rolled = step(cut.y, .98);
+    float off = wear.r * (.005 + .015 * smoothstep(.74, .56, p.y / crown.y) * step(extra.z, .02) + mix(.007, .017 * smoothstep(.0, cut.y, extra.z), rolled) * step(.02, extra.z)) * (1. - rolled * smoothstep(cut.y - .02, cut.y + .02, extra.z));
+    off += wear.g * (.003 + mix(.010 * smoothstep(.55, .92, extra.y) + .008 * smoothstep(.9, .98, extra.y), .015 * smoothstep(cut.x * .4, cut.x, extra.y), shorts)) * (1. - shorts * smoothstep(cut.x - .02, cut.x + .02, extra.y));
+    off += (wear.r + wear.g) * .0045 * sin(p.y * 47. + p.x * 19. + cut.z * 40.) * sin(p.x * 31. - p.z * 43. + p.y * 9.) * step(.0045, off);
+    off *= mix(1., smoothstep(.79, .68, p.y / crown.y), step(extra.z, .02) * step(extra.y, .02));
+    vec3 push = vec3(dot(r0.xyz, nap.xyz), dot(r1.xyz, nap.xyz), dot(r2.xyz, nap.xyz)) / length(r0.xyz);
+    off *= (1. - .55 * max(0., push.y)) * (1. + .9 * max(0., -push.y)) * length(r0.xyz) * close_;
+    vec3 move = push * off;
+    gPos += move;
+    vNow = uSeen * modelMatrix * vec4(gPos, 1.);
+    vWas = uSeen * modelMatrix * vec4(vec3(dot(o0, v), dot(o1, v), dot(o2, v)) + move, 1.);
+#ifdef DRESSED
+    if (distance(cameraPosition, gPos) < 14.) {
+    int limb = p.x > 0. ? 0 : 4;
+    bool arm1 = extra.z > .02, leg1 = extra.y > .02;
+    int up = arm1 ? 8 + limb : leg1 ? 15 + limb : 1, down = arm1 ? 9 + limb : leg1 ? 16 + limb : 4;
+    vec4 u0 = texelFetch(uPose, ivec2(up * 3, row), 0), u1 = texelFetch(uPose, ivec2(up * 3 + 1, row), 0), u2 = texelFetch(uPose, ivec2(up * 3 + 2, row), 0);
+    vBend.x = turned(u0, u1, u2, down, row);
+    vBend.y = arm1 || !leg1 ? 0. : turned(u0, u1, u2, 1, row);
+    }
+#endif
+  }
   vAt = uv;
   vExtra = extra;
   vId = id;
@@ -100,6 +144,8 @@ posed(int(getIndirectIndex(gl_DrawID)));
 const PAINT = /* glsl */ `
 uniform highp sampler2D uWho;
 uniform highp sampler2DArray uAtlas, uMask, uFine, uFold; uniform float uSharp, uFlick;
+uniform highp sampler2DArray uNear, uBump; uniform vec2 uSlot[32];
+varying vec4 vBend; varying float vAside; vec2 gSlot = vec2(0.); float gShut = 1.;
 varying vec3 vRest;
 varying vec2 vAt;
 varying vec4 vExtra;
@@ -119,7 +165,24 @@ vec3 cloth(vec3 tint, float kind, float seed) {
   if (kind == 1.) { float s = abs(fract(a * 14. + seed) - .5); return mix(tint, vec3(.62, .6, .55), smoothstep(.25 - w * 7., .25 + w * 7., s)); }
   if (kind == 2.) { float s = abs(fract(a * 32. + seed) - .5); return mix(tint, tint * .32 + .02, smoothstep(.33 - w * 16., .33 + w * 16., s) * .85); }
   if (kind == 3.) { vec2 g = abs(fract(vec2(a, b + vRest.z * .6) * 17. + seed) - .5); float wx = fwidth(b + vRest.z * .6) * 17.; float s = smoothstep(.28 - w * 9., .28 + w * 9., g.x) + smoothstep(.28 - wx, .28 + wx, g.y); return mix(tint, vec3(.5, .48, .43), s * .38); }
-  if (kind == 4.) { vec2 q = vec2(a, b + vRest.z) * 24.; vec2 i = floor(q); float o = hash(i + seed) * 6.283; vec2 f = fract(q) - .5 - .16 * vec2(sin(o * 3.), cos(o * 5.)); f = mat2(cos(o), sin(o), -sin(o), cos(o)) * f; float e = fwidth(q.x) + .03; float s = smoothstep(.3 + e, .3 - e, length(f * vec2(1., 2.7))) * step(.03, abs(f.y) + e * .5); return mix(tint, mix(vec3(.58, .54, .47), tint * .25, step(.55, hash(i + 7.))), s * .75); }
+  if (kind == 4.) {
+    vec2 u = vAt * vec2(2.88, 1.73);
+    vec3 ink = tint;
+    for (int k = 0; k < 2; k++) {
+      vec2 q = (k == 0 ? u : u.yx * vec2(1., -1.)) * (k == 0 ? 11. : 17.) + float(k) * 3.7, i = floor(q);
+      float o = hash(i + seed + float(k) * 9.) * 6.283, e = .55 * (fwidth(q.x) + fwidth(q.y)) + .008;
+      vec2 f = fract(q) - .5 - .14 * vec2(sin(o * 3.), cos(o * 5.));
+      f = mat2(cos(o), sin(o), -sin(o), cos(o)) * f;
+      f.y += f.x * f.x * .7;
+      float half_ = .15 * (1. - smoothstep(.05, .36, abs(f.x + .03))) + .02;
+      float leaf = smoothstep(e, -e, abs(f.y) - half_) * smoothstep(.36 + e, .36 - e, abs(f.x)), rib = smoothstep(e, .0, abs(f.y) - .008) + .55 * smoothstep(e, .0, abs(fract((f.x - abs(f.y) * .8) * 11.) - .5) * .09 - .006) * step(e, .07);
+      float pick_ = hash(i + 7. + float(k) * 3.);
+      if (pick_ < (k == 0 ? .12 : .45)) continue;
+      vec3 tone = k == 0 ? (pick_ < .58 ? vec3(.60, .56, .47) : tint * .3) : (pick_ < .75 ? tint * 1.9 + .02 : vec3(.52, .27, .15));
+      ink = mix(ink, tone * (1. - .35 * min(1., rib)), leaf * .88);
+    }
+    return ink;
+  }
   if (kind >= 5. && vTag == 0 && vExtra.z < .02) {
     vec2 q = vec2(b, vRest.y - who(7).w) * 9.;
     float s = 0.;
@@ -155,6 +218,30 @@ vec3 worn(vec3 c, float seed) {
   float crease = 1. - abs(blot(vec2(q.x * 7., q.y * 26.) + seed * 9.) * 2. - 1.);
   return c * (.86 + .24 * a) * (1. - .13 * crease * crease) + vec3(.012, .01, .007) * a;
 }
+float ruck(vec3 p, vec2 e, vec2 seed, out float amp) {
+  float s, lat, long_, even = .45;
+  vec4 cut = who(6);
+  if (e.y > .02) {
+    s = e.y * .55; lat = p.y + p.z;
+    amp = .0042 * min(vBend.x, 1.5) * exp(-pow((s - .275) / .085, 2.)) * (.3 + .5 + .5 * vAside) + .0022 * smoothstep(.7, .9, e.y) * step(.98, cut.y);
+    long_ = .036;
+  } else if (e.x > .02) {
+    s = e.x * .86; lat = p.x + p.z;
+    amp = .0058 * min(vBend.x, 1.4) * exp(-pow((s - .43) / .11, 2.)) * (.3 + .5 - .5 * vAside) + .0045 * min(vBend.y, 1.4) * exp(-pow(s / .12, 2.)) * (.8 + .5 * vAside) + .0032 * smoothstep(.78, .95, e.x) * step(.98, cut.x);
+    long_ = .046;
+  } else {
+    s = p.y; lat = p.x + p.z * .8;
+    amp = .0062 * min(vBend.x, .7) * smoothstep(.84, .66, s / who(8).y);
+    long_ = .042; even = 0.;
+  }
+  amp = (amp - .0002) * (e.y > .02 ? smoothstep(.02, .06, e.y) : e.x > .02 ? smoothstep(.02, .09, e.x) : smoothstep(.02, .0, max(e.x, e.y)));
+  if (amp <= 0.) return 0.;
+  float a = blot(vec2(lat * 9., s * 11.) + seed), b = blot(vec2(lat * 13., s * 4.) + seed.yx + 7.);
+  amp *= smoothstep(.15, .7, b) * 1.3;
+  float wave = .5 + .5 * sin(6.2832 * (s / long_ + a * 1.7 + lat * 2.)), rough = smoothstep(.15, .9, blot(vec2(lat * 7. + s * 6., s / long_ * 1.25 + a * 1.4) + seed * 1.7));
+  float w = mix(rough, wave, even);
+  return amp * (1. - pow(1. - w, 1.7));
+}
 vec4 paint() {
   if (vFade < .995 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= vFade) discard;
   vec4 a = who(0);
@@ -167,7 +254,13 @@ vec4 paint() {
     vec3 c = thing(i);
     gRough = i == 7 ? .12 : i == 3 || i == 4 || i == 5 ? .45 : .86;
     if (i == 8) { float s = sin(vRest.y * 900.) * .5 + sin(atan(vRest.x, vRest.z) * 190.) * .5; c *= .86 + .22 * s * (1. - far) + .1 * blot(vRest.xz * 60.); }
-    else if (i < 3) { float s = blot(vRest.xy * 45. + vRest.z * 31.); c *= .88 + .2 * s + .06 * sin(vRest.x * 1900.) * (1. - smoothstep(1.5, 4., length(vViewPosition))); }
+    else if (i < 3) { float s = blot(vRest.xy * 45. + vRest.z * 31.); vec2 k = vec2(vRest.x + vRest.z, vRest.y - vRest.z * .6) * 1700., f = 1. - smoothstep(vec2(.5), vec2(1.5), fwidth(k)); c *= .9 + .16 * s + .16 * sin(k.x) * sin(k.y) * f.x * f.y;
+      if (vExtra.w > .5) {
+        float w = length(vRest.xz), a0 = atan(vRest.x, vRest.z) / 1.0472, d = abs(a0 - floor(a0 + .5)) * 1.0472 * w, e = fwidth(vRest.y) + fwidth(vRest.x) + .0004;
+        c *= 1. - .5 * smoothstep(e + .0009, .0, d) - .22 * smoothstep(e + .0006, .0, abs(d - .0055)) * step(.35, fract(vRest.y * 260.));
+        c *= 1. - .75 * smoothstep(.0034 + e, .0034 - e, length(vec2(abs(d - .5236 * w), vRest.y - .062)));
+        c *= .8 + .2 * smoothstep(-.004, .02, vRest.y);
+      } }
     return vec4(c * (1. - .75 * vExtra.z), 1.);
   }
   if (vTag == 2 || vTag == 3) { float bar = uCarry > 0. ? .2 + .5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFlick, vec2(.06711056, .00583715)))) : .42; if (t.a < bar) discard; }
@@ -175,12 +268,17 @@ vec4 paint() {
     vec2 q = (vec2((vAt.x * 1280. - 768.) / 512., vAt.y * 1.5) - vec2(.18, .05)) / vec2(.64, .512), e = smoothstep(vec2(0.), vec2(.03), q) * smoothstep(vec2(1.), vec2(.97), q);
     t.rgb = mix(t.rgb, texture(uFine, vec3(q, a.y)).rgb, e.x * e.y * uSharp);
   }
+  if (vTag == 0) {
+    gSlot = uSlot[int(a.y + .5)];
+    if (gSlot.y > 0.) t.rgb *= exp2((texture(uNear, vec3(vAt.x * 1.6666667, vAt.y, gSlot.x), -.4).r - .50196) * (3. + 2.6 * smoothstep(1.8, 5., length(vViewPosition))) * gSlot.y);
+  }
   vec3 c = t.rgb;
   float L = dot(c, vec3(.2126, .7152, .0722));
   vec4 cut = who(6), lum = who(7), skin = who(5), hair = who(4);
   if (vTag == 2) { c = tame(mix(c, hair.rgb * clamp(L / max(.012, lum.z), .25, 2.2), hair.a), .68); gRough = .82; return vec4(c, 1.); }
   if (vTag == 3) { gRough = .1; return vec4(c * .92, 1.); }
   if (vTag == 1) {
+    float scalp = hair.a < 0. ? m.b : 0.;
     if (hair.a < 0.) m.b = 0.;
     { float down = who(9).x - vRest.y, fore = vRest.z - who(9).y; m.b *= 1. - smoothstep(.1, .115, down) * max(smoothstep(-.125, -.1, fore), smoothstep(.15, .17, down)); }
     vec3 s = tame(c * skin.rgb, .86);
@@ -200,15 +298,24 @@ vec4 paint() {
     float shine = smoothstep(.03, .0, abs(e.x)) * smoothstep(-.05, .06, e.y);
     gBump = mix(.3, .8, m.b);
     gRough = mix(.52 - .12 * shine * front + .1 * (blot(vRest.xy * 180.) - .5), .8, m.b);
+    gRough = mix(gRough, .84, scalp);
+    gShut = 1. - .45 * smoothstep(-.1, -.15, e.y) * smoothstep(-.02, -.09, e.z - .02) * (1. - smoothstep(.17, .24, -e.y));
     return vec4(mix(s, h, m.b), 1.);
   }
   vec4 top = who(1), low = who(2), shoe = who(3);
-  float dt = pow(clamp(L / lum.x, .22, 2.6), lum.x < .06 ? .42 : .64);
-  float db = pow(clamp(L / lum.y, .04, 2.6), lum.y < .06 ? .42 : .68);
+  float dt = pow(clamp(L / lum.x, .14, 2.4), lum.x < .035 ? .46 : lum.x < .06 ? .58 : 1.08);
+  float db = pow(clamp(L / lum.y, .06, 2.4), lum.y < .06 ? .62 : 1.);
+  if (dt > 1.) dt = 1. + (dt - 1.) / (1. + .55 * (dt - 1.) + .8 * dot(top.rgb, vec3(.33)));
+  if (db > 1.) db = 1. + (db - 1.) / (1. + .55 * (db - 1.) + 1.6 * dot(low.rgb, vec3(.33)));
   vec3 ct = mix(c, cloth(top.rgb, floor(top.a), cut.z) * dt, fract(top.a) * 1.02);
   vec3 cb = mix(c, cloth(low.rgb, floor(low.a), cut.z) * db, fract(low.a) * 1.02);
-  vec3 cs = mix(c, shoe.rgb * pow(clamp(L / who(8).x, .05, 3.), .5), shoe.a);
-  vec3 neck = who(10).rgb, base = vec3(1., skin.a, cut.w) * a.w, bare = skin.rgb * neck * (.93 + .1 * blot(vRest.xy * 70.));
+  vec3 cs = mix(c, shoe.rgb * pow(clamp(L / who(8).x, .05, 3.), .72), shoe.a);
+  float gBare0 = max(step(cut.x, vExtra.y), step(cut.y, vExtra.z));
+  vec3 neck = who(10).rgb, base = vec3(1., skin.a, cut.w) * a.w, bare = skin.rgb * neck * vec3(.95, 1.02, 1.08) * (.93 + .1 * blot(vRest.xy * 70.));
+  if (gBare0 > 0.) {
+    float knee = exp(-pow((vExtra.y - .5) / .045, 2.)) * step(.02, vExtra.y), front = smoothstep(-.3, .5, vAside);
+    bare *= mix(vec3(1.), vec3(.93, .78, .74), knee * front * .8) * (1. + .1 * front * smoothstep(.56, .7, vExtra.y)) * (.9 + .2 * blot(vec2(vRest.x + vRest.z, vRest.y) * 26.)) * mix(vec3(1.), vec3(1.05, .93, .9), blot(vRest.xy * 11. + cut.z * 9.));
+  }
   float like = smoothstep(.11, .045, distance(c / (c.r + c.g + c.b + .004), base / (base.r + base.g + base.b)));
   float leg = step(cut.x, .98) * smoothstep(cut.x, cut.x + .012, vExtra.y);
   float arm = step(cut.y, .98) * smoothstep(cut.y, cut.y + .015, vExtra.z);
@@ -225,6 +332,12 @@ vec4 paint() {
   c = tame(own, .86) * (1. - min(1., m.r + m.g + m.b)) + ct * m.r + cb * m.g + tame(cs, .85) * m.b;
   c *= 1. - .55 * min(1., hem);
   gBare = max(arm * m.r, leg * m.g);
+  {
+    float tall = vRest.y / who(8).y, inward = max(0., -vBend.z), outward = max(0., vBend.z);
+    if (vExtra.z > .02) gShut = 1. - .42 * inward * smoothstep(1., .3, vExtra.z);
+    else if (vExtra.y > .02) gShut = 1. - .5 * inward * smoothstep(.9, .0, vExtra.y) - .4 * m.g * smoothstep(.485, .56, tall);
+    else gShut = 1. - .4 * outward * smoothstep(.52, .6, tall) * smoothstep(.86, .76, tall) - .4 * m.g * smoothstep(.485, .56, tall);
+  }
   gRough = mix(.62, .92, min(1., (m.r * (1. - arm) + m.g * (1. - leg)))) - .12 * gSkin;
   gBump *= .7 * (1. - max(leg, arm));
   return vec4(c, 1.);
@@ -233,15 +346,37 @@ vec4 paint() {
 const BUMP = /* glsl */ `
 #define FLIP 1.
 {
-  float reach = length(vViewPosition), nearby = 1. - smoothstep(2.5, 6.5, reach), folds = uSharp * (1. - smoothstep(9., 15., reach));
+  float reach = length(vViewPosition), nearby = 1. - smoothstep(2.5, 6.5, reach), folds = uSharp * (1. - smoothstep(14., 24., reach));
   if (folds > 0. && vTag < 2) {
     float layer = who(0).y * 2.;
-    vec2 d = (vec2(texture(uFold, vec3(vAt, layer)).r, texture(uFold, vec3(vAt, layer + 1.)).r) - .50196) * 2. * folds * mix(1.25, .85, gSkin) * (1. - .92 * gBare);
+    vec2 d = gSlot.y < 1. ? vec2(texture(uFold, vec3(vAt, layer)).r, texture(uFold, vec3(vAt, layer + 1.)).r) : vec2(.5);
+    if (gSlot.y > 0.) d = mix(d, texture(uBump, vec3(vAt.x * 1.6666667, vAt.y, gSlot.x), -.3).rg, gSlot.y);
+    d = (d - .50196) * 2. * folds * (1. - .92 * gBare);
+    if (vTag == 0) {
+      float cloth = (1. - gSkin) * (1. - gBare), dent = length(d);
+      diffuseColor.rgb *= 1. - (1. - gSlot.y) * cloth * (.5 * smoothstep(.1, .75, dent) - .1 * smoothstep(.12, .0, dent));
+      d *= mix(2.2 - gSlot.y * .85 * smoothstep(4.5, 1.5, reach), .95, gSkin);
+    } else d *= .85;
     vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), a0 = cross(q1, normal), a1 = cross(normal, q0);
     vec2 s0 = dFdx(vAt) * vec2(1280., 768.), s1 = dFdy(vAt) * vec2(1280., 768.);
     vec3 T = a0 * s0.x + a1 * s1.x, U = a0 * s0.y + a1 * s1.y;
     float size = max(dot(T, T), dot(U, U));
     if (size > 0.) normal = normalize((T * d.x + U * d.y * FLIP) * inversesqrt(size) * faceDirection + normal);
+    float near = (1. - smoothstep(7., 13., reach)) * (1. - gSkin) * (1. - gBare), amp;
+    if (vTag == 0 && near > 0.) {
+      vec2 seed = vec2(who(6).z * 37., who(6).z * 91.);
+      vec3 px = dFdx(vRest), py = dFdy(vRest);
+      vec2 ex = dFdx(vExtra.yz), ey = dFdy(vExtra.yz);
+      float h = ruck(vRest, vExtra.yz, seed, amp);
+      if (amp * near > .0001) {
+        float spare;
+        vec2 dh = vec2(ruck(vRest + px, vExtra.yz + ex, seed, spare), ruck(vRest + py, vExtra.yz + ey, seed, spare)) - h;
+        vec3 r1 = cross(q1, normal), r2 = cross(normal, q0);
+        float det = dot(q0, r1) * faceDirection;
+        normal = normalize(abs(det) * normal - sign(det) * near * (dh.x * r1 + dh.y * r2));
+        diffuseColor.rgb *= 1. - near * 95. * max(0., amp * .55 - h) + near * 18. * h;
+      }
+    }
   } else if (vTag == 2) normal *= faceDirection;
   else if (nearby > 0. && vTag < 4) {
     vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
@@ -274,6 +409,9 @@ export class Herd extends T.BatchedMesh {
   flick = { value: 0 };
   fine = { value: blank() as T.Texture };
   fold = { value: blank() as T.Texture };
+  near = { value: blank() as T.Texture };
+  bump = { value: blank() as T.Texture };
+  slots = Array.from({ length: 32 }, () => new T.Vector2());
 
   constructor(max: number, people: number, atlas: T.Texture, mask: T.Texture) {
     const material = new T.MeshStandardMaterial({ side: T.DoubleSide });
@@ -295,11 +433,11 @@ export class Herd extends T.BatchedMesh {
     const self = this as unknown as { _indirectTexture: T.DataTexture; _multiDrawBytesPerElement: number };
     self._multiDrawBytesPerElement = 4;
     this.ids = self._indirectTexture;
-    const uniforms = { uPose: { value: this.pose }, uWho: { value: this.who }, uAtlas: { value: atlas }, uMask: { value: mask }, uFine: this.fine, uFold: this.fold, uSharp: this.sharp, uFlick: this.flick, uPast: { value: this.past }, uSeen: motion.seen, uWide: motion.size, uCarry: motion.on };
+    const uniforms = { uPose: { value: this.pose }, uWho: { value: this.who }, uAtlas: { value: atlas }, uMask: { value: mask }, uFine: this.fine, uFold: this.fold, uNear: this.near, uBump: this.bump, uSlot: { value: this.slots }, uSharp: this.sharp, uFlick: this.flick, uPast: { value: this.past }, uSeen: motion.seen, uWide: motion.size, uCarry: motion.on };
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
-        .replace("#include <batching_pars_vertex>", `#include <batching_pars_vertex>\n${COMMON}`)
+        .replace("#include <batching_pars_vertex>", `#include <batching_pars_vertex>\n#define DRESSED\n${COMMON}`)
         .replace("#include <batching_vertex>", BATCH)
         .replace("#include <beginnormal_vertex>", "vec3 objectNormal = gNor;")
         .replace("#include <begin_vertex>", "vec3 transformed = gPos;");
@@ -311,6 +449,8 @@ export class Herd extends T.BatchedMesh {
         .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
  if (gSkin > 0.) { float turn = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse *= 1. + vec3(.34, .07, 0.) * gSkin * smoothstep(0., .22, turn) * (1. - smoothstep(.22, .62, turn)); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.05, .985, .96), gSkin); }
+ { float rim = pow(1. - saturate(dot(normal, geometryViewDir)), 3.); reflectedLight.directDiffuse *= 1. + rim * mix(vec3(1.4), vec3(.9, .4, .25), gSkin); reflectedLight.indirectDiffuse *= 1. + .5 * rim; }
+ reflectedLight.indirectDiffuse *= gShut; reflectedLight.indirectSpecular *= gShut; reflectedLight.directDiffuse *= .5 + .5 * gShut;
 #endif`)
         .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n if (uCarry > 0.) gl_FragColor.a = carry(vNow, vWas, uWide);");
     };
@@ -325,6 +465,29 @@ export class Herd extends T.BatchedMesh {
     };
     depth.customProgramCacheKey = () => "people-depth";
     this.customDepthMaterial = depth;
+  }
+
+  weld(list: Mesh[], position: Uint32Array, seat: Uint32Array, nap: Uint32Array) {
+    const bytes = new Int8Array(nap.buffer).slice(), out = new Int8Array(nap.buffer), sum = new Float32Array(nap.length * 3), first = new Int32Array(nap.length), size = 1 << Math.ceil(Math.log2(Math.max(2, ...list.map((m) => m.verts)) * 2)), slots = new Int32Array(size);
+    let v = 0;
+    for (const m of list) {
+      slots.fill(-1);
+      for (let i = v; i < v + m.verts; i++) {
+        const a = position[i * 2], b = position[i * 2 + 1] & 0xffff, tag = bytes[i * 4 + 3];
+        let h = (Math.imul(a, 0x9e3779b1) ^ Math.imul(b + tag * 65537, 0x85ebca6b)) >>> 0;
+        h = (h ^ (h >>> 15)) & (size - 1);
+        while (slots[h] >= 0 && (position[slots[h] * 2] !== a || (position[slots[h] * 2 + 1] & 0xffff) !== b || bytes[slots[h] * 4 + 3] !== tag || bytes[slots[h] * 4] * bytes[i * 4] + bytes[slots[h] * 4 + 1] * bytes[i * 4 + 1] + bytes[slots[h] * 4 + 2] * bytes[i * 4 + 2] < 3200)) h = (h + 1) & (size - 1);
+        const at = slots[h] < 0 ? (slots[h] = i) : slots[h];
+        first[i] = at;
+        for (let c = 0; c < 3; c++) sum[at * 3 + c] += bytes[i * 4 + c];
+      }
+      v += m.verts;
+    }
+    for (let i = 0; i < first.length; i++) {
+      const at = first[i] * 3, l = 127 / Math.max(40, Math.hypot(sum[at], sum[at + 1], sum[at + 2]));
+      seat[i] = seat[first[i]];
+      for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round(sum[at + c] * l);
+    }
   }
 
   shape(list: Mesh[]): Range[] {
@@ -346,8 +509,12 @@ export class Herd extends T.BatchedMesh {
       v += m.verts;
       i += m.index.length;
     }
+    const seat = rest[1].slice(), nap = rest[0].slice();
+    this.weld(list, position, seat, nap);
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(new Int16Array(position.buffer), 4, true));
+    g.setAttribute("seat", new T.BufferAttribute(new Uint16Array(seat.buffer), 2, true));
+    g.setAttribute("nap", new T.BufferAttribute(new Int8Array(nap.buffer), 4, true));
     const nt = new T.BufferAttribute(new Int8Array(rest[0].buffer), 4, true);
     g.setAttribute("nt", nt);
     g.setAttribute("normal", nt);
@@ -394,8 +561,11 @@ export class Herd extends T.BatchedMesh {
   };
 }
 
-const waiting: (() => void)[] = [];
-export const dress = () => { for (const put of waiting.splice(0)) put(); };
+const waiting: ((now: boolean) => Promise<void>)[] = [];
+const yieldTurn = () => new Promise<void>((done) => setTimeout(done, 0));
+export const dress = async (now = false) => {
+  for (const put of waiting.splice(0)) await put(now);
+};
 
 export async function layers(renderer: T.WebGLRenderer, files: Promise<ArrayBuffer>[], w: number, h: number, srgb: boolean) {
   const array = new T.DataArrayTexture(null, w, h, files.length) as T.DataArrayTexture & { mipmapsAutoUpdate: boolean };
@@ -410,11 +580,16 @@ export async function layers(renderer: T.WebGLRenderer, files: Promise<ArrayBuff
   array.source.dataReady = false;
   array.needsUpdate = true;
   const maps = await Promise.all(files.map(async (file) => createImageBitmap(new Blob([await file], { type: "image/webp" }), { resizeWidth: w, resizeHeight: h, resizeQuality: "high", premultiplyAlpha: "none", colorSpaceConversion: "none" })));
-  waiting.push(() => maps.forEach((map, i) => {
-    array.mipmapsAutoUpdate = i === maps.length - 1;
-    renderer.copyTextureToTexture(new T.Texture(map as unknown as HTMLImageElement), array, null, new T.Vector3(0, 0, i));
-    map.close();
-  }));
+  waiting.push(async (now) => {
+    let since = performance.now();
+    for (let i = 0; i < maps.length; i++) {
+      const map = maps[i];
+      array.mipmapsAutoUpdate = i === maps.length - 1;
+      renderer.copyTextureToTexture(new T.Texture(map as unknown as HTMLImageElement), array, null, new T.Vector3(0, 0, i));
+      map.close();
+      if (!now && i < maps.length - 1 && performance.now() - since > 12) { await yieldTurn(); since = performance.now(); }
+    }
+  });
   return array;
 }
 

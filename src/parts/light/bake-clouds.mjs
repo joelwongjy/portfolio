@@ -11,12 +11,12 @@ float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * f * (f * (f *
   #define N(a) hash3(i + a).x
   return mix(mix(mix(N(vec3(0,0,0)), N(vec3(1,0,0)), f.x), mix(N(vec3(0,1,0)), N(vec3(1,1,0)), f.x), f.y), mix(mix(N(vec3(0,0,1)), N(vec3(1,0,1)), f.x), mix(N(vec3(0,1,1)), N(vec3(1,1,1)), f.x), f.y), f.z); }
 float puff(vec3 x) { vec3 i = floor(x), f = fract(x); float d = 1.; for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) for (int c = -1; c < 2; c++) { vec3 g = vec3(a, b, c), r = g + hash3(i + g) - f; d = min(d, dot(r, r)); } return 1. - sqrt(d); }
-const float LOW = 1000., TOP = 1560.;
+const float LOW = 1000., TOP = 1760.;
 float shape(vec3 p) {
   vec2 q = p.xz / vec2(620., 760.) + 5.3;
   float c = noise(vec3(q * .55, 3.)) * .54 + noise(vec3(q * 1.35, 9.)) * .26 + noise(vec3(q * 3.1, 5.)) * .15 + noise(vec3(q * 7., 2.)) * .05;
   float big = noise(vec3(q * .16, 21.));
-  return smoothstep(.555, .84, c + (big - .5) * .42 - .3 * smoothstep(3000., 1500., length(p.xz)));
+  return smoothstep(.515, .8, c + (big - .5) * .46 - .22 * smoothstep(2600., 1100., length(p.xz)));
 }
 float density(vec3 p, bool fine) {
   float h = (p.y - LOW) / (TOP - LOW); if (h < 0. || h > 1.) return 0.;
@@ -30,6 +30,13 @@ float density(vec3 p, bool fine) {
   return clamp(d * 2.1, 0., 1.);
 }
 float jitter(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+float veil(vec3 d) {
+  vec2 p = d.xz / (d.y + .06) * 1.15; p = mat2(.86, .5, -.5, .86) * p;
+  vec2 w = vec2(noise(vec3(p * .7, 1.)), noise(vec3(p * .7, 8.))) - .5; p += w * 1.5;
+  vec2 q = vec2(p.x * .55, p.y * 2.1); float s = 0., g = .5;
+  for (int i = 0; i < 7; i++) { s += noise(vec3(q, 3. + float(i))) * g; q = mat2(.96, .28, -.28, .96) * q * vec2(1.95, 2.3) + 3.7; g *= .56; }
+  return smoothstep(.46, .82, s) * smoothstep(.36, .62, noise(vec3(p * .42 + 4.2, 6.))) * smoothstep(.1, .3, d.y) * .54;
+}
 void main() {
   vec2 uv = (gl_FragCoord.xy + at) / vec2(${W}., ${H}.);
   float a = uv.x * 6.2831853, e = uv.y * 1.5707963;
@@ -52,7 +59,8 @@ void main() {
     t += s;
   }
   float far = smoothstep(.025, .075, d.y);
-  o = vec4(clamp(L / max(A, 1e-3) / 1.45, 0., 1.), A * far, 0., 1.);
+  A *= far; float v = veil(d) * (1. - A), all = A + v;
+  o = vec4(clamp((L / max(A / max(far, 1e-3), 1e-3) / 1.45 * A + .8 * v) / max(all, 1e-3), 0., 1.), all, 0., 1.);
 }`;
 const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const p = await b.newPage();
@@ -71,7 +79,7 @@ const parts = await p.evaluate(async ({ frag, W, H, TILE }) => {
 await b.close();
 const raw = Buffer.from(parts, "base64"), out = Buffer.alloc(W * H * 3);
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = (y * W + x) * 2, t = ((H - 1 - y) * W + x) * 3; out[t] = raw[s]; out[t + 1] = raw[s + 1]; out[t + 2] = raw[s + 1]; }
-await sharp(out, { raw: { width: W, height: H, channels: 3 } }).webp({ quality: 82, smartSubsample: true }).toFile("public/light/clouds.webp").then((r) => console.log(Math.round(r.size / 1024) + "K"));
+await sharp(out, { raw: { width: W, height: H, channels: 3 } }).webp({ quality: 86, smartSubsample: true }).toFile("public/light/clouds.webp").then((r) => console.log(Math.round(r.size / 1024) + "K"));
 const prev = Buffer.alloc(W * H * 3);
 for (let i = 0; i < W * H; i++) { const l = out[i * 3] / 255, a = out[i * 3 + 1] / 255; for (let c = 0; c < 3; c++) prev[i * 3 + c] = 255 * ([0.3, 0.52, 0.8][c] * (1 - a) + a * Math.min(1, [0.42, 0.48, 0.58][c] + l * [0.75, 0.62, 0.45][c])); }
-await sharp(prev, { raw: { width: W, height: H, channels: 3 } }).resize(2048).jpeg({ quality: 90 }).toFile("shots/hero/clouds.jpg");
+await sharp(prev, { raw: { width: W, height: H, channels: 3 } }).resize(2048).jpeg({ quality: 90 }).toFile(process.argv[2] ?? "shots/hero/clouds.jpg");

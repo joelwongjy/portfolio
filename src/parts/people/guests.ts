@@ -82,7 +82,7 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
     const bulky = ["f022", "m006", "m300"].includes(c.name) || c.scarf || c.cap || c.name === "m204";
     const hatted = !bulky && !staff && rand() < (c.child ? 0.4 : 0.42);
     const hem = c.hem < 1 || c.one || staff || c.old ? 1 : c.child ? (rand() < 0.6 ? 0.54 : 1) : rand() < (c.female ? 0.5 : 0.56) ? (c.female ? pick([0.34, 0.4, 0.52, 0.74]) : pick([0.5, 0.54])) : 1;
-    const sleeve = c.sleeve < 1 || c.one || jacket ? 1 : rand() < 0.68 ? pick([0.36, 0.42, 0.46]) : 1;
+    const sleeve0 = c.sleeve < 1 || c.one || jacket ? 1 : rand() < 0.68 ? pick([0.36, 0.42, 0.46]) : 1, sleeve = (guests.length * 0.618) % 1 < 0.4 ? sleeve0 : 1;
     const bag = staff ? 1 : rand();
     let print = staff || c.one || own || jacket ? 0 : pick([0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 6, 7]);
     if (print > 4) print = 0;
@@ -95,7 +95,7 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
       topMix: own ? 0.35 : 0.98,
       low: staff ? "#2b2b2f" : fresh(LOWS, "low"), lowMix: 0.98,
       shoe: staff ? "#1f1d1c" : pick(SHOES), shoeMix: c.child || rand() < 0.75 ? 0.9 : 0,
-      hair: c.scarf ? pick(["#8e8478", "#5a4b52", "#a39a90", "#4d5a66"]) : c.old && c.name !== "m012" ? "#8d8983" : pick(deep ? HAIR.slice(0, 2) : HAIR), hairMix: c.name === "m012" ? -1 : c.scarf ? 0.95 : blond ? (rand() < 0.3 ? 0.4 : 0) : c.old ? 0.5 : 0.85,
+      hair: c.scarf ? pick(["#8e8478", "#5a4b52", "#a39a90", "#4d5a66"]) : c.old && c.name !== "m012" ? "#8d8983" : pick(deep ? HAIR.slice(0, 2) : HAIR), hairMix: c.name === "m012" || c.name === "m007" ? -1 : c.scarf ? 0.95 : blond ? (rand() < 0.3 ? 0.4 : 0) : c.old ? 0.5 : 0.85,
       skin: [k * 0.97, Math.pow(k, 1.05), Math.pow(k, 1.1) * 1.05],
       hem, sleeve, heft: c.child ? rand() * 0.012 : Math.max(-0.006, (rand() ** 1.7) * 0.062 - 0.006),
       hat: staff ? "boater" : hatted ? pick<Prop>(c.child ? ["cap", "cap", "bucket"] : c.female ? ["straw", "straw", "cap", "bucket"] : ["cap", "cap", "cap", "straw", "bucket"]) : null,

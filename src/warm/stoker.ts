@@ -18,6 +18,7 @@ post.onmessage = async ({ data }) => {
     if (!gl) return post.close();
     gl.getExtension("EXT_color_buffer_float");
     gl.getExtension("KHR_parallel_shader_compile");
+    gl.getExtension("WEBGL_multi_draw");
     const color = gl.createTexture(), depth = gl.createTexture(), frame = gl.createFramebuffer();
     gl.bindTexture(gl.TEXTURE_2D, color);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, 4, 4);
@@ -51,7 +52,7 @@ post.onmessage = async ({ data }) => {
       }
       return p;
     };
-    const AHEAD = 12, since = performance.now();
+    const since = performance.now();
     let wrong = 0;
     for (let n = 0; n < pack.looks.length; n++) {
       if (n === pack.street) {
@@ -59,7 +60,8 @@ post.onmessage = async ({ data }) => {
         post.postMessage({ street: n, ms: performance.now() - since });
         if (!data.check) await opened;
       }
-      for (let k = n, end = n < pack.street ? pack.street : pack.looks.length; k < Math.min(n + AHEAD, end); k++) link(pack.looks[k]);
+      const ahead = n < pack.street ? 8 : 4;
+      for (let k = n, end = n < pack.street ? pack.street : pack.looks.length; k < Math.min(n + ahead, end); k++) link(pack.looks[k]);
       const look = pack.looks[n], p = link(look);
       gl.useProgram(p);
       const units = new Map<number, number>();
@@ -89,7 +91,7 @@ post.onmessage = async ({ data }) => {
       if (data.check && gl.getError()) wrong++;
       gl.deleteVertexArray(vao);
       gl.flush();
-      await new Promise((done) => setTimeout(done, 0));
+      await new Promise((done) => setTimeout(done, n < pack.street ? 0 : 16));
     }
     gl.finish();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4));

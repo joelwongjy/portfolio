@@ -23,13 +23,16 @@ const noise = () => {
 };
 
 const RECESS = /* glsl */ `
-bool inside(vec2 p, vec2 size, float kind, float rise) {
-  if (kind > 3.5) { vec2 q = vec2(abs(p.x), p.y) / (size.y / 1.2); q.y += .5; float v = q.y;
-    if (kind < 4.5) return (q.x < .03 + .024 * smoothstep(.3, .0, v) && v > 0. && v < 1.) || (q.x < .14 && abs(v - .6) < .026) || q.x + abs(v) < .08 || q.x + abs(v - 1.) < .055 || q.x + abs(v - .6) < .07;
-    return (q.x < .036 && v > 0. && v < 1.) || (q.x < .19 && abs(v - .6) < .034); }
-  float x = abs(2. * p.x / size.x);
-  return x < 1. && p.y > -.5 * size.y && p.y < .5 * size.y - rise * size.y * pow(x, rise * size.y > size.x * .55 ? 1.5 : 2.4);
+float insideAt(vec2 p, vec2 size, float kind, float rise) {
+  vec2 q = vec2(abs(p.x), p.y) / (size.y / 1.2); q.y += .5; float v = q.y;
+  float span = step(1e-6, v) * step(v, 1. - 1e-6), bar = abs(v - .6);
+  float tall = max(max(max(span * step(q.x, .03 + .024 * smoothstep(.3, .0, v)), step(q.x, .14) * step(bar, .026)), max(step(q.x + abs(v), .08), step(q.x + abs(v - 1.), .055))), step(q.x + bar, .07));
+  float thin = max(span * step(q.x, .036), step(q.x, .19) * step(bar, .034));
+  float x = abs(2. * p.x / size.x), up = rise * size.y;
+  float arch = step(x, 1.) * step(-.5 * size.y, p.y) * step(p.y, .5 * size.y - up * pow(max(x, 1e-6), up > size.x * .55 ? 1.5 : 2.4));
+  return mix(arch, mix(tall, thin, step(4.5, kind)), step(3.5, kind));
 }
+bool inside(vec2 p, vec2 size, float kind, float rise) { return insideAt(p, size, kind, rise) > .5; }
 vec2 slant() {
   vec3 px = dFdx(vPlace), py = dFdy(vPlace); vec2 ux = dFdx(vFace), uy = dFdy(vFace); float det = ux.x * uy.y - uy.x * ux.y; det = abs(det) < 1e-12 ? 1e-12 : det;
   vec3 N = normalize(cross(px, py)), T = (px * uy.y - py * ux.y) / det, B = (py * ux.x - px * uy.x) / det, V = normalize(vPlace - cameraPosition);
@@ -180,7 +183,7 @@ ${SHADY}`,
           if (inside(p + vec2(b, 0.), size, kind, rise)) edge = .62; else if (inside(p - vec2(b, 0.), size, kind, rise)) edge = 1.25; else if (inside(p - vec2(0., b), size, kind, rise)) edge = .5; else if (inside(p + vec2(0., b), size, kind, rise)) edge = 1.4; else discard;
         }
         float deep = kind > 3.5 ? min(.3, size.y * .3) : min(.2, size.x * .42), hit = -1.; vec2 way = slant() * deep;
-        for (int i = 1; i <= 10; i++) { float t = float(i) / 10.; if (!inside(p + way * t, size, kind, rise)) { hit = t; break; } }
+        float near = 2.; for (int i = 1; i <= 10; i++) { float t = float(i) / 10.; near = min(near, mix(t, 2., insideAt(p + way * t, size, kind, rise))); } if (near < 1.5) hit = near;
         if (edge > 0.) { gLead = 0.; gVoid = 1.; diffuseColor.rgb = (kind > 4.5 ? ${s(150, 128, 128)} : ${s(128, 122, 128)}) * edge * .42; }
         else if (hit > 0.) { gLead = 0.; gVoid = 1.; float lip = 1. - hit; diffuseColor.rgb = (kind > 4.5 ? ${s(168, 134, 134)} : kind > 3.5 ? ${s(118, 114, 120)} : ${s(158, 142, 122)}) * (kind > 3.5 ? .03 + .24 * lip * lip : .08 + .4 * lip * lip) * (way.y < 0. && abs(way.y) > abs(way.x) ? 1.25 : .85); }
         else if (kind > 2.5) { diffuseColor.rgb = vec3(.004); gLead = 0.; gVoid = 1.; }

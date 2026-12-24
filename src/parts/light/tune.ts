@@ -12,4 +12,5 @@ export const AMBIENT = {
 } as const;
 export const glsl = (v: ArrayLike<number>) => `vec3(${Array.from(v, (n) => n.toFixed(5)).join(",")})`;
 export const SUN_GLSL = glsl(SUN.toArray());
+export const FLAT = glsl(new T.Vector3(SUN.x, 0, SUN.z).normalize().toArray());
 export const f = (n: number) => n.toFixed(5);

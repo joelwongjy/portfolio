@@ -88,7 +88,7 @@ const tomorrow = (ride: Ride, wide: boolean, beam: P[]): Leaf => {
     <g class="dome">${all([T_PARTS[0], ring(DOME, 26, 48)])}${ribs}</g>
     <g class="wheel">${all([ring(ORBIT, 8.4), ring(STAGE, 8.4), ring(STAGE, 3)])}${arms.map((p) => `<path d="${line([ORBIT, p])}"/>`).join("")}</g>${dots(arms, 0.24, "lamp")}${dots([ORBIT], 0.5, "tower")}
     ${beam.length ? `<g class="beam"><path d="${line(beam)}Z"/><path d="${line(beam)}Z"/></g>` : ""}
-    <g class="names">${text("The Plaza", wide ? [0, -199] : [-4, -172])}${text("Astro Blasters", wide ? [116, -204] : [112, -208])}${wide ? text("The Lagoon", [170, -247]) : ""}${text("The Stage", wide ? [188, -170] : [184, -172])}</g>`;
+    <g class="names">${text("The Plaza", wide ? [0, -199] : [-4, -172])}${text("Astro Blasters", wide ? [116, -204] : [112, -208])}${wide ? text("The Lagoon", [170, -247]) : ""}${text("The Stage", wide ? [188, -170] : [184, -150])}</g>`;
   const at: Record<string, string> = wide
     ? { peerprep: box([78, -160], [146, -122]), openjio: box([176, -218], [213, -186]), youtube: box([137, -117], [174, -84]), wadio: box([108, -74], [162, -51]) }
     : { peerprep: box([86, -166], [128, -118]), openjio: box([176, -224], [202, -178]), youtube: box([136, -122], [174, -74]), wadio: box([106, -80], [160, -42]) };
@@ -106,10 +106,10 @@ export const makeMap = (ride: Ride, hooks: MapHooks) => {
   el.className = `map ${wide ? "wide" : "tall"}`;
   el.setAttribute("role", "dialog");
   el.tabIndex = -1;
-  el.innerHTML = `<div class="sheet"><header><h2 class="ink"></h2><nav></nav><button class="shut" type="button" data-shut>Fold away</button></header>
+  el.innerHTML = `<div class="sheet"><header><h2></h2><nav></nav><button class="shut" type="button" data-shut><kbd aria-hidden="true">M</kbd>Fold away</button></header>
     <div class="plan"></div>
     <footer><p><a href="credits.txt" target="_blank" rel="noopener">© OpenStreetMap contributors, and other credits</a></p>
-      <p class="keys"><b>W A S D</b> ride <b>Shift</b> faster <b>1–5</b> speed <b>H</b> horn <b>M</b> map</p>
+      <p class="caps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>ride</b><kbd>Shift</kbd><b>faster</b><kbd>1–5</kbd><b>speed</b><kbd>H</kbd><b>horn</b><kbd>M</kbd><b>map</b></p>
       <p class="vol"><label for="vol">Sound</label><input id="vol" type="range" min="0" max="100" step="5" value="${sound.muted ? 0 : Math.round(sound.volume * 100)}"><button type="button" data-mute aria-pressed="${sound.muted}">${sound.muted ? "Unmute" : "Mute"}</button></p></footer></div>`;
   const plan = el.querySelector<HTMLElement>(".plan")!, title = el.querySelector("h2")!, nav = el.querySelector("nav")!;
   const lay = () => {

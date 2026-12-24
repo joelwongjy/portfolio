@@ -40,11 +40,11 @@ float shopDeep() { float r = fract(vLit.a * 255.0 / 20.0) * 20.0; float t = max(
 float shopGlow() { return uGlow[int(clamp(vLit.a * 255.0 / 20.0, 0.0, 8.5))]; }
 float shopEast() { return step(4.0, vLit.a * 255.0 / 20.0); }`;
 
-type Look = { colour?: string; rough?: string; metal?: string; after?: string; edges?: boolean };
+type Look = { skin?: boolean; colour?: string; rough?: string; metal?: string; after?: string; edges?: boolean };
 const dress = <M extends T.Material>(m: M, name: string, l: Look) => {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
-    const edges = l.edges ? "#define EDGES\n" : "";
+    const edges = (l.edges ? "#define EDGES\n" : "") + (l.skin ? "#define SKIN\n" : "");
     s.vertexShader = edges + s.vertexShader
       .replace("#include <common>", `#include <common>
 attribute vec4 tone; attribute vec4 lit; varying vec4 vTone; varying vec4 vLit; varying vec3 vAt; varying vec3 vUp; varying vec2 vMe;
@@ -65,10 +65,21 @@ vec2 plane = abs(vUp.y) > 0.8 ? vAt.xz : vec2(side, vAt.y);
 vec4 n0 = texture2D(uNoise, plane * 0.11), n1 = texture2D(uNoise, plane * 0.61 + 0.3), n2 = texture2D(uNoise, plane * 2.7);
 float convex = 8.0, corner = 8.0;
 #ifdef EDGES
-for (int i = 0; i < 4; i++) { float e = vEdge[i]; if (e >= 0.0) convex = min(convex, e); else corner = min(corner, -e); }
+vec4 edgeX = dFdx(vEdge), edgeY = dFdy(vEdge); vec2 lean = vec2(0.0);
+for (int i = 0; i < 4; i++) { float e = vEdge[i]; if (e < 0.0) corner = min(corner, -e); else if (e < convex) { convex = e; lean = vec2(edgeX[i], edgeY[i]); } }
 #endif
 float rough = 0.6, dirt = 0.0;
+#ifdef SKIN
+vec4 skin = texture2D(normalMap, vNormalMapUv);
+#endif
 ${l.colour ?? "diffuseColor.rgb *= tint;"}`)
+      .replace("#include <normal_fragment_maps>", `
+#ifdef SKIN
+{ vec3 s = vec3((skin.xy * 2.0 - 1.0) * normalScale, 0.0); s.z = sqrt(max(0.05, 1.0 - dot(s.xy, s.xy))); normal = normalize(tbn * s); }
+#else
+#include <normal_fragment_maps>
+#endif
+${BEVEL}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${l.rough ?? ""}`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\n${l.metal ?? ""}`)
       .replace("#include <lights_fragment_end>", `
@@ -90,6 +101,13 @@ ${l.after ?? ""}`);
   return m;
 };
 
+const BEVEL = `
+#ifdef EDGES
+{ vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, nonPerturbedNormal), r2 = cross(nonPerturbedNormal, px); float det = dot(px, r1);
+  vec3 way = (r1 * lean.x + r2 * lean.y) * sign(det); float l = length(way), fine = sqrt(abs(det));
+  if (convex < 0.018 && l > 1e-7) normal = normalize(normal - way / l * (1.0 - smoothstep(0.003, 0.016, convex)) * 0.7 * smoothstep(0.012, 0.004, fine)); }
+#endif`;
+
 const GRIME = `
 { float low = smoothstep(0.62, 0.12, vAt.y + (n1.g - 0.5) * 0.55);
   float crease = exp(-corner * 38.0) * (0.35 + 0.65 * n1.r) + exp(-corner * 160.0) * 0.5;
@@ -103,17 +121,18 @@ const grime = (k: number, drip = 0.15) => GRIME.replace(/uDirt/g, k.toFixed(2)).
 
 const PAINT = `
 { diffuseColor.rgb = tint * mix(0.9, 1.06, n0.r) * mix(0.96, 1.03, n1.b);
-  float brush = texture2D(uNoise, vMe * vec2(0.33, 5.3)).a; diffuseColor.rgb *= mix(0.95, 1.035, brush);
+  float brush = skin.b; diffuseColor.rgb *= 1.0 + (brush - 0.5) * 0.75;
   float grey = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
   float fade = (0.1 + 0.22 * shopEast() * smoothstep(0.6, 3.4, vAt.y)) * n0.g;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grey) * 1.05 + 0.035, fade);
-  ${grime(1)}
-  float bite = texture2D(uNoise, vMe * 5.1).b * 0.55 + texture2D(uNoise, vMe * 1.7 + 0.4).a * 0.45;
+  ${grime(0.8, 0.1)}
   float hurt = exp(-convex * 170.0) * 0.07 + exp(-convex * 26.0) * 0.02 + smoothstep(0.55, 0.14, vAt.y) * 0.05;
-  float chip = smoothstep(0.80, 0.845, bite + hurt), bare = smoothstep(0.86, 0.90, bite + hurt);
-  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.56, 0.5, 0.4), diffuseColor.rgb * 1.35 + 0.03, 0.45), chip * 0.6);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.135, 0.085), bare * 0.6);
-  rough = mix(0.3, 0.46, brush) + dirt * 0.4 + chip * 0.3 + n1.g * 0.07; }`;
+  float chip = smoothstep(0.98, 1.03, skin.a * (0.6 + 0.5 * n1.r) + hurt * 2.0), bare = smoothstep(1.04, 1.08, skin.a * (0.6 + 0.5 * n1.r) + hurt * 2.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.56, 0.5, 0.4), diffuseColor.rgb * 1.35 + 0.03, 0.6), chip * 0.4);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.135, 0.085), bare * 0.45);
+  diffuseColor.rgb *= 1.0 + 0.14 * exp(-convex * 110.0);
+  float wide = length(fwidth(vAt)); diffuseColor.rgb *= 1.0 - 0.62 * smoothstep(0.02 + wide * 1.2, 0.006, corner) * min(1.0, 0.018 / wide);
+  rough = 0.36 + (0.5 - brush) * 0.5 + dirt * 0.4 + chip * 0.3 + n1.g * 0.07; }`;
 
 export const materials = (ctx: Ctx, print: T.Texture, gilt: T.Texture) => {
   shared.uNoise.value = noise();
@@ -169,11 +188,11 @@ export const materials = (ctx: Ctx, print: T.Texture, gilt: T.Texture) => {
   glass.customProgramCacheKey = () => "shops-glass";
 
   const M: Record<Mat, T.Material> = {
-    paint: dress(new T.MeshStandardMaterial({ normalMap: tex("wood_peeling_paint_weathered", "normal", 1.3), normalScale: new T.Vector2(0.42, 0.42), roughness: 1 }), "paint", { edges: true, colour: PAINT, rough: "roughnessFactor = clamp(rough, 0.2, 1.0);" }),
+    paint: dress(new T.MeshStandardMaterial({ normalMap: ctx.tex("shops/tex/paint.webp", { metres: 1.15 }), normalScale: new T.Vector2(0.8, 0.8), roughness: 1 }), "paint", { edges: true, skin: true, colour: PAINT, rough: "roughnessFactor = clamp(rough, 0.2, 1.0);" }),
     wood: scan("wood", "walnut_veneer", 1.2, [138, 105, 81], 0.5, { colour: `${TINT} { ${grime(0.6)} } diffuseColor.rgb *= 1.0 + 0.15 * exp(-convex * 220.0);`, rough: "roughnessFactor = clamp(roughnessFactor * 0.62 + dirt * 0.3, 0.2, 1.0);" }),
     floor: scan("floor", "wood_floor", 2.2, [128, 96, 66], 0.7, { colour: TINT, rough: "roughnessFactor = roughnessFactor * 0.7 + 0.1;" }),
     brick: scan("brick", "red_brick_03", 1.05, [106, 83, 75], 1.1, { colour: `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.333))), 0.55); ${TINT} ${grime(1)}`, rough: "roughnessFactor = clamp(roughnessFactor + 0.05, 0.4, 1.0);" }),
-    plaster: scan("plaster", "painted_plaster_wall", 1.9, [171, 163, 160], 0.6, { colour: `${TINT} ${grime(1.05)}`, rough: "roughnessFactor = clamp(roughnessFactor, 0.45, 1.0);" }),
+    plaster: dress(new T.MeshStandardMaterial({ normalMap: ctx.tex("shops/tex/plaster.webp", { metres: 1.9 }), normalScale: new T.Vector2(0.8, 0.8), roughness: 1 }), "plaster", { edges: true, skin: true, colour: `diffuseColor.rgb *= skin.b * skin.b * 4.0; ${TINT} ${grime(0.9, 0.1)}`, rough: "roughnessFactor = clamp(0.8 - (skin.b - 0.5) * 0.6, 0.45, 1.0);" }),
     stone: scan("stone", "marble_01", 1.6, [177, 157, 122], 0.5, { colour: `diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.25); ${TINT} ${grime(1, 0.04)}`, rough: "roughnessFactor = clamp(0.55 + n1.g * 0.25 + dirt * 0.2, 0.3, 1.0);" }),
     tile: scan("tile", "Tiles069", 0.62, [124, 158, 169], 0.8, { colour: `{ float g = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)); float w = smoothstep(0.35, 0.7, g); diffuseColor.rgb = mix(tint, vec3(0.62, 0.59, 0.52) * (0.7 + 0.3 * g), w) * mix(0.7, 1.05, n0.r) * mix(0.8, 1.05, n1.g); }`, rough: "roughnessFactor = roughnessFactor * 0.55 + 0.16 + n1.g * 0.15;" }),
     wall: plain("wall", { colour: `{ vec2 c = vMe / vec2(0.17, 0.23); c.x += 0.5 * mod(floor(c.y), 2.0); vec2 f = fract(c) - 0.5; float a = atan(f.y, f.x), r = length(f * vec2(1.0, 1.25)); float leaf = smoothstep(0.03, -0.01, r - 0.3 * abs(cos(a * 2.5)) - 0.03) + smoothstep(0.02, 0.0, abs(r - 0.42) - 0.012) * 0.6; float bar = smoothstep(0.42, 0.44, abs(fract(vMe.x / 0.34) - 0.5)); float w = max(fwidth(c.x), fwidth(c.y)); diffuseColor.rgb = tint * mix(1.0, 0.86, (leaf + bar * 0.4) * smoothstep(0.7, 0.15, w)) * mix(0.8, 1.08, n0.r); }` }, { roughness: 0.85 }),

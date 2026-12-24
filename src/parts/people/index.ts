@@ -6,12 +6,13 @@ import type { Guest, Vehicle } from "./guests";
 import { FISTS, grasp } from "./grasp";
 import { LOOK, makeHero, SIZE, WHO } from "./hero";
 import cheeks from "./cheeks.json";
+import { closet } from "./near";
 import { dress, Herd, layers, refine, TEXELS } from "./herd";
 import type { Range } from "./herd";
 import { props } from "./props";
 import type { Prop } from "./props";
 import { B, BONES, solver, unpack } from "./rig";
-import type { Clip, Pose, Reach } from "./rig";
+import type { Cast, Clip, Pose, Reach } from "./rig";
 import { foresee } from "./stand";
 import { random } from "../../core/tools";
 import { ground as survey } from "./net";
@@ -25,9 +26,10 @@ const SEAT = {
   scooter: { hip: [0.72, -0.235], back: -0.06, foot: [0.1, 0.243, 0.2] },
   stroller: { hip: [0.545, -0.03], back: -0.26, foot: [0.07, 0.25, 0.33] },
 } as const;
+const shin = (c: Cast) => Math.round(c.joint[B.footL * 3] * 200) + Math.min(0.9, Math.max(0, c.joint[B.footL * 3 + 2] + 0.25));
 const ease = (t: number) => t * t * (3 - 2 * t);
 const PEOPLE = 200, tones = cheeks as unknown as Record<string, [number, number, number]>;
-const MEALS = 40;
+const MEALS = 40, SPOTS = PEOPLE + 100;
 
 export type Rider = { frame: T.Matrix4; hip: [number, number, number]; feet: [[number, number, number], [number, number, number]] | null; yaw: number; back: number; look: number; fade: number; walk?: number; nod?: number; hands?: [[number, number, number], [number, number, number]] };
 export type Berth = { at: [number, number, number]; floor: number; fore: number; face: number; back: number; turn: number; hands?: [[number, number, number], [number, number, number]] };
@@ -54,14 +56,15 @@ export const build: Build = async (ctx: Ctx) => {
   const slings = cast.map((_, i) => ranges[i * 5 + 4]);
   const prop = Object.fromEntries(names.map((n, i) => [n, [ranges[cast.length * 5 + i], ranges[cast.length * 5 + names.length + i], ranges[cast.length * 5 + names.length + i]]])) as Record<Prop, Range[]>;
 
+  const near = closet(ctx, herd, cast.map((c) => c.name), own);
   const spots = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new T.ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      vertexShader: "varying vec2 v; void main() { v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }",
-      fragmentShader: "varying vec2 v; void main() { float r = dot(v, v); if (r > 1.) discard; gl_FragColor = vec4(.03, .025, .03, .5 * pow(1. - r, 1.6)); }",
+      vertexShader: "varying vec2 v; varying float k; void main() { v = uv * 2. - 1.; k = length(instanceMatrix[1].xyz); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }",
+      fragmentShader: "varying vec2 v; varying float k; void main() { float r = dot(v, v); if (r > 1.) discard; gl_FragColor = vec4(.03, .025, .03, min(.86, k * .5 * pow(1. - r, 1.6))); }",
     }),
-    PEOPLE
+    SPOTS
   );
   spots.frustumCulled = false;
   spots.renderOrder = 1;
@@ -104,7 +107,7 @@ export const build: Build = async (ctx: Ctx) => {
       [Math.max(0.008, c.lums[0]), Math.max(0.008, c.lums[1]), c.hair, c.joint[B.chest * 3 + 1] + 0.02],
       [Math.max(0.006, c.lums[2]), line - 0.012, mid, k.hat ? small : 0],
       [c.eye[1], c.eye[2], (i * 0.381) % 1, g.smile * 1.1 - 0.15],
-      [...tones[c.name], 0],
+      [...tones[c.name], shin(c)],
     ]);
     if (k.hat) thing(i, i, prop[k.hat], k.hatColour, k.hatColour, [0, line, mid, small]);
     if (k.shades) thing(i, i, prop.shades, ["#0d0d0e", "#24140b", "#0d0d0e", "#1b2430"][i % 4], "#111", [0, c.eye[1], c.eye[2] - 0.002, small], 0, false);
@@ -151,11 +154,11 @@ export const build: Build = async (ctx: Ctx) => {
     [...linear(LOOK.shoe), 0.9],
     [...linear(LOOK.hair), 0.85],
     [...LOOK.skin, self.skin[1] / self.skin[0]],
-    [LOOK.hem, 0.46, 0.37, self.skin[2] / self.skin[0]],
+    [LOOK.hem, 1, 0.37, self.skin[2] / self.skin[0]],
     [Math.max(0.008, self.lums[0]), Math.max(0.008, self.lums[1]), self.hair, self.joint[B.chest * 3 + 1] + 0.02],
     [Math.max(0.006, self.lums[2]), self.eye[1] + 0.04, self.eye[2] - 0.094, 1],
     [self.eye[1], self.eye[2], 0.4, 0.3],
-    [...tones[self.name], 0],
+    [...tones[self.name], shin(self)],
   ], none: Range[] = [];
   item(mine, [limbs[0], ...bodies[body].slice(1)], looks);
   const torso = herd.items.at(-1)!, trunks = [torso.lods, [undefined as unknown as Range, ...bodies[body].slice(1)]];
@@ -234,6 +237,17 @@ export const build: Build = async (ctx: Ctx) => {
     }
     m4.makeBasis(x, y, z).setPosition(at);
     put(row, m4.elements);
+  };
+  const tread = (n: number, y: number, size: number) => {
+    const j = rig.joints;
+    for (const [f, t] of [[B.footL, B.toeL], [B.footR, B.toeR]]) {
+      if (n >= SPOTS) break;
+      const [x, z] = [j[t * 3] - j[f * 3], j[t * 3 + 2] - j[f * 3 + 2]], lift = Math.min(j[f * 3 + 1] - 0.1 * size, j[t * 3 + 1] - 0.03 * size) - y, k = 1 - Math.min(1, Math.max(0, lift / (0.16 * size)));
+      if (k <= 0.02) continue;
+      spot.makeRotationY(Math.atan2(x, z)).scale(palm.set((0.19 + 0.1 * (1 - k)) * size, 1.7 * k * k, 0.4 * size)).setPosition(j[f * 3] + x * 0.45, y + 0.012, j[f * 3 + 2] + z * 0.45);
+      spots.setMatrixAt(n++, spot);
+    }
+    return n;
   };
   const riders = new Map(vehicles.map((v) => [guests.find((g) => g.agent === v.agent && !g.push)!, v]));
   const local = (v: Vehicle, x: number, y: number, z: number) => {
@@ -383,6 +397,7 @@ export const build: Build = async (ctx: Ctx) => {
       const d = Math.hypot(b.x - ctx.camera.position.x, b.z - ctx.camera.position.z);
       veil(row, 1);
       herd.seen[row] = d < (low ? 5 : 9) ? 0 : d < (low ? 13 : 23) ? 1 : 2;
+      near.mark(g.cast, d);
       herd.shade[row] = d < 40 ? (d < 9 ? 1 : 2) : -1;
       const F = cast[g.cast].female, walk = clips[F ? "walkF1" : "walkM1"], run = clips.runF, idle = clips[F ? "idleF2" : "idleM2"], tall = (cast[g.cast].rest[1] / 0.92) * g.size, k = (v: number) => 1 - Math.exp(-dt * v), high = ground.height(b.x, b.z);
       q.y = q.was ? q.y + (high - q.y) * k(11) : high;
@@ -405,7 +420,7 @@ export const build: Build = async (ctx: Ctx) => {
       }
       rig.solve(pose, herd.joints, row * BONES * 12);
       pose.drop = undefined;
-      if (count0 < PEOPLE - 1) { spot.makeRotationY(b.yaw).scale(palm.set(0.78, 1, 0.72)).setPosition(b.x, high + 0.008, b.z); spots.setMatrixAt(count0++, spot); spots.count = count0; spots.instanceMatrix.needsUpdate = true; }
+      if (count0 < SPOTS - 1) { spot.makeRotationY(b.yaw).scale(palm.set(0.78, 1, 0.72)).setPosition(b.x, high + 0.008, b.z); spots.setMatrixAt(count0++, spot); spots.count = count0; spots.instanceMatrix.needsUpdate = true; }
     });
     herd.pose.needsUpdate = true;
   };
@@ -422,6 +437,7 @@ export const build: Build = async (ctx: Ctx) => {
     if (leapt) first = true;
     leapt = false;
     cam.copy(ctx.camera.position);
+    near.clear();
     if (first) cam.set(ctx.ride.x, 1.27, ctx.ride.z);
     ctx.camera.getWorldDirection(fwd);
     const spread = Math.min(-0.1, 0.42 - 0.3 * ctx.camera.aspect * 0.5);
@@ -448,18 +464,20 @@ export const build: Build = async (ctx: Ctx) => {
         continue;
       }
       const fade = a.group.fade;
-      veil(i, fade);
       const [fx, fz] = [Math.sin(a.yaw), Math.cos(a.yaw)];
       const x = a.x + fx * g.off;
       const z = a.z + fz * g.off;
+      const clear = Math.min(1, Math.max(0, (Math.hypot(x - ctx.camera.position.x, z - ctx.camera.position.z) - 0.6) / 0.5));
+      veil(i, fade * clear);
       const [ox, oz] = [x - cam.x, z - cam.z];
       const d = Math.hypot(ox, oz);
       const front = (ox * fwd.x + oz * fwd.z) / (d * Math.hypot(fwd.x, fwd.z) || 1);
       const visible = first || d < 6 || front > spread;
       herd.seen[i] = !visible ? -1 : d < (low ? 5 : 9) ? 0 : d < (low ? 13 : 23) ? 1 : 2;
+      if (visible && fade > 0.3) near.mark(g.cast, d);
       herd.shade[i] = fade < 0.6 || d > 40 || (!visible && d > 12) ? -1 : d < 9 && visible ? 1 : 2;
       if (out !== undefined) {
-        veil(out, fade);
+        veil(out, fade * clear);
         herd.seen[out] = g.hold && visible && d < 26 ? (d < 9 ? 0 : 1) : -1;
         herd.shade[out] = g.hold && d < 10 && visible ? 1 : -1;
       }
@@ -710,6 +728,7 @@ export const build: Build = async (ctx: Ctx) => {
         pose.look = aim(me.x, me.z, 1);
       } else { const q = reacts.get(g); if (q) gesture(g, i, q, dt, x, y, z, a.yaw); }
       rig.solve(pose, herd.joints, i * BONES * 12);
+      if (d < 14 && visible && fade >= 1 && herd.shade[i] >= 0 && g.act !== "sit" && g.act !== "drive") n = tread(n, want, g.size);
       pose.drop = undefined;
       if (out !== undefined && g.hold && (herd.seen[out] >= 0 || reset)) handed(g, out);
     }
@@ -810,6 +829,7 @@ export const build: Build = async (ctx: Ctx) => {
       if (d > 140) { herd.seen[row] = herd.shade[row] = -1; return; }
       veil(row, 1);
       herd.seen[row] = d < (low ? 5 : 9) ? 0 : d < (low ? 13 : 23) ? 1 : 2;
+      near.mark(g.cast, d);
       herd.shade[row] = d < 40 ? (d < 9 ? 1 : 2) : -1;
       const yaw = heading + Math.PI + s.face, [fx, fz] = [-Math.sin(s.face), -Math.cos(s.face)], me = hero.state, now = ctx.time;
       l.set(s.at[0] + fx * s.fore + fz * 0.11, s.floor + 0.088 * g.size, s.at[2] + fz * s.fore - fx * 0.11).applyMatrix4(frame);
@@ -848,6 +868,7 @@ export const build: Build = async (ctx: Ctx) => {
       const d = hip.set(...s.hip).applyMatrix4(s.frame).distanceTo(ctx.camera.position), f = /F\d?$/.test(g.stride.name), tall = (cast[g.cast].rest[1] / 0.92) * g.size;
       veil(row, s.fade);
       herd.seen[row] = d < (low ? 5 : 9) ? 0 : d < (low ? 13 : 23) ? 1 : 2;
+      near.mark(g.cast, d);
       herd.shade[row] = -1;
       const sits = Boolean(s.feet), pace = s.walk ? 1.3 : 0;
       g.idle += dt / clips.idleM1.time;
@@ -899,7 +920,7 @@ export const build: Build = async (ctx: Ctx) => {
     if (own.seat) return;
     spot.makeRotationY(own.yaw).scale(palm.set(0.78, 1, 0.72)).setPosition(own.x, own.y + 0.008, own.z);
     spots.setMatrixAt(count0, spot);
-    spots.count = count0 + 1;
+    spots.count = tread(count0 + 1, own.y, SIZE);
   };
   const portrait = (me: boolean, draw: () => void) => {
     const own = hero.state, kept = Int8Array.from(herd.seen), faces0 = herd.items.map((it, i) => [it, i * TEXELS * 4 + 39] as const).filter(([it]) => it.person === mine || (it.person >= aboard && it.person < duty)), moods = faces0.map(([, at]) => herd.rows[at]), lods = [torso.lods, extra[3].lods, extra[0].lods, cap.lods];
@@ -931,14 +952,23 @@ export const build: Build = async (ctx: Ctx) => {
   };
   let live: ReturnType<typeof settle> | null = null;
   const part = {
-    group, herd, cast, count: 0,
+    group, herd, near, cast, count: 0, refining: false,
     async after() {
-      dress();
-      if (!low) { const go = () => refine(ctx, herd, cast.map((c) => c.name)).catch((e) => console.warn("plain people", String(e))); if (location.search.includes("still")) await go(); else { const wait = () => (document.documentElement.dataset.whole ? go() : setTimeout(wait, 400)); wait(); } }
+      await dress(location.search.includes("still"));
+      if (!low) {
+        const go = async () => {
+          part.refining = true;
+          try { await refine(ctx, herd, cast.map((c) => c.name)); }
+          catch (e) { console.warn("plain people", String(e)); }
+          finally { part.refining = false; }
+        };
+        if (location.search.includes("still")) await go();
+        else { const wait = () => (document.documentElement.dataset.whole ? go() : setTimeout(wait, 400)); wait(); }
+      }
       live = settle();
       Object.assign(part, { count: live.guests.length, guests: live.guests, groups: live.groups, vehicles: live.vehicles, cost: live.cost, closest: live.closest, spots: live.spots, hero: live.hero, embody: live.embody, scare: live.scare, shoo: live.shoo, palm: live.palm, greet: live.greet, react: live.react, gawk: live.gawk, reacts: live.reacts, troupe: live.troupe, board: live.board, knock: live.knock, portrait: live.portrait, post: live.post, survey: live.survey });
     },
-    update: (dt: number) => { herd.stash(); live?.update(dt); },
+    update: (dt: number) => { herd.stash(); near.tick(dt); live?.update(dt); },
     solids: () => live?.solids() ?? [],
   };
   return part;

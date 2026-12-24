@@ -43,7 +43,7 @@ const make = (name: string, body: string, maps: { map: T.Texture; nor: T.Texture
       .replace("#include <map_fragment>", `{ vec2 P = vPlan.xz; vec3 col = vec3(.2); gRough = .9; gMetal = 0.; gN = vec3(0., 0., 1.);\n${body}\ndiffuseColor.rgb = max(col, vec3(.004)); }`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(gRough, .08, 1.);")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = gMetal;")
-      .replace("#include <normal_fragment_maps>", `{ vec3 t = normalize(vAlong - normal * dot(vAlong, normal)); vec3 b = cross(normal, t); normal = normalize(t * gN.x + b * gN.y + normal * gN.z); }`);
+      .replace("#include <normal_fragment_maps>", `{ gN = normalize(vec3(gN.xy * .5, gN.z)); vec3 t = normalize(vAlong - normal * dot(vAlong, normal)); vec3 b = cross(normal, t); normal = normalize(t * gN.x + b * gN.y + normal * gN.z); }`);
   };
   m.customProgramCacheKey = () => `road-${name}`;
   return m;
@@ -67,7 +67,14 @@ float grime = smoothstep(.55 + small.g * .9, .0, vEdge.x);
 col *= mix(vec3(1.), vec3(.6, .57, .53), grime * .85);
 gRough = .93 - worn * .2 - smoothstep(.55, .85, mid.r) * .13 + open * .04;
 gRough -= (s.g - 1.) * .12;
-col = gritty(col * vec3(.8, .83, .88), vMetres, P, .98, 1.45 - worn * .4, .9, .2 + .3 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a));`;
+float flag = step(9.5, vEdge.y); vec2 pw = fwidth(P) * .8 + 2e-4, c = vec2((abs(P.x) - 1.5) / 1.86, vEdge.y), f = fract(c), d = min(f, 1. - f) * vec2(1.86, 2.65);
+vec4 q = textureLod(uPal, (vec2(floor(c.x) + step(0., P.x) * 20., floor(c.y)) + 7.5) / 128., 0.);
+vec2 j = clamp((.0055 + (small.g - .5) * .004 + .5 * pw - d) / pw, 0., 1.) * min(vec2(1.), .011 / pw + .1);
+float joint = max(j.x, j.y) * flag;
+gN.xy += smoothstep(.03, .006, d) * sign(f - .5) * .3 * flag * (1. - joint) * clamp(1.5 - pw / .012, 0., 1.);
+col *= mix(vec3(1.), (.78 + q.g * .44) * mix(vec3(1.06, 1., .92), vec3(.95, 1., 1.06), q.b), flag);
+col = mix(col, vec3(.03, .028, .025), joint * .8); gRough += flag * (q.a - .5) * .2 + joint * .1;
+col = gritty(col * vec3(.8, .83, .88), vMetres, P, 1.12, 1.3 - worn * .4, .9, .37 + .26 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a));`;
 
 const brick = (body: string, long: string) => /* glsl */ `
 vec4 big = cloud(P / 27. + .2), mid = cloud(P.yx / 6.3), small = cloud(P / 1.7 + .4);
@@ -83,7 +90,7 @@ gN = normalize(nn);
 vec3 face, joint;
 ${body}
 col = mix(face * lum * lum, joint * lum * lum, mask) * vTint.rgb;
-col = gritty(col, vMetres, P, .33, .4 * (1. - mask * .4), .0, .17);`;
+col = gritty(col, vMetres, P, .42, .5 * (1. - mask * .3), .0, .3);`;
 
 const BED = brick(/* glsl */ `
 face = mix(vec3(.132, .05, .043), vec3(.132, .076, .08), q.g * .85);
@@ -94,21 +101,21 @@ face = mix(face, vec3(.125, .115, .112), dust * .24 + .03);
 face *= 1. + (big.g - .5) * .5;
 joint = mix(vec3(.13, .115, .1), vec3(.33, .315, .285), smoothstep(.35, .7, mid.b * .7 + small.r * .3));
 joint *= 1. + (big.g - .5) * .4;
-gRough = mix(.72 - (1. - dust) * .18 - q.b * .08, .95, mask) - (lum - 1.) * .12;`, ".19");
+gRough = mix(.72 - (1. - dust) * .18 - q.b * .08 - (q.a - .5) * .24, .95, mask) - (lum - 1.) * .12;`, ".19");
 
 const PAVE = brick(/* glsl */ `
 vec3 red = mix(vec3(.19, .085, .062), vec3(.265, .135, .1), q.g);
 red = mix(red, vec3(.12, .065, .055), q.r * .7);
 vec3 buff = mix(vec3(.36, .25, .2), vec3(.44, .35, .285), q.g);
 buff = mix(buff, vec3(.27, .2, .175), q.r * .7);
-face = mix(red, buff, vTint.a) * (.8 + q.b * .4);
+face = mix(red, buff, vTint.a) * (.73 + q.b * .54);
 float path = smoothstep(.35, 1.1, vEdge.x) * smoothstep(.25, .9, vEdge.y);
 face = mix(face, vec3(dot(face, vec3(.35, .5, .15))) * vec3(1.12, 1., .9), .2 + .22 * path + .2 * smoothstep(.45, .75, mid.g));
 face *= 1. + (big.r - .5) * .4 + (mid.b - .5) * .28;
 float grime = max(smoothstep(.42 + small.g * .5, .0, vEdge.y), .7 * smoothstep(.2 + small.r * .3, 0., vEdge.x));
 face *= mix(vec3(1.), vec3(.52, .49, .45), grime);
-joint = mix(vec3(.075, .06, .048), vec3(.2, .165, .13), smoothstep(.4, .75, mid.r)) * mix(1., .6, grime);
-gRough = mix(.84 - path * .12 - smoothstep(.5, .8, mid.a) * .1, .96, mask) - (lum - 1.) * .1;`, ".212");
+joint = mix(vec3(.048, .038, .03), vec3(.15, .122, .096), smoothstep(.45, .8, mid.r)) * mix(1., .6, grime);
+gRough = mix(.84 - path * .12 - smoothstep(.5, .8, mid.a) * .1 - (q.a - .5) * .26, .96, mask) - (lum - 1.) * .1;`, ".212");
 
 const STONE = /* glsl */ `
 vec4 big = cloud(P / 21. + .5), mid = cloud(P / 4.1), small = cloud(vec2(P.x + P.y, P.x - P.y + vPlan.y * 3.) / 1.1);
@@ -118,7 +125,9 @@ col = vTint.rgb * s * s;
 col *= 1. + (big.r - .5) * .4 + (mid.g - .5) * .5 + (small.b - .5) * .35;
 col = mix(col, col * vec3(1.05, .99, .9), smoothstep(.5, .8, mid.b) * .5);
 gRough = .92 - vTint.a * .3 * smoothstep(.35, .7, small.r);
-col = gritty(col, vMetres, P + vPlan.y, .4, .55, .25, step(.8, vTint.a) * (.2 + .3 * smoothstep(.44, .66, cloud(P / 33.).a)));`;
+float up = (vec4(normalize(vNormal), 0.) * viewMatrix).y, nose = smoothstep(.15, .5, up) * smoothstep(.995, .9, up) * (.45 + .55 * smoothstep(.3, .6, small.g));
+col = mix(col, col * 1.32 + .012, nose); gRough -= nose * .2;
+col = gritty(col, vMetres, P + vPlan.y, .62, .7, .25, step(.8, vTint.a) * (.2 + .3 * smoothstep(.44, .66, cloud(P / 33.).a)));`;
 
 const RAIL = /* glsl */ `
 vec4 mid = cloud(vec2(vMetres.y / 7., .3 + vTint.g)), fine = cloud(vec2(vMetres.y / 1.3, vMetres.x * .35)), hair = cloud(vec2(vMetres.y / 3.1, vMetres.x * 1.4 + .2));

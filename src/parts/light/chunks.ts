@@ -4,7 +4,7 @@ import { cave, LAMPS } from "../../core/cave";
 import { FLOODS, hour } from "../../core/hour";
 import { motion } from "../../core/motion";
 import { GLOW } from "./lamps";
-import { AMBIENT, f, glsl, HAZE, STREET, SUN_GLSL } from "./tune";
+import { AMBIENT, f, FLAT, glsl, HAZE, STREET, SUN_GLSL } from "./tune";
 
 const world = /* glsl */ `
 #ifndef STREET_LIGHT
@@ -73,7 +73,6 @@ float streetVault(vec3 p) {
 `;
 
 const ambient = /* glsl */ `
-vec4 streetSin(vec4 x) { vec4 q = x * x; return x * (1.0 - q * (0.1666578 - q * (0.0083143 - q * 0.0001858))); }
 vec4 streetTan(vec4 y, vec4 x) {
   vec4 a = abs(y), b = abs(x), r = min(a, b) / max(max(a, b), vec4(1e-6)), q = r * r;
   vec4 t = r * (0.9998660 + q * (-0.3302995 + q * (0.1801410 + q * (-0.0851330 + q * 0.0208351))));
@@ -81,28 +80,31 @@ vec4 streetTan(vec4 y, vec4 x) {
   t = mix(t, PI - t, step(x, vec4(-1e-20)));
   return mix(-t, t, step(vec4(0.0), y));
 }
-vec4 streetArc(vec4 a) { vec4 k = floor((a + PI) / PI2); vec4 r = clamp(a - k * PI2, -PI * 0.5, PI * 0.5); return k + 0.5 * (streetSin(r) + 1.0); }
+vec4 streetEdge(vec4 side, vec4 front) { return 0.5 + 0.5 * mix(sign(side), side, step(0.0, front)); }
+vec4 streetSpan(vec4 d) { return d + step(d, vec4(-1e-3)); }
 vec3 streetOpen(vec3 p, vec3 n) {
   float top = streetTop(p);
   float x = clamp(p.x, ${f(-STREET.half + 0.12)}, ${f(STREET.half - 0.12)});
   float y = max(p.y, 0.0) + 0.02;
   float east = ${f(STREET.half)} - x, west = x + ${f(STREET.half)};
   float edge = mix(-60.0, ${f(-STREET.half)} + top * 1.0, smoothstep(0.0, 4.0, top));
-  vec4 k1 = streetTan(vec4(y, -y, y, top - y), vec4(west, edge - x, east, east)), k2 = streetTan(vec4(top - y, n.y, 0.0, 0.0), vec4(west, n.x + 1e-5, 1.0, 1.0));
-  vec4 lo = vec4(-PI + k1.x, k1.y, -k1.z, k1.w);
-  vec2 hi = vec2(PI * 0.5, PI - k2.x);
-  float round = PI + k1.x;
+  float flat2 = dot(n.xy, n.xy), back = flat2 < 1e-4 ? 0.0 : flat2;
+  vec4 dx = vec4(-west, edge - x, east, east), dy = vec4(-y, -y, -y, top - y), far = inversesqrt(dx * dx + dy * dy);
+  vec2 over = normalize(vec2(-west, top - y)), N = n.xy * inversesqrt(max(flat2, 1e-8));
+  dx *= far; dy *= far;
+  vec4 s = vec4(0.0), a = streetEdge(N.x * dy - N.y * dx, N.x * dx + N.y * dy);
+  vec4 b = streetEdge(vec4(N.x, N.x * over.y - N.y * over.x, 0.0, 0.0), vec4(N.y, dot(N, over), 1.0, 1.0));
+  vec4 s1 = streetSpan(vec4(a.y - a.x, a.z - a.y, a.w - a.z, b.x - a.w));
+  vec2 t = vec2(0.0), t1 = streetSpan(vec4(b.y - b.x, a.x - b.y, 0.0, 0.0)).xy;
+  if (back < 0.995) {
+    vec4 k1 = streetTan(vec4(y, -y, y, top - y), vec4(west, edge - x, east, east)); float k2 = streetTan(vec4(top - y), vec4(west)).x;
+    s = vec4(k1.y + PI - k1.x, -k1.z - k1.y, k1.w + k1.z, PI * 0.5 - k1.w) / PI2; t = vec2(PI * 0.5 - k2, k1.x + k2) / PI2;
+  }
+  s = mix(s, s1, back); t = mix(t, t1, back);
   vec3 sum;
-  float flat2 = dot(n.xy, n.xy);
-  float turn = k2.y;
-  vec4 a = streetArc(lo - turn);
-  vec4 b = streetArc(vec4(hi, round, 0.0) - turn);
-  float back = flat2 < 1e-4 ? 0.0 : flat2;
-  vec4 s = mix(vec4(lo.y - lo.x, lo.z - lo.y, lo.w - lo.z, hi.x - lo.w) / PI2, vec4(a.y - a.x, a.z - a.y, a.w - a.z, b.x - a.w), back);
-  vec2 t = mix(vec2(hi.y - hi.x, round - hi.y) / PI2, vec2(b.y - b.x, b.z - b.y), back);
   sum = s.x * ${glsl(AMBIENT.groundShade)} + s.y * ${glsl(AMBIENT.groundSun)} + s.z * ${glsl(AMBIENT.wallEast)} + s.w * ${glsl(AMBIENT.skyEast)} + t.x * ${glsl(AMBIENT.skyWest)} + t.y * ${glsl(AMBIENT.wallWest)};
   if (streetHour.x < 1.0) {
-    float open = s.w + t.x, west = 0.5 + 0.5 * dot(n, vec3(-0.4913, 0.0, 0.871));
+    float open = s.w + t.x, west = 0.5 + 0.5 * dot(n, ${FLAT});
     vec3 dusk = open * mix(vec3(0.085, 0.10, 0.19), vec3(0.42, 0.235, 0.19), smoothstep(0.25, 1.0, west) * (1.0 - 0.45 * max(n.y, 0.0))) + (1.0 - open) * vec3(0.05, 0.042, 0.05);
     vec3 dark = open * vec3(0.026, 0.033, 0.060) + (1.0 - open) * vec3(0.020, 0.017, 0.018);
     sum = sum * streetHour.x + dusk * streetHour.y + dark * streetHour.z;
@@ -132,6 +134,9 @@ float streetTap(sampler2D map, vec2 uv, float z, vec2 size, int cell) {
   vec4 s = step(vec4(z), d);
   return mix(mix(s.x, s.y, w.x), mix(s.z, s.w, w.x), w.y);
 }
+vec2 streetDisk5(int i) { return i == 0 ? vec2(0.316228, 0.000000) : i == 1 ? vec2(-0.403872, 0.369983) : i == 2 ? vec2(0.061815, -0.704400) : i == 3 ? vec2(0.509063, 0.663969) : vec2(-0.934183, -0.165231); }
+vec2 streetDisk4(int i) { return i == 0 ? vec2(0.353553, 0.000000) : i == 1 ? vec2(-0.451543, 0.413653) : i == 2 ? vec2(0.069111, -0.787543) : vec2(0.569150, 0.742340); }
+vec2 streetDisk3(int i) { return i == 0 ? vec2(0.408248, 0.000000) : i == 1 ? vec2(-0.521397, 0.477645) : vec2(0.079803, -0.909376); }
 vec2 streetDisk(int i, float n) { float r = sqrt((float(i) + 0.5) / n); float a = float(i) * 2.39996; return r * vec2(cos(a), sin(a)); }
 mat2 streetSpin() { float a = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + streetTurn.x, vec2(0.06711056, 0.00583715)))), c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 float streetInside(vec3 c) { vec2 e = smoothstep(vec2(0.0), vec2(0.02), c.xy) * smoothstep(vec2(1.0), vec2(0.98), c.xy); return e.x * e.y * step(c.z, 1.0); }
@@ -148,9 +153,10 @@ float streetFar(vec3 c, vec2 slope, vec2 span, float depth, int cell) {
   vec2 metres = 1.0 / span;
   float deep = 1.0 / depth, s = 0.0, z = c.z - 0.06 * deep;
   if (gl_FragCoord.w < 0.036) return streetTap(directionalShadowMap[2], c.xy, z, directionalLightShadows[2].shadowMapSize, cell);
-  ${low ? "" : `for (int i = 0; i < 2; i++) { vec2 o = streetSpin() * vec2(0.0, i == 0 ? 0.062 : -0.062); s += streetTap(directionalShadowMap[2], c.xy + o * metres, z + dot(o, slope) * deep, directionalLightShadows[2].shadowMapSize, cell); }
+  ${low ? "" : `vec2 way = streetSpin() * vec2(0.0, 0.062);
+  for (int i = 0; i < 2; i++) { vec2 o = i == 0 ? way : -way; s += streetTap(directionalShadowMap[2], c.xy + o * metres, z + dot(o, slope) * deep, directionalLightShadows[2].shadowMapSize, cell); }
   return s * 0.5;`}
-  for (int i = 0; i < 4; i++) { vec2 o = streetDisk(i, 4.0) * 0.08; s += streetTap(directionalShadowMap[2], c.xy + o * metres, z + dot(o, slope) * deep, directionalLightShadows[2].shadowMapSize, cell); }
+  for (int i = 0; i < 4; i++) { vec2 o = streetDisk4(i) * 0.08; s += streetTap(directionalShadowMap[2], c.xy + o * metres, z + dot(o, slope) * deep, directionalLightShadows[2].shadowMapSize, cell); }
   return s * 0.25;
 }
 float streetSun(vec3 normalView) {
@@ -162,6 +168,7 @@ float streetSun(vec3 normalView) {
   float in0 = streetInside(a);
   float sun = 1.0;
   bool afar = gl_FragCoord.w < 0.062;
+  ${low ? "" : "mat2 spin = streetSpin();"}
   if (in0 > 0.0) {
     vec2 size = directionalLightShadows[0].shadowMapSize;
     vec2 metres = 1.0 / vec2(${f(fine.span[0])}, ${f(fine.span[1])});
@@ -172,9 +179,8 @@ float streetSun(vec3 normalView) {
       for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -0.5 : 0.5, (i & 1) == 0 ? -0.5 : 0.5) * 0.022; blocked += step(texture2D(directionalShadowMap[0], a.xy + o * metres).r, z + (dot(o, slope) - 0.012) * deep); }
       sun = 1.0 - blocked * 0.25;
     } else {
-    ${low ? "" : "mat2 spin = streetSpin();"}
-    for (int i = 0; i < 5; i++) {
-      vec2 o = ${low ? "" : "spin * "}streetDisk(i, 5.0) * 0.085;
+        for (int i = 0; i < 5; i++) {
+      vec2 o = ${low ? "" : "spin * "}streetDisk5(i) * 0.085;
       float d = texture2D(directionalShadowMap[0], a.xy + o * metres).r;
       float hit = step(d, z + (dot(o, slope) - 0.012) * deep);
       blocked += hit; depth += d * hit;
@@ -185,7 +191,7 @@ float streetSun(vec3 normalView) {
       float r = clamp(gap * 0.0065, 0.009, 0.075);
       if (blocked < 0.5) r = 0.009;
       float s = 0.0; int count = blocked < 0.5 ? 1 : r < 0.02 ? 4 : ${low ? 6 : 4};
-      for (int i = 0; i < count; i++) { vec2 o = count == 1 ? vec2(0.0) : ${low ? "" : "spin * "}streetDisk(i, float(count)) * r; s += streetTap(directionalShadowMap[0], a.xy + o * metres, z + dot(o, slope) * deep, size, 0); }
+      for (int i = 0; i < count; i++) { vec2 o = count == 1 ? vec2(0.0) : ${low ? "" : "spin * "}${low ? "streetDisk(i, float(count))" : "streetDisk4(i)"} * r; s += streetTap(directionalShadowMap[0], a.xy + o * metres, z + dot(o, slope) * deep, size, 0); }
       sun = s / float(count);
     }
     }
@@ -197,15 +203,15 @@ float streetSun(vec3 normalView) {
       float near = step(texture2D(directionalShadowMap[1], c.xy).r, z1);
       if (afar) sun *= 1.0 - near;
       ${low ? "" : `else {
-        float hit = 0.0; mat2 spin = streetSpin();
-        for (int i = 0; i < 3; i++) { vec2 o = spin * streetDisk(i, 3.0) * 0.019; hit += step(texture2D(directionalShadowMap[1], c.xy + o * metres).r, z1 + dot(o, slope) * deep); }
+        float hit = 0.0;
+        for (int i = 0; i < 3; i++) { vec2 o = spin * streetDisk3(i) * 0.019; hit += step(texture2D(directionalShadowMap[1], c.xy + o * metres).r, z1 + dot(o, slope) * deep); }
         sun *= 1.0 - (near + hit) * 0.25;
       }
       if (false) {}`}
       else {
       for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -0.02 : 0.02, (i & 1) == 0 ? -0.02 : 0.02); near += step(texture2D(directionalShadowMap[1], c.xy + o * metres).r, z1 + dot(o, slope) * deep); }
       if (near > 0.5) {
-        for (int i = 0; i < 5; i++) { vec2 o = streetDisk(i, 5.0) * 0.014; s += streetTap(directionalShadowMap[1], c.xy + o * metres, z1 + dot(o, slope) * deep, size1, 0); }
+        for (int i = 0; i < 5; i++) { vec2 o = streetDisk5(i) * 0.014; s += streetTap(directionalShadowMap[1], c.xy + o * metres, z1 + dot(o, slope) * deep, size1, 0); }
         sun *= s / 5.0;
       }
       }
@@ -271,6 +277,11 @@ export const patchChunks = (spaces: Spaces, low: boolean, glow: T.Texture) => {
   C.envmap_physical_pars_fragment = world + (low ? "" : /* glsl */ `
 #ifdef WET
 uniform sampler2D streetMirror; uniform vec4 streetMirrorOn; uniform mat4 streetMirrorSeen;
+vec3 streetPool(vec2 uv) {
+  vec2 q = uv * vec2(textureSize(streetMirror, 0)) - 0.5, w = fract(q); ivec2 at = ivec2(floor(q)), last = textureSize(streetMirror, 0) - 1, no = ivec2(0);
+  vec3 a = texelFetch(streetMirror, clamp(at, no, last), 0).rgb, b = texelFetch(streetMirror, clamp(at + ivec2(1, 0), no, last), 0).rgb, c = texelFetch(streetMirror, clamp(at + ivec2(0, 1), no, last), 0).rgb, d = texelFetch(streetMirror, clamp(at + 1, no, last), 0).rgb;
+  return min(mix(mix(a, b, w.x), mix(c, d, w.x), w.y), vec3(30.0));
+}
 vec3 streetSeen(vec3 c, vec3 d, float rough) {
   vec3 p = streetWorld(-vViewPosition);
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy + streetTurn.x, vec2(0.06711056, 0.00583715)))), t = 0.05, was = 0.0;
@@ -287,7 +298,7 @@ vec3 streetSeen(vec3 c, vec3 d, float rough) {
       for (int j = 0; j < 4; j++) { float m = 0.5 * (lo + hi); vec4 e = streetMirrorSeen * vec4(p + d * m, 1.0); if (e.w > textureLod(streetMirror, e.xy / e.w * 0.5 + 0.5, 0.0).a) hi = m; else lo = m; }
       q = streetMirrorSeen * vec4(p + d * hi, 1.0); uv = q.xy / q.w * 0.5 + 0.5;
       vec2 e = smoothstep(vec2(0.0), vec2(0.07), uv) * smoothstep(vec2(1.0), vec2(0.93), uv);
-      return mix(c, min(textureLod(streetMirror, uv, 0.0).rgb, vec3(30.0)), e.x * e.y * smoothstep(0.2, 0.08, rough));
+      return mix(c, streetPool(uv), e.x * e.y * smoothstep(0.2, 0.08, rough));
     }
   }
   return c;
@@ -318,7 +329,7 @@ vec3 streetBounce(vec3 d) {
   float fogPark = 0.0004 * ( fogReach - 90.0 + sqrt( ( fogReach - 90.0 ) * ( fogReach - 90.0 ) + 400.0 ) ) + fogLong;
   float fogFactor = 1.0 - exp( - mix( fogStreet, fogPark, max( smoothstep( -72.0, -120.0, cameraPosition.z ), smoothstep( 30.0, 50.0, cameraPosition.x ) ) ) );
   vec3 fogTint = mix( ${glsl(HAZE.cool.toArray())}, ${glsl(HAZE.warm.toArray())}, pow( max( dot( vFogWay / max( fogReach, 1e-3 ), ${SUN_GLSL} ), 0.0 ), 5.0 ) );
-  if ( streetHour.x < 1.0 ) fogTint = fogTint * streetHour.x + streetHour.y * mix( vec3( 0.12, 0.125, 0.21 ), vec3( 0.62, 0.30, 0.18 ), pow( 0.5 + 0.5 * dot( vFogWay / max( fogReach, 1e-3 ), vec3( -0.4913, 0.0, 0.871 ) ), 2.5 ) ) + streetHour.z * vec3( 0.011, 0.0135, 0.024 );
+  if ( streetHour.x < 1.0 ) fogTint = fogTint * streetHour.x + streetHour.y * mix( vec3( 0.12, 0.125, 0.21 ), vec3( 0.62, 0.30, 0.18 ), pow( 0.5 + 0.5 * dot( vFogWay / max( fogReach, 1e-3 ), ${FLAT} ), 2.5 ) ) + streetHour.z * vec3( 0.011, 0.0135, 0.024 );
   gl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint, fogFactor );
 #endif
 `;

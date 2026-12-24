@@ -40,12 +40,11 @@ Cliff Side · Poly Haven · CC0 1.0 · https://polyhaven.com/a/cliff_side
 Old Standard · Alexey Kryukov · OFL 1.1 · https://github.com/google/fonts/tree/main/ofl/oldstandardtt
 Abril Fatface · TypeTogether · OFL 1.1 · https://github.com/google/fonts/tree/main/ofl/abrilfatface
 League Gothic · The League of Moveable Type · OFL 1.1 · https://github.com/theleagueof/league-gothic
-Pinyon Script · Nicole Fally · OFL 1.1 · https://github.com/SorkinType/Pinyon
 Paper001, Paper002 and Paper003 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=Paper002
 Paper006 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=Paper006
 Our own render of a television, with Walnut Veneer grain · Poly Haven · CC0 1.0 · https://polyhaven.com/a/walnut_veneer
-Righteous · Brian J. Bonislawsky (Astigmatic) · OFL 1.1 · https://fonts.google.com/specimen/Righteous
 Jost · The Jost Project Authors · OFL 1.1 · https://fonts.google.com/specimen/Jost
+Inter · The Inter Project Authors · OFL 1.1 · https://github.com/rsms/inter
 LeafSet002 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet002
 LeafSet017 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet017
 LeafSet022 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet022
@@ -80,12 +79,15 @@ Microsoft Rocketbox Avatar Library, avatar textures (reduced, prints removed) ·
 Microsoft Rocketbox Avatar Library, meshes and animations (reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, face textures (reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, normal maps (reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+Microsoft Rocketbox Avatar Library, avatar textures (body fold normals) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+Microsoft Rocketbox Avatar Library, avatar textures (cloth and skin detail, print areas left blank) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Asphalt 04 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/asphalt_04
 Asphalt031 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Asphalt031
 Short Bricks Floor · Poly Haven · CC0 1.0 · https://polyhaven.com/a/short_bricks_floor
 Concrete049 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Concrete049
 LeafSet022 · ambientCG · CC0 1.0 · https://ambientcg.com/a/LeafSet022
 LeafSet030 · ambientCG · CC0 1.0 · https://ambientcg.com/a/LeafSet030
+Asphalt Floor (eye-candy.xyz) · Poly Haven · CC0 1.0 · https://polyhaven.com/a/asphalt_floor
 MakeHuman base mesh, rig and weights · MakeHuman / MPFB team · CC0 1.0 · https://github.com/makehumancommunity/mpfb2
 Knobby knuckles target · jujube · CC0 1.0 · http://www.makehumancommunity.org/node/170
 Hand fingers correction target · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/1590
@@ -174,6 +176,8 @@ Federo (outlines) · Cyreal · SIL OFL 1.1 · https://fonts.google.com/specimen/
 Limelight (outlines) · Sorkin Type Co · SIL OFL 1.1 · https://fonts.google.com/specimen/Limelight
 IM Fell Double Pica SC (outlines) · Igino Marini (mail@iginomarini.com) · SIL OFL 1.1 · https://fonts.google.com/specimen/IM+Fell+Double+Pica+SC
 Great Vibes (outlines) · The Great Vibes Pro Project Authors · SIL OFL 1.1 · https://fonts.google.com/specimen/Great+Vibes
+Wood Peeling Paint Weathered (Rob Tuytel, Dimitrios Savva) · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wood_peeling_paint_weathered
+Painted Plaster Wall (Amal Kumar) · Poly Haven · CC0 1.0 · https://polyhaven.com/a/painted_plaster_wall
 small crowd outside hot weather · s9ames · https://freesound.org/s/199340/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
 People  02.wav · VKProduktion · https://freesound.org/s/244947/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
 folla_fiera.wav · Flylab · https://freesound.org/s/121877/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/

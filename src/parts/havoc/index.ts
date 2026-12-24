@@ -21,13 +21,13 @@ type Drive = {
 };
 type Beat = { on: boolean; x: number; z: number; yaw: number; pace: number; fall: number; sign: "" | "stop" | "scold"; vx: number; vz: number; side: number; best: number; stuck: number; stay: number; away: boolean };
 
-const CSS = `#ui .wanted{position:absolute;right:calc(26px + env(safe-area-inset-right));top:calc(24px + env(safe-area-inset-top));display:flex;gap:5px;opacity:0;transition:opacity .4s ease;pointer-events:none;filter:drop-shadow(0 1px 3px #0008)}
+const CSS = `#ui .wanted{position:absolute;right:var(--right);top:var(--top);display:flex;gap:5px;opacity:0;transition:opacity .4s ease;pointer-events:none;filter:drop-shadow(0 1px 3px #0008)}
 #ui .wanted.on{opacity:1}
-#ui .wanted svg{width:22px;height:22px;fill:#fff0;stroke:#ffffffb0;stroke-width:1.6;stroke-linejoin:round;transition:fill .25s ease}
-#ui .wanted svg.lit{fill:#fff;stroke:#fff}
+#ui .wanted svg{width:22px;height:22px;fill:#fff0;stroke:var(--soft);stroke-width:1.6;stroke-linejoin:round;transition:fill .25s ease}
+#ui .wanted svg.lit{fill:var(--amber);stroke:var(--amber)}
 #ui .wanted.lost svg.lit{animation:wanted 1s steps(2,jump-none) infinite}
-@keyframes wanted{from{fill:#fff}to{fill:#fff2}}
-@media (prefers-reduced-motion:reduce){#ui .wanted.lost svg.lit{animation:none;fill:#fff6}}`;
+@keyframes wanted{from{fill:var(--amber)}to{fill:#ffc25e22}}
+@media (prefers-reduced-motion:reduce){#ui .wanted.lost svg.lit{animation:none;fill:#ffc25e66}}`;
 const STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>`;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const TRY = [0, 0.35, 0.7, 1.1, 1.6, 2.2];

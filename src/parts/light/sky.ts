@@ -34,8 +34,8 @@ export const buildSky = async (ctx: Ctx) => {
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         float park = max(smoothstep(-72.0, -128.0, cameraPosition.z), smoothstep(30.0, 50.0, cameraPosition.x));
         c = max(mix(vec3(l), c, 0.74 + 0.42 * park * smoothstep(0.0, 0.5, away)), 0.0) * ${f(SKY_GAIN)} * mix(1.0, 3.1 - 0.35 * park, smoothstep(0.05, 0.75, away));
-        float rise = smoothstep(0.02, 0.6, d.y), near = 1.0 - smoothstep(0.0, 0.62, away);
-        vec3 clear = mix(vec3(0.62, 0.72, 0.84), vec3(0.2, 0.38, 0.7), rise) * 0.62;
+        float rise = smoothstep(0.0, 0.52, d.y), near = 1.0 - smoothstep(0.0, 0.62, away);
+        vec3 clear = mix(vec3(0.60, 0.73, 0.90), vec3(0.11, 0.27, 0.62), rise) * 0.62;
         c = mix(c, clear, 0.86 * near);
         float court = smoothstep(-255.0, -266.0, cameraPosition.z) * smoothstep(60.0, 40.0, cameraPosition.x) * smoothstep(-0.15, 0.35, d.z);
         c = mix(c, mix(vec3(0.14, 0.35, 0.76), vec3(0.05, 0.16, 0.56), smoothstep(0.05, 0.75, d.y)), 0.92 * court);
@@ -54,7 +54,7 @@ export const buildSky = async (ctx: Ctx) => {
           vec3 lining = mix(vec3(0.17, 0.12, 0.20), vec3(1.15, 0.38, 0.22), pow(to, 1.4)) * mix(1.0, 0.45, smoothstep(0.1, 0.7, y));
           dusk = mix(dusk, mix(dusk * 0.62, lining, 0.35 + 0.65 * puff.x), 0.8 * smoothstep(0.0, 0.92, puff.y));
           vec3 dark = mix(vec3(0.030, 0.027, 0.034), vec3(0.0042, 0.0072, 0.019), smoothstep(0.0, 0.42, y));
-          dark = mix(dark, vec3(0.022, 0.024, 0.036), 0.55 * smoothstep(0.1, 0.92, puff.y));
+          dark = mix(dark, mix(dark * 0.8, vec3(0.026, 0.027, 0.036), pow(puff.x, 1.7)), 0.6 * smoothstep(0.0, 1.0, puff.y) * smoothstep(0.0, 0.85, puff.y));
           vec3 cell = floor(d * 210.0), at = fract(d * 210.0) - 0.5; float pick = hash(cell);
           dark += step(0.9972, pick) * smoothstep(0.32, 0.0, length(at)) * (0.12 + 0.6 * fract(pick * 7919.0)) * smoothstep(0.08, 0.4, y) * (1.0 - smoothstep(0.2, 0.7, puff.y));
           vec3 m = normalize(vec3(-0.44, 0.52, 0.72)); float near = max(dot(d, m), 0.0);

@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { B } from "./rig";
 import type { Mesh } from "./rig";
 
-type Part = [T.BufferGeometry, number, { p?: [number, number, number]; r?: [number, number, number]; s?: [number, number, number]; bone?: number; dark?: number }?];
+type Part = [T.BufferGeometry, number, { p?: [number, number, number]; r?: [number, number, number]; s?: [number, number, number]; bone?: number; dark?: number; sewn?: boolean }?];
 
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const pack = (parts: Part[], home: number): Mesh => {
@@ -27,7 +27,7 @@ const pack = (parts: Part[], home: number): Mesh => {
       view.setUint32(12, 0, true);
       view.setUint32(16, o.bone ?? home, true);
       view.setUint32(20, 255, true);
-      [0, colour, Math.round((o.dark ?? 0) * 255), 0].forEach((v, k) => view.setUint8(24 + k, v));
+      [0, colour, Math.round((o.dark ?? 0) * 255), o.sewn ? 255 : 0].forEach((v, k) => view.setUint8(24 + k, v));
       words.push(...new Uint32Array(bytes));
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) index.push(base + g.index.getX(i));
@@ -79,7 +79,7 @@ const cap = () => {
   });
   const under = bill.clone();
   under.translate(0, -0.004, 0);
-  return pack([[crown, 0], [bill, 1], [under, 1, { dark: 0.4 }], [ball(0.008, 6, 4), 1, { p: [0, 0.094, 0] }]], B.head);
+  return pack([[crown, 0, { sewn: true }], [bill, 1], [under, 1, { dark: 0.4 }], [ball(0.008, 6, 4), 1, { p: [0, 0.094, 0] }]], B.head);
 };
 const straw = () => {
   const g = bend(lathe([[0, 0.112], [0.05, 0.11], [0.068, 0.098], [0.078, 0.06], [0.086, 0.0], [0.12, -0.012], [0.165, -0.014], [0.185, -0.006]], 30), (v) => {

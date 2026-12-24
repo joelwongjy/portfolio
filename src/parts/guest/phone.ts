@@ -8,7 +8,7 @@ import type { Ctx } from "../../core/types";
 import { W_BUILDINGS, W_FOREST, W_GARDENS, W_GRASS, W_ROCKS, W_TREES, W_WATER } from "../../core/west-plan";
 
 const CSS = `
-#ui .phone{position:absolute;right:calc(34px + env(safe-area-inset-right));bottom:calc(-22px + env(safe-area-inset-bottom));--w:min(262px,34vh);width:var(--w);aspect-ratio:9/19.2;border-radius:calc(var(--w)*.165);background:linear-gradient(135deg,#4b4c50,#1b1c1f 22%,#0d0e10 70%,#38393d);box-shadow:0 30px 70px #000a,inset 0 0 0 1.5px #ffffff26;padding:calc(var(--w)*.036);box-sizing:border-box;transform:translateY(112%) rotate(4deg);transition:transform .42s cubic-bezier(.2,.85,.25,1),visibility 0s .42s;visibility:hidden;color:#fff;font:500 calc(var(--w)*.05)/1.2 -apple-system,"SF Pro Text","Avenir Next",Arial,sans-serif;user-select:none;-webkit-user-select:none}
+#ui .phone{position:absolute;right:var(--right);bottom:calc(-22px + env(safe-area-inset-bottom));--w:min(262px,34vh);width:var(--w);aspect-ratio:9/19.2;border-radius:calc(var(--w)*.165);background:linear-gradient(135deg,#4b4c50,#1b1c1f 22%,#0d0e10 70%,#38393d);box-shadow:0 30px 70px #000a,inset 0 0 0 1.5px #ffffff26;padding:calc(var(--w)*.036);box-sizing:border-box;transform:translateY(112%) rotate(4deg);transition:transform .42s cubic-bezier(.2,.85,.25,1),visibility 0s .42s;visibility:hidden;color:#fff;font:500 calc(var(--w)*.05)/1.2 var(--sans);user-select:none;-webkit-user-select:none}
 #ui .phone.on{transform:rotate(.6deg);visibility:visible;transition:transform .42s cubic-bezier(.2,.85,.25,1)}
 #ui .phone .glass{position:relative;width:100%;height:100%;border-radius:calc(var(--w)*.135);overflow:hidden;background:#0c1020 url(guest/wall.webp) center/cover}
 #ui .phone .bar{position:absolute;inset:0 0 auto;height:calc(var(--w)*.15);display:flex;align-items:center;justify-content:space-between;padding:0 calc(var(--w)*.095);font-weight:600;z-index:3;text-shadow:0 0 6px #0008}
@@ -16,10 +16,10 @@ const CSS = `
 #ui .phone .bar i{width:calc(var(--w)*.082);height:calc(var(--w)*.04);border:1px solid #fffc;border-radius:3px;box-sizing:border-box;background:linear-gradient(90deg,#fff 72%,#0000 0) content-box;padding:1px}
 #ui .phone.pale .bar{color:#111;text-shadow:none}#ui .phone.pale .bar i{border-color:#111a;background-image:linear-gradient(90deg,#111 72%,#0000 0)}
 #ui .phone .home{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--w)*.27) calc(var(--w)*.075) calc(var(--w)*.11)}
-#ui .phone .now{font:600 calc(var(--w)*.265)/1 -apple-system,"SF Pro Display","Avenir Next",Arial,sans-serif;letter-spacing:-.035em;text-align:center;text-shadow:0 2px 16px #0005;font-variant-numeric:tabular-nums}
+#ui .phone .now{font:600 calc(var(--w)*.265)/1 var(--sans);letter-spacing:-.035em;text-align:center;text-shadow:0 2px 16px #0005;font-variant-numeric:tabular-nums}
 #ui .phone .row{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--w)*.045)}
 #ui .phone button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;justify-items:center;gap:calc(var(--w)*.022);position:relative;-webkit-tap-highlight-color:transparent}
-#ui .phone .row.sky{margin-top:calc(var(--w)*.05);background:#0a0d1859;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:99px;padding:calc(var(--w)*.018);gap:0}
+#ui .phone .row.sky{margin-top:calc(var(--w)*.05);background:#1a2036a6;border-radius:99px;padding:calc(var(--w)*.018);gap:0}
 #ui .phone .sky button{height:calc(var(--w)*.135);place-items:center;border-radius:99px;opacity:.75}
 #ui .phone .sky button[aria-pressed=true]{background:#ffffff38;opacity:1}
 #ui .phone svg{width:58%;height:auto;display:block}
@@ -211,7 +211,7 @@ export const makePhone = (ctx: Ctx, hooks: { camera: () => boolean; tick: () => 
       if (u < -60 || v < -20 || u > w + 60 || v > h + 20) continue;
       g.beginPath(); g.arc(u, v, 5.2, 0, 7); g.fillStyle = "#fff"; g.fill(); g.beginPath(); g.arc(u, v, 3.7, 0, 7); g.fillStyle = colour; g.fill();
       if (zoom < 0.9) continue;
-      g.font = '600 10.500px -apple-system,"SF Pro Text","Avenir Next",Arial,sans-serif';
+      g.font = `600 10.5px ${getComputedStyle(el).fontFamily}`;
       const half = g.measureText(name).width / 2 + 3, box = [u - half, v + 6, u + half, v + 20];
       if (placed.some((q) => q[0] < box[2] && q[2] > box[0] && q[1] < box[3] && q[3] > box[1])) continue;
       placed.push(box);

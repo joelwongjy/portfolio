@@ -31,27 +31,6 @@ const field = (n, jitter) => {
   };
 };
 
-const grit = async () => {
-  const N = 1024, big = field(62, 0.95), small = field(150, 0.95), n1 = noise(24), n2 = noise(200), n3 = noise(400);
-  const H = new Float32Array(N * N), T = new Float32Array(N * N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = x / N, v = y / N, w = 0.004 * (n2(u, v) - 0.5), b = big(u + w, v - w), s = small(u, v), i = y * N + x;
-    const on = b.c.s > 0.16 ? 1 : 0, q = clamp((b.edge - 0.02) / 0.36), face = Math.sqrt(q * (2 - q)) * on, top = 0.62 + b.c.h * 0.5 + (b.dx * Math.cos(b.c.a) + b.dy * Math.sin(b.c.a)) * 0.3;
-    const pq = clamp((s.edge - 0.02) / 0.4), pebble = Math.sqrt(pq * (2 - pq)) * (0.16 + s.c.h * 0.3), rough = (n3(u, v) - 0.5) * 0.09 + (n1(u, v) - 0.5) * 0.12;
-    const h = Math.max(face * top, pebble) + rough;
-    H[i] = h;
-    const tone = face * top > pebble ? 0.44 + (b.c.t - 0.5) * 0.17 + (b.c.t > 0.95 ? 0.16 : 0) : 0.4 + (s.c.t - 0.5) * 0.16;
-    T[i] = clamp(tone * (0.4 + 0.72 * step(-0.05, 0.6, h)) + (n3(v, u) - 0.5) * 0.07);
-  }
-  let m = 0; for (const t of T) m += t; m /= T.length;
-  const px = Buffer.alloc(N * N * 3), at = (a, b) => H[((b + N) % N) * N + ((a + N) % N)];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const dx = (at(x + 1, y) - at(x - 1, y)) * 4.4, dy = (at(x, y - 1) - at(x, y + 1)) * 4.4, l = Math.hypot(dx, dy, 1), i = (y * N + x) * 3;
-    px[i] = (-dx / l * 0.5 + 0.5) * 255; px[i + 1] = (-dy / l * 0.5 + 0.5) * 255; px[i + 2] = clamp(T[y * N + x] / m * 0.5) * 255;
-  }
-  await sharp(px, { raw: { width: N, height: N, channels: 3 } }).webp({ quality: 74, smartSubsample: true }).toFile(OUT + "grit.webp").then((r) => console.log("grit", Math.round(r.size / 1024) + "K"));
-};
-
 const wear = async () => {
   const N = 1024, cell = field(5, 0.9), fine = field(13, 0.95), a = noise(4), b = noise(12), c = noise(36), d = noise(110), e = noise(300), gum = field(26, 0.9), oil = field(7, 0.9);
   const px = Buffer.alloc(N * N * 3);
@@ -67,4 +46,4 @@ const wear = async () => {
   }
   await sharp(px, { raw: { width: N, height: N, channels: 3 } }).webp({ quality: 78, smartSubsample: true }).toFile(OUT + "wear.webp").then((r) => console.log("wear", Math.round(r.size / 1024) + "K"));
 };
-await Promise.all([grit(), wear()]);
+await wear();

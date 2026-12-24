@@ -3,18 +3,18 @@ import type { Ctx } from "../../core/types";
 const CSS = `
 #ui .lens{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .25s ease;display:grid;place-items:center}
 #ui .lens.on{opacity:1}
-#ui .lens i{display:block;aspect-ratio:4/3;height:min(82vh,64vw);border-radius:14px;box-shadow:0 0 0 1.5px #ffffffb0,0 0 0 200vmax #0a0b0e73}
+#ui .lens i{display:block;aspect-ratio:4/3;height:min(82vh,64vw);border-radius:14px;box-shadow:0 0 0 1.5px var(--soft),0 0 0 200vmax #0a0b0e73}
 #ui .lens b{position:absolute;inset:0;background:#fff;opacity:0}
 #ui .lens.hit b{animation:hit .32s ease-out}
 @keyframes hit{0%{opacity:.95}100%{opacity:0}}
-#ui .prints{position:absolute;left:calc(24px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));display:flex}
+#ui .prints{position:absolute;left:var(--left);bottom:var(--foot);display:flex}
 #ui .prints a{display:block;width:132px;padding:6px 6px 18px;margin-right:-96px;background:#f6f3ea;border-radius:2px;box-shadow:0 6px 22px #0007;transform:rotate(var(--r));transition:transform .25s ease,opacity .6s ease;animation:print .55s cubic-bezier(.2,.9,.3,1)}
 #ui .prints a:hover,#ui .prints a:focus-visible{transform:rotate(0) translateY(-8px) scale(1.06);outline:none}
 #ui .prints a.old{opacity:0;pointer-events:none}
 #ui .prints a.whole{width:176px;padding:0;background:none}#ui .prints a.whole img{aspect-ratio:auto;border-radius:3px}
 #ui .prints img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 @keyframes print{0%{transform:translate(38vw,-34vh) scale(3.2) rotate(0);opacity:0}30%{opacity:1}100%{transform:rotate(var(--r))}}
-#ui .snap{position:absolute;right:calc(24px + env(safe-area-inset-right));bottom:calc(98px + env(safe-area-inset-bottom));width:52px;height:52px;border:0;border-radius:26px;background:#15161a8c;box-shadow:0 0 0 1px #ffffff2e;color:#fff;display:none;place-items:center}
+#ui .snap{position:absolute;right:var(--right);bottom:calc(var(--foot) + 64px);width:48px;height:48px;border:1.5px solid var(--soft);border-radius:10px;background:#0b0d1259;color:var(--cream);display:none;place-items:center}
 #ui .snap.on{display:grid}
 @media (orientation:portrait){#ui .lens i{aspect-ratio:3/4;height:auto;width:86vw}#ui .prints img{aspect-ratio:3/4}#ui .prints a{width:92px}}
 @media (prefers-reduced-motion:reduce){#ui .lens,#ui .prints a,#ui .lens.hit b{transition:none;animation:none}}

@@ -75,7 +75,7 @@ function* plan(g: T.BufferGeometry): Generator<void, Plan | null> {
 }
 
 export const thinner = (renderer: T.WebGLRenderer) => {
-  const gl = renderer.getContext() as WebGL2RenderingContext, multi = gl.getExtension("WEBGL_multi_draw"), draw = gl.drawElements.bind(gl), plans = new Map<T.BufferGeometry, Plan | null>();
+  const gl = renderer.getContext() as WebGL2RenderingContext, multi = gl.getExtension("WEBGL_multi_draw"), draw = gl.drawElements.bind(gl), plans = new Map<T.BufferGeometry, Plan | null>(), dressed = new WeakSet<T.Mesh>();
   const counts = new Int32Array(4096), starts = new Int32Array(4096), sphere = new T.Sphere(), frustum = new T.Frustum(), whole = new T.Matrix4(), eye = new T.Vector3();
   const state = { on: true, least: 0.9, done: 0, total: 0, settled: false, plans };
   let live = -1;
@@ -91,6 +91,7 @@ export const thinner = (renderer: T.WebGLRenderer) => {
     else for (let i = 0; i < n; i++) draw(mode, counts[i], type, starts[i]);
   };
   const dress = (mesh: T.Mesh, p: Plan) => {
+    dressed.add(mesh);
     mesh.onBeforeRender = (_, __, camera) => {
       live = -1;
       if (!state.on) return;
@@ -115,7 +116,7 @@ export const thinner = (renderer: T.WebGLRenderer) => {
     const list: T.Mesh[] = [], users = new Map<T.BufferGeometry, number>();
     scene.traverse((o) => {
       const m = o as T.Mesh, g = m.geometry;
-      if (!m.isMesh || !g?.index) return;
+      if (!m.isMesh || !g?.index || dressed.has(m)) return;
       users.set(g, (users.get(g) ?? 0) + 1);
       const mat = m.material as T.Material;
       if ((m as T.InstancedMesh).isInstancedMesh || (m as T.SkinnedMesh).isSkinnedMesh || Array.isArray(mat) || mat.transparent || !m.frustumCulled || g.groups.length || g.index.count < FEWEST * 3 || g.drawRange.start || g.drawRange.count !== Infinity) return;
@@ -124,7 +125,9 @@ export const thinner = (renderer: T.WebGLRenderer) => {
       list.push(m);
     });
     list.sort((a, b) => b.geometry.index!.count - a.geometry.index!.count);
+    state.done = 0;
     state.total = list.length;
+    state.settled = false;
     for (const m of list) {
       let p = plans.get(m.geometry);
       if (p === undefined) plans.set(m.geometry, (p = yield* plan(m.geometry)));

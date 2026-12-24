@@ -30,7 +30,7 @@ float stain = smoothstep(.62, .85, mid.r) * smoothstep(.35, .7, small.g);
 col *= 1. - stain * .24;
 col = mix(col, vec3(.045, .041, .036) * (.7 + mid.a * .7), joint * .8);
 gRough = .88 - smoothstep(.45, .8, mid.a) * .16 + joint * .06 - (s.g - 1.) * .1;
-col = gritty(col, vMetres, P, .7, .8, .5, .2 + .1 * smoothstep(.55, .8, mid.b));`;
+col = gritty(col, vMetres, P, .9, .85, .5, .28 + .1 * smoothstep(.55, .8, mid.b));`;
 
 export const materials = (ctx: Ctx) => {
   loadGrit(ctx);

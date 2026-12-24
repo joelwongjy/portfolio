@@ -115,18 +115,18 @@ export const build: Build = (ctx) => {
   field = subtract(field, wedge);
   field = subtract(field, gutters.flat());
   const panelTone = Array.from({ length: 64 }, () => range(-0.5, 0.55));
-  const asphalt = (c: number[] | null, off: number) => (x: number, z: number) => { const k = crown(x, z); return { ...k, u: x + off, v: -z + off * 2, dir: [1, 0] as P, edge: [k.d - G.GUTTER, 9] as P, tint: c ?? tone.old }; };
-  const bays: { p: Poly; c: number[] }[] = [];
+  const asphalt = (c: number[] | null, off: number, row?: (x: number, z: number) => number) => (x: number, z: number) => { const k = crown(x, z); return { ...k, u: x + off, v: -z + off * 2, dir: [1, 0] as P, edge: [k.d - G.GUTTER, row?.(x, z) ?? 9] as P, tint: c ?? tone.old }; };
+  const bays: { p: Poly; c: number[]; row: (x: number, z: number) => number }[] = [];
   const cuts: P[] = [];
   for (let z = 5, i = 0; z > -104; i++) {
-    const next = z - range(4.4, 6.3);
+    const next = z - range(4.4, 6.3), start = z;
     cuts.push([z, i]);
-    for (const side of [-1, 1]) bays.push({ p: ccw([[0, z], [side * 7.4, z + side * 0.12], [side * 7.4, next + side * 0.12], [0, next]]), c: mix(tone.old, panelTone[(i * 2 + (side > 0 ? 1 : 0)) % 64] > 0 ? tone.pale : tone.dark, Math.abs(panelTone[(i * 2 + (side > 0 ? 1 : 0)) % 64])) });
+    for (const side of [-1, 1]) bays.push({ p: ccw([[0, z], [side * 7.4, z + side * 0.12], [side * 7.4, next + side * 0.12], [0, next]]), row: (x, q) => 10 + i * 2 + (2 * (start + (x / 7.4) * 0.12 - q)) / (start - next), c: mix(tone.old, panelTone[(i * 2 + (side > 0 ? 1 : 0)) % 64] > 0 ? tone.pale : tone.dark, Math.abs(panelTone[(i * 2 + (side > 0 ? 1 : 0)) % 64])) });
     z = next;
   }
   for (const q of patches) lay(road, grid(field.map((f) => intersect(f, q.p)).filter((f) => f.length), 1.25), asphalt(q.c, q.u));
   field = subtract(field, patches.map((q) => q.p));
-  for (const b of bays) lay(road, grid(field.map((f) => intersect(f, b.p)).filter((f) => f.length), 1.25), asphalt(b.c, b.c[0] * 90));
+  for (const b of bays) lay(road, grid(field.map((f) => intersect(f, b.p)).filter((f) => f.length), 1.25), asphalt(b.c, b.c[0] * 90, b.row));
   field = subtract(field, bays.map((q) => q.p));
   lay(road, grid(field, 1.5), asphalt(null, 0));
 
@@ -157,7 +157,7 @@ export const build: Build = (ctx) => {
     const shape = (q: (typeof rows)[number]) => {
       const h = Math.max(0.004, q.top - q.low), k = Math.min(1, h / 0.09), j = q.joint * 0.006 * k, w = Math.sin(q.s * 1.3) * 0.002 + Math.sin(q.s * 5.1) * 0.0012, c = q.pull * k;
       const rise = (t: number) => (q.top > 0.125 ? 0 : G.deck(q.x + q.nx * t, q.z + q.nz * t) - q.top);
-      return [[0.0 + j, q.low - 0.03, 0.5], [0.003 + j + w, q.low + h * 0.3, 0.68], [0.007 + j + w + c * 0.2, q.top - 0.026 * k - c * 0.7, 0.86], [0.011 + j + w + c * 0.8, q.top - 0.01 * k - c * 0.7 - j, 0.98], [0.021 + j * 0.5 + c, q.top - 0.002 * k - c * 0.35 - j, 1.06], [0.042 + c * 1.1, q.top + rise(0.042) - j, 1.04], [0.17, q.top + rise(0.17) + 0.001 * k - j, 0.98], [0.29, q.top + rise(0.29) - j, 0.86], [0.301, q.top + rise(0.3) - 0.008, 0.4]];
+      return [[0.0 + j, q.low - 0.03, 0.5], [0.003 + j + w, q.low + h * 0.3, 0.68], [0.007 + j + w + c * 0.2, q.top - 0.026 * k - c * 0.7, 0.86], [0.011 + j + w + c * 0.8, q.top - 0.01 * k - c * 0.7 - j, 0.98], [0.021 + j * 0.5 + c, q.top - 0.002 * k - c * 0.35 - j, 1.06], [0.042 + c * 1.1, q.top + rise(0.042) - j, 1.04], [0.17, q.top + rise(0.17) + 0.001 * k - j, 0.98], [0.29, q.top + rise(0.29) - j, 0.86], [0.301, q.top + rise(0.3) - 0.0015, 0.7]];
     };
     let prev: ReturnType<typeof shape> | null = null;
     const vert = (q: (typeof rows)[number], p: number[][], i: number) => {

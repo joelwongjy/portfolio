@@ -9,7 +9,6 @@ import { makeCue } from "./cue";
 import { makeFoot } from "./foot";
 import type { Act } from "./foot";
 import { adopt } from "./front";
-import { run } from "./future";
 import { listen } from "./input";
 import { keep, recall } from "./keep";
 import { hullOf, SCOOTER } from "./hull";
@@ -170,9 +169,7 @@ export const build: Build = (ctx: Ctx) => {
     const print = makePrint(stop, ROUND.every((v) => ride.visited.includes(v)));
     show("shop", stop, print);
     if (LATER.includes(stop)) {
-      run(print, stop, ctx.calm, () => sound.play("flap"));
       if (stop === "openjio") sound.play("bell");
-      if (stop === "youtube") sound.play("snow");
       if (stop === "peerprep") sound.play("chime");
     }
     if (ride.visited.includes(stop)) return;
@@ -198,8 +195,9 @@ export const build: Build = (ctx: Ctx) => {
     sound.play("key");
     setTimeout(() => sound.play("beep"), 260);
     start.classList.add("gone");
+    start.inert = true;
     setTimeout(() => {
-      if (!panel && moved < 1 && !touch) cue.note("<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b></b><kbd>Shift</kbd><b>Faster</b><kbd>M</kbd><b>Map</b>", 5);
+      if (!panel && moved < 1 && !touch) cue.note("<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>Ride</b><kbd>Shift</kbd><b>Faster</b><kbd>M</kbd><b>Map</b>", 5);
     }, 1600);
   };
 
@@ -331,6 +329,7 @@ export const build: Build = (ctx: Ctx) => {
     sound.wake();
   }, { capture: true });
 
+  const carriage = () => foot.s.spot && ((ctx.parts.wheels?.cars ?? []) as { id?: string; x: number; z: number; heading: number; v: number; centre: () => [number, number] }[])[["wheels.carriage", "wheels.omnibus"].indexOf(foot.s.spot.id)];
   const sighted = () => (find(".dot").hidden = document.pointerLockElement !== canvas || lens.s.w > 0.5);
 
   return {
@@ -338,9 +337,9 @@ export const build: Build = (ctx: Ctx) => {
     after() {
       opened.then(() => {
         ready = true;
-        prompt.textContent = "Turn the key to ride";
-        for (const a of ["role", "aria-label", "aria-valuemin", "aria-valuemax", "aria-valuenow"]) track.removeAttribute(a);
-        track.setAttribute("aria-hidden", "true");
+        prompt.outerHTML = `<button class="go" type="button">Turn the key to ride</button>`;
+        track.remove();
+        start.querySelector(".go")!.addEventListener("click", () => { wake(); canvas.focus({ preventScroll: true }); });
         if (asked && !panel) wake();
       });
       const s = scooter();
@@ -544,7 +543,7 @@ export const build: Build = (ctx: Ctx) => {
     },
     alone() {
       if (foot.s.mode === "ride") return null;
-      const [x, , z] = foot.here(), car = foot.s.spot && ((ctx.parts.wheels?.cars ?? []) as { id?: string; x: number; z: number; heading: number; v: number; centre: () => [number, number] }[])[["wheels.carriage", "wheels.omnibus"].indexOf(foot.s.spot.id)];
+      const [x, , z] = foot.here(), car = carriage();
       if (car) { const [cx, cz] = car.centre(); return { ...ride, x: cx, z: cz, heading: car.heading, speed: car.v, horn: (foot.s.spot!.controls.at(-1)?.value ?? 0) > 0.5 ? 1 : 0, wide: true }; }
       return foot.s.mode === "spot" ? (Math.hypot(x - ride.x, z - ride.z) < 4 ? null : { ...ride, x, z, heading: foot.s.face, horn: 0 }) : Math.hypot(x - ride.x, z - ride.z) < 1.4 ? null : { ...ride, x, z, heading: foot.s.face, horn: 0, foot: true };
     },
@@ -571,6 +570,7 @@ export const build: Build = (ctx: Ctx) => {
       motion.body = mode === "ride" ? (base ? { frame: base, hull: SCOOTER } : null) : mode === "spot" ? hullOf(spot!) : foot.s.at.floor ? hullOf(foot.s.at.floor) : null;
       (ctx.parts.guest?.pose as ((dt: number) => void) | undefined)?.(dt);
       cue.set(offer && !peer ? offer.words : "", offer && !peer ? foot.point(offer) : null, touch, dt, input.padded() ? "Y" : "E");
+      cue.pace(woke === null || panel || peer ? null : mode === "ride" ? ride.speed : mode === "spot" ? carriage()?.v ?? (spot!.rush?.pace() || null) : null);
       cue.tick();
       sighted();
     },

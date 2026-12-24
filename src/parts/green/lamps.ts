@@ -23,7 +23,7 @@ const basket = (k: Kit, at: V, hue: Hue) => {
     k.paint.paint(IRON).hoop(r + 0.006, 0.005, [0, 0, 0], "y", 18, 4);
     for (let j = 0; j < 3; j++) { const a = (j / 3) * Math.PI * 2; k.paint.tube([[Math.cos(a) * r, 0, Math.sin(a) * r], [0, 0.36, 0]], 0.0025, 3); }
     const q = k.leaves.r;
-    k.bloom(() => { const a = q() * 6.283, h = q() ** 0.7, n = new T.Vector3(Math.cos(a) * (1.1 - h * 0.7), h * 1.2 - 0.35, Math.sin(a) * (1.1 - h * 0.7)).normalize(); return { p: n.clone().multiplyScalar(r * (1.0 + q() * 0.35)).add(new T.Vector3(0, 0.02, 0)), n }; }, 76, 92, hue, { leaf: 0.1, head: 0.026, lift: 0.055 });
+    k.bloom(() => { const a = q() * 6.283, h = q() ** 0.7, n = new T.Vector3(Math.cos(a) * (1.1 - h * 0.7), h * 1.2 - 0.35, Math.sin(a) * (1.1 - h * 0.7)).normalize(); return { p: n.clone().multiplyScalar(r * (1.0 + q() * 0.35)).add(new T.Vector3(0, 0.02, 0)), n }; }, 96, 140, hue, { leaf: 0.1, head: 0.027, lift: 0.06 });
     for (let j = 0; j < 20; j++) { const a = q() * 6.283, d = new T.Vector3(Math.cos(a), 0, Math.sin(a)); k.leaves.add({ at: d.clone().multiplyScalar(r * 0.95), dir: d.clone().multiplyScalar(0.28).add(new T.Vector3(0, -1, 0)), out: d, flat: d, size: 0.08 + q() ** 2 * 0.13, cell: CELL.ivy[j % 2], tint: ["#7f9070", "#98a884", "#6c7f62"][j % 3], ao: 0.6 + q() * 0.4, flex: 0.9, soft: 0.4 }); }
   });
 };

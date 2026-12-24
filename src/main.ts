@@ -171,6 +171,7 @@ const bury = () => {
   const all = [...Object.entries(ctx.parts).filter(([n]) => !STAY.includes(n)).map(([, p]) => p.group), ...(ctx.parts.light?.group.children ?? []).filter((c) => !(c as T.Light).isLight)];
   for (const o of all) { if (!sunk.has(o)) sunk.set(o, o.visible); o.visible = false; }
 };
+const SHUT: [string, string, number][] = [...["fort", "bazaar", "halls", "mine", "inn", "avenue", "orbit", "course", "stations", "beds"].map((n) => [n, "far", 1] as [string, string, number]), ["trail", "far", 2], ["river", "river-boat", 1], ["mine", "mine-train", 1]];
 const zone = () => {
   const { x, z } = camera.position, near = x > 24 && z < (x > 56 ? -60 : -120);
   for (const n of EAST) for (const c of ctx.parts[n]?.group.children ?? []) if (c.name === "near" || c.name === "far") c.visible = (c.name === "near") === near;
@@ -180,6 +181,8 @@ const zone = () => {
   for (const c of ctx.parts.chalet?.group.children ?? []) if (c.name === "near" || c.name === "far") c.visible = (c.name === "near") === (near || (z < -258 && x < 100));
   const past = (line: number, seen: boolean) => (x > (seen ? 76 : 72) && z < -60) || z < line - (seen ? 2 : 0);
   for (const [list, line] of STREET) for (const o of list) o.visible = !past(line, o.visible);
+  const lane = cave.deep || camera.position.y > 3 || Math.abs(x) > 10 || z > 8 ? 0 : z > -36 ? 2 : z > -56 ? 1 : 0;
+  for (const [n, name, need] of SHUT) for (const c of ctx.parts[n]?.group.children ?? []) if (c.name === name) { if (lane >= need) c.visible = false; else if (name !== "far") c.visible = true; }
   bury();
 };
 
@@ -258,14 +261,19 @@ if (!query.has("still")) {
   const since = performance.now();
   await renderer.compileAsync(scene, camera);
   if (query.has("timer")) performance.measure("link", { start: since });
-  for (const t of cache.values()) if (t.image) renderer.initTexture(t);
+  let cut = performance.now();
+  for (const t of cache.values()) {
+    if (!t.image) continue;
+    renderer.initTexture(t);
+    if (performance.now() - cut > 12) { await new Promise((done) => setTimeout(done, 0)); cut = performance.now(); }
+  }
   for (const t of arrived) if (t.image) t.image.close();
   frame(0);
   if (query.has("timer")) performance.measure("first", { start: since });
-  const gl = renderer.getContext();
-  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const quality = ctx.parts.light?.quality as { get(): number; set(n: number): void } | undefined;
   if (quality && !low && !onward) {
+    const gl = renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     const began = performance.now();
     for (let i = 0; i < 4; i++) {
       frame(0);

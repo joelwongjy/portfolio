@@ -119,7 +119,7 @@ export const buildFloor = (low: boolean) => {
   const spots = (list: number[][]) => list.map(([x, z, w, l, a, c], i) => ({ p: ccw(rect(x, z, Math.sin(a), Math.cos(a), l, w)), c: [tone.dark, tone.fresh, tone.pale][c], u: 1.7 * (i + 1) }));
   const patches = spots([[-2.9, -134.4, 1.1, 2.2, 0.02, 0], [-26.2, -166, 1.5, 3.4, 0.2, 0], [26.4, -178.5, 1.6, 2.4, 0.3, 1], [9.5, -196.6, 1.3, 3.2, 1.35, 2], [-14.6, -194.2, 1.1, 2.6, 0.9, 0], [18.3, -151.5, 1.2, 1.9, 0.8, 1]]);
   let field = minus(minus(minus(grid(roadPieces, 6), taken), wedge), gutters.flat());
-  const asphalt = (c: number[], off: number) => (x: number, z: number) => { const k = crown(x, z); return { ...k, u: x + off, v: -z + off * 2, dir: [1, 0] as P, edge: [k.d - G.GUTTER, 9] as P, tint: c }; };
+  const asphalt = (c: number[], off: number, row?: (x: number, z: number) => number) => (x: number, z: number) => { const k = crown(x, z); return { ...k, u: x + off, v: -z + off * 2, dir: [1, 0] as P, edge: [k.d - G.GUTTER, row?.(x, z) ?? 9] as P, tint: c }; };
   for (const q of patches) lay(road, grid(field.map((f) => intersect(f, q.p)).filter((f) => f.length), 1.6), asphalt(q.c, q.u));
   field = minus(field, patches.map((q) => q.p));
   const cuts: [P, P][] = [], n = 30;
@@ -131,12 +131,12 @@ export const buildFloor = (low: boolean) => {
     let track = a0; while (track > near && G.railDistance(centre[0] + dir[0] * track, centre[1] + dir[1] * track) > G.BED) track -= 0.05;
     cuts.push([[centre[0] + dir[0] * track, centre[1] + dir[1] * track], [centre[0] + dir[0] * reach(mid, 34), centre[1] + dir[1] * reach(mid, 34)]]);
   }
-  const bays: { p: Poly; c: number[] }[] = cuts.map(([a], i) => {
-    const b = cuts[(i + 1) % cuts.length][0], far = (p: P): P => { const d = Math.hypot(p[0] - centre[0], p[1] - centre[1]); return [centre[0] + ((p[0] - centre[0]) / d) * 40, centre[1] + ((p[1] - centre[1]) / d) * 40]; }, t = range(-0.5, 0.55);
-    return { p: ccw([centre, far(a), far(b)]), c: mix(tone.old, t > 0 ? tone.pale : tone.dark, Math.abs(t)) };
+  const bays: { p: Poly; c: number[]; row: (x: number, z: number) => number }[] = cuts.map(([a], i) => {
+    const b = cuts[(i + 1) % cuts.length][0], far = (p: P): P => { const d = Math.hypot(p[0] - centre[0], p[1] - centre[1]); return [centre[0] + ((p[0] - centre[0]) / d) * 40, centre[1] + ((p[1] - centre[1]) / d) * 40]; }, t = range(-0.5, 0.55), away = (p: P, q: P) => { const v = Math.atan2(p[0] - centre[0], centre[1] - p[1]) - Math.atan2(q[0] - centre[0], centre[1] - q[1]); return v - Math.round(v / (Math.PI * 2)) * Math.PI * 2; }, wide = away(b, a);
+    return { p: ccw([centre, far(a), far(b)]), row: (x, z) => 10 + i * 2 + Math.min(1.9999, Math.max(0, (2 * away([x, z], a)) / wide)), c: mix(tone.old, t > 0 ? tone.pale : tone.dark, Math.abs(t)) };
   });
   const cells = grid(field, 2.5);
-  for (const b of bays) lay(road, cells.map((f) => intersect(f, b.p)).filter((f) => f.length), asphalt(b.c, b.c[0] * 90));
+  for (const b of bays) lay(road, cells.map((f) => intersect(f, b.p)).filter((f) => f.length), asphalt(b.c, b.c[0] * 90, b.row));
   lay(road, minus(cells, bays.map((q) => q.p)), asphalt(tone.old, 0));
 
   const concrete = linear("#6c6d6e");
@@ -200,7 +200,7 @@ export const buildFloor = (low: boolean) => {
   const street = (q: Row) => {
     const h = Math.max(0.004, q.top - q.low), k = Math.min(1, h / 0.09), j = q.joint * 0.006 * k, w = Math.sin(q.s * 1.3) * 0.002 + Math.sin(q.s * 5.1) * 0.0012, c = q.pull * k;
     const rise = (t: number) => (q.top > 0.125 ? 0 : G.deck(q.x + q.nx * t, q.z + q.nz * t) - q.top);
-    return [[0.0 + j, q.low - 0.03, 0.5], [0.003 + j + w, q.low + h * 0.3, 0.68], [0.007 + j + w + c * 0.2, q.top - 0.026 * k - c * 0.7, 0.86], [0.011 + j + w + c * 0.8, q.top - 0.01 * k - c * 0.7 - j, 0.98], [0.021 + j * 0.5 + c, q.top - 0.002 * k - c * 0.35 - j, 1.06], [0.17, q.top + rise(0.17) + 0.001 * k - j, 0.98], [0.29, q.top + rise(0.29) - j, 0.86], [0.301, q.top + rise(0.3) - 0.008, 0.4]];
+    return [[0.0 + j, q.low - 0.03, 0.5], [0.003 + j + w, q.low + h * 0.3, 0.68], [0.007 + j + w + c * 0.2, q.top - 0.026 * k - c * 0.7, 0.86], [0.011 + j + w + c * 0.8, q.top - 0.01 * k - c * 0.7 - j, 0.98], [0.021 + j * 0.5 + c, q.top - 0.002 * k - c * 0.35 - j, 1.06], [0.17, q.top + rise(0.17) + 0.001 * k - j, 0.98], [0.29, q.top + rise(0.29) - j, 0.86], [0.301, q.top + rise(0.3) - 0.0015, 0.7]];
   };
   const byRamp = (q: Station) => (G.slots.some((s) => Math.abs(Math.hypot(q.x - s.x, q.z - s.z) - s.width / 2 - s.flare / 2) < s.flare / 2 + 0.4) ? 0.32 : 1.4);
   for (const l of [outer, inner]) kerb(l, street, byRamp, (q) => [G.deck(q.x + q.nx * 0.02, q.z + q.nz * 0.02), G.camber(0)]);

@@ -175,7 +175,7 @@ export const planter = (k: Kit, hue: Hue, topiary: boolean) => {
     s.paint({ c: "#5d4a34", k: [0, 0.9, 0, 0.2] }).tube([[0, 0.38, 0], [0.008, 0.62, 0.004]], 0.02, 7);
     ball(k, [0, 0.86, 0], 0.26, 420);
   }
-  k.bloom(() => { const x = (r() - 0.5) * (w + 0.05), z = (r() - 0.5) * (w + 0.05), e = Math.max(Math.abs(x), Math.abs(z)) / (w / 2); return { p: new T.Vector3(x, 0.43 + (topiary ? 0.02 : 0.12) * (1 - e * e) + r() * 0.03, z), n: new T.Vector3(x * 2.4, 0.8, z * 2.4).normalize() }; }, topiary ? 46 : 80, topiary ? 40 : 90, hue, { leaf: 0.12, head: 0.026 });
+  k.bloom(() => { const x = (r() - 0.5) * (w + 0.05), z = (r() - 0.5) * (w + 0.05), e = Math.max(Math.abs(x), Math.abs(z)) / (w / 2); return { p: new T.Vector3(x, 0.43 + (topiary ? 0.03 : 0.17) * (1 - e * e) + r() * 0.05, z), n: new T.Vector3(x * 2.4, 0.8, z * 2.4).normalize() }; }, topiary ? 84 : 140, topiary ? 96 : 190, hue, { leaf: 0.12, head: 0.028, lift: 0.06 });
 };
 export const ball = (k: Kit, at: V, r: number, count: number) => {
   k.leaves.paint({ c: "#ffffff" });
