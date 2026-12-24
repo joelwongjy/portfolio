@@ -18,6 +18,7 @@ import { sound } from "./sound";
 import { GROVES, street } from "./street";
 import packed from "./pack.json";
 import { shed, slim } from "./slim";
+import { calm, check, report } from "./steady";
 import { tier } from "./tier";
 import { trees } from "./trees";
 import { follow } from "./view";
@@ -54,6 +55,7 @@ const picture = (url: string, widest: number) => {
       t.image = map;
       t.needsUpdate = true;
       arrived.push(t);
+      if (grade.phone) { renderer.initTexture(t); renderer.getContext().flush(); }     // sent one by one: a phone drops a queue that is too long
     } catch (e) { console.error(e); manager.itemError(url); }
     manager.itemEnd(url);
   });
@@ -202,11 +204,20 @@ shed(scene);
 mark("sorted");
 { const gl = renderer.getContext(), fast = gl.getExtension("KHR_parallel_shader_compile"); if (fast) await new Promise<void>((done) => { const wait = () => (renderer.info.programs!.every((p) => gl.getProgramParameter((p as unknown as { program: WebGLProgram }).program, fast.COMPLETION_STATUS_KHR)) ? done() : setTimeout(wait, 15)); wait(); }); }
 mark("shaders");
+if (grade.phone) { await calm(renderer); await calm(renderer); }
 ctx.time = 0.2;
 rider.update(0, model.s);
 view.update(0, 0);
 light.shadows.follow(model.s.x, model.s.z);
+if (grade.phone) {     // shapes go over a few at a time, with the graphics chip finishing each lot before the next
+  const lot: T.Mesh[] = []; scene.traverse((o) => { if ((o as T.Mesh).isMesh && o.visible) lot.push(o as T.Mesh); });
+  for (const m of lot) m.visible = false;
+  for (let i = 0; i < lot.length; i += 14) { for (const m of lot.slice(i, i + 14)) m.visible = true; light.post.render(0); await calm(renderer); for (const m of lot.slice(i, i + 14)) m.visible = false; }
+  for (const m of lot) m.visible = true;
+  mark("shapes");
+}
 light.shadows.settle();
+if (grade.phone) await calm(renderer);
 mark("shadows");
 if (query.has("probe")) light.capture();
 else await reflected;
@@ -220,7 +231,8 @@ mark("probe");
 }
 frame(0);
 { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
-for (const t of arrived) (t.image as ImageBitmap)?.close?.();
+if (grade.phone) { await calm(renderer); const found = check(renderer, scene, true); if (found.blank.length) { await calm(renderer); frame(0); await calm(renderer); } if (query.has("report")) report(renderer, scene, marks, found); }
+setTimeout(() => { for (const t of arrived) (t.image as ImageBitmap)?.close?.(); }, grade.phone ? 8000 : 0);
 mark("first");
 root.dataset.ready = "true"; root.dataset.whole = "true"; root.dataset.mode = "wait";
 let last = performance.now(), live = !query.has("still");

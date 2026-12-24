@@ -691,7 +691,7 @@ export async function layers(renderer: T.WebGLRenderer, files: Promise<ArrayBuff
       const map = maps[i];
       array.mipmapsAutoUpdate = i === maps.length - 1;
       renderer.copyTextureToTexture(new T.Texture(map as unknown as HTMLImageElement), array, null, new T.Vector3(0, 0, i));
-      map.close();
+      setTimeout(() => map.close(), 6000);
       if (!now && i < maps.length - 1 && performance.now() - since > 12) { await yieldTurn(); since = performance.now(); }
     }
   });
@@ -713,7 +713,7 @@ export async function refine(ctx: Ctx, herd: Herd, names: string[]) {
     Object.assign(from, { format: to.format, colorSpace: to.colorSpace, flipY: false });
     to.mipmapsAutoUpdate = last;
     renderer.copyTextureToTexture(from, to, null, at.set(0, 0, k));
-    map.close();
+    setTimeout(() => map.close(), 6000);
   };
   const turn = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
   for (const [i, name] of names.entries()) {
