@@ -105,7 +105,7 @@ def shirt_pieces():
         cap = np.concatenate([bez((w, 0), (w * .62, .004), (w * .52, top), (0, top)), bez((0, top), (-w * .52, top), (-w * .66, .012), (-w, 0))[1:]]); return w, cap
     k = 1.0
     for _ in range(30): k *= size / length(sleeve(k)[1])
-    w, cap = sleeve(k); n = len(cap) // 2; hw = w * .80; print("sleeve half width", w, "armhole", size)
+    w, cap = sleeve(k); n = len(cap) // 2; hw = w * .735; print("sleeve half width", w, "armhole", size)
     # +x half goes to the front, -x half to the back
     slv = Piece("sleeveL", [("hem", line((-hw, -.138), (hw, -.138))), ("underF", line((hw, -.138), (w, 0))), ("capF", cap[:n + 1]), ("capB", cap[n:]), ("underB", line((-w, 0), (-hw, -.138)))])
     pieces = [Piece("back", back), front, front.flip("frontR"), slv, slv.flip("sleeveR")]

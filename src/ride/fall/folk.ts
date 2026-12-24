@@ -5,9 +5,9 @@ import type { Cast, Clip } from "../../parts/people/rig";
 import type { Agent, Group } from "../../parts/people/walk";
 
 /** How somebody passes the time until a scooter turns up. */
-export type Habit = { kind: "stand" } | { kind: "cross"; to: number; wait: number } | { kind: "along"; dir: 1 | -1; far: number };
+export type Habit = { kind: "stand" } | { kind: "crowd" } | { kind: "wander"; x: number; z: number } | { kind: "cross"; to: number; wait: number } | { kind: "along"; dir: 1 | -1; far: number };
 type Part = {
-  at: [x: number, z: number, yaw: number]; sex: "F" | "M"; clip: string; habit?: Habit; pace?: number; gear?: Hold; hat?: Prop; shades?: boolean; pack?: string; staff?: boolean;
+  at: [x: number, z: number, yaw: number]; sex: "F" | "M"; clip: string; habit?: Habit; pace?: number; gear?: Hold; hat?: Prop; shades?: boolean; pack?: string;
   /** 0 sees everything coming, 1 never looks up */
   dreamy?: number;
 };
@@ -23,9 +23,8 @@ const PARTIES: { small?: boolean; of: Part[] }[] = [
   { small: true, of: [{ at: [-3.6, -59.2, N / 2], sex: "F", clip: "waitF", habit: { kind: "cross", to: 3.7, wait: 16 }, pace: 1.3, gear: "tote", hat: "straw", dreamy: 0.6 }] },
   { of: [{ at: [0.9, -69.8, S + 0.3], sex: "M", clip: "drinkM", gear: "popcorn", hat: "cap", dreamy: 0.75 }, { at: [1.6, -69.3, -1.9], sex: "F", clip: "laugh", dreamy: 0.5 }] },
 ];
-const STAFF: Part[] = [{ at: [-5.75, -20.5, 1.5], sex: "F", clip: "waitF", staff: true }, { at: [6.05, -50.5, -1.6], sex: "F", clip: "waitF", staff: true }];
 
-export type Person = { guest: Guest; habit: Habit; home: { x: number; z: number; yaw: number; stand: Clip }; pace: number; dreamy: number; party: number; staff: boolean };
+export type Person = { guest: Guest; habit: Habit; home: { x: number; z: number; yaw: number; stand: Clip }; pace: number; dreamy: number; party: number };
 export type Town = { cast: Cast[]; clips: Record<string, Clip>; people: Person[]; move: ((dt: number) => void) | null };
 export let town: Town | null = null;
 
@@ -39,23 +38,23 @@ export const enlist = (ctx: Ctx) => {
     const troupe = cast0.call(this, cast, clips), spare = populate(cast, clips, false).guests, used = new Set(troupe.guests.map((g) => g.row)), people: Person[] = [], extra: Guest[] = [], groups: Group[] = [], late: number[] = [];
     const face = new Map<number, number>(); for (const g of troupe.guests) face.set(g.cast, (face.get(g.cast) ?? 0) + 1);
     const enter = (p: Part, party: number, mates: Agent[]) => {
-      const fits = spare.filter((g) => { const c = cast[g.cast]; return !used.has(g.row) && !g.kid && !g.push && !c.old && !c.child && g.act !== "sit" && g.act !== "drive" && c.female === (p.sex === "F") && (p.staff ? c.name === "f019" : c.name !== "f019") && !mates.some((m) => extra.find((e) => e.agent === m)?.cast === g.cast); });
+      const fits = spare.filter((g) => { const c = cast[g.cast]; return !used.has(g.row) && !g.kid && !g.push && !c.old && !c.child && g.act !== "sit" && g.act !== "drive" && c.female === (p.sex === "F") && c.name !== "f019" && !mates.some((m) => extra.find((e) => e.agent === m)?.cast === g.cast); });
       if (!fits.length) return;
       const score = (g: Guest) => (face.get(g.cast) ?? 0) * 2 + (late.includes(g.cast) ? 5 : 0) + g.row * 0.001, g = fits.reduce((a, b) => (score(b) < score(a) ? b : a));
       used.add(g.row); face.set(g.cast, (face.get(g.cast) ?? 0) + 1); late.push(g.cast); if (late.length > 4) late.shift();
       const own = { ...g.agent.group, kind: "stand", agents: [] as Agent[], fade: 1, parked: false, spot: null, rig: false, pace: p.pace ?? 1 } as Group, [x, z, yaw] = p.at, F = cast[g.cast].female;
       own.agents = [g.agent]; groups.push(own); mates.push(g.agent);
       Object.assign(g.agent, { group: own, x, z, yaw, hx: x, hz: z, hyaw: yaw, lat: 0, back: 0, order: 0, speed: 0, fixed: false, rig: false, far: 99, alert: 0, hurt: 0, fall: undefined, flee: undefined, aside: undefined });
-      Object.assign(g.look, { hat: p.staff ? "boater" : p.hat ?? null, shades: !!p.shades, pack: p.pack ?? null, sling: p.staff ? null : p.gear || p.pack ? null : g.look.sling });
+      Object.assign(g.look, { hat: p.hat ?? null, shades: !!p.shades, pack: p.pack ?? null, sling: p.gear || p.pack ? null : g.look.sling });
       if (p.hat) g.look.hatColour = { straw: "#c8b283", cap: "#8a4a44", bucket: "#77858f" }[p.hat as string] ?? g.look.hatColour;
-      if (p.staff) Object.assign(g.look, { top: "#2f4a40", topKind: 0, topMix: 0.98, low: "#2b2b2f", hatColour: "#5d2529", hem: 1 });
       const holds = p.gear && p.gear !== "tote" ? (p.gear === "phone" ? clips[F ? "textF" : "textM"] : clips[F ? "drinkF" : "drinkM"]) : null;
       Object.assign(g, { act: p.habit && p.habit.kind !== "stand" ? "walk" : "stand", stand: clips[p.clip] ?? g.stand, gear: p.gear ?? null, hold: p.gear ?? null, holdClip: holds, role: "", hand: null, watch: null, skip: false, wave: 0, waves: false, snap: true, off: 0 });
       extra.push(g);
-      people.push({ guest: g, habit: p.habit ?? { kind: "stand" }, home: { x, z, yaw, stand: g.stand }, pace: p.pace ?? 1, dreamy: p.dreamy ?? 0.5, party, staff: !!p.staff });
+      people.push({ guest: g, habit: p.habit ?? { kind: "stand" }, home: { x, z, yaw, stand: g.stand }, pace: p.pace ?? 1, dreamy: p.dreamy ?? 0.5, party });
     };
     PARTIES.forEach((p, i) => { if (few && !p.small) return; const mates: Agent[] = []; p.of.forEach((q) => enter(q, i, mates)); });
-    STAFF.forEach((p) => enter(p, -1, []));
+    // everybody else who can take a tumble has a mind of their own as well, once something has happened to them
+    troupe.guests.forEach((g) => { const c = cast[g.cast], a = g.agent; if (g.kid || c.child || c.old || g.push || a.rig || (g.act !== "walk" && g.act !== "stand")) return; people.push({ guest: g, habit: { kind: "crowd" }, home: { x: a.x, z: a.z, yaw: a.yaw, stand: g.stand }, pace: 1 + ((g.row * 0.618) % 1) * 0.3, dreamy: 0.4, party: -1 - troupe.groups.indexOf(a.group) }); });
     town = { cast, clips, people, move: null };
     return { ...troupe, guests: [...troupe.guests, ...extra], groups: [...troupe.groups, ...groups] } as Troupe;
   };

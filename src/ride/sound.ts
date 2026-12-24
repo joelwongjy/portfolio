@@ -41,8 +41,8 @@ export const sound = () => {
       else if (e === "bounce") { thump(150, 40, 0.5, 0.2); puff(320, 0.9, 0.3, 0.12); basket(0.16, 7); }
       else if (e === "rail") { thump(210, 92, 0.16, 0.05); thump(200, 90, 0.13, 0.05, 0.1); basket(0.07, 3); }
       else if (e === "splash") { puff(1500, 0.5, 0.3, 0.34); puff(3800, 0.6, 0.16, 0.42, 0.03); }
-      else if (e === "drift" || e === "finish") { puff(1180, 5, 0.12, 0.45); puff(940, 6, 0.08, 0.6, 0.05); }
-      else if (e === "stop") { puff(2100, 4, 0.1, 0.02); basket(0.05, 3); }
+      else if (e === "drift") { puff(1180, 5, 0.12, 0.45); puff(940, 6, 0.08, 0.6, 0.05); }
+      else if (e === "reverse") { puff(2100, 4, 0.1, 0.02); basket(0.05, 3); }
     },
     hear(dt: number, s: { speed: number; rush: number; bump: number; horn: number }, brick: boolean) {
       if (!ac || !awake) return;

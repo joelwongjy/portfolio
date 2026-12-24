@@ -41,7 +41,10 @@ export const build: Build = async (ctx: Ctx) => {
   const [raw, suit] = await Promise.all([ctx.bin("people/people.bin"), low || ctx.crowd ? null : ctx.bin(`people/cloth/${WHO}.bin`), foresee()]), kit = unpack(raw);
   const { crowd } = ctx, cast = crowd ? kit.cast.filter((c) => crowd.names.includes(c.name)) : kit.cast;
   const [w, h] = low ? [640, 384] : ctx.thrift ? [960, 576] : [1280, 768];
-  const [atlas, mask] = await Promise.all([
+  const [atlas, mask] = await Promise.all(ctx.sheets ? [
+    ctx.sheets(cast.map((c) => `people/${c.name}.webp`), { srgb: true }).then((t) => Object.assign(t, { anisotropy: 4 })),
+    ctx.sheets(cast.map((c) => `people/${c.name}.m.webp`), {}),
+  ] : [
     layers(ctx.renderer, cast.map((c) => ctx.bin(`people/${c.name}.webp`)), w, h, true),
     layers(ctx.renderer, cast.map((c) => ctx.bin(`people/${c.name}.m.webp`)), low || ctx.thrift ? 320 : 640, low || ctx.thrift ? 192 : 384, false),
   ]);
@@ -476,7 +479,9 @@ export const build: Build = async (ctx: Ctx) => {
       const z = a.z + fz * g.off;
       const gap = Math.hypot(x - ctx.camera.position.x, z - ctx.camera.position.z);
       // on the ride nobody stays half there: they are in the picture, or quickly out of it
-      if (crowd) { const room = a.fall ? 1.35 : 2.3; wide[i] = gap > room + 0.2 ? 1 : gap < room ? 0 : wide[i]; open[i] = Math.min(1, Math.max(0, open[i] + (wide[i] ? dt : -dt) * 7)); }
+      if (crowd) { // nor does anybody hide the ride: whoever would cover more than a tenth of the picture goes first
+        const flat = Math.hypot(fwd.x, fwd.z) || 1, lx = fwd.x / flat, lz = fwd.z / flat, deep = Math.max(0.3, (x - ctx.camera.position.x) * lx + (z - ctx.camera.position.z) * lz), tall = deep * Math.tan((ctx.camera.fov * Math.PI) / 360), broad = tall * ctx.camera.aspect, low1 = g.act === "sit", W = (low1 ? 0.75 : 0.25) * g.size, H = (low1 ? 0.3 : 0.86) * g.size;
+        const part = (mid: number, half: number, edge: number) => Math.max(0, Math.min(edge, mid + half) - Math.max(-edge, mid - half)) / (2 * edge), cover = gap < 7 ? part((x - ctx.camera.position.x) * lz - (z - ctx.camera.position.z) * lx, W, broad) * part(ground.height(x, z) + H - ctx.camera.position.y - (fwd.y / flat) * deep, H, tall) * 0.68 : 0, room = cover > (wide[i] ? 0.092 : 0.075) ? 99 : a.fall ? 1.35 : 2.3; wide[i] = gap > room + 0.2 ? 1 : gap < room ? 0 : wide[i]; open[i] = Math.min(1, Math.max(0, open[i] + (wide[i] ? dt : -dt) * 7)); }
       const clear = crowd ? open[i] : Math.min(1, Math.max(0, (gap - 0.6) / 0.5));
       veil(i, fade * clear);
       const [ox, oz] = [x - cam.x, z - cam.z];

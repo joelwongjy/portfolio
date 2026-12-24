@@ -25,7 +25,7 @@ export const slim = (root: T.Object3D) => {
     const p = g.attributes.position as T.BufferAttribute, old = g.index, corners = old ? old.count : p.count, wide: Record<string, T.BufferAttribute> = {};
     if (corners < 3 || (p as T.BufferAttribute).usage !== T.StaticDrawUsage) continue;
     const out = new Uint8Array(p.count), low = p.count > 0 ? shared : true;
-    if (!low) for (let i = 0; i < p.count; i++) { at.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); out[i] = at.z > 9 ? 1 : at.z > -108 && Math.abs(at.x) > 26 ? 2 : 0; }
+    if (!low) for (let i = 0; i < p.count; i++) { at.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); out[i] = at.z > 60 ? 1 : Math.abs(at.x) > 60 ? 2 : 0; }
     for (const [n, a] of Object.entries(g.attributes)) wide[n] = !spare(a) || n === "position" || n === "uv" ? (a as T.BufferAttribute) : n === "normal" ? small(a) : a.itemSize <= 4 ? half(a) : a;
     const keys = Object.values(wide), words = keys.map((a) => { const b = a.array as Uint8Array; return b.BYTES_PER_ELEMENT * a.itemSize % 4 ? null : { v: new Uint32Array(b.buffer, b.byteOffset, b.byteLength >> 2), n: (b.BYTES_PER_ELEMENT * a.itemSize) >> 2 }; });
     if (words.some((w) => !w)) { if (!old) continue; }

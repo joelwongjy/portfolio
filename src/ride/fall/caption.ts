@@ -5,7 +5,7 @@ export const caption = (ui: HTMLElement) => {
   p.className = "owed"; p.setAttribute("role", "status"); document.head.append(style); ui.append(p);
   return {
     get count() { return n; },
-    owe() { n++; clearTimeout(off); const say = () => { p.textContent = n === 1 ? "1 apology owed" : `${n} apologies owed`; p.classList.add("on"); }; off = setTimeout(() => { say(); off = setTimeout(() => p.classList.remove("on"), 5200); }, 650); },
+    owe() { n++; clearTimeout(off); const say = () => { p.textContent = n === 1 ? "1 apology owed" : `${n} apologies owed`; p.classList.add("on"); }; off = setTimeout(say, n > 1 && p.classList.contains("on") ? 60 : 500); },
     reset() { n = 0; clearTimeout(off); p.classList.remove("on"); },
   };
 };

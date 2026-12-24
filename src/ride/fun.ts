@@ -44,9 +44,9 @@ export const fun = (ctx: Ctx, ground: Ground, heard: (what: "wings" | "pop", x: 
       }
       live = 1;
     },
-    update(dt: number, s: { x: number; z: number; speed: number; horn: number }) {
+    update(dt: number, s: { x: number; z: number; heading: number; speed: number; horn: number }) {
       if (s.horn > 0.5) birds.update(0.0001, [{ x: s.x, z: s.z, fast: 8.5 }], [], null);
-      birds.update(dt, [{ x: s.x, z: s.z - 0.8, fast: Math.max(0, s.speed) * 0.34 }], [], ctx.crumbs ?? null);
+      birds.update(dt, [{ x: s.x - Math.sin(s.heading) * 0.8, z: s.z - Math.cos(s.heading) * 0.8, fast: Math.abs(s.speed) * 0.34 }], [], ctx.crumbs ?? null);
       soap.uniforms.t.value += dt;
       for (const b of bubbles) {
         b.age += dt;

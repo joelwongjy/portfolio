@@ -4,17 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
     <title>Main Street · Joel Wong</title>
-    <meta name="description" content="A quarter of a minute on a red mobility scooter, down Main Street towards the castle. A small ride by Joel Wong; a fan project, not affiliated with Disney." />
+    <meta name="description" content="Main Street on a red mobility scooter: go where you like. A small open ride by Joel Wong; a fan project, not affiliated with Disney." />
     <meta name="theme-color" content="#1b2532" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <script>if (!/Mac|iP(hone|ad|od)/.test(navigator.platform)) document.documentElement.classList.add("inter")</script>
     <style>
       @font-face{font-family:Inter;font-weight:100 900;src:url(/drive/fonts/inter.woff2);font-display:swap}
-      :root{--sans:system-ui,-apple-system,"SF Pro Display","SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif;--white:#fff;--edge:38px;--left:calc(var(--edge) + env(safe-area-inset-left));--right:calc(var(--edge) + env(safe-area-inset-right));--top:calc(var(--edge) - 6px + env(safe-area-inset-top));--foot:calc(var(--edge) - 6px + env(safe-area-inset-bottom))}
+      :root{--sans:system-ui,-apple-system,"SF Pro Display","SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif;--white:#fff;--edge:38px;--left:calc(var(--edge) + env(safe-area-inset-left));--right:calc(var(--edge) + env(safe-area-inset-right));--top:calc(var(--edge) - 6px + env(safe-area-inset-top));--foot:max(calc(var(--edge) - 6px),calc(env(safe-area-inset-bottom) + 12px))}
       .inter{--sans:Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif}
       html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#1b2532}
       #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-      #ui{position:fixed;inset:0;pointer-events:none;font:500 15px/1.45 var(--sans);color:var(--white);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-shadow:0 1px 2px #0a122040,0 0 18px #0a122059}
+      #ui{position:fixed;inset:0;pointer-events:none;font:500 15px/1.45 var(--sans);color:var(--white);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-shadow:0 0 2px #0a1220b3,0 1px 4px #0a122099,0 0 20px #0a122080}
       #ui p,#ui h1{margin:0}
       #ui::before{content:"";position:absolute;inset:0;background:linear-gradient(#0a122038,#0a122000 20%),linear-gradient(0deg,#0a12205c,#0a122000 24%)}
       .veil{position:absolute;inset:0;background:linear-gradient(#0a122038,#0a122000 20%),linear-gradient(0deg,#0a12207a,#0a122000 24%),url(/ride/first-wide.avif) center/cover #1b2532;transition:opacity .7s ease}
@@ -27,47 +27,61 @@
       .speed i{font-style:normal;font-size:16px;font-weight:600}
       .hint{position:absolute;right:var(--right);bottom:var(--foot);font-weight:600;letter-spacing:-.01em;opacity:0;transition:opacity .6s ease}
       .hint span{display:flex;align-items:center;gap:6px}
-      .hint kbd{min-width:15px;padding:3px 7px;border:1.5px solid #ffffffd9;border-radius:6px;font:600 13px/1.25 var(--sans);text-align:center;background:#0a122030}
+      .hint kbd{min-width:15px;padding:3px 7px;border:1.5px solid #ffffffd9;border-radius:6px;font:600 13px/1.25 var(--sans);text-align:center;background:#0a122066}
       .hint kbd + kbd{margin-left:-1px}
       #ui .owed{bottom:calc(var(--foot) + 38px)}
       .hint em{font-style:normal;margin-right:14px}
       .hint em:last-child{margin-right:0}
-      .hint svg{width:42px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-right:4px}
       .load{position:absolute;left:var(--left);bottom:var(--foot);font-weight:600;transition:opacity .4s ease}
       .track{position:relative;width:216px;height:2px;margin-top:12px;overflow:hidden;border-radius:2px;background:#ffffff40}
       .track::after{content:"";position:absolute;inset:0;background:#fff;transform:translateX(calc(var(--done,0)*100% - 100%));transition:transform .4s ease-out}
-      .end{position:absolute;left:var(--left);bottom:var(--foot);display:flex;gap:26px;align-items:center;opacity:0;visibility:hidden;transition:opacity .7s ease .5s,visibility 0s linear 1.2s}
-      .end a,.end button,.mute{pointer-events:auto;font:600 17px/1.2 var(--sans);color:inherit;text-shadow:inherit;background:none;border:0;padding:10px 0;margin:-10px 0;cursor:pointer;text-decoration:none;letter-spacing:-.01em}
-      .end a:hover,.end button:hover{text-decoration:underline;text-underline-offset:.22em}
-      :is(.end a,.end button,.mute):focus-visible{outline:2px solid #fff;outline-offset:6px;border-radius:4px}
-      .mute{position:absolute;right:var(--right);top:var(--top);font-size:15px;padding:12px 0;opacity:.0;transition:opacity .4s ease}
-      [data-mode=wait] .veil,[data-mode=ride] .veil,[data-mode=done] .veil{opacity:0}
+      .links{position:absolute;right:var(--right);top:var(--top);display:flex;gap:22px;opacity:0;transition:opacity .4s ease}
+      .links a,.links button{pointer-events:auto;font:600 15px/1.2 var(--sans);color:inherit;text-shadow:inherit;background:none;border:0;padding:13px 0;margin:-7px 0;cursor:pointer;text-decoration:none;letter-spacing:-.01em}
+      .links :is(a,button):hover{text-decoration:underline;text-underline-offset:.22em}
+      .links :is(a,button):focus-visible{outline:2px solid #fff;outline-offset:6px;border-radius:4px}
+      [data-mode] .links{opacity:.95}
+      [data-mode] .veil{opacity:0}
       [data-ready] .load{opacity:0}
-      [data-mode=wait] .hint,[data-mode=ride] .hint.on,[data-parked] .hint{opacity:1}
-      [data-parked] .hint .moving,[data-mode] .hint .parked{display:none!important}
-      [data-parked] .hint .key.parked{display:flex!important}
-      [data-mode=wait] .going,[data-mode=ride] .ready{display:none!important}
+      [data-mode=wait] .hint,[data-mode=ride] .hint.on{opacity:1}
       [data-mode=ride] .title{opacity:0}
-      [data-mode=ride] .speed{opacity:1}
-      [data-mode] .mute{opacity:.9}
-      [data-mode=done] .end{opacity:1;visibility:visible;transition-delay:.5s,0s}
-      .hint .touch{display:none}
-      @media (pointer:coarse){[data-parked] .hint .key.parked{display:none!important}[data-parked] .hint .touch.parked{display:flex!important}.hint .touch{display:flex}.hint .key{display:none}.hint{right:auto;left:var(--left)}[data-mode=ride] .hint{left:auto;right:var(--right)}}
-      @media (max-width:640px){:root{--edge:24px}.title h1{font-size:26px}.speed b{font-size:38px}}
-      @media (max-height:460px){:root{--edge:24px}.title h1{font-size:26px}.speed b{font-size:36px}}
+      [data-mode=ride] .title{transition-duration:.25s}
+      [data-mode=ride] .speed{opacity:1;transition-delay:.25s}
+      .key.reach,.hint .touch{display:none!important}
+      [data-reach] .key.reach{display:inline-flex!important;gap:6px;align-items:center}
+      .stick,.press{position:absolute;box-sizing:border-box;border-radius:50%;opacity:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+      .stick{left:-56px;top:-56px;width:112px;height:112px;border:1.5px solid #ffffff8c;background:#0a12203d;transition:opacity .15s ease}
+      .stick i{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:#ffffffd9;box-shadow:0 1px 6px #0a122059}
+      .stick.on{opacity:1}
+      .press{display:none;width:68px;height:68px;padding:0;border:1.5px solid #ffffffb3;background:#0a122073;color:#fff;font:650 14px/1 var(--sans);letter-spacing:-.01em;text-shadow:none;transition:opacity .25s ease,background .1s ease}
+      .press.down{background:#ffffffd9;color:#14202f}
+      .press.boost{width:88px;height:88px;font-size:16px;right:var(--right);bottom:var(--foot)}
+      .press.toot{right:calc(var(--right) + 100px);bottom:calc(var(--foot) - 2px)}
+      .press.grab{right:calc(var(--right) + 74px);bottom:calc(var(--foot) + 78px)}
+      [data-mode=ride] .press{opacity:1;pointer-events:auto}
+      [data-mode=ride]:not([data-reach]) .press.grab{opacity:0;pointer-events:none}
+      @media (pointer:coarse){
+        .press{display:block}
+        .hint .key,[data-reach] .key.reach{display:none!important}.hint .touch{display:flex!important}
+        .hint{right:auto;left:var(--left);max-width:min(46vw,240px);bottom:calc(var(--foot) + 4px)}
+        .speed{bottom:auto;top:var(--top)}
+        #ui .owed{right:auto;left:var(--left);bottom:auto;top:calc(var(--top) + 48px)}
+      }
+      @media (max-width:640px),(max-height:460px){:root{--edge:22px}.title h1{font-size:26px}.speed b{font-size:36px}}
       @media (prefers-reduced-motion:reduce){#ui *{transition-duration:.01s!important}}
     </style>
   </head>
   <body>
-    <canvas id="view" tabindex="0" aria-label="A scooter ride down Main Street"></canvas>
+    <canvas id="view" tabindex="0" aria-label="Main Street, seen from behind a scooter you can ride anywhere"></canvas>
     <div id="ui">
       <div class="veil"></div>
       <div class="title"><h1>Main Street</h1><p>Joel Wong</p></div>
       <div class="load"><p>Loading</p><div class="track" role="progressbar" aria-label="Loading the street" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
       <p class="speed"><b>0</b><i>mph</i></p>
-      <p class="hint"><span class="key moving"><kbd>←</kbd><kbd>→</kbd><em>Steer</em><kbd>Shift</kbd><em>Faster</em><kbd>↓</kbd><em>Stop</em><kbd>Space</kbd><em>Horn</em><kbd>H</kbd><em>Hide</em></span><span class="key parked"><kbd>↑</kbd><em>Go</em></span><span class="touch parked">Tap to go</span><span class="touch ready">Tap to go</span><span class="touch going moving"><svg viewBox="0 0 42 20" aria-hidden="true"><path d="M7 5 2 10l5 5M35 5l5 5-5 5M2 10h9M31 10h9"/><circle cx="21" cy="10" r="5.5"/></svg>Drag to steer</span></p>
-      <button class="mute" type="button" aria-pressed="false">Sound on</button>
-      <div class="end"><button class="again" type="button">Ride again</button><a href="./">See the work</a></div>
+      <p class="hint"><span class="key"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd><em>Ride</em><kbd>Shift</kbd><em>Boost</em><kbd>Space</kbd><em>Horn</em></span><span class="touch">Left thumb to ride</span></p>
+      <p class="key reach" style="position:absolute;left:50%;bottom:var(--foot);transform:translateX(-50%);font-weight:600"><kbd style="min-width:15px;padding:3px 7px;border:1.5px solid #ffffffd9;border-radius:6px;font:600 13px/1.25 var(--sans);text-align:center;background:#0a122066">E</kbd>Grab</p>
+      <div class="links"><a href="./">See the work</a><button class="mute" type="button" aria-pressed="false">Sound on</button></div>
+      <div class="stick" aria-hidden="true"><i></i></div>
+      <button class="press boost" type="button">Boost</button><button class="press toot" type="button">Horn</button><button class="press grab" type="button">Grab</button>
       <noscript><p class="title" style="top:40%">The ride needs JavaScript. <a href="./" style="color:inherit">See the work</a></p></noscript>
     </div>
     <script type="module" src="/src/ride/main.ts"></script>

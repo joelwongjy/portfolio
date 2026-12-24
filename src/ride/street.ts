@@ -1,7 +1,8 @@
 import * as T from "three";
 
-import { random } from "../core/tools";
-import type { Ctx } from "../core/types";
+import type { Loose } from "../core/loose";
+import type { Ctx, Part } from "../core/types";
+import { random, SUN } from "../core/tools";
 import { cart, wagon } from "../parts/green/carts";
 import { Kit } from "../parts/green/kit";
 import { looks } from "../parts/green/look";
@@ -9,9 +10,9 @@ import { close } from "../parts/orbit/paint";
 import { Fittings, shape } from "../parts/orbit/kit";
 import { CAR, carriage } from "../parts/wheels/carriage";
 import { TYRE, wheel } from "../parts/wheels/kit";
-import { BUS, omnibus } from "../parts/wheels/omnibus";
 import { prints } from "../parts/wheels/print";
 import type { Box, Ground } from "./model";
+import { COACH, coach, wheel as rim } from "./omnibus";
 
 export const GROVES: [number, number, number, number][] = [
   [-5.65, -6.11, 0.4, 0.96], [6.73, -9.6, 1.2, 0.9], [-5.15, -21.25, 2.1, 1.06], [6.2, -29, 3.9, 0.92], [-5.54, -40.54, 5, 0.98], [5.56, -53.82, 4, 0.95], [-5.45, -53.2, 0.9, 1.08],
@@ -94,24 +95,37 @@ export const street = async (ctx: Ctx, ground: Ground) => {
   const fg = new T.BufferGeometry();
   fg.setAttribute("position", new T.Float32BufferAttribute(flags.p, 3)); fg.setAttribute("color", new T.Float32BufferAttribute(flags.c, 3)); fg.setIndex(flags.i); fg.computeVertexNormals();
   const bunting = new T.Mesh(fg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: T.DoubleSide, shadowSide: T.DoubleSide }));
+  { // The flags shade the road and the pavement, but not whoever passes under them: at speed one flag's shadow is on his back for two frames and reads as a stain.
+    // So in the shadow map each flag is let down along the sunbeam it hangs in until it is almost on the ground; the shadow it throws there stays the same.
+    const d = new T.MeshDepthMaterial({ side: T.DoubleSide }); d.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `vec3 transformed = position - vec3(${SUN.toArray().map((v) => (v / SUN.y).toFixed(5)).join(", ")}) * max(0.0, position.y - 0.24);`); };
+    bunting.customDepthMaterial = d;
+  }
   bunting.name = "ride/pennants"; bunting.castShadow = bunting.receiveShadow = true;
   group.add(bunting);
 
   // ---- things parked in the way
-  const look = looks(ctx), kit = new Kit(), stall = (x: number, z: number, yaw: number, make: (k: Kit) => void, w: number, l: number) => { kit.put(x, ground.height(x, z), z, yaw, () => make(kit)); boxes.push({ x, z, w, l }); };
-  stall(-2.95, -38.6, 1.35, wagon, 0.5, 0.95);
-  stall(3.35, -63.6, -1.75, cart, 0.4, 0.7);
-  for (const [soup, m] of [[kit.paint, look.paint], [kit.wood, look.wood], [kit.print, look.print], [kit.petal, look.petal], [kit.glow, look.glow], [kit.glass, look.glass], [kit.leaves, look.leaf]] as const) if (soup.p.length) { const o = new T.Mesh(soup.build(), m); o.name = "ride/stall"; o.castShadow = m === look.paint || m === look.wood; o.receiveShadow = m !== look.glass; if (m === look.glass) o.renderOrder = 2; group.add(o); }
-  const print = await prints(), fit = new Fittings();
-  const car = (make: typeof CAR, body: typeof carriage, x: number, z: number, yaw: number, spokes: number, hue: string, w: number, bus: boolean) => {
-    const o = new T.Group(); o.position.set(x, ground.height(x, z), z); o.rotation.y = yaw; group.add(o);
-    fit.add("body", o, shape((s) => body(s, print.at)));
-    const tyre = shape((s) => wheel(s, make.r, bus ? 0.05 : 0.036, spokes, hue, bus ? TYRE : { ...TYRE, c: "#d8cfb8" }));
-    for (const [e, q] of [[-1, make.front], [1, make.front], [-1, make.rear], [1, make.rear]]) fit.add("wheel", o, tyre).position.set(e * make.x, make.r, q);
-    boxes.push({ x, z, w, l: make.half + 0.1 });
+  const look = looks(ctx), loose: Loose[] = [];
+  // each on its own, because they can be knocked over
+  const stall = (x: number, z: number, yaw: number, make: (k: Kit) => void, size: Loose["size"], id: string) => {
+    const kit = new Kit(), at = new T.Group(); at.name = "ride/stall"; at.position.set(x, ground.height(x, z), z); at.rotation.y = yaw; kit.put(0, 0, 0, 0, () => make(kit)); group.add(at); loose.push({ group: at, size, mass: 1, ring: "wood", id });
+    for (const [soup, m] of [[kit.paint, look.paint], [kit.wood, look.wood], [kit.print, look.print], [kit.petal, look.petal], [kit.glow, look.glow], [kit.glass, look.glass], [kit.leaves, look.leaf]] as const) if (soup.p.length) { const o = new T.Mesh(soup.build(), m); o.name = "ride/stall"; o.castShadow = m === look.paint || m === look.wood; o.receiveShadow = m !== look.glass; if (m === look.glass) o.renderOrder = 2; at.add(o); }
   };
-  car(BUS as typeof CAR, omnibus as typeof carriage, 3.95, -24.2, 0.02, 14, "#8d1712", 1.02, true);
-  car(CAR, carriage, -3.7, -80.5, -0.05, 12, "#d9a634", 0.76, false);
+  stall(-2.95, -38.6, 1.35, wagon, [1.72, 2.3, 0.78], "wagon");
+  stall(3.35, -63.6, -1.75, cart, [1.1, 1.3, 0.44], "cart");
+  const print = await prints(), fit = new Fittings();
+  const place = (x: number, z: number, yaw: number) => { const o = new T.Group(); o.position.set(x, ground.height(x, z), z); o.rotation.y = yaw; group.add(o); return o; };
+  { // the omnibus
+    const o = place(3.95, -24.2, 0.02), fine = !ctx.thrift;
+    fit.add("body", o, shape((s) => coach(s, print.at, fine)));
+    [COACH.front, COACH.rear].forEach((z, i) => { const g = shape((s) => rim(s, COACH.r[i], COACH.w[i], 14, "#8d1712", fine)); for (const e of [-1, 1]) { const w = fit.add("wheel", o, g); w.position.set(e * COACH.x[i], COACH.r[i], z); if (e < 0) w.rotation.y = Math.PI; } });
+    boxes.push({ x: 3.95, z: -24.2, w: COACH.wide, l: COACH.half + 0.1 });
+  }
+  { // the horseless carriage
+    const o = place(-3.7, -80.5, -0.05), tyre = shape((s) => wheel(s, CAR.r, 0.036, 12, "#d9a634", { ...TYRE, c: "#d8cfb8" }));
+    fit.add("body", o, shape((s) => carriage(s, print.at)));
+    for (const [e, q] of [[-1, CAR.front], [1, CAR.front], [-1, CAR.rear], [1, CAR.rear]]) fit.add("wheel", o, tyre).position.set(e * CAR.x, CAR.r, q);
+    boxes.push({ x: -3.7, z: -80.5, w: 0.76, l: CAR.half + 0.1 });
+  }
   group.updateMatrixWorld(true);
   const parked = fit.bake("ride/parked", close(ctx, print.map, true));
   group.add(parked);
@@ -145,9 +159,9 @@ export const street = async (ctx: Ctx, ground: Ground) => {
     let changed = false;
     leaves.forEach((l, i) => {
       const dx = l.x - x, dz = l.z - z, d = Math.hypot(dx, dz * 0.8);
-      if (v > 2 && d < 0.75 && dz > -0.45 && l.y < l.ground + 0.25) {
+      if (v > 2 && d < 0.75 && (dx * vx + dz * vz) / v < 0.45 && l.y < l.ground + 0.25) {
         const k = (v / 10) * (1 - d / 0.8), out = Math.sign(dx || 1);
-        l.vx += out * (0.8 + k * 2.6 * (0.6 + ((i * 0.618) % 1))) * 0.5; l.vy += 0.7 + k * 3 * (0.5 + ((i * 0.381) % 1)); l.vz += vz * 0.32 * k;
+        l.vx += out * (0.8 + k * 2.6 * (0.6 + ((i * 0.618) % 1))) * 0.5 + vx * 0.32 * k; l.vy += 0.7 + k * 3 * (0.5 + ((i * 0.381) % 1)); l.vz += vz * 0.32 * k;
         l.sy = ((i % 7) - 3) * 4; l.st = ((i % 5) - 2) * 6; l.sr = ((i % 3) - 1) * 7; l.up = true;
       }
       if (!l.up || dt <= 0) return;
@@ -162,5 +176,6 @@ export const street = async (ctx: Ctx, ground: Ground) => {
     });
     if (changed) drift.instanceMatrix.needsUpdate = true;
   };
+  ctx.parts.stalls = { group: new T.Group(), loose } as unknown as Part;
   return { group, boxes, blow, lay };
 };

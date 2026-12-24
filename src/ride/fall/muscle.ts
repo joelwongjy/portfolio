@@ -2,7 +2,9 @@ import { clamp, qaxis, qeuler, qpair, qrot, smooth } from "./maths";
 import { P, type Ragdoll } from "./ragdoll";
 
 /** What a body does about it. Nobody falls like a sack: arms go out, the chin tucks, the legs pedal, and only then does everything let go. */
-export type Nerve = { seed: number; hard: number; sharp: number };
+export type Nerve = { seed: number; hard: number; sharp: number;
+  /** knocked over low rather than thrown: legs trail, arms go for the ground instead of the sky */
+  low?: boolean };
 const T = new Float64Array(12), Q = new Float64Array(12), A = new Float64Array(6);
 const set = (r: Ragdoll, i: number, x: number, y: number, z: number, pull: number, hold: number) => { const q = qeuler(x, y, z); for (let m = 0; m < 4; m++) r.want[i * 4 + m] = q[m]; r.pull[i] = pull; r.hold[i] = hold; };
 const bend = (r: Ragdoll, i: number, h: number, angle: number, pull: number, hold: number) => { qaxis(r.want, i * 4, r.k.hinge[h], r.k.hinge[h + 1], r.k.hinge[h + 2], angle); r.pull[i] = pull; r.hold[i] = hold; };
@@ -35,13 +37,13 @@ export const muscles = (r: Ragdoll, n: Nerve, ground: number) => {
   for (let e = 0; e < 2; e++) {
     const g = e ? -1 : 1, a = 4 + e * 3, sx = T[3 + 2] / fl * g, sz = -T[3] / fl * g; // out to that side: left is up x fore
     const near = clamp(0.5 + left * g * 0.9, 0, 1); // the arm on the side the ground is coming from does most of the work
-    const up = alarm * (0.45 + 0.35 * near) + (1 - alarm) * -0.1, w = (e ? wob : wob2) * 0.4 * (1 - reach);
+    const up = n.low ? alarm * (-0.2 + 0.2 * near) - (1 - alarm) * 0.55 : alarm * (0.45 + 0.35 * near) + (1 - alarm) * -0.1, w = (e ? wob : wob2) * 0.4 * (1 - reach);
     // thrown out and round, then down and toward the ground
     let x = (sx * (0.8 + 0.2 * n.sharp) + fx * (0.45 + w)) * (1 - reach) + (dx * 0.85 + sx * 0.4) * reach, y = (up + w * 0.5) * (1 - reach) - 0.86 * reach, z = (sz * (0.8 + 0.2 * n.sharp) + fz * (0.45 + w)) * (1 - reach) + (dz * 0.85 + sz * 0.4) * reach;
     // rolling: arms come in across the chest
     if (roll > 0) { x += (fx * 0.9 - sx * 0.25 - x) * roll; y += (-0.45 - y) * roll; z += (fz * 0.9 - sz * 0.25 - z) * roll; }
     // spent: they lie where they fall
-    const p = landed ? (roll > 0.3 ? 40 : 60 * (1 - smooth(0.02, 0.3, since)) * near + 34 * tense + 1.2) : 58 + 40 * reach * near;
+    const p = landed ? (roll > 0.3 ? 40 : 60 * (1 - smooth(0.02, 0.3, since)) * near + 34 * tense + 1.2) : (n.low ? 90 : 58) + 40 * reach * near;
     aim(r, e, x, y, z, -fx * 0.5 + sx * 0.4, -0.6, -fz * 0.5 + sz * 0.4, p, landed ? 3 + 6 * (1 - tense) : 5);
     // elbows give when the hand meets the ground: a straight arm is a broken arm
     const el = 0.35 + 0.5 * alarm + 0.95 * roll + (landed ? 0.35 : 0) + 0.15 * (e ? wob2 : wob);
@@ -52,8 +54,8 @@ export const muscles = (r: Ragdoll, n: Nerve, ground: number) => {
   // legs: they hold for an instant, buckle, pedal in the air, then one stays drawn up
   const air = (1 - landed) * smooth(0.02, 0.15, t), lead = n.seed % 1 < 0.5 ? 1 : 0, back = clamp(-fore, 0, 1);
   for (let e = 0; e < 2; e++) {
-    const i = 10 + e * 3, one = e === lead ? 1 : 0, g = e ? -1 : 1, pedal = Math.sin(t * 9 + e * Math.PI + n.seed * 5) * 0.42 * air;
-    const hip = 0.12 + air * (0.4 + 0.6 * one + back * 0.4) + pedal + roll * 0.75 + (landed ? 0.18 + 0.34 * one : 0), knee = 0.22 + air * (0.45 + 0.75 * one) - pedal * 0.8 + roll * 0.9 + (landed ? 0.25 + 0.75 * one : 0);
+    const i = 10 + e * 3, one = e === lead ? 1 : 0, g = e ? -1 : 1, pedal = Math.sin(t * 9 + e * Math.PI + n.seed * 5) * (n.low ? 0.16 : 0.42) * air;
+    const hip = 0.12 + air * (n.low ? 0.12 + 0.26 * one : 0.4 + 0.6 * one + back * 0.4) + pedal + roll * 0.75 + (landed ? 0.18 + 0.34 * one : 0), knee = 0.22 + air * (n.low ? 0.2 + 0.4 * one : 0.45 + 0.75 * one) - pedal * 0.8 + roll * 0.9 + (landed ? 0.25 + 0.75 * one : 0);
     const h = landed ? 125 * tense + 6 : 110; set(r, i, -hip, g * 0.12, g * (0.06 + 0.1 * (landed ? one : 0)), h, landed ? 5 + 7 * (1 - tense) : 5);
     bend(r, i + 1, 6 + e * 3, knee, landed ? 90 * tense + 4 : 80, landed ? 5 + 6 * (1 - tense) : 4);
     set(r, i + 2, 0.32 * air + 0.2 * landed, 0, 0, 12 * tense + 3, 8);

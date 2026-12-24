@@ -55,6 +55,9 @@ export class Loose {
     for (let i = 0; i < 3; i++) x[i] += v[i] * H; I[0] = w[0] * H * 0.5; I[1] = w[1] * H * 0.5; I[2] = w[2] * H * 0.5; I[3] = 0; qmul(I, 4, I, 0, q, 0); for (let i = 0; i < 4; i++) q[i] += I[4 + i]; qnorm(q, 0); this.slide = slid;
     return touching;
   }
+  /** Struck at a point (from the middle of its weight) until that point moves `speed` faster along (x, y, z); gives back how hard. */
+  push(rx: number, ry: number, rz: number, x: number, y: number, z: number, speed: number) { return this.kick(rx, ry, rz, x, y, z, speed, 1e4); }
+  wake() { this.asleep = false; this.still = 0; }
   run(dt: number, world: World) {
     this.age += dt; if (this.asleep) { this.slide = 0; this.v.fill(0); this.w.fill(0); return; }
     const near = world.solids.filter((s) => Math.abs(s[0] - this.x[0]) < s[2] + 1.3 && Math.abs(s[1] - this.x[2]) < s[3] + 1.3); this.left = Math.min(this.left + dt, 0.08); let touching = 0;

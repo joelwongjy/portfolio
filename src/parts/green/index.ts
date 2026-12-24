@@ -143,9 +143,9 @@ export const build: Build = (ctx) => {
     mesh(q.leaves.build(), look.leaf).customDepthMaterial = look.leafDepth;
     mesh(q.petal.build(), look.petal, false);
   }
-  mesh(lawn.build(), look.ground("leafy_grass", "#5f6b34", 2.2, [151, 131, 89]), false);
+  mesh(lawn.build(), look.ground("leafy_grass", ctx.groves ? "#5a6638" : "#5f6b34", 2.2, [151, 131, 89]), false);
   mesh(soil.build(), look.ground("wood_chips", "#4a3423", 1.1, [80, 56, 27]), false);
-  mesh(bricks.build(), look.ground("short_bricks_floor", "#8a5546", 1.6, [111, 86, 70]), false);
+  mesh(bricks.build(), look.ground("short_bricks_floor", ctx.groves ? "#735a50" : "#8a5546", 1.6, [111, 86, 70]), false);
 
   type Sill = { x: number; y: number; z: number; yaw: number; w: number };
   const late = (sills: Sill[]) => {

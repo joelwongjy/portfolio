@@ -1,8 +1,7 @@
 import * as T from "three";
 
-import { LOTS } from "../../core/plan";
 import { stir } from "../fall";
-import { clamp, qbasis, qmix, qnorm, qrot, smooth } from "../fall/maths";
+import { clamp, qbasis, qmix, qnorm, qrot, smooth, wrap } from "../fall/maths";
 import { muscles } from "../fall/muscle";
 import { noises } from "../fall/noise";
 import { Ragdoll, type Mover, type World } from "../fall/ragdoll";
@@ -12,7 +11,7 @@ import type { BuildExtra, Contact } from "../hooks";
 import type { Box, Crash } from "../model";
 import { BONES } from "../rider/look";
 import { BACK } from "../scooter";
-import { GROVES } from "../street";
+import { stands } from "../stands";
 import { again, type Again, type Place } from "./again";
 import { body } from "./body";
 import { shot } from "./shot";
@@ -29,12 +28,10 @@ const FACE = 3.7, SIDE = 3.3, KERB = 4.1; // metres a second straight into the t
 // from one direction to another by the shortest arc
 const arc = (o: Float64Array, i: number, a: Float64Array, j: number, b: Float64Array, l: number, t: number) => { const d = clamp(a[j] * b[l] + a[j + 1] * b[l + 1] + a[j + 2] * b[l + 2], -1, 1), w = Math.acos(d), s = Math.sin(w), p = s < 1e-3 ? 1 - t : Math.sin((1 - t) * w) / s, q = s < 1e-3 ? t : Math.sin(t * w) / s; for (let m = 0; m < 3; m++) o[i + m] = a[j + m] * p + b[l + m] * q; };
 
-export const build: BuildExtra = ({ ctx, model, rider, ground, boxes = [], pace, shake }) => {
+export const build: BuildExtra = ({ ctx, model, rider, ground, place: area, boxes = [], pace, shake }) => {
   const { rig, bones, ride, look, shapes, rows } = rider.parts, half = BONES * 16, B = body(rig, bones), { k } = B, { s, more } = model, road = ctx.parts.road as unknown as { height: World["height"]; kerbDistance: World["kerb"] }, height = road.height;
   const noise = noises(() => ctx.bus?.() ?? null), f = frame(), past = frame(), now = stance(), other = stance(), live = frame(), doll = new Ragdoll(k, false), hold = new Float32Array(24), R = Math.random;
-  const around = ["green", "upper", "shops"].flatMap((n) => { const l = ctx.parts[n]?.solids; return (typeof l === "function" ? l() : l) ?? []; }).flatMap((o): number[][] => { // lamps, benches, carts on the pavement, and the walls of the houses
-    if ("r" in o) return [[o.x, o.z, o.r, o.r, o.r < 0.21 ? 3 : 1]]; const [x, z] = [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2], w = Math.abs(o.a[0] - o.b[0]) / 2, l = Math.abs(o.a[1] - o.b[1]) / 2, wall = Math.abs(x) > 6.9, bench = !wall && l > 0.8 && l < 0.95 && !o.loose; return w > 0.5 ? [] : [wall ? [x + Math.sign(x) * 0.5, z, 0.5 + w, l, 4] : [x, z, bench ? 0.35 : 0.5, l, bench ? 0.5 : 1.5]]; }).filter((o) => Math.abs(o[0]) < 9.5 && o[1] > -112 && o[1] < 20);
-  const world: World = { height, kerb: road.kerbDistance, mover: null, solids: [...boxes.map((b) => [b.x, b.z, b.w, b.l, 1.5]), ...GROVES.map((g) => [g[0], g[1], 0.17, 0.17, 3]), ...around, ...LOTS.filter((l) => Math.abs(l.a[0] - l.b[0]) < 1).map((l) => [(l.a[0] + l.b[0]) / 2 + Math.sign(l.a[0]) * 0.6, (l.a[1] + l.b[1]) / 2, 0.6, Math.abs(l.a[1] - l.b[1]) / 2, 4])] };
+  const world: World = { height, kerb: road.kerbDistance, mover: null, solids: stands(ctx, boxes, area.solids) };
   /** how much stands in the way of somebody thrown from (x, z) by (a, b) */
   const inWay = (x: number, z: number, a: number, b: number) => { let bad = 0; for (let i = 1; i <= 6; i++) { const X = x + (a * i) / 6, Z = z + (b * i) / 6; for (const o of world.solids) if (Math.abs(X - o[0]) < o[2] + 0.42 && Math.abs(Z - o[1]) < o[3] + 0.42) bad += 1 / i; } return bad; };
   const aside = (x: number) => clamp((x - ctx.camera.position.x) * 0.25, -0.8, 0.8), wreck = new Loose(SCOOTER, (force, x, z, dot) => { if (heard < 0.05) return; heard = 0; noise.hit(Math.min(8, force * 1.6), aside(x)); if (force > 1.1 && dot > 3) noise.scrape(aside(x)); if (force > 1) stir.dust(x, z, force); });
@@ -47,6 +44,8 @@ export const build: BuildExtra = ({ ctx, model, rider, ground, boxes = [], pace,
   const crash: Crash = {
     on: false,
     hit(kind, nx, nz, speed, box) {
+      { // from any direction: square on is over the front, a glancing blow is off to the side
+        const vx = -Math.sin(more.course) * s.speed, vz = -Math.cos(more.course) * s.speed, S = Math.hypot(vx, vz), into = -(vx * nx + vz * nz); if (kind !== "kerb" && S > 0.1) { kind = into > S * 0.62 ? "face" : "side"; speed = into; } }
       if (hopeful > 0 || more.mode !== "ride" || speed < (kind === "face" ? FACE : kind === "side" ? SIDE : KERB)) return false;
       Object.assign(blow, { kind, nx, nz, vx: -Math.sin(more.course) * s.speed, vz: -Math.cos(more.course) * s.speed, box }); crash.on = fresh = true; count++; s.speed = 0; return true;
     },
@@ -54,7 +53,7 @@ export const build: BuildExtra = ({ ctx, model, rider, ground, boxes = [], pace,
       const go = 1 - Math.exp(-dt * 6); s.speed = 0; s.steer -= s.steer * go; s.lean -= s.lean * go; s.rush -= s.rush * go; s.look -= s.look * go; s.bump = 0; s.horn -= s.horn * go; s.wave = 0; more.parked = false;
       // a key still held from before the crash is not a wish to get up at once; a new one is, or one held on and on
       const asked = Math.abs(w.steer) > 0.3 || w.boost; if (!asked) armed = true;
-      if (state === "again" && !hurried && clock > 0.1 && (w.go || (asked && (armed || (lain += dt) > 0.8)))) { hurried = true; want = Math.max(1, (length() - clock) / 2); }
+      if (state === "again" && !hurried && clock > 0.1 && asked && (armed || (lain += dt) > 0.8)) { hurried = true; want = 1.5; } // he can be hurried, not wound forward
       if (state === "again") model.settle(0);
     },
   };
@@ -66,18 +65,18 @@ export const build: BuildExtra = ({ ctx, model, rider, ground, boxes = [], pace,
     const { kind, nx, vx, vz, box } = blow, S = Math.hypot(vx, vz), fx = vx / S, fz = vz / S; B.live(ride.body, f); B.was(rows, half, past); let jump = 0; for (let m = 0; m < 3; m++) jump = Math.max(jump, Math.abs(f.p[m] - past.p[m])); if (dt <= 0 || jump > 0.8) for (let b = 0; b < 23; b++) { past.p[b * 3] = f.p[b * 3] - vx * dt; past.p[b * 3 + 2] = f.p[b * 3 + 2] - vz * dt; }
     for (let b = 0; b < 23; b++) { past.p[b * 3] += vx * dt; past.p[b * 3 + 2] += vz * dt; }
     doll.seize(f, dt > 0 ? past : null, dt, 0, 0); doll.shove(vx, 0, vz); B.seize(f); hold.fill(0);
-    let open = kind === "side" || kind === "kerb" ? nx : -Math.sign(fx) || 1, gx = 0, gz = 0, high = 2;
+    const { nz } = blow; let open = -Math.sign(f.p[3]) || 1, gx = 0, gz = 0, high = 2;
     if (kind === "face" && box) { // out past whichever corner is open, more to the side the squarer the blow
-      const off = f.p[3] - box.x; open = Math.abs(off) > box.w * 0.45 ? Math.sign(off) : -Math.sign(box.x) || 1; const gap = clamp(box.w + 0.4 - off * open, 0.35, 1.6), a = Math.atan2(gap, 0.62); gx = open * Math.sin(a) * (1.25 + S * 0.34); gz = Math.sign(vz) * Math.cos(a) * (1.25 + S * 0.4); high = 2.1 + S * 0.06;
-    } else if (kind === "side") { gx = nx * (1.5 + Math.abs(vx) * 0.22); gz = vz * 0.5; high = 1.8; }
+      const across = Math.abs(nz) > Math.abs(nx), off = across ? f.p[3] - box.x : f.p[5] - box.z, wide = across ? box.w : box.l; open = Math.abs(off) > wide * 0.45 ? Math.sign(off) : (across && -Math.sign(box.x)) || Math.sign(off) || 1; const gap = clamp(wide + 0.4 - off * open, 0.35, 1.6), a = Math.atan2(gap, 0.62), out = open * Math.sin(a) * (1.25 + S * 0.34), on = Math.cos(a) * (1.25 + S * 0.4); gx = across ? out : -Math.sign(nx) * on; gz = across ? -Math.sign(nz) * on : out; high = 2.1 + S * 0.06;
+    } else if (kind === "side" || (kind === "face" && !box)) { const into = -(vx * nx + vz * nz), tx = vx + nx * into, tz = vz + nz * into; gx = nx * (1.5 + into * 0.22) + tx * 0.5; gz = nz * (1.5 + into * 0.22) + tz * 0.5; high = 1.8; }
     else { gx = vx * 0.72; gz = vz * 0.55; high = 1.9; }
     { // where he will come down there should be room for him: turned, and shortened, until there is
       const G = Math.hypot(gx, gz), at0 = Math.atan2(gx, gz), far = 0.55 + G * 0.35; let best = 9, a = at0, g = G; for (const turn of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.15, -1.15]) for (const l of [1, 0.6]) { const q = at0 + turn, w = inWay(f.p[3], f.p[5], Math.sin(q) * far * l, Math.cos(q) * far * l) + Math.abs(turn) * 0.25 + (1 - l) * 0.5; if (w < best - 1e-6) { best = w; a = q; g = G * l; } } gx = Math.sin(a) * g; gz = Math.cos(a) * g; }
     // over it goes: tipped the way he is thrown, half turned so that a shoulder or a hip comes down first
     const g = Math.hypot(gx, gz) || 1, tx = gz / g, tz = -gx / g, tip = 1.5 + 0.22 * S, twist = (R() < 0.5 ? -1 : 1) * (1.2 + R() * 1.6); Object.assign(aimed, { x: gx, y: high, z: gz, a: tx * tip + (gx / g) * twist * 0.7, b: twist, c: tz * tip + (gz / g) * twist * 0.7 });
-    ride.ground.decompose(v, q, one); one.set(1, 1, 1); const cs = Math.cos(s.heading), sn = Math.sin(s.heading), across = gx * cs - gz * sn, lean = Math.abs(across) > 0.35 ? Math.sign(across) : kind === "kerb" ? -nx : open, roll = -lean * (3.9 + R() * 0.7), nose = kind === "face" ? -1.5 - S * 0.06 : -0.7, yaw = kind === "face" ? -open * (1 + R()) * 0.9 : -lean * 0.5 + (R() - 0.5);
+    ride.ground.decompose(v, q, one); one.set(1, 1, 1); const cs = Math.cos(s.heading), sn = Math.sin(s.heading), across = gx * cs - gz * sn, lean = Math.abs(across) > 0.35 ? Math.sign(across) : kind === "kerb" ? -(Math.sign(nx * cs - nz * sn) || 1) : open, roll = -lean * (3.9 + R() * 0.7), nose = kind === "face" ? -1.5 - S * 0.06 : -0.7, yaw = kind === "face" ? -open * (1 + R()) * 0.9 : -lean * 0.5 + (R() - 0.5);
     // nose down about its own axle, over about the way it points
-    wreck.begin([v.x, v.y, v.z], [q.x, q.y, q.z, q.w], kind === "face" ? [open * S * 0.08 - fx * S * 0.06, 0.9, -fz * S * 0.2] : kind === "side" ? [nx * 0.6, 0.7, vz * 0.3] : [nx * 0.6, 0.8, vz * 0.3], [cs * nose + sn * roll, yaw, -sn * nose + cs * roll]);
+    wreck.begin([v.x, v.y, v.z], [q.x, q.y, q.z, q.w], kind === "face" ? [Math.abs(fz) * open * S * 0.08 - fx * S * 0.2, 0.9, Math.abs(fx) * open * S * 0.08 - fz * S * 0.2] : [nx * 0.6 + (vx - nx * (vx * nx + vz * nz)) * 0.3, kind === "side" ? 0.7 : 0.8, nz * 0.6 + (vz - nz * (vx * nx + vz * nz)) * 0.3], [cs * nose + sn * roll, yaw, -sn * nose + cs * roll]);
     spinning = [0, 1, 2, 3].map((i) => (-S / 0.127) * (i < 2 ? 0.25 + R() * 0.3 : 0.8 + R() * 0.4)); spin = [0, 0, 0, 0];
     over = Math.sign(roll); loot.let(ride.bones.LOAD, [gx * 0.55, 2, gz * 0.55], S);
     state = "fly"; t = lie = seat = clock = scuff = stepped = 0; stopped = 0; landed = dropped = hurried = armed = false; lain = 0; rate = want = 1; up = null; plan = null; shadow.visible = false; picture.begin(f, vx, vz); shake(0.35 + S * 0.06); noise.hit(S, aside(s.x)); noise.scrape(aside(s.x)); noise.yelp(false, aside(s.x), 1.5, 0.3); stir.dust(s.x + fx * 0.8, s.z + fz * 0.8, S * 0.5);
@@ -110,12 +109,14 @@ export const build: BuildExtra = ({ ctx, model, rider, ground, boxes = [], pace,
     up = rise(k, now, height, count * 2.3 + 0.4, r.head > Math.max(r.l, r.r) ? "head" : "hip", 0.05); quick = clamp(up.track.long / 2.05, 1.15, 2);
     other.c.set(up.track.keys[1].c); grounded(k, other, past, new Float32Array(24), 1, height); // how each hand lies from its shoulder now, and how it will on the ground
     for (let e = 0; e < 2; e++) { const o = e * 9, s1 = (8 + e * 4) * 3, h = s1 + 6, A = [0, 1, 2].map((m) => f.p[h + m] - f.p[s1 + m]), Z = [0, 1, 2].map((m) => past.p[h + m] - past.p[s1 + m]), la = Math.hypot(...A) || 1, lb = Math.hypot(...Z) || 1; const N = now.c, X = C.chestUp, F = C.chestFore, q0 = e ? -0.5 : 0.5, dot = [0, 1, 2].reduce((s1a, m) => s1a + (A[m] * Z[m]) / la / lb, 0), M = [0, 1, 2].map((m) => A[m] / la + Z[m] / lb + (1 - dot) * (0.86 * N[F + m] + q0 * (N[X + ((m + 1) % 3)] * N[F + ((m + 2) % 3)] - N[X + ((m + 2) % 3)] * N[F + ((m + 1) % 3)]))), lm = Math.hypot(...M) || 1; for (let m = 0; m < 3; m++) { swing[o + m] = A[m] / la; swing[o + 3 + m] = M[m] / lm; swing[o + 6 + m] = Z[m] / lb; } reach[e * 2] = la; reach[e * 2 + 1] = lb; }
-    qrot(V, 0, wreck.q, 0, 0, 0, -1); let heading = Math.hypot(V[0], V[2]) > 0.3 ? Math.atan2(-V[0], -V[2]) : 0; heading = clamp(heading, -0.4, 0.4); qrot(V, 0, wreck.q, 0, 0, 0.1, -BACK); let x = P[0] + V[0], z = P[2] + V[2];
+    qrot(V, 0, wreck.q, 0, 0, 0, -1); let heading = Math.hypot(V[0], V[2]) > 0.3 ? Math.atan2(-V[0], -V[2]) : s.heading; qrot(V, 0, wreck.q, 0, 0, 0.1, -BACK); let x = P[0] + V[0], z = P[2] + V[2];
     for (let i = 0; i < 12; i++) { // somewhere he can ride away from
-      const d = ground.kerb(x, z); if (d < 0.62) { const g = ground.kerb(x + 0.1, z) - ground.kerb(x - 0.1, z); x += (Math.sign(g) || -Math.sign(x)) * (0.63 - Math.max(-1, d)); }
-      for (const b of boxes) { const px = x - b.x, pz = z - b.z, dx = Math.abs(px) - b.w - 0.62, dz = Math.abs(pz) - b.l - 0.95; if (dx < 0 && dz < 0) { if (dx > dz) x -= (Math.sign(px) || 1) * dx; else z -= (Math.sign(pz) || 1) * dz; } }
+      const d = ground.kerb(x, z); if (Math.abs(d) < 0.45) { const e = 0.1, gx = ground.kerb(x + e, z) - ground.kerb(x - e, z), gz = ground.kerb(x, z + e) - ground.kerb(x, z - e), g = Math.hypot(gx, gz) || 1, by = d > -0.12 ? 0.46 - d : -0.46 - d; x += (gx / g) * by; z += (gz / g) * by; } // all in the road, or all on the pavement
+      const near = (ex: number, a: number) => Math.abs(Math.cos(heading)) * ex + Math.abs(Math.sin(heading)) * a, wx = near(0.55, 0.8), wz = near(0.8, 0.55);
+      for (const b of world.solids) { if (b[4] < 0.3 || Math.abs(x - b[0]) > b[2] + 1 || Math.abs(z - b[1]) > b[3] + 1) continue; const px = x - b[0], pz = z - b[1], dx = Math.abs(px) - b[2] - wx, dz = Math.abs(pz) - b[3] - wz; if (dx < 0 && dz < 0) { if (dx > dz) x -= (Math.sign(px) || 1) * dx; else z -= (Math.sign(pz) || 1) * dz; } }
     }
-    for (const b of boxes) if (Math.abs(x - b.x) < b.w + 0.45 && z > b.z && z - b.z < b.l + 4) heading = clamp(b.x > 0 ? 0.36 : -0.36, -0.4, 0.4);
+    for (const b of boxes) if (Math.abs(x - b.x) < b.w + 0.45 && z > b.z && z - b.z < b.l + 4) { const e = b.x > 0 ? 0.36 : -0.36; if (Math.abs(wrap(heading)) < 0.4) heading = e; }
+    { const far = Math.hypot(x - P[0] - V[0], z - P[2] - V[2]); if (far > 1.6) { x = P[0] + V[0] + ((x - P[0] - V[0]) / far) * 1.6; z = P[2] + V[2] + ((z - P[2] - V[2]) / far) * 1.6; } }
     Object.assign(s, { x, z, heading }); Object.assign(more, { course: heading, drift: 0, twist: 0, sway: 0, swing: 0, lift: 0, side: 0, turn: 0, wobble: 0, aside: 0, jolt: 0 }); model.settle(0);
     q.setFromEuler(e.set(s.pitch, s.heading, s.roll, "YXZ")); v.set(0, 0, BACK).applyQuaternion(q); const to: Place = { x: s.x + v.x, y: s.y + v.y, z: s.z + v.z, q: Float64Array.from([q.x, q.y, q.z, q.w]) };
     const c = up.track.keys[up.track.keys.length - 1].c, foot = (i: number) => ({ x: c[C.foot + i], y: c[C.foot + i + 1], z: c[C.foot + i + 2], yaw: Math.atan2(c[C.footFore + i], c[C.footFore + i + 2]) }); up.yaw = Math.atan2(c[C.hipFore], c[C.hipFore + 2]);
@@ -143,7 +144,7 @@ export const build: BuildExtra = ({ ctx, model, rider, ground, boxes = [], pace,
     grounded(k, now, f, hold, Math.max(step, 1e-3), height);
     seat = u > 0 ? smooth(plan!.home, plan!.total, u) : 0; if (u >= plan!.total) finish();
   };
-  const finish = () => { state = "off"; crash.on = false; hopeful = 2.2; seat = 1; shadow.visible = true; more.calm = 0.5; more.wobble = 0.25; for (const b of boxes) if (Math.abs(s.x - b.x) < b.w + 0.5 && s.z > b.z && s.z - b.z < b.l + 5) more.aside = (Math.sign(-b.x) || 1) * 1.9; };
+  const finish = () => { state = "off"; crash.on = false; hopeful = 2.2; seat = 1; shadow.visible = true; more.calm = 0.5; more.wobble = 0.25; for (const b of boxes) if (Math.abs(wrap(s.heading)) < 0.5 && Math.abs(s.x - b.x) < b.w + 0.5 && s.z > b.z && s.z - b.z < b.l + 5) more.aside = (Math.sign(-b.x) || 1) * 1.9; };
   const shadow = ctx.scene.getObjectByName("ride/contact") ?? new T.Object3D(), wheels = ["FL", "FR", "RL", "RR"].map((n) => rig.extra[n]), blur = rider.group.getObjectByName("smear")!, own = Object.entries(rig.extra);
 
   rider.hold = (dt) => {
@@ -167,6 +168,7 @@ export const build: BuildExtra = ({ ctx, model, rider, ground, boxes = [], pace,
       for (const [b, w] of [[1, 0.62], [5, 0.6], [6, 0.34], [16, 0.3], [20, 0.3], [17, 0.28], [21, 0.28], [9, 0.22], [13, 0.22]] as const) stir.blob(f.p[b * 3], f.p[b * 3 + 1] - 0.05, f.p[b * 3 + 2], w);
       for (const [x, y, z, w] of [[-0.25, 0.06, -0.8, 0.34], [0.25, 0.06, -0.8, 0.34], [-0.25, 0.06, 0.06, 0.34], [0.25, 0.06, 0.06, 0.34], [0, 0.2, -0.3, 0.9], [0, 0.6, 0, 0.6], [0, 0.85, -0.6, 0.45]]) { v.set(x, y, z).applyMatrix4(W); stir.blob(v.x, v.y - 0.05, v.z, w); }
       v.set(0, 0.45, -0.35).applyMatrix4(W); focus.set(f.p[3], f.p[4], f.p[5]);
+      if (c.dt > 0 && (landed || state === "again")) { stir.part(focus.x, focus.z, 0.75, c.dt); stir.part(v.x, v.z, 0.95, c.dt); stir.part(s.x, s.z, 1.0, c.dt); }
     } else told = false;
     picture.step(c, crash.on && state !== "off" ? { x: focus.x, y: focus.y, z: focus.z, wx: v.x, wy: v.y, wz: v.z, part: state === "fly" ? 0 : clock < fromUp ? 1 : clock - fromUp < plan!.heaving[1] ? 2 : 3, left: state === "again" ? (length() - clock) / rate : 9 } : null);
   };

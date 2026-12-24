@@ -120,7 +120,7 @@ def seat(q):
     k.lathe([(.055, .396), (.052, .404), (.040, .4065), (.034, .4065)], [0, 0, .015], [0, 1, 0], BLACK, 28)
     k.box([0, .4775, 0], [.125, .0075, .135], BLACK, .003, n=24)
     for s in (-1, 1): k.box([s * .100, .4885, -.005], [.012, .0045, .165], STEEL, .002, n=16)
-    k.tube([[.12, .474, -.10], [.19, .470, -.145], [.232, .465, -.165]], .0055, TUBE, 8, 8); k.tube([[.222, .4665, -.161], [.262, .462, -.176]], .0105, RUBBER, 10, 4)
+    k.tube([[.12, .474, .030], [.178, .471, .034], [.206, .467, .035]], .0055, TUBE, 8, 8); k.tube([[.200, .4680, .035], [.232, .464, .036]], .0100, RUBBER, 10, 4)
     # cushion: shell, boxed side with piping top and bottom, crown with a sewn centre panel
     cz, W, D, E = -.028, .238, .222, 3.3
     def ring(s, y, grow=0): a = oval(n, W * s, D * s, E, .5) * (1 + np.reshape(grow, (-1, 1)) / .225); return np.stack([a[:, 0], np.broadcast_to(y, n) + 0., a[:, 1] + cz], 1)

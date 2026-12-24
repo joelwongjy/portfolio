@@ -15,6 +15,8 @@ export type Ctx = {
   tex: (url: string, o?: { srgb?: boolean; metres?: number; clamp?: boolean }) => T.Texture;
   gltf: (url: string) => Promise<GLTF>;
   bin: (url: string) => Promise<ArrayBuffer>;
+  sheets?: (names: string[], o: { srgb?: boolean }) => Promise<T.CompressedArrayTexture>;     // the ride's own way of loading pictures
+  pixels?: (name: string) => Promise<{ w: number; h: number; data: Uint8Array }>;
   rest: () => Promise<void> | undefined;
   groves?: [x: number, z: number, yaw: number, size: number][];
   thrift?: boolean;

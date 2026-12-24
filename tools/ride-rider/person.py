@@ -89,7 +89,7 @@ def cap(b, q=1.0):
         g = np.linspace(-1, 1, 40); aa = np.pi + g * .49; p = C.at(aa, .33 * np.sqrt(np.clip(1 - (g * .995) ** 2, 0, 1)) + .035, .0004); dash(p, p - C.c, 30)
     # brim: curved, stitched in rows, two layers
     def brim(x, y, z=0.):      # x along the forehead -1..1, y 0 at the crown to 1 at the lip
-        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float)); a = x * .98; p = C.at(a, 0 * a + .012, .0004); L = .070 * (1 - np.abs(x) ** 3.0 * .93); f = p + np.stack([x * .010, 0 * x, L], -1) * y[..., None]; f[..., 1] += -.003 * y - .012 * y * y + (.0185 * np.cos(x * 1.35) - .0185) * smooth(0, 1, y) + z; return f
+        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float)); a = x * .98; p = C.at(a, 0 * a + .012, .0004); L = .071 * np.maximum(1 - np.abs(x) ** 2.7, 0) ** .72 + .0022; f = p + np.stack([x * .010, 0 * x, L], -1) * y[..., None]; f[..., 1] += -.003 * y - .012 * y * y + (.0200 * np.cos(x * 1.20) - .0200) * smooth(0, 1, y) * (L / .0732) + z; return f
     xs = np.linspace(-1, 1, 33 if q > .7 else 19); ys = [0, .15, .3, .45, .6, .75, .9, .975, 1] if q > .7 else [0, .3, .65, 1]
     k.grid([brim(xs, y, .0016) for y in ys], TWILL, flip=True, uv=[np.stack([xs * .10 + 1, np.full(len(xs), 1 + y * .07)], 1) for y in ys], crease=50); k.grid([brim(xs, y, -.0016) for y in ys], UNDER, crease=50, uv=[np.stack([xs * .10 + 1, np.full(len(xs), 2 + y * .07)], 1) for y in ys]); e = brim(xs, 1.); k.tube(e, .0019, TWILL, 6, caps=False)
     if q > .7:

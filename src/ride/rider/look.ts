@@ -127,13 +127,17 @@ vec4 paint() {
     else if (vMat == 1 || vMat == 14) c = mix(c, vec3(0.085), rub * 0.55 + scratch * 0.25);
     else if (vMat == 2) { c = mix(c, vec3(0.060, 0.055, 0.050), rub * 0.5); gRough += (blot.z - 0.5) * 0.12; }
     else if (vMat == 4 || vMat == 5 || vMat == 11) gRough += scratch * 0.2 + (blot.x - 0.5) * 0.25;
-    if (vMat == 6) { float r = length(vRest.yz), side = abs(vRest.x); if (r > 0.112 && r < 0.13 && side < 0.05) { float ph = fract(atan(vRest.z, vRest.y) * 3.8197 + side * 26.0 + step(0.0, vRest.x) * 0.5), cut = smoothstep(0.0, 0.05, ph) * smoothstep(0.30, 0.25, ph) * smoothstep(0.005, 0.008, side) * smoothstep(0.112, 0.1165, r); cut = max(cut, smoothstep(0.0035, 0.0022, side)); cut = mix(cut, 0.34, uBlur * 0.85); c *= 1.0 - 0.8 * cut; gOpen *= 1.0 - 0.75 * cut; } }
+    if (vMat == 6) { // tread: two rows of slanted blocks either side of a groove, carried over the shoulder; the ground keeps the tops pale and the cuts dark. At speed it smears to an even grey.
+      float r = length(vRest.yz), side = abs(vRest.x), on = smoothstep(0.101, 0.106, r) * step(r, 0.135) * step(side, 0.05), ph = fract(atan(vRest.z, vRest.y) * 3.1831 + side * 17.0 + step(0.0, vRest.x) * 0.5), px = max(fwidth(side), 1e-5);
+      float cut = smoothstep(0.0, 0.07, ph) * smoothstep(0.36, 0.29, ph) * smoothstep(0.006, 0.009, side); cut = max(cut, smoothstep(0.0040 + px, 0.0026, side)); cut = mix(cut, 0.30, uBlur * 0.9);
+      c = mix(c, mix(vec3(0.052, 0.049, 0.045) * (0.85 + 0.3 * blot.x), vec3(0.0035), cut), on); gOpen *= 1.0 - 0.8 * cut * on; }
     if (vMat == 13) { vec2 p = vec2((vRest.x + 0.06) / 0.12, 0.5 - (vRest.y - 0.196) / 0.041); c = texture(uPlate, p).rgb; }
     float dust = clamp((0.10 + 0.62 * low * (0.35 + 0.65 * up) + 0.16 * up) * smoothstep(0.15, 1.0, blot.x + 0.18 * low), 0.0, 1.0) * (vMat == 0 ? 0.45 : vMat == 6 ? 0.75 : vMat == 7 ? 1.0 : vMat >= 8 && vMat <= 10 ? 0.35 : 0.72);
     c = mix(c, vec3(0.150, 0.128, 0.100), clamp(dust * 0.42, 0.0, 0.72)); gRough = mix(gRough, 0.92, clamp(dust * 0.75, 0.0, 1.0)); gCoat *= 1.0 - clamp(dust * 0.85, 0.0, 0.9);
   } else {
     if (vMat == 15) { c = mix(c, c * 1.25 + 0.002, smoothstep(1.70, 1.80, vRest.y) * (0.35 + 0.65 * blot.x)); c = mix(c, c * 1.4 + 0.003, smoothstep(0.12, 0.40, edge) * 0.6); }
     if (vMat == 17 || vMat == 18) c = mix(c, vec3(0.36, 0.30, 0.23), smoothstep(0.085, 0.012, vRest.y) * 0.30 * smoothstep(0.1, 1.0, blot.x) + 0.04 * blot.z);
+    if (vMat == 26 && vRest.y < 1.3) c = vec3(0.045, 0.105, 0.105);     // under the hem a glimpse of lining, not of white
     gRim = vMat <= 16 || vMat >= 25 || vMat == 19 ? 0.8 : 0.25;
   }
   return vec4(c, 1.0);
@@ -162,7 +166,7 @@ const LOOK: [string, number, number, number, number, number][] = [
   ["#121b30", 0.90, 0, 0, 1, 1.0], ["#131d30", 0.92, 0, 0, 1, 0.8], ["#d3cec1", 0.62, 0, 0, 2, 0.30], ["#cbc5b5", 0.70, 0, 0, 3, 0.45], ["#d6d3ca", 0.92, 0, 0, 4, 0.75], ["#efece3", 0.88, 0, 0, 0, 0.9], ["#2f7a7c", 0.74, 0, 0, 2, 0.4], ["#0b0c0f", 0.07, 0, 1, 3, 0.0], ["#17120f", 0.22, 0, 0.6, 3, 0.0], ["#c79a4e", 0.28, 1, 0, 3, 0.05], ["#56637a", 0.85, 0, 0, 0, 0.3], ["#ece9e1", 0.92, 0, 0, 4, 0.55],
 ];
 
-export const looks = (ctx: Ctx, low: boolean, drape: Drape, uvs: Record<string, number>, layers: T.DataArrayTexture) => {
+export const looks = (ctx: Ctx, low: boolean, drape: Drape, uvs: Record<string, number>, layers: T.Texture) => {
   const end = low ? "-phone" : "", wait: Promise<void>[] = [];
   const pic = (url: string, srgb = false, clamp = false) => { const t = ctx.tex(`ride/${url}.webp`, { srgb, clamp }); t.flipY = false; t.anisotropy = Math.max(t.anisotropy, low ? 4 : 8); return t; };
   const bones = new Float32Array(BONES * 4 * 4 * 2), frames = new T.DataTexture(bones, BONES * 4, 2, T.RGBAFormat, T.FloatType);
@@ -213,7 +217,11 @@ export const looks = (ctx: Ctx, low: boolean, drape: Drape, uvs: Record<string, 
   vec3 sky = pow(vec3(open), ${kind === "skin" ? "vec3(0.86, 1.05, 1.14)" : "vec3(1.0)"}); reflectedLight.indirectDiffuse *= sky; float dim = saturate(pow(nv + open, exp2(-16.0 * roughnessFactor - 1.0)) - 1.0 + open); reflectedLight.indirectSpecular *= dim; ${coat ? "clearcoatSpecularIndirect *= dim;" : ""}
   reflectedLight.directDiffuse *= 0.62 + 0.38 * smoothstep(0.05, 0.55, open); reflectedLight.directSpecular *= smoothstep(0.05, 0.6, open);
 #if NUM_DIR_LIGHTS > 0
-  ${kind === "cloth" ? "if (vMat != 0) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * (gl_FrontFacing ? 0.085 * (1.0 - smoothstep(0.0, 0.35, vAux.x)) : 0.19 * smoothstep(0.90, 0.98, vMap.y));" : kind === "hard" ? "if (vMat == 26 && vRest.y < 1.3) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * 0.075;" : ""}     // light that finds its way in at the waist
+  ${kind === "cloth" ? "if (vMat != 0) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * (gl_FrontFacing ? 0.085 * (1.0 - smoothstep(0.0, 0.35, vAux.x)) : 0.19 * smoothstep(0.90, 0.98, vMap.y));" : kind === "hard" ? "if (vMat == 26 && vRest.y < 1.3) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * 0.075;" : ""}     // light that finds its way in at the waist${coat ? `
+  if (vMat == 22) { // dark glass still mirrors the day: pale at the skyline, blue above, a few clouds, and the street below
+    vec3 r = (vec4(reflect(-geometryViewDir, normal), 0.0) * viewMatrix).xyz; float up = r.y, cloud = smoothstep(0.52, 0.74, texture(uDetail, vec3(r.xz / (abs(up) + 0.35) * 0.16, 6.0)).x) * smoothstep(0.02, 0.25, up);
+    vec3 day = mix(mix(vec3(0.62, 0.74, 0.86), vec3(0.13, 0.30, 0.62), smoothstep(0.0, 0.75, up)), vec3(0.95), cloud * 0.7); day = mix(vec3(0.16, 0.145, 0.13), day, smoothstep(-0.10, 0.03, up));
+    reflectedLight.indirectSpecular = vec3(0.0); clearcoatSpecularIndirect = day * directionalLights[0].color * 0.15 * (0.20 + 0.80 * pow(1.0 - nv, 3.0)); }` : ""}
 #endif
  }`)
         .replace("#include <dithering_fragment>", `#include <dithering_fragment>${kind === "smear" ? "" : "\n if (uCarry > 0.0) gl_FragColor.a = carry(vNow, vWas, uWide);"}`);

@@ -464,7 +464,7 @@ const BUMP = /* glsl */ `
 }
 `;
 
-// What the street leaves on somebody who has met it. w: 0 nothing, 0..1 dust, 1..2 a graze on bare skin, 2..3 a plaster.
+// What the street leaves on somebody who has met it. w: 0 nothing, 0..1 dust, 1..2 a scuff on bare skin, 2..3 a plaster.
 const SCUFF = /* glsl */ `
 uniform highp sampler2D uMarks;
 void scuff(inout vec3 c) {
@@ -479,7 +479,7 @@ void scuff(inout vec3 c) {
       c = mix(c, vec3(.43, .385, .32) * (.75 + .5 * n), a * .8); gRough = mix(gRough, .97, a);
     } else if (m.w < 2.) {
       if (r > .07) continue;
-      float n = blot(vec2(vRest.x + vRest.z, vRest.y) * vec2(210., 60.)); c *= mix(vec3(1.), vec3(1.04, .66, .62), k * gSkin * smoothstep(.062, .015, r + (n - .5) * .03));
+      float n = blot(vec2(vRest.x + vRest.z, vRest.y) * vec2(210., 60.)); c *= mix(vec3(1.), vec3(.94, .84, .78), k * gSkin * smoothstep(.062, .015, r + (n - .5) * .03));
     } else {
       vec2 q = abs(mat2(.93, -.36, .36, .93) * d.xy); if (abs(d.z) > .05) continue; float e = .0012, f = length(max(q - vec2(.0195, .0035), 0.)) - .005;
       if (f < e) { float on = smoothstep(e, -e, f) * k; vec3 p = vec3(.62, .4, .25) * (.94 + .06 * sin(q.x * 3000.)); p = mix(p, vec3(.72, .55, .39), step(q.x, .0075) * .7); c = mix(c * mix(1., .75, smoothstep(.004, .0, f)), p, on); }

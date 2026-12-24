@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 import { TEXELS, type Herd, type Item } from "../../parts/people/herd";
 import { BONES } from "../../parts/people/rig";
-import { clamp, qbasis, qmul, qnorm, qrot } from "./maths";
+import { clamp, qbasis, qmix, qmul, qnorm, qrot } from "./maths";
 
 // Whatever people were carrying or wearing, once it is no longer theirs. Real items of the crowd's own mesh are moved to a spare row, so nothing pops.
 type Ground = { height: (x: number, z: number) => number; kerb: (x: number, z: number) => number };
@@ -63,17 +63,17 @@ export const bits = (herd: Herd, ground: Ground, few: boolean, heard: (kind: Kin
   };
 
   // ---- crumbs of popcorn
-  const N = few ? 44 : 90, ball = new T.IcosahedronGeometry(1, 1), lump = (x: number, y: number, z: number, s: number) => ball.clone().scale(s, s * 0.9, s).translate(x, y, z), puffed = mergeGeometries([lump(0, 0, 0, 0.0062), lump(0.006, 0.002, 0.001, 0.0052), lump(-0.004, 0.003, 0.005, 0.0055), lump(-0.002, -0.001, -0.006, 0.0048)])!;
+  const N = few ? 130 : 320, ball = new T.IcosahedronGeometry(1, 0), lump = (x: number, y: number, z: number, s: number) => ball.clone().scale(s, s * 0.9, s).translate(x, y, z), puffed = mergeGeometries([lump(0, 0, 0, 0.0062), lump(0.006, 0.002, 0.001, 0.0052), lump(-0.004, 0.003, 0.005, 0.0055), lump(-0.002, -0.001, -0.006, 0.0048)])!;
   { const p = puffed.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) / 0.0115, k = clamp(r, 0, 1); c.set([0.93 * k + 0.62 * (1 - k), 0.87 * k + 0.4 * (1 - k), 0.68 * k + 0.12 * (1 - k)], i * 3); } puffed.setAttribute("color", new T.BufferAttribute(c, 3)); }
-  const corn = new T.InstancedMesh(puffed, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), N); corn.name = "fall/popcorn"; corn.frustumCulled = false; corn.castShadow = !few; corn.receiveShadow = true; corn.count = 0; group.add(corn);
-  // ---- drops of drink
-  const DROPS = few ? 24 : 48, wet = new T.InstancedMesh(new T.SphereGeometry(1, 7, 5), new T.MeshStandardMaterial({ color: "#3a1a0c", roughness: 0.08, transparent: true, opacity: 0.85 }), DROPS); wet.name = "fall/drops"; wet.frustumCulled = false; wet.count = 0; group.add(wet);
+  const corn = new T.InstancedMesh(puffed, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), N); corn.name = "fall/popcorn"; corn.frustumCulled = false; corn.castShadow = false; corn.receiveShadow = true; corn.count = 0; group.add(corn);
+  // ---- drops of lemonade: pale, and too dull once spilt to mirror anything red
+  const DROPS = few ? 24 : 48, wet = new T.InstancedMesh(new T.SphereGeometry(1, 7, 5), new T.MeshStandardMaterial({ color: "#e9d88f", roughness: 0.12, transparent: true, opacity: 0.6 }), DROPS); wet.name = "fall/drops"; wet.frustumCulled = false; wet.count = 0; group.add(wet);
   type Grain = { x: number; y: number; z: number; vx: number; vy: number; vz: number; a: number; b: number; c: number; s: number; on: boolean; done: boolean };
   const grain = (): Grain => ({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, c: 0, s: 0, on: false, done: true }), corns = Array.from({ length: N }, grain), drops = Array.from({ length: DROPS }, grain); let turnC = 0, turnD = 0, moving = 0;
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), e4 = new T.Euler(), v4 = new T.Vector3(), s4 = new T.Vector3(), none = new T.Matrix4().makeScale(0, 0, 0);
   // ---- stains
   const blot = (seed: number) => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, 128, 128); g.filter = "blur(1.6px)"; g.fillStyle = "#fff"; g.beginPath(); for (let i = 0; i <= 80; i++) { const a = (i / 80) * 6.2832, r = 37 + 9 * Math.sin(a * 2 + seed) + 6 * Math.sin(a * 3 + seed * 2.3) + 3 * Math.sin(a * 7 + seed * 5); g.lineTo(64 + Math.cos(a) * r * 1.15, 64 + Math.sin(a) * r * 0.9); } g.fill(); for (let i = 0; i < 13; i++) { const a = i * 2.4 + seed, r = 47 + ((i * 37) % 13); g.beginPath(); g.arc(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 1 + ((i * 5) % 4) * 0.8, 0, 7); g.fill(); } return new T.CanvasTexture(c); };
-  const flat = new T.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2), stains = [0, 1, 2, 3].map((i) => { const m = new T.Mesh(flat.clone(), new T.MeshStandardMaterial({ alphaMap: blot(i * 1.9 + 0.4), color: i < 3 ? "#1c0d06" : "#e9dfca", roughness: i < 3 ? 0.06 : 0.35, transparent: true, opacity: i < 3 ? 0.62 : 0.96, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); m.name = "fall/stain"; m.receiveShadow = true; m.visible = false; m.frustumCulled = false; group.add(m); return { m, t: 0, size: 0.4 }; });
+  const flat = new T.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2), stains = [0, 1, 2, 3].map((i) => { const m = new T.Mesh(flat.clone(), new T.MeshStandardMaterial({ alphaMap: blot(i * 1.9 + 0.4), color: i < 3 ? "#cdbf86" : "#e9dfca", roughness: i < 3 ? 0.55 : 0.35, envMapIntensity: i < 3 ? 0.35 : 1, transparent: true, opacity: i < 3 ? 0.34 : 0.96, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); m.name = "fall/stain"; m.receiveShadow = true; m.visible = false; m.frustumCulled = false; group.add(m); return { m, t: 0, size: 0.4 }; });
   let turnS = 0;
   const stain = (x: number, z: number, cream: boolean, size: number) => { const s = cream ? stains[3] : stains[(turnS = (turnS + 1) % 3)], p = s.m.geometry.attributes.position as T.BufferAttribute, a = x * 9; for (let i = 0; i < 49; i++) { const u = ((i % 7) / 6 - 0.5) * size, v = (Math.floor(i / 7) / 6 - 0.5) * size, X = x + u * Math.cos(a) - v * Math.sin(a), Z = z + u * Math.sin(a) + v * Math.cos(a); p.setXYZ(i, X - x, ground.height(X, Z) - ground.height(x, z), Z - z); } p.needsUpdate = true; s.m.position.set(x, ground.height(x, z) + 0.004, z); s.m.visible = true; s.t = 0; s.size = size; };
   // ---- a breath of dust where somebody lands
@@ -83,10 +83,18 @@ export const bits = (herd: Herd, ground: Ground, few: boolean, heard: (kind: Kin
   let feast: { x: number; z: number } | null = null;
   const spill = (kind: Kind, x: number, y: number, z: number, vx: number, vy: number, vz: number, n: number) => {
     const list = kind === "popcorn" ? corns : drops; moving = 1;
-    for (let i = 0; i < n; i++) { const g = kind === "popcorn" ? list[(turnC = (turnC + 1) % N)] : list[(turnD = (turnD + 1) % DROPS)], r = Math.random; Object.assign(g, { x: x + (r() - 0.5) * 0.07, y: y + (r() - 0.5) * 0.08, z: z + (r() - 0.5) * 0.07, vx: vx * (0.45 + r() * 0.7) + (r() - 0.5) * 2, vy: vy * (0.5 + r() * 0.8) + r() * 1.5, vz: vz * (0.45 + r() * 0.7) + (r() - 0.5) * 2, a: r() * 6, b: r() * 6, c: r() * 6, s: kind === "popcorn" ? 0.85 + r() * 0.65 : 0.004 + r() * 0.009, on: true, done: false }); }
+    for (let i = 0; i < n; i++) { const g = kind === "popcorn" ? list[(turnC = (turnC + 1) % N)] : list[(turnD = (turnD + 1) % DROPS)], r = Math.random; Object.assign(g, { x: x + (r() - 0.5) * 0.07, y: y + (r() - 0.5) * 0.08, z: z + (r() - 0.5) * 0.07, vx: vx * (0.45 + r() * 0.7) + (r() - 0.5) * 2, vy: vy * (0.5 + r() * 0.8) + r() * 0.7, vz: vz * (0.45 + r() * 0.7) + (r() - 0.5) * 2, a: r() * 6, b: r() * 6, c: r() * 6, s: kind === "popcorn" ? 1.1 + r() * 0.8 : 0.004 + r() * 0.009, on: true, done: false }); }
+  };
+  /** Back to whoever lost it. */
+  const back = (b: Body) => { b.item.person = b.from.person; b.item.lods = b.from.lods; herd.rows[b.index * TEXELS * 4] = b.from.row; herd.seen[b.row] = herd.shade[b.row] = -1; herd.who.needsUpdate = true; free.push(b.row); live.splice(live.indexOf(b), 1); };
+  /** Held in a hand at (x, y, z), and `u` of the way to where it belongs on person `row`. */
+  const carry = (b: Body, row: number, x: number, y: number, z: number, u: number) => {
+    const j = herd.joints, o = (row * BONES + b.bone) * 12, s = 1 / (Math.hypot(j[o], j[o + 4], j[o + 8]) || 1), q = new Float64Array(4); qbasis(q, 0, j[o] * s, j[o + 4] * s, j[o + 8] * s, j[o + 1] * s, j[o + 5] * s, j[o + 9] * s, j[o + 2] * s, j[o + 6] * s, j[o + 10] * s); qnorm(q, 0);
+    b.asleep = 9; b.v = [0, 0, 0]; b.w = [0, 0, 0]; b.age = 9; const at = [x, y, z]; for (let m = 0; m < 3; m++) { const home = j[o + m * 4] * b.mid[0] + j[o + m * 4 + 1] * b.mid[1] + j[o + m * 4 + 2] * b.mid[2] + j[o + m * 4 + 3], to = at[m] + (home - at[m]) * u; b.x[m] += (to - b.x[m]) * (u > 0 ? 1 : 0.4); }
+    qmix(b.q, 0, b.q, 0, q, 0, u); draw(b);
   };
   return {
-    group, live, toss, spill, stain,
+    group, live, toss, spill, stain, back, carry,
     get feast() { return feast; }, set feast(v) { feast = v; },
     dust(x: number, y: number, z: number, hard: number) { for (let i = 0; i < 4; i++) { const p = puffs[(turnP = (turnP + 1) % PUFFS)], a = Math.random() * 6.28; Object.assign(p, { x: x + Math.cos(a) * 0.12, y: y + 0.04, z: z + Math.sin(a) * 0.12, vx: Math.cos(a) * (0.4 + hard * 0.18), vz: Math.sin(a) * (0.4 + hard * 0.18), t: 0, s: 0.16 + 0.1 * Math.random() + hard * 0.02 }); } },
     update(dt: number, s: { x: number; z: number; heading: number; speed: number; vx: number; vz: number }) {
@@ -117,7 +125,7 @@ export const bits = (herd: Herd, ground: Ground, few: boolean, heard: (kind: Kin
       if (any || dusty.count) { dusty.count = any ? PUFFS : 0; dusty.instanceMatrix.needsUpdate = true; }
     },
     reset() {
-      for (const b of live) { b.item.person = b.from.person; b.item.lods = b.from.lods; herd.rows[b.index * TEXELS * 4] = b.from.row; herd.seen[b.row] = herd.shade[b.row] = -1; free.push(b.row); }
+      for (const b of [...live]) back(b);
       live.length = 0; herd.who.needsUpdate = true; feast = null; for (const g of [...corns, ...drops]) Object.assign(g, { on: false, s: 0 }); corn.count = wet.count = 0; for (const s of stains) s.m.visible = false; for (const p of puffs) p.t = 9; moving = 0;
     },
   };

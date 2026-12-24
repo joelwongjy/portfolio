@@ -3,6 +3,7 @@ import type * as T from "three";
 import type { Guest } from "../parts/people/guests";
 import type { Ctx } from "../core/types";
 import type { Box, Ground, Model } from "./model";
+import type { Place } from "./place";
 import type { Rider } from "./rider-types";
 
 // What anything that adds to the ride (src/ride/fall/index.ts, if it exists) is given and must give back.
@@ -14,6 +15,7 @@ export type Contact = {
 };
 export type Hooks = {
   ctx: Ctx; model: Model; rider: Rider; ground: Ground;
+  place: Place;                                      // everything solid, for any heading: solids and boxes may be moved or taken out while riding
   boxes?: Box[];                                     // parked things, half sizes: fallen people come to rest against them
   pace: { scale: number };                           // 1 is real time; 0.3 is slow motion for everything but the hud
   shake: (amount: number) => void;                   // 0..1, dies away on its own; ignored with reduced motion
@@ -24,6 +26,8 @@ export type Extra = {
   group?: T.Object3D;
   contacts?: boolean;                                // true: this module finds the contacts and calls knock itself
   step: (c: Contact) => void;                        // after the visitors and the scooter have moved, before drawing
-  reset: () => void;                                 // "Ride again"
+  reset: () => void;                                 // puts everything back; the page itself never asks for it, only tests do
+  canGrab?: (() => boolean) | boolean;               // something is in reach: shows the Grab button
+  grab?: () => void;                                 // the button, or the E key
 };
 export type BuildExtra = (h: Hooks) => Promise<Extra> | Extra;

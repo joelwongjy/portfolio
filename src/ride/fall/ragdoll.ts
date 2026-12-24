@@ -106,7 +106,7 @@ export class Ragdoll {
       const mid = along(ca, fo, 0.36); mid[2] -= 0.012; dot(t + 1, mid, 0.052); dot(t + 1, along(ca, fo, 0.93), 0.042);
       dot(t + 2, [j[fo * 3] - e * 0.004, 0.036, j[fo * 3 + 2] - 0.022], 0.036); dot(t + 2, [j[to * 3] - e * 0.03, 0.032, j[to * 3 + 2] - 0.01], 0.032); dot(t + 2, [j[to * 3] - e * 0.008, 0.026, j[to * 3 + 2] + 0.035], 0.024);
     }
-    if (pack) dot(2, [0, chestY - 0.24, -0.225], 0.085);
+    if (pack) dot(2, [0, chestY - 0.24, -0.19], 0.062); // a soft thing: it gives
     const n = this.dots.length;
     this.dr = Float64Array.from(this.dots.flatMap((d) => [d.x, d.y, d.z, d.r])); this.at = new Float64Array(n * 3); this.was = new Float64Array(n * 3); this.floor = new Float64Array(n); this.nrm = new Float64Array(n * 3); this.wall = new Float64Array(n * 4); this.rub = new Float64Array(n); this.touch = new Uint8Array(n);
     const of = (b: number) => this.dots.flatMap((d, i) => (d.b === b ? [i] : [])), pair = (a: number[], b: number[]) => { for (const i of a) for (const m of b) this.pairs.push([i, m, 0]); };
@@ -352,6 +352,10 @@ export class Ragdoll {
     let m = 0, mx = 0, my = 0, mz = 0; for (let i = 0; i < N; i++) { m += MASS[i]; mx += this.x[i * 3] * MASS[i]; my += this.x[i * 3 + 1] * MASS[i]; mz += this.x[i * 3 + 2] * MASS[i]; } mx /= m; my /= m; mz /= m;
     for (let i = 0; i < N; i++) { const n = i * 3, rx = this.x[n] - mx, ry = this.x[n + 1] - my, rz = this.x[n + 2] - mz; this.v[n] += x + b * rz - c * ry; this.v[n + 1] += y + c * rx - a * rz; this.v[n + 2] += z + a * ry - b * rx; this.w[n] += a; this.w[n + 1] += b; this.w[n + 2] += c; }
   }
+  /** The middle of the whole body: its height and how fast that rises. */
+  get middle() { let m = 0, y = 0, v = 0; for (let i = 0; i < N; i++) { m += MASS[i]; y += this.x[i * 3 + 1] * MASS[i]; v += this.v[i * 3 + 1] * MASS[i]; } return { y: y / m, v: v / m }; }
+  /** Sees to it that the middle of the body never rises above `top`. */
+  tame(top: number) { const { y, v } = this.middle, most = Math.sqrt(Math.max(0, top - y) * 19.62); if (v > most) this.shove(0, most - v, 0); }
   /** Where a dot was last pressed, in the bind pose: the place on the clothes that got dirty. */
   mark(i: number, out: Float32Array) { const b = this.dots[i].b; qrot(T, 0, this.q, b * 4, 0, 1, 0); Q[0] = -this.q[b * 4]; Q[1] = -this.q[b * 4 + 1]; Q[2] = -this.q[b * 4 + 2]; Q[3] = this.q[b * 4 + 3]; qrot(T, 0, Q, 0, 0, -1, 0); const s = 1 / this.k.size, d = this.dots[i]; out[0] = this.com[b * 3] + (d.x + T[0] * d.r) * s; out[1] = this.com[b * 3 + 1] + (d.y + T[1] * d.r) * s; out[2] = this.com[b * 3 + 2] + (d.z + T[2] * d.r) * s; }
 

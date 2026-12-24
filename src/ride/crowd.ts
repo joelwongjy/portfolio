@@ -8,7 +8,7 @@ const STAND: [number, number, number, number, Role][] = [[-6.35, -9.6, 1.5, 3, "
 const WALK: [number, number, 1 | -1, number][] = [[6.95, -6.5, -1, 2], [-6.3, -20.5, 1, 1], [6.9, -40.2, 1, 1], [-6.1, -57.5, -1, 2]];
 
 export const crowd = (ctx: Ctx) => {
-  const strolls: { g: Group; z: number; x: number; dir: number }[] = [];
+  const strolls: { g: Group; z: number; x: number; dir: number; way: number }[] = [];
   let all: Agent[] = [];
   ctx.crowd = {
     names: NAMES,
@@ -29,7 +29,7 @@ export const crowd = (ctx: Ctx) => {
       }
       for (const [x, z, dir, n] of WALK) {
         const g = pick((q) => q.kind === "walk" && !q.rig && q.agents.length === n && plain(q));
-        if (g) strolls.push({ g, x, z, dir });
+        if (g) strolls.push({ g, x, z, dir, way: dir });
       }
       const groups = [...keep], mine = made.guests.filter((g) => keep.has(g.agent.group));
       all = groups.flatMap((g) => g.agents);
@@ -40,11 +40,15 @@ export const crowd = (ctx: Ctx) => {
     },
     move(dt) {
       for (const a of all) { const d = Math.hypot(a.x - ctx.ride.x, a.z - ctx.ride.z); a.far = Math.min(99, d); a.alert = ctx.ride.horn > 0.5 && d < 11 ? 3 : Math.max(0, (a.alert ?? 0) - dt); }
+      // up and down the pavement for as long as the visit lasts
       for (const s of strolls) {
-        s.z += s.dir * s.g.pace * dt;
-        for (const a of s.g.agents) Object.assign(a, { x: s.x + a.lat * 0.9 * -s.dir, z: s.z - a.back * s.dir, yaw: s.dir > 0 ? 0 : Math.PI, speed: s.g.pace, vz: s.dir * s.g.pace });
+        if (s.z < -94) s.dir = 1; else if (s.z > -5) s.dir = -1;
+        s.way += Math.sign(s.dir - s.way) * Math.min(Math.abs(s.dir - s.way), dt * 1.4);
+        const pace = s.g.pace * Math.abs(s.way), out = (Math.sign(s.x) * Math.PI) / 2, yaw = -out + Math.asin(Math.max(-1, Math.min(1, s.way))) * Math.sign(-out) * -1;
+        s.z += s.way * s.g.pace * dt;
+        for (const a of s.g.agents) Object.assign(a, { x: s.x + a.lat * 0.9 * -s.way, z: s.z - a.back * s.way, yaw: Math.abs(s.way) === 1 ? (s.way > 0 ? 0 : Math.PI) : yaw, speed: pace, vz: s.way * s.g.pace });
       }
     },
   };
-  return { reset() { strolls.forEach((s, i) => { s.z = WALK[i][1]; }); }, count: () => all.length };
+  return { reset() { strolls.forEach((s, i) => { s.z = WALK[i][1]; s.dir = s.way = WALK[i][2]; }); }, count: () => all.length };
 };

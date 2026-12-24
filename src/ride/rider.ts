@@ -11,7 +11,7 @@ const phone = () => { const q = new URLSearchParams(location.search); return q.h
 
 export const build: BuildRider = async (ctx) => {
   const low = ctx.low || phone(), end = low ? "-phone" : "";
-  const [{ shapes, drape, rig, poses }, layers] = await Promise.all([load(ctx, `ride/rider/rider${end}.bin`), strip(`ride/rider/detail${end}.webp`)]);
+  const [{ shapes, drape, rig, poses }, layers] = await Promise.all([load(ctx, `ride/rider/rider${end}.bin`), !ctx.sheets ? strip(`ride/rider/detail${end}.webp`) : ctx.sheets(Array.from({ length: 7 }, (_, i) => `ride/rider/detail${end}-${i}.webp`), {}).then((t) => Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: 4 }))]);
   const uvs = { cloth: 1.6, hard: 8, skin: 1, hair: 1, bars: 1, load: 1, smear: 1 }, look = looks(ctx, low, drape, uvs, layers), group = new T.Group(), chest = new T.Vector3(), bones = skeleton(rig, poses), ride = scooter(rig);
   group.name = "rider";
   for (const n of ["cloth", "skin", "hard", "bars", "load", "hair", "smear"] as const) {

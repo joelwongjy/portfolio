@@ -112,7 +112,7 @@ def tee():
         for _ in range(3): r = (r * 2 + np.roll(r, 1, 0) + np.roll(r, -1, 0)) / 4
         return r
     k.grid([ring(1.540, 1.476, -.001), ring(1.5415, 1.4775, .0022), ring(1.5405, 1.4765, .0040), ring(1.531, 1.466, .0042), ring(1.5225, 1.4565, .0040), ring(1.5215, 1.4555, .0026)], person.TEE, True, True, uv=[np.stack([a * .07, np.full(n, y)], 1) for y in np.linspace(0, .02, 6)])
-    k.grid([ring(1.523, 1.457, .0026), ring(1.51, 1.44, .0030, .022), ring(1.49, 1.41, .0034, .024), ring(1.47, 1.37, .0036, .032), ring(1.45, 1.33, .0036, .036)], person.TEE, True, True, uv=[np.stack([a * .07, np.full(n, y)], 1) for y in np.linspace(.03, .15, 5)])
+    k.grid([ring(1.523, 1.457, .0026), ring(1.51, 1.44, .0030, .022), ring(1.49, 1.41, .0020, .024), ring(1.47, 1.37, -.005, .032), ring(1.45, 1.33, -.014, .036)], person.TEE, True, True, uv=[np.stack([a * .07, np.full(n, y)], 1) for y in np.linspace(.03, .15, 5)])
     # and its lower half, for when the shirt rides up over the waistband
     a2 = np.arange(n // 2) / (n // 2) * 2 * np.pi
     def low(y, out): r = np.array([(lambda h, d: (np.array(h) if h is not None else np.array([0, y, 0]) + np.array(d) * .14) + np.array(d) * out)(t.ray_cast(Vector((0, y, 0)), Vector((np.sin(q), 0, np.cos(q))), .22)[0], Vector((np.sin(q), 0, np.cos(q)))) for q in a2]); return (r * 2 + np.roll(r, 1, 0) + np.roll(r, -1, 0)) / 4
@@ -124,7 +124,7 @@ hard = []
 def solid(name, m, w, target, tree=None, posed=None, bone=None):
     if bone is not None: i4, w4 = np.tile([bone, 0, 0, 0], (len(m["p"]), 1)).astype(float), np.tile([1., 0, 0, 0], (len(m["p"]), 1))
     else: i4, w4 = four(w)
-    P, N = posed if posed else (m["p"], m["n"]); ao = shade(P, N, tree) if tree is not None else np.ones(len(P)); ao = np.maximum(ao, .5 * (m["p"][:, 1] < 1.3)) if name == "tee" else ao;     # light finds its way in at the waist
+    P, N = posed if posed else (m["p"], m["n"]); ao = shade(P, N, tree) if tree is not None else np.ones(len(P)); ao = np.maximum(ao, .5) if name == "tee" else ao;     # light finds its way in at the neck and the waist
     write(name, target, p=m["p"], n=m["n"], f=m["f"], uv=m["uv"], m=m["m"], x=np.stack([m["edge"] * .5 + .5, np.zeros(len(P))], 1), i=i4, w=w4, o=ao); hard.append(name); return ao
 def worn(name, m, w, target): B = blend(w, MAT["sit"]); n = unit(np.einsum("ijk,ik->ij", B[:, :, :3], m["n"])); solid(name, m, w, target, soup((coarse["sit"], cloth_tris), (skin(BV, BW, MAT["sit"]), btri), (skin(m["p"], w, MAT["sit"]), m["f"]), ground()), (skin(m["p"], w, MAT["sit"]), n))
 capk, _ = person.cap(b, Q); m = capk.orient().mesh(); worn("cap", m, person.gear_weights(b, m["p"], m["m"], "head"), 3700 if HI else 1400)

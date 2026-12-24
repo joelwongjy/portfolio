@@ -126,20 +126,20 @@ def grip(s, steer, elbow, shrug=(0, 0)):
 
 def keys(body):
     K = {}
-    def add(n, pel, pelR, chest, head, steer=0, el=(.55, -.8, .35), shrug=(.085, .02), **o):
+    def add(n, pel, pelR, chest, head, steer=0, el=(.34, -.90, .34), shrug=(.060, .02), **o):
         K[n] = dict(pelvis=V(pel), pelvisR=trunk(*pelR), chestR=trunk(*chest), headR=trunk(*head), **KNEES,
             **{"hand.L": grip(".L", steer, V([-el[0], el[1], el[2]]), shrug), "hand.R": grip(".R", steer, V(el), shrug)}); K[n].update(o)
     add("sit", [0, .688, .050], (0, -12, 0), (0, 9, 0), (0, 3, 0))
     add("leanL", [-.020, .690, .045], (2, -6, 8), (15, 20, 26), (12, 6, 13), steer=1 * STEER)
     add("leanR", [.020, .690, .045], (-2, -6, -8), (-15, 20, -26), (-12, 6, -13), steer=-1 * STEER)
-    add("rush", [0, .692, .030], (0, 13, 0), (0, 31, 0), (0, 7, 0), el=(.72, -.70, .42), shrug=(.08, .12))
-    add("brake", [0, .686, .062], (0, -20, 0), (0, -7, 0), (0, 9, 0), el=(.5, -.9, .2), shrug=(.09, .14))
-    add("wave", [0, .688, .050], (0, -12, 0), (-5, 7, -5), (-10, 0, -3), **{"hand.L": dict(at=V([-.455, 1.475, -.10]), elbow=V([-.75, -.75, .25]), R=hand(".L", [-.22, .95, -.12], [.18, .10, -.97]), curl=[.12, .10, .08, .10, .14], spread=.13, shrug=(.22, 0))})
+    add("rush", [0, .692, .030], (0, 13, 0), (0, 31, 0), (0, 7, 0), el=(.40, -.86, .46), shrug=(.055, .11))
+    add("brake", [0, .686, .062], (0, -20, 0), (0, -7, 0), (0, 9, 0), el=(.36, -.95, .22), shrug=(.070, .13))
+    add("wave", [0, .688, .050], (0, -12, 0), (-5, 7, -5), (-10, 0, -3), **{"hand.L": dict(at=V([-.455, 1.475, -.10]), elbow=V([-.55, -.90, .25]), R=hand(".L", [-.22, .95, -.12], [.18, .10, -.97]), curl=[.12, .10, .08, .10, .14], spread=.13, shrug=(.22, 0))})
     # off the scooter: upright with the arms down, and upright with both arms out ahead
     hip = facing(0) @ body.head[IDX["root"]] - [0, .012, 0]; ankle = {s: body.at("foot" + s) for s in (".L", ".R")}
     up = {"knee.L": V([-.12, .1, -1]), "knee.R": V([.12, .1, -1]), **{"foot" + s: (facing(0) @ (a * [.84, 1, 1]), facing(-.13 if s == ".L" else .13)) for s, a in ankle.items()}}
     down = lambda s, o: dict(at=V([o * .285, .835, -.045]), elbow=V([o * .55, .1, 1]), R=hand(s, [o * .10, -.97, -.18], [-o * .97, -.1, -.1]), curl=[.25, .42, .48, .54, .6], spread=.05, shrug=(-.03, .03))
-    out = lambda s, o: dict(at=V([o * .34, 1.47, -.50]), elbow=V([o * .7, -.7, .2]), R=hand(s, [o * .10, .25, -.96], [-o * .2, -.95, -.25]), curl=[.15, .2, .22, .24, .3], spread=.12, shrug=(.08, .16))
+    out = lambda s, o: dict(at=V([o * .34, 1.47, -.50]), elbow=V([o * .40, -.90, .2]), R=hand(s, [o * .10, .25, -.96], [-o * .2, -.95, -.25]), curl=[.15, .2, .22, .24, .3], spread=.12, shrug=(.08, .16))
     add("stand", hip, (0, 0, 0), (0, 2, 0), (0, 3, 0), **up, **{"hand.L": down(".L", -1), "hand.R": down(".R", 1)})
     add("reach", hip, (0, 4, 0), (0, 10, 0), (0, 0, 0), **up, **{"hand.L": out(".L", -1), "hand.R": out(".R", 1)})
     return K

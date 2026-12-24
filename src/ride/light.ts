@@ -66,9 +66,8 @@ export const build = async (ctx: Ctx, tier: Tier) => {
     return { data, size: n };
   };
   const recall = async () => {
-    const b = await createImageBitmap(await (await fetch("ride/probe.avif")).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }), n = b.width, g = new OffscreenCanvas(n, n * 6).getContext("2d", { willReadFrequently: true })!;
-    g.drawImage(b, 0, 0);
-    const raw = g.getImageData(0, 0, n, n * 6).data, table = Uint16Array.from({ length: 256 }, (_, v) => T.DataUtils.toHalfFloat(16 * (v / 255) ** 3)), one = T.DataUtils.toHalfFloat(1);
+    const read = async () => { const b = await createImageBitmap(await (await fetch("ride/probe.avif")).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }), w = b.width, g = new OffscreenCanvas(w, w * 6).getContext("2d", { willReadFrequently: true })!; g.drawImage(b, 0, 0); return { w, data: g.getImageData(0, 0, w, w * 6).data }; };
+    const { w: n, data: raw } = await (ctx.pixels ? ctx.pixels("probe.webp") : read()), table = Uint16Array.from({ length: 256 }, (_, v) => T.DataUtils.toHalfFloat(16 * (v / 255) ** 3)), one = T.DataUtils.toHalfFloat(1);
     const faces = Array.from({ length: 6 }, (_, f) => { const d = new Uint16Array(n * n * 4); for (let i = 0; i < n * n; i++) { const j = (f * n * n + i) * 4; d[i * 4] = table[raw[j]]; d[i * 4 + 1] = table[raw[j + 1]]; d[i * 4 + 2] = table[raw[j + 2]]; d[i * 4 + 3] = one; } const t = new T.DataTexture(d, n, n, T.RGBAFormat, T.HalfFloatType); t.needsUpdate = true; return t; });
     const c = new T.CubeTexture(faces as unknown as HTMLImageElement[]);
     Object.assign(c, { type: T.HalfFloatType, format: T.RGBAFormat, colorSpace: T.LinearSRGBColorSpace, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, flipY: false, isRenderTargetTexture: true, needsUpdate: true });
@@ -107,7 +106,7 @@ export const build = async (ctx: Ctx, tier: Tier) => {
     render(dt: number, x: number, z: number) {
       watch(performance.now());
       renderer.info.reset();
-      shadows.follow(x, z);
+      shadows.follow(x, z, ctx.ride.heading);
       turning.x = ((turning.x / 5.588238 + 1) % 64) * 5.588238;
       sky.position.set(0, 0, 0);
       this.drawn = post.render(dt);

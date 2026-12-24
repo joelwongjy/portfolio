@@ -50,11 +50,15 @@ export const flinch = (k: Skel, c: Float32Array, yaw: number, w: number, to: num
   c[1] -= 0.05 * w * s;
 };
 
-export type Sore = "head" | "hip" | "knee" | "elbow" | "dust" | "dizzy" | "wave" | "fist" | "help" | "crouch" | "show" | "bag" | "gasp" | "laugh";
-export const LONG: Record<Sore, number> = { head: 2.5, hip: 2.4, knee: 2.6, elbow: 2.2, dust: 2.4, dizzy: 2.6, wave: 1.5, fist: 2.6, help: 3, crouch: 3, show: 2, bag: 9, gasp: 1.6, laugh: 2.5 };
+export type Sore = "head" | "hip" | "knee" | "elbow" | "dust" | "dizzy" | "wave" | "fist" | "help" | "crouch" | "show" | "bag" | "gasp" | "laugh" | "pick";
+export const LONG: Record<Sore, number> = { head: 2.5, hip: 2.4, knee: 2.6, elbow: 2.2, dust: 2.4, dizzy: 2.6, wave: 1.5, fist: 2.6, help: 3, crouch: 3, show: 2, bag: 9, gasp: 1.1, laugh: 2.5, pick: 2.7 };
+/** Picking something up: when the hand has it, and when it is back where it belongs. */
+export const PICK = { grab: 0.75, home: 2.05 };
 const Q = new Float64Array(8), V = new Float64Array(3); void Q; void qmul; void qrot; void qeuler; void V;
+/** Where a hand hangs that has just reached down to the ground in front of its owner. */
+const pickedAt = (k: Skel, c: Float32Array, yaw: number) => { const s = k.size, d = dirIn(yaw, -0.04, 0, 0.36), f = C.foot; return [(c[f] + c[f + 3]) / 2 + d[0] * s, Math.min(c[f + 1], c[f + 4]) + 0.02 * s, (c[f + 2] + c[f + 5]) / 2 + d[2] * s]; };
 /** One gesture, `t` seconds in, at strength `w`. `at` is somebody else's place when the gesture is about them. */
-export const gesture = (kind: Sore, k: Skel, c: Float32Array, yaw: number, t: number, w: number, side: number, at?: ArrayLike<number>) => {
+export const gesture = (kind: Sore, k: Skel, c: Float32Array, yaw: number, t: number, w: number, side: number, at?: ArrayLike<number>, solo = false) => {
   if (w <= 0) return; const s = k.size, e = side > 0 ? 0 : 1, o = e ? -1 : 1, rub = Math.sin(t * 8.5), rub2 = Math.cos(t * 8.5);
   if (kind === "head") {
     bow(k, c, yaw, 0.1 * w, 0, o * 0.05 * w); lean(c, C.headUp, C.headFore, yaw, 0.24 * w, o * 0.12 * w, o * 0.16 * w);
@@ -89,12 +93,20 @@ export const gesture = (kind: Sore, k: Skel, c: Float32Array, yaw: number, t: nu
     const h = hipAt(k, c, yaw, o * 0.03, 0.17 + 0.008 * ha, 0.17); hand(c, e, ...h, w); elbow(c, e, ...dirIn(yaw, o * 0.9, -0.1, -0.15), w); palm(c, e, dirIn(yaw, -o * 0.95, 0.05, 0.2), dirIn(yaw, 0, 0, -1), w);
     const l = hipAt(k, c, yaw, -o * 0.13, -0.24, 0.2), u = w * over; hand(c, 1 - e, ...l, u); elbow(c, 1 - e, ...dirIn(yaw, -o * 0.8, 0.15, -0.4), u); palm(c, 1 - e, dirIn(yaw, 0, -0.75, 0.5), dirIn(yaw, 0, -0.5, -0.8), u);
   } else if (kind === "gasp") {
-    // both hands to the mouth
-    bow(k, c, yaw, -0.06 * w, 0, 0); for (let i = 0; i < 2; i++) { const q = i ? -1 : 1, h = headAt(k, c, q * 0.045, 0.055, 0.115); hand(c, i, ...h, w); elbow(c, i, ...dirIn(yaw, q * 0.6, -0.8, 0.25), w); palm(c, i, dirIn(yaw, -q * 0.45, 0.85, 0.05), dirIn(yaw, -q * 0.15, 0, -1), w); }
+    // a start, and one hand to the breastbone
+    bow(k, c, yaw, -0.05 * w, 0, 0); const b = chestAt(k, c), h = dirIn(yaw, o * 0.02, 0, 0.17); hand(c, e, b[0] + h[0] * s, b[1] - 0.07 * s, b[2] + h[2] * s, w); elbow(c, e, ...dirIn(yaw, o * 0.75, -0.75, 0.05), w); palm(c, e, dirIn(yaw, -o * 0.8, 0.45, 0.15), dirIn(yaw, 0, 0, -1), w);
+  } else if (kind === "pick" && at) {
+    // down with a bent back and bent knees, a hand on the thigh; then up with it, and on it goes
+    const low = smooth(0.05, PICK.grab, t) * (1 - smooth(PICK.grab + 0.08, PICK.home - 0.5, t)), g = [at[0], at[1] + 0.07 * s, at[2]]; bow(k, c, yaw, 0.95 * low * w, 0, o * -0.06 * low, true); c[1] -= 0.34 * low * w * s; lean(c, C.headUp, C.headFore, yaw, 0.12 * low, 0, 0);
+    const on = smooth(PICK.home - 0.6, PICK.home - 0.05, t), h = headAt(k, c, -0.09, 0.19, 0.06), b = chestAt(k, c), m0 = dirIn(yaw, -0.16, 0, 0.3), mid = [b[0] + m0[0] * s, b[1] - 0.2 * s, b[2] + m0[2] * s];
+    const rest = [0, 1, 2].map((m) => mid[m] + (h[m] - mid[m]) * on), down = t < PICK.grab ? g : pickedAt(k, c, yaw), use = [0, 1, 2].map((m) => rest[m] + (down[m] - rest[m]) * low);
+    const u = w * smooth(0.02, 0.45, t); hand(c, 1, use[0], use[1], use[2], u); elbow(c, 1, ...dirIn(yaw, -0.7, -0.5 + 0.3 * on, -0.3), u); palm(c, 1, dirIn(yaw, 0.1, -0.9 + 1.5 * on, 0.5), dirIn(yaw, 0.5, -0.1, -0.4), u);
+    const l = hipAt(k, c, yaw, 0.13, -0.26, 0.16); hand(c, 0, ...l, low * w); elbow(c, 0, ...dirIn(yaw, 0.8, 0.1, -0.5), low * w);
   } else if (at) {
     // help, crouch, show: leaning over somebody, a hand on their arm
     const p = kind === "show" ? 0.12 : kind === "help" ? 0.4 : 0.62; bow(k, c, yaw, p * w, 0, 0, true); if (kind !== "show") c[1] -= (kind === "crouch" ? 0.3 : 0.07) * w * s;
-    lean(c, C.headUp, C.headFore, yaw, 0.1 * w, 0, 0); hand(c, e, at[0], at[1] + 0.05 * s, at[2], w); const b = chestAt(k, c), h = dirIn(yaw, -o * 0.12, 0, 0.3); const far = Math.hypot(at[0] - b[0], at[1] - b[1], at[2] - b[2]); if (kind !== "show") hand(c, 1 - e, at[0] * 0.5 + (b[0] + h[0] * s) * 0.5, (at[1] + b[1] - 0.2 * s) / 2, at[2] * 0.5 + (b[2] + h[2] * s) * 0.5, w * smooth(1.3, 0.8, far));
-    for (let i = 0; i < 2; i++) { const q = i ? -1 : 1; elbow(c, i, ...dirIn(yaw, q * 0.7, -0.5, -0.4), w); palm(c, i, dirIn(yaw, -q * 0.15, -0.6, 0.75), dirIn(yaw, -q * 0.3, -0.75, -0.3), w); }
+    lean(c, C.headUp, C.headFore, yaw, 0.1 * w, 0, 0); { const S0 = chestAt(k, c), sh = dirIn(yaw, o * 0.16, 0, 0.03), X = at[0] - S0[0] - sh[0] * s, Y = at[1] - S0[1], Z = at[2] - S0[2] - sh[2] * s, d = Math.hypot(X, Y, Z), more = clamp(d - 0.52 * s, 0, 0.3) * w; if (d > 0.01) { c[0] += (X / d) * more; c[1] += Math.min(0, Y / d) * more * 0.6; c[2] += (Z / d) * more; } }
+    hand(c, e, at[0], at[1] + 0.05 * s, at[2], w); const b = chestAt(k, c), h = dirIn(yaw, -o * 0.12, 0, 0.3); const far = Math.hypot(at[0] - b[0], at[1] - b[1], at[2] - b[2]); if (kind !== "show" && !solo) hand(c, 1 - e, at[0] * 0.5 + (b[0] + h[0] * s) * 0.5, (at[1] + b[1] - 0.2 * s) / 2, at[2] * 0.5 + (b[2] + h[2] * s) * 0.5, w * smooth(1.3, 0.8, far));
+    for (let i = 0; i < 2; i++) { if (solo && i !== e) continue; const q = i ? -1 : 1; elbow(c, i, ...dirIn(yaw, q * 0.7, -0.5, -0.4), w); palm(c, i, dirIn(yaw, -q * 0.15, -0.6, 0.75), dirIn(yaw, -q * 0.3, -0.75, -0.3), w); }
   }
 };

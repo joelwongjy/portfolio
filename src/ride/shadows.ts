@@ -71,8 +71,8 @@ export const buildShadows = (scene: T.Scene, renderer: T.WebGLRenderer, group: T
       renderer.setRenderTarget(speck); renderer.render(scene, eye); renderer.setRenderTarget(was);
       for (const [o, live] of list) o.castShadow = live;
     },
-    follow(x: number, z: number) {
-      const l = turn(p.set(0, 0, z - 1.5).add(new T.Vector3(close.centre.x, close.centre.y, close.centre.z + 3)));
+    follow(x: number, z: number, heading = 0) {
+      const l = turn(p.set(x - Math.sin(heading) * 2.4, close.centre.y, z - Math.cos(heading) * 2.4));
       moving.target.position.set(0, 0, 0).addScaledVector(right, Math.round(l.x / texel[0]) * texel[0]).addScaledVector(up, Math.round(l.y / texel[1]) * texel[1]).addScaledVector(back, l.z);
       moving.position.copy(moving.target.position).addScaledVector(SUN, close.space.depth / 2);
       moving.updateMatrixWorld(); moving.target.updateMatrixWorld();
