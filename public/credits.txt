@@ -83,6 +83,12 @@ Microsoft Rocketbox Avatar Library, normal maps (reduced) · Microsoft · MIT ·
 Microsoft Rocketbox Avatar Library, avatar textures (body fold normals) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, avatar textures (cloth and skin detail, print areas left blank) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+MakeHuman base mesh, rig, weights and body targets · MakeHuman / MPFB team · CC0 1.0 · https://github.com/makehumancommunity/mpfb2
+young_asian_male and young_caucasian_male skins, regraded · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
+middleage_asian_male and old_asian_male skins, regraded · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
+Aksel skin normal map, reworked · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/850
+Rider clothes, cap, sunglasses, hair, sneakers, leaf print and surface patterns · Own work · Own work · tools/ride-rider
+Mobility scooter, basket and shopping for the ride, plate lettered in Old Standard and Libre Franklin (SIL Open Font License 1.1) · Own work · Own work · tools/ride-rider
 Asphalt 04 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/asphalt_04
 Asphalt031 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Asphalt031
 Short Bricks Floor · Poly Haven · CC0 1.0 · https://polyhaven.com/a/short_bricks_floor
@@ -93,8 +99,6 @@ MakeHuman base mesh, rig and weights · MakeHuman / MPFB team · CC0 1.0 · http
 Knobby knuckles target · jujube · CC0 1.0 · http://www.makehumancommunity.org/node/170
 Hand fingers correction target · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/1590
 male_casualsuit04 jeans and shoes01 · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
-middleage_asian_male and old_asian_male skins, regraded · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
-Aksel skin normal map, reworked · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/850
 denim_fabric_04, faded · Poly Haven · CC0 1.0 · https://polyhaven.com/a/denim_fabric_04
 Libre Franklin · The Libre Franklin Project Authors · OFL 1.1 · https://github.com/google/fonts/tree/main/ofl/librefranklin
 CashRegister_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/CashRegister_01

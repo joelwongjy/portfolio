@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { LOOK } from "../../core/look";
 import { random } from "../../core/tools";
 import { clouds } from "../hub/shade";
 import type { Ctx } from "../../core/types";
@@ -28,7 +29,7 @@ const HEAD = /* glsl */ `
 uniform sampler2D uMap, uNor, uNoise, uPal;
 varying vec3 vPlan; varying vec2 vMetres, vEdge; varying vec3 vAlong; varying vec4 vTint;
 float gRough; float gMetal; vec3 gN;
-vec4 cloud(vec2 p){ return texture2D(uNoise, p); }
+vec4 cloud(vec2 p){ return texture2D(uNoise, p); }${LOOK ? `\nfloat pools(vec2 p, float a, float b) { float w = 0.; vec4 at[${LOOK.pools.length}] = vec4[](${LOOK.pools.map((q) => `vec4(${q.map((v) => v.toFixed(2)).join(",")})`).join(",")}); for (int i = 0; i < ${LOOK.pools.length}; i++) { vec2 d = (p - at[i].xy) / at[i].zw; w = max(w, 1. - length(d) + (a - .5) * .9 + (b - .5) * .5); } return smoothstep(-.1, .75, w) * .5; }` : ""}
 vec3 unpack(vec2 n, float k){ vec2 q = (n * 2. - 1.) * k; return vec3(q, sqrt(max(.05, 1. - dot(q, q)))); }
 `;
 const VERT = /* glsl */ `attribute vec2 aDir; attribute vec2 aEdge; varying vec3 vPlan; varying vec2 vMetres, vEdge; varying vec3 vAlong; varying vec4 vTint;`;
@@ -40,7 +41,7 @@ const make = (name: string, body: string, maps: { map: T.Texture; nor: T.Texture
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT}\nattribute vec4 color;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\nvPlan = position; vMetres = uv; vEdge = aEdge; vTint = color; vAlong = mat3(viewMatrix) * vec3(aDir.x, 0., aDir.y);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${HEAD}\n${gritHead()}`)
-      .replace("#include <map_fragment>", `{ vec2 P = vPlan.xz; vec3 col = vec3(.2); gRough = .9; gMetal = 0.; gN = vec3(0., 0., 1.);\n${body}\ndiffuseColor.rgb = max(col, vec3(.004)); }`)
+      .replace("#include <map_fragment>", `{ vec2 P = vPlan.xz; vec3 col = vec3(.2); gRough = .9; gMetal = 0.; gN = vec3(0., 0., 1.);\n${body}\ndiffuseColor.rgb = max(${LOOK ? "col * .8" : "col"}, vec3(.004)); }`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(gRough, .08, 1.);")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = gMetal;")
       .replace("#include <normal_fragment_maps>", `{ gN = normalize(vec3(gN.xy * .5, gN.z)); vec3 t = normalize(vAlong - normal * dot(vAlong, normal)); vec3 b = cross(normal, t); normal = normalize(t * gN.x + b * gN.y + normal * gN.z); }`);
@@ -74,9 +75,20 @@ float joint = max(j.x, j.y) * flag;
 gN.xy += smoothstep(.03, .006, d) * sign(f - .5) * .3 * flag * (1. - joint) * clamp(1.5 - pw / .012, 0., 1.);
 col *= mix(vec3(1.), (.78 + q.g * .44) * mix(vec3(1.06, 1., .92), vec3(.95, 1., 1.06), q.b), flag);
 col = mix(col, vec3(.03, .028, .025), joint * .8); gRough += flag * (q.a - .5) * .2 + joint * .1;
-col = gritty(col * vec3(.8, .83, .88), vMetres, P, 1.12, 1.3 - worn * .4, .9, .37 + .26 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a));`;
+col = gritty(col * ${LOOK ? "vec3(.49, .52, .57)" : "vec3(.8, .83, .88)"}, vMetres, P, 1.12, 1.3 - worn * .4, .9, .37 + .26 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a)${LOOK ? " + pools(P, small.r, mid.g)" : ""});`;
 
-const brick = (body: string, long: string) => /* glsl */ `
+// Mortar sits below the faces: a few steps along the view find where the eye really lands, and one towards the sun shades the joint.
+const relief = (size: string) => /* glsl */ `
+{ float near = 1. - smoothstep(4.5, 9.5, length(vViewPosition));
+  if (near > 0.) {
+    vec3 N = normalize(vNormal), A = normalize(vAlong - N * dot(vAlong, N)), B = cross(N, A), V = normalize(vViewPosition), L = directionalLights[0].direction;
+    vec2 gx = dFdx(vMetres) / ${size}, gy = dFdy(vMetres) / ${size}, slide = vec2(dot(V, A), dot(V, B)) / max(dot(V, N), .22) * .011 * near;
+    for (int i = 0; i < 5; i++) deep += .2 * step(deep + .1, textureGrad(uMap, (M - slide * deep) / ${size}, gx, gy).b);
+    M -= slide * deep;
+    float over = textureGrad(uMap, (M + vec2(dot(L, A), dot(L, B)) / max(dot(L, N), .2) * .008 * deep) / ${size}, gx, gy).b;
+    deep *= near; dusk = 1. - .5 * near * clamp((deep - over) * 1.6, 0., 1.) - .3 * deep;
+  } }`;
+const plain = (body: string, long: string) => /* glsl */ `
 vec4 big = cloud(P / 27. + .2), mid = cloud(P.yx / 6.3), small = cloud(P / 1.7 + .4);
 vec2 cell = vMetres / vec2(${long}, .112);
 vec2 dx = dFdx(cell) / 128., dy = dFdy(cell) / 128.;
@@ -91,6 +103,24 @@ vec3 face, joint;
 ${body}
 col = mix(face * lum * lum, joint * lum * lum, mask) * vTint.rgb;
 col = gritty(col, vMetres, P, .42, .5 * (1. - mask * .3), .0, .3);`;
+const deep = (body: string, long: string) => /* glsl */ `
+vec2 M = vMetres; float deep = 0., dusk = 1.;${relief(`vec2(${long} * 10., 2.24)`)}
+vec4 big = cloud(P / 27. + .2), mid = cloud(P.yx / 6.3), small = cloud(P / 1.7 + .4);
+vec2 cell = M / vec2(${long}, .112);
+vec2 dx = dFdx(vMetres) / vec2(${long}, .112), dy = dFdy(vMetres) / vec2(${long}, .112), wx = dx * vec2(.1, .05), wy = dy * vec2(.1, .05);
+dx /= 128.; dy /= 128.;
+float row = floor(cell.y), shift = mod(row, 2.) * .5;
+vec4 q = textureGrad(uPal, (vec2(floor(cell.x + shift), row) + .5) / 128., dx, dy);
+vec4 tx = textureGrad(uMap, M / vec2(${long} * 10., 2.24), wx, wy);
+float mask = tx.b, lum = tx.g * 2.;
+vec3 nn = unpack(textureGrad(uNor, M / vec2(${long} * 10., 2.24), wx, wy).rg, 1.);
+nn.xy += (q.ba - .5) * .085 * (1. - mask);
+gN = normalize(nn);
+vec3 face, joint;
+${body}
+col = mix(face * lum * lum, joint * lum * lum, mask) * vTint.rgb * dusk;
+col = gritty(col, vMetres, P, .42, .5 * (1. - mask * .3), .0, .3);`;
+const brick = LOOK ? deep : plain;
 
 const BED = brick(/* glsl */ `
 face = mix(vec3(.132, .05, .043), vec3(.132, .076, .08), q.g * .85);

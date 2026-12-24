@@ -241,6 +241,7 @@ export const build: Build = (ctx) => {
 
   for (const [z] of cuts) for (const s of [-1, 1]) strip([road], [s * 1.3, z + s * 0.021], [s * 7.4, z + s * 0.12], 0.085, SEAM);
   tracks.forEach((t) => { for (const side of [1, -1]) { let a = t.line[0]; for (const q of t.line.slice(1)) { if (q.s - a.s < 1 && Math.abs(q.nx - a.nx) + Math.abs(q.nz - a.nz) < 0.03) continue; strip([road, stone], at(a, side * (G.BED + 0.012)), at(q, side * (G.BED + 0.012)), 0.075, SEAM, (a.s * 680) % 1100); a = q; } } });
+  if (ctx.groves) tracks.forEach((t) => { for (const side of [1, -1]) for (let i = 0; i + 6 < t.line.length; i += 6) strip([road, bed], at(t.line[i], side * (G.BED - 0.02)), at(t.line[i + 6], side * (G.BED - 0.02)), 0.42, SAND, (t.line[i].s * 340) % 1100, 340, [0.2, 0.18, 0.165, 0.8]); });
   for (const q of patches) for (let i = 0; i < 4; i++) strip([road], q.p[i], q.p[(i + 1) % 4], 0.07, SEAM, undefined, 680, [1, 1, 1, 0.75]);
   const roadSpot = (): P => { for (;;) { const p: P = [range(-5.4, 6.8), range(-62, 6)]; if (G.kerbDistance(p[0], p[1]) > 0.45) return p; } };
   const paveSpot = (): P => { for (;;) { const p: P = [r() < 0.5 ? range(-8, -4.9) : range(5.4, 8.6), range(-60, 1)], d = -G.kerbDistance(p[0], p[1]); if (d > 0.1 && d < 3.2) return p; } };

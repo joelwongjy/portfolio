@@ -38,15 +38,15 @@ export type Berth = { at: [number, number, number]; floor: number; fore: number;
 
 export const build: Build = async (ctx: Ctx) => {
   const { low } = ctx;
-  const [raw, suit] = await Promise.all([ctx.bin("people/people.bin"), low ? null : ctx.bin(`people/cloth/${WHO}.bin`), foresee()]), kit = unpack(raw);
-  const cast = kit.cast;
-  const [w, h] = low ? [640, 384] : [1280, 768];
+  const [raw, suit] = await Promise.all([ctx.bin("people/people.bin"), low || ctx.crowd ? null : ctx.bin(`people/cloth/${WHO}.bin`), foresee()]), kit = unpack(raw);
+  const { crowd } = ctx, cast = crowd ? kit.cast.filter((c) => crowd.names.includes(c.name)) : kit.cast;
+  const [w, h] = low ? [640, 384] : ctx.thrift ? [960, 576] : [1280, 768];
   const [atlas, mask] = await Promise.all([
     layers(ctx.renderer, cast.map((c) => ctx.bin(`people/${c.name}.webp`)), w, h, true),
-    layers(ctx.renderer, cast.map((c) => ctx.bin(`people/${c.name}.m.webp`)), low ? 320 : 640, low ? 192 : 384, false),
+    layers(ctx.renderer, cast.map((c) => ctx.bin(`people/${c.name}.m.webp`)), low || ctx.thrift ? 320 : 640, low || ctx.thrift ? 192 : 384, false),
   ]);
   const clips = Object.fromEntries(kit.clips.map((c) => [c.name, c])) as Record<string, Clip>;
-  const herd = new Herd(PEOPLE * 6 + 84, PEOPLE + 194, atlas, mask, !low);
+  const herd = new Herd(PEOPLE * 6 + 84, PEOPLE + 194, atlas, mask, !low, !!ctx.crowd);
   const [goods, plain] = [props(true), props(false)];
   const names = Object.keys(goods) as Prop[];
   const meshes = cast.flatMap((c) => [...c.lods, c.straps, c.sling].map(kit.mesh));
@@ -77,12 +77,13 @@ export const build: Build = async (ctx: Ctx) => {
 
 
   const settle = () => {
-  const ground = survey(ctx);
+  const ground = crowd ? ({ height: ctx.parts.road.height, clear: () => 9, depth: () => 9 } as unknown as ReturnType<typeof survey>) : survey(ctx);
   const rand = random(7141);
-  const { guests, groups, vehicles, bags, crew, watch } = populate(cast, clips, low);
+  const { guests, groups, vehicles, bags, crew, watch } = crowd ? crowd.cast(cast, clips) : populate(cast, clips, low);
   let leapt = false;
-  const sim = walking(ctx, ground, groups, rand, () => (leapt = true));
-  const spread0 = scatter(ctx, ground, guests, groups, bags, () => sim, clips, rand);
+  const crowdMe = { x: 0, z: 0, h: 0, spin: 0, horn: 0, v: 0, fx: 0, fz: -1, foot: false };
+  const sim = crowd ? ({ update: (dt: number) => { Object.assign(crowdMe, { x: ctx.ride.x, z: ctx.ride.z, horn: ctx.ride.horn, v: ctx.ride.speed }); crowd.move(dt); }, me: crowdMe, agents: [], rapid: () => false, scare: () => {}, shoo: () => {} } as unknown as ReturnType<typeof walking>) : walking(ctx, ground, groups, rand, () => (leapt = true));
+  const spread0 = crowd ? ({ fresh() {}, tend() {}, spots: [] } as unknown as ReturnType<typeof scatter>) : scatter(ctx, ground, guests, groups, bags, () => sim, clips, rand);
   spread0.fresh();
   const rig = solver(kit.parents, clips.idleF1);
   rig.prime(cast[0]);
@@ -177,7 +178,7 @@ export const build: Build = async (ctx: Ctx) => {
   watch.forEach((g, i) => enrol(g, duty + i));
   const parts: number[][] = Array.from({ length: duty + watch.length }, () => []);
   herd.items.forEach((it, i) => parts[it.person].push(i));
-  const shown = new Float32Array(parts.length).fill(-1);
+  const shown = new Float32Array(parts.length).fill(-1), open = new Float32Array(guests.length).fill(1), wide = new Uint8Array(guests.length).fill(1);
   const veil = (person: number, fade: number) => {
     if (shown[person] === fade) return;
     shown[person] = fade;
@@ -473,7 +474,10 @@ export const build: Build = async (ctx: Ctx) => {
       const [fx, fz] = [Math.sin(a.yaw), Math.cos(a.yaw)];
       const x = a.x + fx * g.off;
       const z = a.z + fz * g.off;
-      const clear = Math.min(1, Math.max(0, (Math.hypot(x - ctx.camera.position.x, z - ctx.camera.position.z) - 0.6) / 0.5));
+      const gap = Math.hypot(x - ctx.camera.position.x, z - ctx.camera.position.z);
+      // on the ride nobody stays half there: they are in the picture, or quickly out of it
+      if (crowd) { const room = a.fall ? 1.35 : 2.3; wide[i] = gap > room + 0.2 ? 1 : gap < room ? 0 : wide[i]; open[i] = Math.min(1, Math.max(0, open[i] + (wide[i] ? dt : -dt) * 7)); }
+      const clear = crowd ? open[i] : Math.min(1, Math.max(0, (gap - 0.6) / 0.5));
       veil(i, fade * clear);
       const [ox, oz] = [x - cam.x, z - cam.z];
       const d = Math.hypot(ox, oz);
@@ -509,10 +513,10 @@ export const build: Build = async (ctx: Ctx) => {
       g.phase += (v * dt) / (g.stride.stride * tall * Math.max(0.45, g.blend));
       g.idle += dt / g.stand.time;
 
-      if (d < 6.2 && dt > 0) {
+      if (d < (crowd ? 11 : 6.2) && dt > 0) {
         const rel = Math.abs(wrap(Math.atan2(me.x - x, me.z - z) - a.yaw));
         g.next -= dt;
-        if (a.alert > 1.6 && rel < 2.3) g.glance = Math.max(g.glance, 0.9);
+        if (a.alert > 1.6 && rel < 2.3) { g.glance = Math.max(g.glance, 0.9); if (crowd && g.waves && g.wave < 0 && a.alert > 2.9) g.wave = 2.4; }
         else if (g.next < 0 && rel < 1.7 && g.act !== "kerb") {
           g.glance = 1.1 + (i % 5) * 0.2;
           g.next = 7 + (i % 7) * 1.6;
@@ -965,7 +969,7 @@ export const build: Build = async (ctx: Ctx) => {
     group, herd, near, fit, cast, count: 0, refining: false,
     async after() {
       await dress(location.search.includes("still"));
-      if (!low) {
+      if (!low && !ctx.thrift) {
         const go = async () => {
           part.refining = true;
           try { await refine(ctx, herd, cast.map((c) => c.name)); }

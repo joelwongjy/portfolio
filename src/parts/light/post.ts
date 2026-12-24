@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import { hour } from "../../core/hour";
+import { LOOK } from "../../core/look";
 import { FOLLOW, motion } from "../../core/motion";
 import type { Ctx } from "../../core/types";
 
@@ -8,6 +9,7 @@ const vertex = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * 0.5 +
 const pass = (fragmentShader: string, uniforms: Record<string, T.IUniform>, defines: Record<string, string | number> = {}) =>
   new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: `precision highp float; in vec3 position;\n${vertex}`, fragmentShader: `precision highp float; precision highp int; precision highp sampler2D; precision highp samplerCube; in vec2 vUv; out vec4 o;\n${fragmentShader}`, uniforms, defines, depthTest: false, depthWrite: false, blending: T.NoBlending });
 
+const tint = (v: number[]) => `vec3(${v.map((n) => n.toFixed(4)).join(", ")})`;
 const SAFE = /* glsl */ `
 bool bad(vec3 c) { uvec3 b = floatBitsToUint(c) & 0x7f800000u; return b.x == 0x7f800000u || b.y == 0x7f800000u || b.z == 0x7f800000u; }
 `;
@@ -148,9 +150,11 @@ void main() {
   float ev = look.x + 0.24 * dark - 0.12 * park + clamp((-1.9 - mean) * mix(1.0, 0.55, park) + 0.5 * max(-2.35 - mean, 0.0), -0.35, mix(0.95, 1.35, dark));
   ev += clamp((mean - g.a) * (g.a > mean ? 0.46 : 0.2), -0.55, 0.4);
   vec2 edge = (vUv - 0.5) * vec2(size.x / size.y, 1.0);
-  c *= exp2(ev) * (1.0 - 0.17 * dot(edge, edge));
+${LOOK ? `  c *= exp2(ev) * (1.0 - ${LOOK.grade.vignette.toFixed(3)} * dot(edge, edge));
+  c *= mix(${tint(LOOK.grade.cool)}, ${tint(LOOK.grade.warm)}, smoothstep(0.03, 0.55, dot(c, vec3(0.2126, 0.7152, 0.0722))));
+  c *= mix(${tint(LOOK.grade.low)}, ${tint(LOOK.grade.dark)}, smoothstep(2.35, 3.1, -mean));` : `  c *= exp2(ev) * (1.0 - 0.17 * dot(edge, edge));
   c *= mix(vec3(0.96, 0.99, 1.045), vec3(1.035, 1.0, 0.945), smoothstep(0.03, 0.55, dot(c, vec3(0.2126, 0.7152, 0.0722))));
-  c *= mix(vec3(1.006, 1.0, 0.99), vec3(1.05, 0.985, 0.95), smoothstep(2.35, 3.1, -mean));
+  c *= mix(vec3(1.006, 1.0, 0.99), vec3(1.05, 0.985, 0.95), smoothstep(2.35, 3.1, -mean));`}
   c = clamp(tone(c), 0.0, 1.0);
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   float t = dot(c, vec3(0.299, 0.587, 0.114));
@@ -180,7 +184,7 @@ void main() {
   o = vec4(k, 1.0);
 }`;
 
-const WAKE = /* glsl */ `${FOLLOW}
+const WAKE0 = /* glsl */ `${FOLLOW}
 uniform sampler2D raw, depthMap; uniform vec2 inner, shift; uniform vec4 lens; uniform mat4 back, into, ride; uniform vec3 least, most; uniform float aboard;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy), last = ivec2(inner) - 1, lead = at; float near = 1e9;
@@ -193,7 +197,7 @@ void main() {
   vec2 move = h.w <= 0.0 ? vec2(9.0) : h.xy / h.w * 0.5 + 0.5 - here;
   o = vec4(move + own / inner, aboard < 0.5 && own == vec2(0.0) && near < 9.0 ? 1.0 : 0.0, length(own));
 }`;
-const GATHER = /* glsl */ `
+const GATHER0 = /* glsl */ `
 uniform sampler2D map, past, wake, was; uniform vec2 inner, outer, shift; uniform float fresh, beat;
 vec4 before(vec2 uv) {
   vec2 p = uv * outer, c = floor(p - 0.5) + 0.5, f = p - c, f2 = f * f, f3 = f2 * f;
@@ -235,7 +239,18 @@ void main() {
   float age = clamp(old.a * (1.0 - lost) + 0.055, 0.0, 1.0);
   o = vec4(mix(kept, cur, k) + (noise - 0.5) / 1023.0, floor(age * 3.0 + noise) / 3.0);
 }`;
-const SHOW = /* glsl */ `
+// The ride looks at people and shadow edges from close by. Its fallback for pixels without a usable past is a kernel that fades to nothing at the rim
+// of its window, so it does not jump from one drawn pixel to the next and print a grid of dots.
+const swap = (s: string, ...pairs: [string, string][]) => pairs.reduce((t, [a, b]) => { if (!t.includes(a)) throw new Error(`light: gather changed: ${a}`); return t.replace(a, b); }, s);
+// The rider is marked in the motion map, so that whatever the camera does he stays sharp against the streaming street.
+const WAKE = LOOK ? swap(WAKE0, ["h = ride * w; own = vec2(0.0); }", "h = ride * w; own = vec2(0.0); held = 1.0; }"], ["vec2 own = follow", "float held = 0.0; vec2 own = follow"], ["near < 9.0 ? 1.0 : 0.0", "near < 9.0 ? 1.0 : -held"]) : WAKE0;
+const GATHER = LOOK ? swap(GATHER0,
+  ["gx = exp(-0.8 * ox * ox), gy = exp(-0.8 * oy * oy)", "gx = max(1.0 - ox * ox / 2.25, 0.0), gy = max(1.0 - oy * oy / 2.25, 0.0)"],
+  ["one += c; two += c * c;", "one += c * g; two += c * c * g;"],
+  ["vec3 mean = one / 9.0, box = sqrt(max(two / 9.0 - mean * mean, 0.0)) + 0.0032;", "vec3 mean = one / wide, box = sqrt(max(two / wide - mean * mean, 0.0)) * 1.12 + 0.0032;"],
+) : GATHER0;
+const TAPS = LOOK ? 12 : 8;
+const SHOW0 = /* glsl */ `
 uniform sampler2D map, wake; uniform float crisp, seed; uniform vec3 rush;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
@@ -251,13 +266,14 @@ void main() {
     if (len > 1.5) {
       v *= rush.x * rush.y * min(1.0, rush.z / len); len = min(len, rush.z);
       float jig = hash(gl_FragCoord.xy + seed * 91.0) - 0.5, all = 1.0; vec3 s = c;
-      for (int i = 0; i < 8; i++) { vec2 at = clamp(uv + v * ((float(i) + 0.5 + jig) / 8.0 - 0.5), vec2(0.0), vec2(0.9999)), n = texelFetch(wake, ivec2(at * grid), 0).xy; float w = smoothstep(0.1, 0.5, length(n * size) * rush.x * rush.y / len); s += textureLod(map, at, 0.0).rgb * w; all += w; }
+      for (int i = 0; i < ${TAPS}; i++) { vec2 at = clamp(uv + v * ((float(i) + 0.5 + jig) / ${TAPS}.0 - 0.5), vec2(0.0), vec2(0.9999)), n = texelFetch(wake, ivec2(at * grid), 0).xy; float w = smoothstep(0.1, 0.5, length(n * size) * rush.x * rush.y / len); s += textureLod(map, at, 0.0).rgb * w; all += w; }
       c = mix(c, s / all, smoothstep(1.5, 5.0, len));
     }
   }
   float t = dot(c, vec3(0.299, 0.587, 0.114)); vec2 cell = gl_FragCoord.xy + floor(seed * vec2(311.0, 173.0));
   o = vec4(c + (hash(cell) + hash(cell + 71.7) - 1.0) * 0.007 * (1.0 - 0.6 * t), 1.0);
 }`;
+const SHOW = LOOK ? swap(SHOW0, ["if (len > 1.5) {", "if (texelFetch(wake, ivec2(uv * grid), 0).z < -0.5) len *= 0.2;\n    if (len > 1.5) {"], ["min(1.0, rush.z / len)", "min(1.0, min(len, rush.z) / max(length(v * size) * rush.x * rush.y, 1e-3))"]) : SHOW0;
 
 export const TONES: Record<string, number> = { photo: 0, agx: 1, aces: 2, neutral: 3 };
 
@@ -348,7 +364,7 @@ export const buildPost = (ctx: Ctx) => {
   quad.frustumCulled = false;
   const stage = new T.Scene().add(quad), flat2 = new T.Camera();
   const options = { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: false } as const;
-  const hdr = new T.WebGLRenderTarget(4, 4, { ...options, depthBuffer: true, samples: low ? 2 : 4 });
+  const hdr = new T.WebGLRenderTarget(4, 4, { ...options, depthBuffer: true, samples: low || ctx.thrift ? 2 : 4 });
   hdr.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
   const aoA = new T.WebGLRenderTarget(4, 4, { ...options, format: T.RGFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), aoB = aoA.clone();
   const LEVELS = low ? 5 : 6;
@@ -362,7 +378,7 @@ export const buildPost = (ctx: Ctx) => {
   const shrink = pass(DOWN, { map: u(null), texel: u(new T.Vector2()), first: u(0) });
   const grow = pass(UP, { map: u(null), big: u(null), texel: u(new T.Vector2()), mixIn: u(0.62) });
   const adapt = pass(ADAPT, { map: u(null), before: u(null), blend: u(1) });
-  const look = new T.Vector3(Number(query.get("ev") ?? -0.02), 0.9, 0.1);
+  const look = new T.Vector3(Number(query.get("ev") ?? LOOK?.grade.ev ?? -0.02), LOOK?.grade.ao ?? 0.9, LOOK?.grade.bloom ?? 0.1);
   const finish = pass(FINISH, { map: u(hdr.texture), glow: u(up[0].texture), ao: u(aoA.texture), meter: u(null), depthMap: u(hdr.depthTexture), size: u(new T.Vector2()), aoSize: u(new T.Vector2()), look: u(look), lens, seed: u(0), useAo: u(1), park: u(0), dark: { get value() { return hour.state.z + 0.35 * hour.state.y; } }, calm: u(calm ? 1 : 0), grain: u(1) }, { TONE: TONES[query.get("tone") ?? "photo"] ?? 0 });
   const mirror = low ? null : new T.WebGLRenderTarget(4, 4, { ...options, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), glint = pass(MIRROR, { map: u(hdr.texture), depthMap: u(hdr.depthTexture), lens }), eyed = new T.Matrix4();
   const sharp = pass(SHARP, { map: u(plain.texture), texel: u(new T.Vector2()), crisp: u(0.22) });
@@ -447,8 +463,8 @@ export const buildPost = (ctx: Ctx) => {
       down.forEach((d, i) => { shrink.uniforms.map.value = from.texture; shrink.uniforms.texel.value.set(1 / from.width, 1 / from.height); shrink.uniforms.first.value = i ? 0 : 1; draw(shrink, d); from = d; });
       const jumped = at.distanceToSquared(camera.position) > 9;
       const pace = jumped || dt <= 0 ? 0 : Math.max(0, -step.set(camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0).applyMatrix4(camera.matrixWorldInverse).z / dt);
-      rush += ((calm ? 0 : T.MathUtils.smoothstep(pace, 3, 11)) - rush) * Math.min(1, dt * 5);
-      (show.uniforms.rush.value as T.Vector3).set(0.42 * Math.min(1.5, 1 / 60 / Math.max(dt, 1 / 240)), rush < 0.01 || jumped ? 0 : rush, show.uniforms.map.value ? past[side].width / 68 : 42);
+      rush += ((calm ? 0 : T.MathUtils.smoothstep(pace, LOOK ? 1.5 : 3, LOOK ? 7 : 11)) - rush) * Math.min(1, dt * 5);
+      (show.uniforms.rush.value as T.Vector3).set((LOOK?.grade.shutter ?? 0.42) * Math.min(1.5, 1 / 60 / Math.max(dt, 1 / 240)), rush < 0.01 || jumped ? 0 : rush, show.uniforms.map.value ? past[side].width / (LOOK ? 38 : 68) : 42);
       at.copy(camera.position);
       adapt.uniforms.map.value = down[LEVELS - 1].texture; adapt.uniforms.before.value = meters[turn].texture;
       adapt.uniforms.blend.value = jumped ? 1 : 1 - Math.exp(-dt / 1.6);

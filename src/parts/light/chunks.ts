@@ -2,11 +2,21 @@ import * as T from "three";
 
 import { cave, LAMPS } from "../../core/cave";
 import { FLOODS, hour } from "../../core/hour";
+import { LOOK } from "../../core/look";
 import { motion } from "../../core/motion";
+import { SUN } from "../../core/tools";
 import { GLOW } from "./lamps";
 import { AMBIENT, f, FLAT, glsl, HAZE, STREET, SUN_GLSL } from "./tune";
 
-const world = /* glsl */ `
+// A page with its own look is one street at one hour, so the caves, halls, lamps and evenings are left out of its shaders: they compile and run much faster.
+const lean = (text: string) => {
+  if (!LOOK) return text;
+  const body = (name: string, by: string) => { const at = text.indexOf(name), open = text.indexOf("{", at); if (at < 0) return; let depth = 1, i = open + 1; for (; depth; i++) { if (text[i] === "{") depth++; else if (text[i] === "}") depth--; } text = `${text.slice(0, open)}{ ${by} }${text.slice(i)}`; };
+  body("float caveIn(", "return 0.0;"); body("vec3 caveLight(", "return vec3(0.0);"); body("float streetHall(", "return 1.0;"); body("vec3 lampLight(", "return vec3(0.0);"); body("float streetVault(", "return 1.0;"); body("vec3 streetIrradiance(", "return streetOpen(p, n);"); body("if (streetHour.x < 1.0)", "");
+  return text.replace("if (streetHour.x < 1.0) {  }", "").replace(/\n  if \(streetHour\.w > 0\.0\) sum \+=.*\n/, "\n").replace(/\n  float court = .*\n  sum \+= court.*\n/, "\n");
+};
+
+const world = lean(/* glsl */ `
 #ifndef STREET_LIGHT
 #define STREET_LIGHT
 #ifndef STREET_HOUR
@@ -70,9 +80,9 @@ float streetVault(vec3 p) {
   return streetHall(p) * (hall > 0.5 ? 0.02 + 0.98 * min(open.x * 2.0 + open.y, 1.0) : mix(1.0, 0.18 + 0.4 * smoothstep(-249.4, -252.62, p.z), porch));
 }
 #endif
-`;
+`);
 
-const ambient = /* glsl */ `
+const ambient = lean(/* glsl */ `
 vec4 streetTan(vec4 y, vec4 x) {
   vec4 a = abs(y), b = abs(x), r = min(a, b) / max(max(a, b), vec4(1e-6)), q = r * r;
   vec4 t = r * (0.9998660 + q * (-0.3302995 + q * (0.1801410 + q * (-0.0851330 + q * 0.0208351))));
@@ -87,7 +97,7 @@ vec3 streetOpen(vec3 p, vec3 n) {
   float x = clamp(p.x, ${f(-STREET.half + 0.12)}, ${f(STREET.half - 0.12)});
   float y = max(p.y, 0.0) + 0.02;
   float east = ${f(STREET.half)} - x, west = x + ${f(STREET.half)};
-  float edge = mix(-60.0, ${f(-STREET.half)} + top * 1.0, smoothstep(0.0, 4.0, top));
+  float edge = mix(-60.0, ${f(-STREET.half)} + top * ${LOOK ? f(-SUN.x / SUN.y) : "1.0"}, smoothstep(0.0, 4.0, top));
   float flat2 = dot(n.xy, n.xy), back = flat2 < 1e-4 ? 0.0 : flat2;
   vec4 dx = vec4(-west, edge - x, east, east), dy = vec4(-y, -y, -y, top - y), far = inversesqrt(dx * dx + dy * dy);
   vec2 over = normalize(vec2(-west, top - y)), N = n.xy * inversesqrt(max(flat2, 1e-8));
@@ -123,7 +133,7 @@ vec3 streetIrradiance(vec3 p, vec3 n) {
   vec3 open = streetOpen(p, n);
   return c > 0.0 ? mix(open, caveLight(p, n), c) : open;
 }
-`;
+`);
 
 const shadow = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
@@ -188,10 +198,10 @@ float streetSun(vec3 normalView) {
     if (blocked > 4.5) sun = 0.0;
     else ${low ? "" : "if (blocked > 0.5) "}{
       float gap = blocked > 0.0 ? (a.z - depth / blocked) * ${f(fine.depth)} : 0.0;
-      float r = clamp(gap * 0.0065, 0.009, 0.075);
+      float r = clamp(gap * ${LOOK ? f(0.0065 * LOOK.penumbra) : "0.0065"}, 0.009, ${LOOK ? f(0.075 * LOOK.penumbra) : "0.075"});
       if (blocked < 0.5) r = 0.009;
-      float s = 0.0; int count = blocked < 0.5 ? 1 : r < 0.02 ? 4 : ${low ? 6 : 4};
-      for (int i = 0; i < count; i++) { vec2 o = count == 1 ? vec2(0.0) : ${low ? "" : "spin * "}${low ? "streetDisk(i, float(count))" : "streetDisk4(i)"} * r; s += streetTap(directionalShadowMap[0], a.xy + o * metres, z + dot(o, slope) * deep, size, 0); }
+      float s = 0.0; int count = blocked < 0.5 ? 1 : r < 0.02 ? 4 : ${low ? 6 : LOOK ? 9 : 4};
+      for (int i = 0; i < count; i++) { vec2 o = count == 1 ? vec2(0.0) : ${low ? "" : "spin * "}${low || LOOK ? "streetDisk(i, float(count))" : "streetDisk4(i)"} * r; s += streetTap(directionalShadowMap[0], a.xy + o * metres, z + dot(o, slope) * deep, size, 0); }
       sun = s / float(count);
     }
     }
@@ -266,7 +276,7 @@ export const patchChunks = (spaces: Spaces, low: boolean, glow: T.Texture) => {
   #if defined( WORN ) && defined( STANDARD )
     if ( gl_FragCoord.w > 0.012 ) { vec3 worn = wornBy( streetWorld( geometryPosition ), normalize( ( vec4( nonPerturbedNormal, 0.0 ) * viewMatrix ).xyz ) ); material.diffuseColor *= worn; material.diffuseContribution *= worn; }
   #endif
-  if (streetHour.w > 0.0 && caveState.x < 0.5) totalEmissiveRadiance *= 1.0 + streetHour.w * 9.0 / (1.0 + 4.0 * dot(totalEmissiveRadiance, vec3(0.2126, 0.7152, 0.0722)));
+  ${LOOK ? "if (false)" : "if (streetHour.w > 0.0 && caveState.x < 0.5)"} totalEmissiveRadiance *= 1.0 + streetHour.w * 9.0 / (1.0 + 4.0 * dot(totalEmissiveRadiance, vec3(0.2126, 0.7152, 0.0722)));
   vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );
   vec3 streetFill = PI * streetIrradiance( streetWorld( geometryPosition ), normalize( ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz ) );
   #if !( defined( STANDARD ) && defined( USE_ENVMAP ) )
@@ -327,10 +337,10 @@ vec3 streetBounce(vec3 d) {
   float fogLong = 0.001 * max( fogReach - 260.0, 0.0 );
   float fogStreet = min( fogReach * ${f(HAZE.density)}, 0.1087 + 0.00015 * ( fogReach - 87.0 ) ) + fogLong;
   float fogPark = 0.0004 * ( fogReach - 90.0 + sqrt( ( fogReach - 90.0 ) * ( fogReach - 90.0 ) + 400.0 ) ) + fogLong;
-  float fogFactor = 1.0 - exp( - mix( fogStreet, fogPark, max( smoothstep( -72.0, -120.0, cameraPosition.z ), smoothstep( 30.0, 50.0, cameraPosition.x ) ) ) );
+  float fogFactor = 1.0 - exp( - ${LOOK ? `( ${f(HAZE.density)} * max( fogReach - 12.0, 0.0 ) * exp( - 0.012 * max( vFogWay.y + cameraPosition.y, 0.0 ) ) )` : "mix( fogStreet, fogPark, max( smoothstep( -72.0, -120.0, cameraPosition.z ), smoothstep( 30.0, 50.0, cameraPosition.x ) ) )"} );
   vec3 fogTint = mix( ${glsl(HAZE.cool.toArray())}, ${glsl(HAZE.warm.toArray())}, pow( max( dot( vFogWay / max( fogReach, 1e-3 ), ${SUN_GLSL} ), 0.0 ), 5.0 ) );
   if ( streetHour.x < 1.0 ) fogTint = fogTint * streetHour.x + streetHour.y * mix( vec3( 0.12, 0.125, 0.21 ), vec3( 0.62, 0.30, 0.18 ), pow( 0.5 + 0.5 * dot( vFogWay / max( fogReach, 1e-3 ), ${FLAT} ), 2.5 ) ) + streetHour.z * vec3( 0.011, 0.0135, 0.024 );
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint, fogFactor );
+${LOOK ? `  gl_FragColor.rgb = mix( vec3( dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), gl_FragColor.rgb, 1.0 - ${f(LOOK.quiet)} * smoothstep( 5.0, 24.0, fogReach ) );\n` : ""}  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint, fogFactor );
 #endif
 `;
 };

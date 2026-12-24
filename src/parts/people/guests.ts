@@ -46,9 +46,11 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
     kid: cast.map((c, i) => i).filter((i) => cast[i].child),
     old: cast.map((c, i) => i).filter((i) => cast[i].old && i !== staffM),
   };
+  if (!pool.kid.length) pool.kid = pool.woman;
+  if (!pool.old.length) pool.old = pool.man;
   type Sort = keyof typeof pool | "any" | "staffM" | "staffF";
   const choose = (sort: Sort, mates: Agent[]) => {
-    if (sort === "staffM") return staffM;
+    if (sort === "staffM") return Math.max(0, staffM);
     if (sort === "staffF") return staffF;
     const list = sort === "any" ? (rand() < 0.52 ? pool.woman : pool.man) : pool[sort];
     let [best, score] = [list[0], Infinity];

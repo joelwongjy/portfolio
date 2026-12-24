@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 4400 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build --config vite.ride.config.ts",
     "test": "node tools/robot.mjs"
   },
   "dependencies": {

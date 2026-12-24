@@ -81,14 +81,15 @@ export const build: Build = (ctx) => {
   };
   const dark = ["#b0b49c", "#9ca590", "#bcbc9e", "#8f9b88", "#c2c09c"];
   type Road = { treePits?: P[]; height?: (x: number, z: number) => number };
-  const road = () => (ctx.parts.road ?? {}) as Road, pits = () => TREES.map((p, n) => road().treePits?.[n] ?? p);
+  const road = () => (ctx.parts.road ?? {}) as Road, pits = (): P[] => ctx.groves?.map(([x, z]): P => [x, z]) ?? TREES.map((p, n) => road().treePits?.[n] ?? p);
   const spot = (n: number, yaw: number, s = 1): [number, number, number, number, number] => { const [x, z] = pits()[n]; return [x, (road().height?.(x, z) ?? K) - 0.02, z, yaw, s]; };
   const near = ctx.low ? 0.5 : 1;
-  instanced(grow({ seed: 21, trunk: 2.1, high: 5.4, wide: 5, points: 3000, step: 0.1, sprays: 27000 * near, size: 0.26, cells: CELL.elm, tints: dark, girth: 0.25, loose: 0.3, clumps: 120, puff: 0.15, thin: 0.009, twigs: 90 }), [[0.3, 0.18, 21.5, 0.5, 1]], true);
+  if (!ctx.groves) instanced(grow({ seed: 21, trunk: 2.1, high: 5.4, wide: 5, points: 3000, step: 0.1, sprays: 27000 * near, size: 0.26, cells: CELL.elm, tints: dark, girth: 0.25, loose: 0.3, clumps: 120, puff: 0.15, thin: 0.009, twigs: 90 }), [[0.3, 0.18, 21.5, 0.5, 1]], true);
   const kind = (seed: number, trunk: number, high: number, wide: number, clumps: number, puff: number, sprays: number) => grow({ seed, trunk, high, wide, clumps, puff, points: 1500, step: 0.115, sprays: sprays * near, size: 0.19, loose: 0.68, cells: CELL.elm, tints: dark, girth: 0.07, thin: 0.0055, twigs: 60 });
-  const kinds = [kind(3, 1.9, 3.35, 1.62, 62, 0.235, 14300), kind(14, 2.05, 3.05, 1.72, 58, 0.24, 14300), kind(37, 1.8, 3.6, 1.5, 58, 0.255, 13400)];
+  const tall = (seed: number, trunk: number, high: number, wide: number) => grow({ seed, trunk, high, wide, clumps: 84, puff: 0.21, points: 1500, step: 0.17, sprays: 19000, size: 0.215, loose: 0.6, cells: CELL.elm, tints: dark, girth: 0.115, thin: 0.008, twigs: 90 });
+  const kinds = ctx.groves ? [tall(3, 3.1, 4.7, 2.75), tall(14, 2.9, 4.3, 2.9), tall(37, 3.2, 5, 2.55)] : [kind(3, 1.9, 3.35, 1.62, 62, 0.235, 14300), kind(14, 2.05, 3.05, 1.72, 58, 0.24, 14300), kind(37, 1.8, 3.6, 1.5, 58, 0.255, 13400)];
   const street: [number, number, number, number, number][] = [];
-  for (let j = 0; j < 11; j++) for (const e of [-1, 1]) { const z = -61 - j * 4.6 - (e > 0 ? 2.1 : 0); if (z > -99) street.push([e * (5.75 - (j / 11) * 0.7), 0, z, r() * 6, 0.95 + r() * 0.25]); }
+  for (let j = 0; j < 11; j++) for (const e of [-1, 1]) { const z = -61 - j * 4.6 - (e > 0 ? 2.1 : 0); if (z > -99 && !ctx.groves) street.push([e * (5.75 - (j / 11) * 0.7), 0, z, r() * 6, 0.95 + r() * 0.25]); }
   const rows = instanced(grow({ seed: 5, trunk: 2.0, high: 2.9, wide: 1.7, points: 260, sprays: 900 * near, size: 0.52, cells: CELL.elm, tints: dark, girth: 0.075, steps: [1, 1], thin: 0.016, sides: 4 }), street, false);
   const SHOWN = 4, fine = ctx.low ? [] : instanced(kinds[0], street.slice(0, SHOWN), false), order = street.map((_, i) => i), stood = new T.Vector3(1e6, 0, 0), put4 = new T.Matrix4(), up4 = new T.Vector3(0, 1, 0), turn4 = new T.Quaternion(), hues = rows.map((p) => (p.instanceColor ? p.instanceColor.array.slice() : null));
   let coarse = street.length;
@@ -111,15 +112,16 @@ export const build: Build = (ctx) => {
     rows.forEach((p) => { p.count = coarse; }); fine.forEach((p) => { p.count = n; });
   };
 
-  const tie = new T.Vector3(6.32, K + 1.255, -14.26), middle = new T.Vector3(6.02, 3.12, -14.05), b = bunch(tie, middle, ctx.low ? 26 : 50);
+  const tie = new T.Vector3(6.32, K + 1.255, -14.26), middle = new T.Vector3(6.02, 3.12, -14.05), b = bunch(tie, middle, ctx.low ? 26 : ctx.groves ? 30 : 50);
   const skin = new Soup();
   skin.turn(b.profile, [0, 0, 0], 18, { sharp: 1.5 }); skin.turn([[0.03, -1.15], [0.05, -1.17], [0.1, -1.25], [0.085, -1.26], [0.001, -1.2]], [0, 0, 0], 10);
-  const air = new T.InstancedMesh(skin.build(), look.balloon, b.seats.length), seat: number[] = [], along: number[] = [], cord = new Soup(), m = new T.Matrix4(), c = new T.Color();
+  const air = new T.InstancedMesh(skin.build(), look.balloon, b.seats.length), seat: number[] = [], along: number[] = [], cord = new Soup(), m = new T.Matrix4(), c = new T.Color(), tone = new T.Color();
   b.seats.sort((p, q) => p.p.x - q.p.x).forEach((s, j) => {
     const lean = s.p.clone().sub(tie).normalize(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), lean.lerp(new T.Vector3(0, 1, 0), 0.55).normalize());
     air.setMatrixAt(j, m.compose(s.p, q, new T.Vector3(s.r, s.r, s.r)));
-    air.setColorAt(j, c.set(b.colours[(j * 7) % b.colours.length]));
+    c.set(b.colours[(j * 7) % b.colours.length]); if (ctx.groves) { const v = c.r * 0.3 + c.g * 0.6 + c.b * 0.1; c.lerp(tone.setRGB(v, v, v), 0.2); } air.setColorAt(j, c);
     const knot = new T.Vector3(0, -1.24, 0).applyMatrix4(m), pt = (f: number) => tie.clone().lerp(knot, f).add(new T.Vector3(0, -0.05 * Math.sin(f * Math.PI), 0));
+    if (ctx.groves && j % 3) return;
     const first = cord.p.length / 3;
     cord.tube([...Array(8)].map((_, i) => pt(i / 7)), 0.002, 3, 0, false);
     for (let i = first; i < cord.p.length / 3; i++) { seat.push(...s.p.toArray()); along.push(Math.floor((i - first) / 4) / 7); }
@@ -130,7 +132,7 @@ export const build: Build = (ctx) => {
   const string = new T.MeshBasicMaterial({ color: "#a39c8d" });
   string.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: wind.time, uForce: wind.force });
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 seat; attribute float along; uniform float uTime; uniform float uForce;").replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normal * max( 0.0, distance( cameraPosition, ( modelMatrix * vec4( position, 1.0 ) ).xyz ) * 0.00062 - 0.002 );\n float ph = seat.x * 9.0 + seat.z * 7.0 + seat.y * 3.0;\n transformed += along * uForce * vec3( sin( uTime * 0.7 ) * 0.09 + sin( uTime * 1.3 + ph ) * 0.025, sin( uTime * 1.1 + ph ) * 0.02, cos( uTime * 0.6 ) * 0.07 + cos( uTime * 1.2 + ph ) * 0.025 );");
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 seat; attribute float along; uniform float uTime; uniform float uForce;").replace("#include <begin_vertex>", `#include <begin_vertex>\n transformed += normal * max( 0.0, distance( cameraPosition, ( modelMatrix * vec4( position, 1.0 ) ).xyz ) * ${ctx.groves ? "0.00034" : "0.00062"} - 0.002 );\n float ph = seat.x * 9.0 + seat.z * 7.0 + seat.y * 3.0;\n transformed += along * uForce * vec3( sin( uTime * 0.7 ) * 0.09 + sin( uTime * 1.3 + ph ) * 0.025, sin( uTime * 1.1 + ph ) * 0.02, cos( uTime * 0.6 ) * 0.07 + cos( uTime * 1.2 + ph ) * 0.025 );`);
   };
   const strings = mesh(lines, string, false);
 
@@ -148,7 +150,7 @@ export const build: Build = (ctx) => {
   type Sill = { x: number; y: number; z: number; yaw: number; w: number };
   const late = (sills: Sill[]) => {
     const q = new Kit(), t = random(19);
-    pits().forEach(([x, z], n) => { if (n < 5) q.put(x, K, z, n, () => guard(q)); });
+    pits().forEach(([x, z], n) => { if (n < 5 || ctx.groves) q.put(x, K, z, n, () => guard(q)); });
     sills.forEach((s, n) => q.put(s.x, s.y, s.z, s.yaw, () => {
       q.paint.paint({ c: "#26402f", k: [0, 0.45, 0.3, 0.6] }).box([s.w, 0.17, 0.19], [0, 0.085, 0.1], 0.008); q.paint.box([s.w + 0.03, 0.025, 0.22], [0, 0.165, 0.1], 0.006);
       q.bloom(() => { const u = t() * 2 - 1, d = t(); return { p: new T.Vector3(u * s.w * 0.5, 0.17 + 0.08 * (1 - d) + t() * 0.05, 0.03 + d * 0.2), n: new T.Vector3(u * 0.4, 0.8, d).normalize() }; }, Math.round(s.w * 46), Math.round(s.w * 62), n % 3 ? "warm" : "pink", { leaf: 0.11, head: 0.027, lift: 0.05 });
@@ -161,9 +163,12 @@ export const build: Build = (ctx) => {
   return {
     group, benches, loose, air, strings, balloon: { shape: air.geometry, skin: look.balloon, colours: b.colours }, solids: () => [...solids, ...pits().map(([x, z]) => ({ x, z, r: 0.24 }))],
     after: () => {
+      if (ctx.groves) kinds.forEach((shape, k) => instanced(shape, ctx.groves!.filter((_, i) => i % 3 === k).map(([x, z, yaw, s]) => [x, (road().height?.(x, z) ?? K) - 0.02, z, yaw, s]), true, ["#d6d2bc", "#c0c6b4", "#dcdac0", "#b0b8a8", "#b8c0b2"]).forEach((p, i) => { p.userData.grove = i ? "leaves" : "wood"; }));
+      else {
       instanced(kinds[0], [spot(0, 0.4), spot(3, 3.9, 0.94)], true, ["#d6d2bc", "#c0c6b4"]);
       instanced(kinds[1], [spot(1, 1.2, 0.98), spot(4, 5)], true, ["#dcdac0", "#b0b8a8"]);
       instanced(kinds[2], [spot(2, 2.1), spot(5, 4, 1.06)], true, ["#b8c0b2", "#d8d0b6"]);
+      }
       const spots: [string, number, number, number][] = [["w1", 3.7, 4.5, 0.98], ["w1", 10, 4.5, 0.98], ["w2", 0.89, 4.55, 0.86], ["w2", 2.66, 4.55, 0.86], ["w3", 1.15, 4.5, 0.92], ["w3", 3.09, 4.5, 1.04], ["w3", 5.03, 4.5, 0.92], ["e2", 1.5, 4.52, 1.8], ["e2", 5.14, 4.52, 1.8], ["e4", 3.85, 4.55, 1.36]];
       late(!ctx.parts.upper ? [] : spots.map(([id, u, y, w]) => {
         const l = LOTS.find((q) => q.id === id)!, [p, q] = id[0] === "w" ? [l.a, l.b] : [l.b, l.a], d = Math.hypot(q[0] - p[0], q[1] - p[1]), [dx, dz] = [(q[0] - p[0]) / d, (q[1] - p[1]) / d];

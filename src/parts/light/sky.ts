@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { LOOK } from "../../core/look";
 import { SUN } from "../../core/tools";
 import { HOUR, hour } from "../../core/hour";
 import type { Ctx } from "../../core/types";
@@ -36,16 +37,16 @@ export const buildSky = async (ctx: Ctx) => {
         c = max(mix(vec3(l), c, 0.74 + 0.42 * park * smoothstep(0.0, 0.5, away)), 0.0) * ${f(SKY_GAIN)} * mix(1.0, 3.1 - 0.35 * park, smoothstep(0.05, 0.75, away));
         float rise = smoothstep(0.0, 0.52, d.y), near = 1.0 - smoothstep(0.0, 0.62, away);
         vec3 clear = mix(vec3(0.60, 0.73, 0.90), vec3(0.11, 0.27, 0.62), rise) * 0.62;
-        c = mix(c, clear, 0.86 * near);
+        ${LOOK ? `c = mix(c, mix(${glsl(LOOK.sky.horizon)}, ${glsl(LOOK.sky.zenith)}, pow(smoothstep(-0.02, 0.62, d.y), 0.7)), ${f(LOOK.sky.clear)});` : "c = mix(c, clear, 0.86 * near);"}
         float court = smoothstep(-255.0, -266.0, cameraPosition.z) * smoothstep(60.0, 40.0, cameraPosition.x) * smoothstep(-0.15, 0.35, d.z);
         c = mix(c, mix(vec3(0.14, 0.35, 0.76), vec3(0.05, 0.16, 0.56), smoothstep(0.05, 0.75, d.y)), 0.92 * court);
         c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.84) * 1.16;
-        c = mix(c, mix(vec3(0.56, 0.62, 0.72), vec3(2.05, 1.86, 1.6), pow(puff.x, 1.7)), smoothstep(0.0, 0.92, puff.y));
+        c = mix(c, mix(${LOOK ? `${glsl(LOOK.sky.cloudShade)}, ${glsl(LOOK.sky.cloud)}` : "vec3(0.56, 0.62, 0.72), vec3(2.05, 1.86, 1.6)"}, pow(puff.x, 1.7)), smoothstep(0.0, 0.92, puff.y));
         float low = exp(-max(d.y, 0.0) * 9.0);
         vec3 haze = mix(${glsl(HAZE.cool.toArray())}, ${glsl(HAZE.warm.toArray())}, pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), s), 0.0), 3.0));
         c = mix(c, haze * 1.12, low * 0.75);
         float a = max(dot(d, s), 0.0);
-        c += vec3(1.0, 0.86, 0.62) * (0.3 * pow(a, 7.0) + 0.6 * pow(a, 60.0) + 1.4 * pow(a, 900.0));
+        c += ${LOOK ? `vec3(${f(LOOK.sky.glow)})` : "vec3(1.0, 0.86, 0.62)"} * (0.3 * pow(a, 7.0) + 0.6 * pow(a, 60.0) + 1.4 * pow(a, 900.0));
         c += disc * vec3(1.0, 0.9, 0.72) * 60.0 * smoothstep(0.99993, 0.99997, a);
         if (streetHour.x < 1.0) {
           float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(s.xz)), y = max(d.y, 0.0), ember = pow(to, 2.2);

@@ -464,6 +464,29 @@ const BUMP = /* glsl */ `
 }
 `;
 
+// What the street leaves on somebody who has met it. w: 0 nothing, 0..1 dust, 1..2 a graze on bare skin, 2..3 a plaster.
+const SCUFF = /* glsl */ `
+uniform highp sampler2D uMarks;
+void scuff(inout vec3 c) {
+  if (vTag > 1) return;
+  for (int i = 0; i < 6; i++) {
+    vec4 m = texelFetch(uMarks, ivec2(i, vId), 0);
+    if (m.w <= 0.) return;
+    float k = fract(m.w) / .99; vec3 d = vRest - m.xyz; float r = length(d);
+    if (m.w < 1.) {
+      if (r > .24) continue;
+      float n = blot(vec2(vRest.x + vRest.z, vRest.y) * 31.) * .5 + blot(vec2(vRest.x - vRest.z, vRest.y * 1.6) * 88.) * .5, a = k * smoothstep(.24, .05, r + (n - .5) * .2) * (.35 + .65 * smoothstep(.28, .62, n));
+      c = mix(c, vec3(.43, .385, .32) * (.75 + .5 * n), a * .8); gRough = mix(gRough, .97, a);
+    } else if (m.w < 2.) {
+      if (r > .07) continue;
+      float n = blot(vec2(vRest.x + vRest.z, vRest.y) * vec2(210., 60.)); c *= mix(vec3(1.), vec3(1.04, .66, .62), k * gSkin * smoothstep(.062, .015, r + (n - .5) * .03));
+    } else {
+      vec2 q = abs(mat2(.93, -.36, .36, .93) * d.xy); if (abs(d.z) > .05) continue; float e = .0012, f = length(max(q - vec2(.0195, .0035), 0.)) - .005;
+      if (f < e) { float on = smoothstep(e, -e, f) * k; vec3 p = vec3(.62, .4, .25) * (.94 + .06 * sin(q.x * 3000.)); p = mix(p, vec3(.72, .55, .39), step(q.x, .0075) * .7); c = mix(c * mix(1., .75, smoothstep(.004, .0, f)), p, on); }
+    }
+  }
+}
+`;
 const blank = () => { const t = new T.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1); t.needsUpdate = true; return t; };
 
 export class Herd extends T.BatchedMesh {
@@ -487,7 +510,10 @@ export class Herd extends T.BatchedMesh {
   slots = Array.from({ length: 32 }, () => new T.Vector2());
   worn = new Map<number, number>();
 
-  constructor(max: number, people: number, atlas: T.Texture, mask: T.Texture, cloth = false) {
+  /** scuffs, grazes and plasters: six places a person, [x, y, z] as they stand at rest and kind + strength; only made when asked for */
+  marks: T.DataTexture | null = null;
+
+  constructor(max: number, people: number, atlas: T.Texture, mask: T.Texture, cloth = false, scuffed = false) {
     const material = new T.MeshStandardMaterial({ side: T.DoubleSide });
     super(max, 1, 1, material);
     this.frustumCulled = false;
@@ -508,7 +534,7 @@ export class Herd extends T.BatchedMesh {
     const self = this as unknown as { _indirectTexture: T.DataTexture; _multiDrawBytesPerElement: number };
     self._multiDrawBytesPerElement = 4;
     this.ids = self._indirectTexture;
-    const uniforms = { uPose: { value: this.pose }, uWho: { value: this.who }, uAtlas: { value: atlas }, uMask: { value: mask }, uFine: this.fine, uFold: this.fold, uNear: this.near, uBump: this.bump, uSlot: { value: this.slots }, uSharp: this.sharp, uFlick: this.flick, uPast: { value: this.past }, uSeen: motion.seen, uWide: motion.size, uCarry: motion.on }, pre = cloth ? "#define CLOTH\n" : "";
+    const uniforms = { uPose: { value: this.pose }, uWho: { value: this.who }, uAtlas: { value: atlas }, uMask: { value: mask }, uFine: this.fine, uFold: this.fold, uNear: this.near, uBump: this.bump, uSlot: { value: this.slots }, uSharp: this.sharp, uFlick: this.flick, uPast: { value: this.past }, uSeen: motion.seen, uWide: motion.size, uCarry: motion.on, ...(scuffed ? { uMarks: { value: (this.marks = new T.DataTexture(new Float32Array(max * 24), 6, max, T.RGBAFormat, T.FloatType)) } } : {}) }, pre = cloth ? "#define CLOTH\n" : "";
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
@@ -517,8 +543,8 @@ export class Herd extends T.BatchedMesh {
         .replace("#include <beginnormal_vertex>", "vec3 objectNormal = gNor;")
         .replace("#include <begin_vertex>", "vec3 transformed = gPos;");
       s.fragmentShader = s.fragmentShader
-        .replace("#include <map_pars_fragment>", pre + PAINT)
-        .replace("#include <map_fragment>", "diffuseColor = paint();")
+        .replace("#include <map_pars_fragment>", pre + PAINT + (scuffed ? SCUFF : ""))
+        .replace("#include <map_fragment>", scuffed ? "diffuseColor = paint(); scuff(diffuseColor.rgb);" : "diffuseColor = paint();")
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gRough;")
         .replace("#include <normal_fragment_maps>", BUMP)
         .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>

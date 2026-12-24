@@ -1,6 +1,6 @@
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 const seen = new Set(), out = [];
-for (const f of ["CREDITS.tsv", ...globSync("public/*/CREDITS.tsv").sort()]) for (const row of readFileSync(f, "utf8").split("\n")) {
+for (const f of ["CREDITS.tsv", ...globSync(["public/*/CREDITS.tsv", "public/ride/*/CREDITS.tsv"]).sort()]) for (const row of readFileSync(f, "utf8").split("\n")) {
   const c = row.split("\t").map((v) => v.trim()).filter((v) => v && v !== "-");
   if (c.length < 3 || /^(file|\(all files)/i.test(c[0])) continue;
   const line = (f.includes("/sound/") ? c.slice(2) : c.slice(1)).join(" · ");

@@ -1,6 +1,9 @@
 import type * as T from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+import type { populate } from "../parts/people/guests";
+import type { Cast, Clip } from "../parts/people/rig";
+
 export type Ride = {
   x: number; z: number; heading: number; speed: number; steer: number; throttle: number; dial: number;
   battery: number; horn: number; bump: number; lean: number; on: boolean; mode: "title" | "ride" | "panel"; visited: string[]; near: string | null;
@@ -13,7 +16,13 @@ export type Ctx = {
   gltf: (url: string) => Promise<GLTF>;
   bin: (url: string) => Promise<ArrayBuffer>;
   rest: () => Promise<void> | undefined;
+  groves?: [x: number, z: number, yaw: number, size: number][];
+  thrift?: boolean;
+  crumbs?: { x: number; z: number } | null;
+  bus?: () => { ac: AudioContext; out: AudioNode; hiss: AudioBuffer } | null;
+  crowd?: { names: string[]; cast: (cast: Cast[], clips: Record<string, Clip>) => Troupe; move: (dt: number) => void };
 };
+export type Troupe = ReturnType<typeof populate>;
 export type Part = {
   group: T.Object3D;
   update?: (dt: number, ctx: Ctx) => void;
