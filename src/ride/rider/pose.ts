@@ -10,6 +10,11 @@ const swing = (out: T.Quaternion, a: T.Vector3, b: T.Vector3) => out.setFromUnit
 const tmpA = new V(), tmpB = new V(), tmpM = new T.Matrix4(), fx = new V(), fy = new V(), fz = new V(), one = new Q();
 const frame = (out: T.Quaternion, along: T.Vector3, side: T.Vector3) => { fy.copy(along).normalize(); fz.crossVectors(side, fy).normalize(); fx.crossVectors(fy, fz); return out.setFromRotationMatrix(tmpM.makeBasis(fx, fy, fz)); };
 
+/** One hand away from the bars: `k` 0..1 how far, where the wrist goes and how it is turned (scooter axes), where the elbow points, and 0..1 how open the fingers are. */
+export type Arm = { k: number; at: T.Vector3; quat: T.Quaternion; bend: T.Vector3; open: number };
+/** What the hands do besides steering, and how the trunk goes with them: to the right, forward, turned to the left (radians), up off the saddle (metres), the head on top. */
+export type Act = { lean: number; fore: number; twist: number; rise: number; look: number; nod: number; arms: [left: Arm, right: Arm] };
+
 export const skeleton = (rig: Rig, names: PoseName[]) => {
   const n = rig.names.length, id = Object.fromEntries(rig.names.map((b, i) => [b, i])) as Record<string, number>, up = rig.up, head = rig.head.map((h) => new V(...(h as [number, number, number])));
   const step = rig.step.map((h) => new V(...(h as [number, number, number]))), turn = head.map(() => new Q()), local = head.map(() => new Q()), at = head.map(() => new V());
@@ -46,18 +51,25 @@ export const skeleton = (rig: Rig, names: PoseName[]) => {
   const feet = [rig.feet.L, rig.feet.R].map((f) => ({ at: new V(...(f.at as [number, number, number])), quat: new Q(...(f.quat as [number, number, number, number])) })), grips = [rig.hands.L, rig.hands.R].map((f) => ({ at: new V(...(f.at as [number, number, number])), quat: new Q(...(f.quat as [number, number, number, number])) }));
   const skin = head.map(() => new T.Matrix4()), scale = new V(1, 1, 1), off = new V(), nod = new Q(), euler = new T.Euler();
   const add = (b: string, x: number, y: number, z: number) => local[id[b]].multiply(nod.setFromEuler(euler.set(x, y, z)));
+  // the open hand of the wave, and its mirror image
+  const wide = rig.names.map((b) => { if (!b.startsWith("finger")) return null; const w = rig.poses.wave.quats[id[b.replace(".R", ".L")]]; return b.endsWith(".L") ? new Q(w[0], w[1], w[2], w[3]) : new Q(w[0], -w[1], -w[2], w[3]); });
   return {
-    id, at, turn, skin, head,
+    id, at, turn, skin, head, limbs,
     /** weights per key pose (adding to one), the frame of the bars, small movements on top, and how far the left hand has let go */
-    solve(w: number[], bars: T.Matrix4, drift: { sink: number; nod: number; tilt: number; look: number; breathe: number; slump: number; sway: number; thumb: number; flap: number }, free: number) {
+    solve(w: number[], bars: T.Matrix4, drift: { sink: number; nod: number; tilt: number; look: number; breathe: number; slump: number; sway: number; thumb: number; flap: number }, free: number, act: Act | null = null) {
       at[0].set(0, 0, 0);
       names.forEach((_, k) => { if (w[k]) { at[0].x += roots[k][0] * w[k]; at[0].y += roots[k][1] * w[k]; at[0].z += roots[k][2] * w[k]; } });
-      at[0].y -= drift.sink;
+      at[0].y -= drift.sink - (act?.rise ?? 0);
       for (let i = 0; i < n; i++) { let x = 0, y = 0, z = 0, a = 0; for (let k = 0; k < w.length; k++) if (w[k]) { const q = keys[k][i]; x += q[0] * w[k]; y += q[1] * w[k]; z += q[2] * w[k]; a += q[3] * w[k]; } local[i].set(x, y, z, a).normalize(); }
       add("spine04", drift.slump * 0.35, 0, 0); add("spine02", drift.slump * 0.4 - drift.breathe * 0.5, 0, drift.sway * 0.5); add("spine01", -drift.breathe, 0, drift.sway * 0.5);
       add("neck01", drift.breathe * 1.2 - drift.slump * 0.4, drift.look * 0.2, 0); add("neck03", drift.nod * 0.5, drift.look * 0.35, drift.tilt * 0.5); add("head", drift.nod * 0.5, drift.look * 0.45, drift.tilt * 0.5);
       if (drift.thumb) { add("finger1-1.L", 0.10 * drift.thumb, -0.12 * drift.thumb, 0); add("finger1-2.L", 0.25 * drift.thumb, 0, 0); }
       if (drift.flap) add("lowerarm01.L", 0, 0, drift.flap);
+      if (act) {
+        for (const b of ["spine05", "spine04", "spine03", "spine02"]) add(b, act.fore * 0.25, act.twist * 0.2, act.lean * 0.25);
+        add("spine01", 0, act.twist * 0.2, 0); add("neck01", -act.fore * 0.2, act.look * 0.2, -act.lean * 0.22); add("neck03", act.nod * 0.5 - act.fore * 0.2, act.look * 0.35, -act.lean * 0.22); add("head", act.nod * 0.5, act.look * 0.45, -act.lean * 0.2);
+        wide.forEach((q, i) => { if (!q) return; const a = act.arms[rig.names[i].endsWith(".L") ? 0 : 1], o = a.open * a.k; if (o > 0) { if (q.dot(local[i]) < 0) q.set(-q.x, -q.y, -q.z, -q.w); local[i].slerp(q, o); } });
+      }
       turn[0].copy(local[0]);
       for (let i = 1; i < n; i++) {
         const b = rig.names[i];
@@ -65,6 +77,7 @@ export const skeleton = (rig: Rig, names: PoseName[]) => {
           const left = i === limbs.armL.u1, k = left ? limbs.armL : limbs.armR, g = grips[left ? 0 : 1], loose = left ? free : 0;
           goal.copy(g.at).applyMatrix4(bars); hand.setFromRotationMatrix(bars).multiply(g.quat); bend.set(0, 0, 0); poles.forEach((p, j) => { if (w[j]) bend.addScaledVector(p[left ? 0 : 1], w[j]); });
           if (loose > 0) { for (const j of [k.u1, k.u2, k.l1, k.l2, k.end]) { turn[j].multiplyQuaternions(turn[up[j]], local[j]); hung(j); } goal.lerp(at[k.end], loose); hand.slerp(turn[k.end], loose); u.subVectors(at[k.l1], at[k.u1]).normalize(); bend.normalize().lerp(u, loose); }
+          const a = act?.arms[left ? 0 : 1]; if (a && a.k > 0) { goal.lerp(a.at, a.k); hand.slerp(a.quat, a.k); bend.normalize().lerp(u.copy(a.bend).normalize(), a.k); }
           reach(k, goal, bend, hand);
         } else if (i === limbs.legL.u1 || i === limbs.legR.u1) { const left = i === limbs.legL.u1, f = feet[left ? 0 : 1]; reach(left ? limbs.legL : limbs.legR, f.at, knees[left ? 0 : 1], f.quat); }
         else if (/^(upperarm|lowerarm|wrist|upperleg|lowerleg|foot)/.test(b)) continue;

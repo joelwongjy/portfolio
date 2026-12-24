@@ -31,6 +31,9 @@ export const noises = (bus: () => Bus) => {
       else { puff(300 * u, 2.4, 0.42 * v, 0.1, 0, side); puff(760 * u, 3, 0.26 * v, 0.07, 0.015, side); puff(1350 * u, 2.5, 0.14 * v, 0.09, 0.06, side); }
     },
     pops(side: number) { for (let i = 0; i < 3; i++) { const t = i * 0.11 + Math.random() * 0.05; puff(1500, 0.6, 0.3, 0.05, t, side); tone(300, 90, 0.2, 0.05, t, side); } },
+    bang(side: number, d: number) { const v = near(d); puff(1700, 0.5, 0.42 * v, 0.045, 0, side, 900, 0.001); tone(260, 80, 0.26 * v, 0.06, 0, side); },
+    /** rubber on rubber, or a string pulled through a fist */
+    squeak(side: number, d: number) { const v = near(d); tone(620 + Math.random() * 200, 980, 0.03 * v, 0.07, 0, side, "triangle"); puff(2100, 3, 0.05 * v, 0.09, 0.02, side, 2900, 0.02); },
     scrape(side: number) { puff(1650, 7, 0.07, 0.4, 0, side, 1180, 0.05); puff(2350, 11, 0.04, 0.3, 0.06, side, 1900, 0.04); },
   };
 };

@@ -3,7 +3,7 @@ import type * as T from "three";
 import type { Ctx } from "../core/types";
 import type { PoseName, Rig, Shapes } from "./rider/load";
 import type { looks } from "./rider/look";
-import type { Skeleton } from "./rider/pose";
+import type { Act, Skeleton } from "./rider/pose";
 import type { Scooter } from "./scooter";
 export type RiderState = {
   x: number; y: number; z: number;   // scooter centre on the ground, metres
@@ -23,6 +23,7 @@ export type Rider = {
   update: (dt: number, s: RiderState) => void;     // poses body, cloth, wheels, bars, suspension
   chest: T.Vector3;                                // world position for the camera to frame
   hold: ((dt: number) => void) | null;             // src/ride/crash takes the pose over here, after the riding pose has been worked out
+  again: (act: Act | null) => void;                // src/ride/steal works this frame's pose out once more, with the hands and trunk busy
   parts: { rig: Rig; poses: PoseName[]; bones: Skeleton; ride: Scooter; look: ReturnType<typeof looks>; shapes: Shapes; rows: Float32Array };
   ready: boolean;                                  // true when final textures are in
 };

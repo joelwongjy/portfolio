@@ -25,8 +25,9 @@ export const build: BuildRider = async (ctx) => {
   const at = Object.fromEntries(poses.map((k, i) => [k, i])) as Record<PoseName, number>, w: number[] = poses.map((_, i) => (i ? 0 : 1)), want = w.slice(), drift = { sink: 0, nod: 0, tilt: 0, look: 0, breathe: 0, slump: 0, sway: 0, thumb: 0, flap: 0 };
   const m = new T.Matrix4(), rows = look.bones, half = BONES * 16, now = { rush: 0, brake: 0, wave: 0, look: 0, tilt: 0, nod: 0, bob: 0, dip: 0, wind: 0, blow: 0 }; let time = 0, first = true;
   const put = (i: number, x: T.Matrix4) => x.toArray(rows, i * 16);
+  const write = () => { for (let i = 0; i < bones.skin.length; i++) put(i, m.multiplyMatrices(ride.body, bones.skin[i])); };
   const self: Rider = {
-    group, chest, ready: true, hold: null, parts: { rig, poses, bones, ride, look, shapes, rows },
+    group, chest, ready: true, hold: null, again(act) { bones.solve(w, ride.bars, drift, now.wave, act); write(); look.frames.needsUpdate = true; }, parts: { rig, poses, bones, ride, look, shapes, rows },
     update(dt, s) {
       time += dt;
       rows.copyWithin(half, 0, half);
@@ -45,7 +46,7 @@ export const build: BuildRider = async (ctx) => {
       drift.breathe = Math.sin(time * 1.75) * 0.011 * (1 - quick * 0.4); drift.sway = Math.sin(time * 0.71) * 0.010; drift.thumb = clamp(s.horn, 0, 1);
       drift.flap = wave * Math.sin(time * 8.5) * 0.26;
       bones.solve(w, ride.bars, drift, wave);
-      for (let i = 0; i < bones.skin.length; i++) put(i, m.multiplyMatrices(ride.body, bones.skin[i]));
+      write();
       for (const [n, i] of Object.entries(rig.extra)) put(i, ride.bones[n]);
       if (first) rows.copyWithin(half, 0, half);
       look.frames.needsUpdate = true;
