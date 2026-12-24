@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Phone test</title>
+<style>body{font:13px/1.35 -apple-system,system-ui,sans-serif;margin:14px;background:#fff;color:#111}h1{font-size:19px;margin:0 0 6px}#s{font-weight:600;margin-bottom:8px}pre{font:11px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;margin:0}.bad{color:#b00020;font-weight:700}</style>
+<h1>Phone test</h1><div id="s">Testing. Please wait.</div><pre id="o"></pre>
+<script type="module">
+const o=document.querySelector("#o"),say=(t,bad)=>{const d=document.createElement("div");if(bad)d.className="bad";d.textContent=t;o.append(d)},nap=t=>new Promise(r=>setTimeout(r,t));
+const limit=(p,t=12000)=>Promise.race([p,nap(t).then(()=>{throw Error("timeout")})]);
+const make=()=>{const c=document.createElement("canvas");c.width=c.height=16;const gl=c.getContext("webgl2",{antialias:false,powerPreference:"high-performance"});let lost=0;c.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=1});
+const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,"#version 300 es\n"+s);gl.compileShader(x);return x},p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,"out vec2 u;void main(){u=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;gl_Position=vec4(u*2.-1.,0,1);}"));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,"precision highp float;in vec2 u;uniform sampler2D t;out vec4 c;void main(){c=textureLod(t,u,0.);}"));gl.linkProgram(p);gl.useProgram(p);
+return{gl,lost:()=>lost,see(t){gl.bindTexture(gl.TEXTURE_2D,t);gl.drawArrays(gl.TRIANGLES,0,3);const b=new Uint8Array(1024);gl.readPixels(0,0,16,16,gl.RGBA,gl.UNSIGNED_BYTE,b);let a=0,k=0;for(let i=0;i<256;i++){a+=b[i*4]+b[i*4+1]+b[i*4+2];k+=b[i*4+3]}return[Math.round(a/768),Math.round(k/256)]}}};
+const up=(g,src,srgb)=>{const{gl}=g,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);const w=src.width,h=src.height,l=Math.floor(Math.log2(Math.max(w,h)))+1;gl.texStorage2D(gl.TEXTURE_2D,l,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,w,h);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);return t};
+const get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status+" "+u);return r.blob()},raw={premultiplyAlpha:"none",colorSpaceConversion:"none"};
+const ways={
+ "bitmap":async b=>createImageBitmap(b,raw),
+ "bitmap flipped":async b=>createImageBitmap(b,{...raw,imageOrientation:"flipY"}),
+ "bitmap shrunk":async b=>{const m=await createImageBitmap(b,raw);return createImageBitmap(m,{...raw,resizeWidth:512,resizeHeight:512,resizeQuality:"high"})},
+ "bitmap plain":async b=>createImageBitmap(b),
+ "img tag":async b=>{const i=new Image;i.src=URL.createObjectURL(b);await i.decode();return i},
+ "via canvas":async b=>{const m=await createImageBitmap(b),c=new OffscreenCanvas(m.width,m.height);c.getContext("2d").drawImage(m,0,0);return c}};
+const files=[["ride/road-bed_c.avif",1],["ride/green-leaves.avif",1],["ride/shops-tex-paint.avif",0],["ride/road-road_n.avif",0],["road/bed_c.webp",1],["green/leaves.webp",1]];
+try{
+ say(navigator.userAgent.replace("Mozilla/5.0 ",""));
+ const g=make(),gl=g.gl,ext=gl.getSupportedExtensions();
+ say(`screen ${innerWidth}x${innerHeight}@${devicePixelRatio}, max texture ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}, units ${gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)}`);
+ say("has: "+["WEBGL_multi_draw","OES_texture_float_linear","EXT_color_buffer_float","WEBGL_compressed_texture_astc","WEBGL_compressed_texture_etc"].map(e=>e.replace(/^(WEBGL|OES|EXT)_/,"")+(ext.includes(e)?" yes":" NO")).join(", "));
+ for(const [f,srgb] of files){const line=[];let bad=0;let b;try{b=await limit(get(f))}catch(e){say(f+" "+e.message,1);continue}
+  for(const[n,w] of Object.entries(ways)){let r;try{const s=await limit(w(b));const t=up(g,s,srgb),e=gl.getError();s.close?.();const v=g.see(t);gl.deleteTexture(t);r=e?"GLerr"+e:v[0]+v[1]===0?"BLANK":v[0]===0?"BLACK":"ok "+v[0]}catch(e){r="FAIL "+e.message.slice(0,40)}if(!r.startsWith("ok"))bad=1;line.push(n+": "+r)}
+  say(f+" ("+Math.round(b.size/1024)+"K)  "+line.join(" | "),bad)}
+ // memory: 2048 squares with mipmaps, 21 MB each, first ones checked again as we go
+ const c=new OffscreenCanvas(2048,2048),x=c.getContext("2d");x.fillStyle="#7a5";x.fillRect(0,0,2048,2048);const m=make(),kept=[];let end="";
+ for(let i=1;i<=56;i++){kept.push(up(m,c,0));m.gl.flush();if(i%4===0){const e=m.gl.getError(),v=[kept[0],kept[kept.length>>1],kept.at(-1)].map(t=>m.see(t)[0]);await nap(30);if(m.lost()){end="context lost";}else if(e)end="GL error "+e;else if(v.some(q=>q===0))end="textures went black "+v;if(end){say(`memory: ${end} at ${Math.round(i*21.3)} MB`,1);break}}}
+ if(!end)say("memory: "+Math.round(56*21.3)+" MB of pictures held without trouble");
+ say("game context after that: "+(g.lost()?"LOST":"alive"),g.lost());
+ document.querySelector("#s").textContent="Done. Please send a screenshot of this page.";
+}catch(e){say("stopped: "+(e.stack||e),1);document.querySelector("#s").textContent="Stopped early. Please send a screenshot of this page."}
+</script></html>
