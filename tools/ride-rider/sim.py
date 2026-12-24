@@ -58,7 +58,7 @@ def weld(pairs, n):
 
 def tris(q): q = np.asarray(q); return np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]) if q.shape[1] == 4 else q
 FABRIC = dict(shirt=dict(mass=.15, warp=420, shear=9, bend=3.5e-6, thick=.0040, friction=.24), shorts=dict(mass=.26, warp=800, shear=26, bend=2.2e-5, thick=.0050, friction=.55))
-WIND = dict(sit=2.6, leanL=3.4, leanR=3.4, rush=1.8, brake=1.0, wave=2.6)
+WIND = dict(sit=2.6, leanL=3.4, leanR=3.4, rush=1.8, brake=1.0, wave=2.6, stand=.35, reach=.5)
 
 
 class Set(ctypes.Structure):
@@ -87,18 +87,19 @@ def main():
         c = GARMENT[what](h); P = start(b, c, what); body = np.stack([v0, v0]); when = [0, 60]; frames = 120
     else:
         z = np.load(f"{OUT}/{what}_rest.npz"); h = float(z["h"]); c = GARMENT[what](h); P = z["x"][-1].astype(float) @ facing(0).T; stand = P; loc0 = [facing(0) if i == 0 else np.eye(3) for i in range(len(BONES))]; root0 = facing(0) @ b.head[0]
-        if pose == "rush": P = np.load(f"{OUT}/{what}_sit.npz")["x"][-1].astype(float); _, p0, loc0 = resolve(b, keys()["sit"]); root0 = p0[0]          # he is already sitting when he leans into it
-        R, p, loc = resolve(b, keys()[pose]); steps = 24; down = 70; settle = 84; frames = down + settle; when = [down * s / steps for s in range(steps + 1)] + [frames]; fr = []; Ms = []
+        if pose == "rush": P = np.load(f"{OUT}/{what}_sit.npz")["x"][-1].astype(float); _, p0, loc0 = resolve(b, keys(b)["sit"]); root0 = p0[0]          # he is already sitting when he leans into it
+        R, p, loc = resolve(b, keys(b)[pose]); steps = 24; down = 70; settle = 84; frames = down + settle; when = [down * s / steps for s in range(steps + 1)] + [frames]; fr = []; Ms = []
         for s in range(steps + 1): t = s / steps; t = t * t * (3 - 2 * t); L = np.array([loc0[i] @ part(loc0[i].T @ loc[i], t) for i in range(len(BONES))]); M = matrices(b, *fk(b, L, root0 * (1 - t) + p[0] * t)); Ms.append(M); fr.append(skin(v0, w0, M))
         body = np.array(fr + [fr[-1]]); Ms.append(Ms[-1])
     fric = [np.ones(len(bt))]; thick = [np.ones(len(bt))]; btri = [bt]; n0 = len(v0); K = [body]
-    if not sewing:                     # the seat comes up to meet him
+    afoot = pose in ("stand", "reach")
+    if not sewing and not afoot:       # the seat comes up to meet him
         for n, v, q in seat():
             q = tris(q); g = np.cross(v[q[:, 1]] - v[q[:, 0]], v[q[:, 2]] - v[q[:, 0]]); q = q if (g * (v[q[:, 0]] - v.mean(0))).sum() > 0 else q[:, ::-1]
             off = lambda t, n=n: 0 * V([0, 0, 0]) if pose == "rush" else V([0, -.45, 0] if n == "seat" else [0, .06, .42]) * max(0, 1 - t / .85) ** 1.2
             K.append(np.array([v + off(min(1, w / 70)) for w in when])); btri.append(q + n0); n0 += len(v); fric.append(np.full(len(q), 1.4 if what == "shorts" else .8)); thick.append(np.ones(len(q)))
     if what == "shirt":                # the shorts are already on
-        z = np.load(f"{OUT}/shorts_{'sit' if pose == 'wave' else pose}.npz"); w_ = weld(z["pairs"], z["x"].shape[1]); q = w_[z["tri"]]; q = q[(q[:, 0] != q[:, 1]) & (q[:, 1] != q[:, 2]) & (q[:, 0] != q[:, 2])]
+        z = np.load(f"{OUT}/shorts_{dict(wave='sit', reach='stand').get(pose, pose)}.npz"); w_ = weld(z["pairs"], z["x"].shape[1]); q = w_[z["tri"]]; q = q[(q[:, 0] != q[:, 1]) & (q[:, 1] != q[:, 2]) & (q[:, 0] != q[:, 2])]
         z_, tw = z["anim"], z["when"]; A = np.stack([z["x"][-1]] * 2) if sewing else np.stack([(lambda k: (lambda a: z_[k - 1] * (1 - a) + z_[k] * a)((w - tw[k - 1]) / (tw[k] - tw[k - 1])))(int(np.clip(np.searchsorted(tw, w), 1, len(tw) - 1))) for w in when])
         K.append(A); btri.append(q + n0); n0 += A.shape[1]; fric.append(np.full(len(q), .3)); thick.append(np.full(len(q), .55))
     body = np.concatenate(K, 1); btri = np.concatenate(btri); fric = np.concatenate(fric); thick = np.concatenate(thick)

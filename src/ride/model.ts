@@ -4,6 +4,8 @@ export const COURSE = { start: 3.4, finish: -83, stop: -91.5 };
 export type Box = { x: number; z: number; w: number; l: number };   // half width, half length
 export type Ground = { height: (x: number, z: number) => number; kerb: (x: number, z: number) => number; rail: (x: number, z: number) => boolean };
 export type Want = { steer: number; brake: boolean; boost: boolean; horn: boolean; go?: boolean };
+/** What src/ride/crash adds: it is asked about every hard contact, and while he is off the scooter it has the wheel. (nx, nz) points away from what was met. */
+export type Crash = { on: boolean; hit: (kind: "face" | "side" | "kerb", nx: number, nz: number, speed: number, box: Box | null) => boolean; step: (dt: number, want: Want) => void };
 export type Event = "go" | "kerb" | "rail" | "bounce" | "drift" | "boost" | "splash" | "person" | "finish" | "stop" | "park";
 
 const ease = (k: number, dt: number) => 1 - Math.exp(-k * dt), clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -12,7 +14,7 @@ const CRUISE = 7.7, QUICK = 9.4, WIDE = 0.3, LONG = 0.62;
 // A mobility scooter with ideas above its station: instant electric shove, a wide lazy sway, and just enough grip to be cheeky with.
 export const ride = (ground: Ground, boxes: Box[], pools: [number, number, number, number][], people: { x: number; z: number }[], tell: (e: Event, force: number) => void) => {
   const s: RiderState = { x: 1.35, y: 0, z: COURSE.start, heading: 0, pitch: 0, roll: 0, speed: 0, steer: 0, lean: 0, rush: 0, bump: 0, horn: 0, wave: 0, look: 0 };
-  const more = { time: 0, mode: "wait" as "wait" | "ride" | "finish" | "done", course: 0, drift: 0, twist: 0, sway: 0, swing: 0, lift: 0, side: 0, calm: 0, rail: false, wet: false, since: 0, held: 0, still: 0, best: 0, jolt: 0, turn: 0, wobble: 0, aside: 0, parked: false, shy: true };
+  const more = { time: 0, mode: "wait" as "wait" | "ride" | "finish" | "done", course: 0, drift: 0, twist: 0, sway: 0, swing: 0, lift: 0, side: 0, calm: 0, rail: false, wet: false, since: 0, held: 0, still: 0, best: 0, jolt: 0, turn: 0, wobble: 0, aside: 0, parked: false, shy: true, crash: null as Crash | null };
   const reset = () => {
     Object.assign(s, { x: 1.35, z: COURSE.start, heading: 0, pitch: 0, roll: 0, speed: 0, steer: 0, lean: 0, rush: 0, bump: 0, horn: 0, wave: 0, look: 0 });
     Object.assign(more, { time: 0, mode: "wait", course: 0, drift: 0, twist: 0, sway: 0, swing: 0, lift: 0, side: 0, calm: 0, rail: false, wet: false, since: 0, held: 0, still: 0, best: 0, jolt: 0, turn: 0, wobble: 0, aside: 0, parked: false });
@@ -28,6 +30,7 @@ export const ride = (ground: Ground, boxes: Box[], pools: [number, number, numbe
   // Riding into somebody costs speed and balance, never the ride.
   const knock = (side: number, hard: number) => { s.speed *= 0.6; more.swing += side * Math.min(1.5, 0.3 + hard * 0.15); more.wobble = Math.min(1, 0.35 + hard * 0.09); more.jolt = Math.max(more.jolt, 0.7); more.calm = 0.7; tell("person", hard); };
   const step = (dt: number, want: Want) => {
+    if (more.crash?.on) { more.time += dt; more.crash.step(dt, want); return; }
     s.horn += ((want.horn ? 1 : 0) - s.horn) * ease(want.horn ? 40 : 14, dt);
     if (more.mode === "wait") { more.since += dt; s.look = Math.sin(more.since * 0.9) * 0.16; settle(0); return; }
     more.time += dt;
@@ -82,6 +85,7 @@ export const ride = (ground: Ground, boxes: Box[], pools: [number, number, numbe
     if (edge < gap) {
       const e = 0.1, slope = ground.kerb(s.x + e, s.z) - ground.kerb(s.x - e, s.z), out = Math.sign(slope) || -Math.sign(s.x), hit = Math.abs(vx);
       s.x += out * (gap - edge);
+      if (more.crash?.hit("kerb", out, 0, hit, null)) return;
       if (hit > 0.4 && more.calm <= 0) { tell("kerb", hit); more.jolt = Math.min(1, 0.4 + hit * 0.22); more.calm = 0.3; s.speed *= 1 - Math.min(0.16, hit * 0.04); more.swing += -out * hit * 0.35; }
       more.course = -out * Math.min(0.2, Math.abs(more.course) * 0.5 + 0.04);
     }
@@ -89,6 +93,7 @@ export const ride = (ground: Ground, boxes: Box[], pools: [number, number, numbe
       const px = s.x - b.x, pz = s.z - b.z, dx = Math.abs(px) - b.w - WIDE, dz = Math.abs(pz) - b.l - LONG;
       if (dx >= 0 || dz >= 0) continue;
       const hit = Math.abs(s.speed), out = Math.sign(px) || 1;
+      if (dx > dz * 0.8 ? more.crash?.hit("side", out, 0, Math.abs(vx), b) : more.crash?.hit("face", 0, Math.sign(pz), Math.abs(vz), b)) return;
       if (dx > dz * 0.8) { s.x -= out * dx; more.course = -out * Math.max(0.05, Math.abs(more.course) * 0.35); s.speed *= 0.86; }
       else { s.z -= Math.sign(pz) * dz; s.speed = -Math.min(2.2, hit * 0.3); const open = Math.sign(-b.x) || 1; more.course = 0; more.aside = open * 1.9; more.swing += open * 0.8; }
       if (more.calm <= 0) { tell("bounce", hit); more.jolt = 1; more.calm = 0.35; }
@@ -119,6 +124,6 @@ export const ride = (ground: Ground, boxes: Box[], pools: [number, number, numbe
     void was;
   };
   reset();
-  return { s, more, reset, step, knock, go: () => { if (more.mode === "wait") { more.mode = "ride"; tell("go", 1); } } };
+  return { s, more, reset, step, knock, settle, go: () => { if (more.mode === "wait") { more.mode = "ride"; tell("go", 1); } } };
 };
 export type Model = ReturnType<typeof ride>;

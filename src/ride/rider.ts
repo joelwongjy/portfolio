@@ -4,7 +4,7 @@ import { load, type PoseName } from "./rider/load";
 import { BONES, looks, rings, strip } from "./rider/look";
 import { skeleton } from "./rider/pose";
 import { scooter } from "./scooter";
-import type { BuildRider } from "./rider-types";
+import type { BuildRider, Rider } from "./rider-types";
 
 const { clamp, smoothstep } = T.MathUtils, ease = (k: number, dt: number) => 1 - Math.exp(-k * dt);
 const phone = () => { const q = new URLSearchParams(location.search); return q.has("phone") || (matchMedia("(pointer: coarse)").matches && !q.has("desk")); };
@@ -25,8 +25,8 @@ export const build: BuildRider = async (ctx) => {
   const at = Object.fromEntries(poses.map((k, i) => [k, i])) as Record<PoseName, number>, w: number[] = poses.map((_, i) => (i ? 0 : 1)), want = w.slice(), drift = { sink: 0, nod: 0, tilt: 0, look: 0, breathe: 0, slump: 0, sway: 0, thumb: 0, flap: 0 };
   const m = new T.Matrix4(), rows = look.bones, half = BONES * 16, now = { rush: 0, brake: 0, wave: 0, look: 0, tilt: 0, nod: 0, bob: 0, dip: 0, wind: 0, blow: 0 }; let time = 0, first = true;
   const put = (i: number, x: T.Matrix4) => x.toArray(rows, i * 16);
-  return {
-    group, chest, ready: true,
+  const self: Rider = {
+    group, chest, ready: true, hold: null, parts: { rig, poses, bones, ride, look, shapes, rows },
     update(dt, s) {
       time += dt;
       rows.copyWithin(half, 0, half);
@@ -53,6 +53,9 @@ export const build: BuildRider = async (ctx) => {
       group.position.set(s.x, s.y, s.z); group.rotation.set(s.pitch, s.heading, s.roll, "YXZ");
       chest.copy(bones.at[bones.id.spine01]).applyMatrix4(ride.body);
       first = false;
+      // off the scooter the body is no longer the riding pose's business
+      self.hold?.(dt);
     },
   };
+  return self;
 };

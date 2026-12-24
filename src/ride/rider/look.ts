@@ -4,7 +4,7 @@ import { CARRY, motion } from "../../core/motion";
 import type { Ctx } from "../../core/types";
 import { ROW, type Drape } from "./load";
 
-export const BONES = 78, POSES = 6;
+export const BONES = 83, POSES = 8;
 type Kind = "cloth" | "skin" | "hair" | "hard" | "bars" | "load" | "smear";
 
 // ------------------------------------------------------------------ vertices: poses blended, wind added, then carried by the bones of this frame and of the last
@@ -167,7 +167,7 @@ export const looks = (ctx: Ctx, low: boolean, drape: Drape, uvs: Record<string, 
   const pic = (url: string, srgb = false, clamp = false) => { const t = ctx.tex(`ride/${url}.webp`, { srgb, clamp }); t.flipY = false; t.anisotropy = Math.max(t.anisotropy, low ? 4 : 8); return t; };
   const bones = new Float32Array(BONES * 4 * 4 * 2), frames = new T.DataTexture(bones, BONES * 4, 2, T.RGBAFormat, T.FloatType);
   frames.needsUpdate = true;
-  const shared = { uBones: { value: frames }, uSeen: motion.seen, uCarry: motion.on, uWide: motion.size, uDetail: { value: layers }, uBlur: { value: 0 }, uPlace: { value: drape.place }, uTurn: { value: drape.turn }, uRows: { value: drape.rows }, uPose: { value: [1, 0, 0, 0, 0, 0] }, uWind: { value: new T.Vector4() } };
+  const shared = { uBones: { value: frames }, uSeen: motion.seen, uCarry: motion.on, uWide: motion.size, uDetail: { value: layers }, uBlur: { value: 0 }, uPlace: { value: drape.place }, uTurn: { value: drape.turn }, uRows: { value: drape.rows }, uPose: { value: [1, 0, 0, 0, 0, 0, 0, 0] }, uWind: { value: new T.Vector4() } };
   const lin = (hex: string) => new T.Color(hex);
   const own: Record<Kind, Record<string, T.IUniform>> = {
     cloth: { uPrint: { value: pic(`rider/print${end}`, true) }, uSeams: { value: pic(`rider/seams${end}`, false, true) } },

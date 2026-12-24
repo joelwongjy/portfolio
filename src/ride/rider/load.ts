@@ -5,7 +5,7 @@ import type { Ctx } from "../../core/types";
 
 type Span = [at: number, bytes: number];
 type Sheet = { verts: number; index: number; uv: number; f: Span; p: Span; u: Span; x: Span; j: Span; w: Span; n?: Span; mp?: Span[]; mn?: Span[] };
-export type PoseName = "sit" | "leanL" | "leanR" | "rush" | "brake" | "wave";
+export type PoseName = "sit" | "leanL" | "leanR" | "rush" | "brake" | "wave" | "stand" | "reach";
 type Grip = { at: number[]; quat: number[] };
 export type Rig = {
   names: string[]; up: number[]; head: number[][]; step: number[][]; poses: Record<PoseName, { root: number[]; quats: number[][] }>;

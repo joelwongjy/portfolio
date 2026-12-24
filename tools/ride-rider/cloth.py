@@ -3,7 +3,7 @@ Output per pose is a position and normal already pulled back through the skeleto
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from poses import *
 from patterns import *
-POSES = ["sit", "leanL", "leanR", "rush", "brake", "wave"]
+POSES = ["sit", "leanL", "leanR", "rush", "brake", "wave", "stand", "reach"]
 TEAL, KHAKI, BUTTON, INNER = 0, 1, 2, 3
 unit = lambda a: a / (np.linalg.norm(a, axis=-1, keepdims=True) + 1e-12)
 
@@ -14,7 +14,7 @@ class Drape:
         s.what = what; s.pos, s.nor = {}, {}; z0 = np.load(f"{OUT}/{what}_rest.npz"); s.c = GARMENT[what](float(z0["h"])); s.weld = s.c.welded(); g = np.unique(s.weld, return_inverse=True)[1]; tri = s.c.tri; f = g[tri]; n = g.max() + 1; s.names = list(s.c.pieces)
         E = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0); deg = np.maximum(np.bincount(E.ravel(), minlength=n), 1)[:, None]
         for p in POSES + ["rest"]:
-            q = "sit" if what == "shorts" and p == "wave" else p; x = np.load(f"{OUT}/{what}_{q}.npz")["x"][-1].astype(float); x = np.stack([np.bincount(g, x[:, j]) for j in range(3)], 1) / np.bincount(g)[:, None]
+            q = dict(wave="sit", reach="stand").get(p, p) if what == "shorts" else p; x = np.load(f"{OUT}/{what}_{q}.npz")["x"][-1].astype(float); x = np.stack([np.bincount(g, x[:, j]) for j in range(3)], 1) / np.bincount(g)[:, None]
             for k in (.45, -.46, .4, -.41):           # takes the solver's grain off, leaves the folds
                 a = np.zeros_like(x); np.add.at(a, E[:, 0], x[E[:, 1]]); np.add.at(a, E[:, 1], x[E[:, 0]]); x = x + k * (a / deg - x)
             m = np.zeros_like(x); c = np.cross(x[f[:, 1]] - x[f[:, 0]], x[f[:, 2]] - x[f[:, 0]]); [np.add.at(m, f[:, k], c) for k in range(3)]; s.pos[p], s.nor[p] = x[g], unit(m)[g]

@@ -38,6 +38,8 @@ type Actor = {
 };
 export type Hit = { x: number; y: number; z: number; force: number; count: number };
 export const hits = new Set<(h: Hit) => void>();
+/** For src/ride/crash, when it is the rider who falls: everybody looks, whoever is in his way is bumped, and dust and soft shadows are lent to him. */
+export const stir = { watch: (_x: number, _z: number, _long = 5) => {}, crowd: (_x: number, _z: number) => 9, bump: (_x: number, _z: number, _vx: number, _vz: number) => {}, dust: (_x: number, _z: number, _hard: number) => {}, blob: (_x: number, _y: number, _z: number, _wide: number) => {} };
 
 export const build: BuildExtra = ({ ctx, model, ground, boxes = [], pace, shake, knock }) => {
   const crew = ctx.parts.people as unknown as { herd: Herd; guests: Guest[]; vehicles: unknown[]; cast: Cast[]; group: T.Group; react: (i: number, kind: string, then?: string | null) => void }, { herd, guests, cast } = crew, few = !!ctx.thrift, CAP = few ? 3 : 6;
@@ -273,6 +275,15 @@ export const build: BuildExtra = ({ ctx, model, ground, boxes = [], pace, shake,
     for (const { who, o } of bags) { const e = (who.i * BONES + B.handR) * 12, j = who.k.j, J = herd.joints, h = B.handR * 3, p = [0, 1, 2].map((m) => J[e + m * 4] * j[h] + J[e + m * 4 + 1] * j[h + 1] + J[e + m * 4 + 2] * j[h + 2] + J[e + m * 4 + 3]); const low = who.do === "crouch" && who.doing > 0.3; o.visible = herd.seen[who.i] >= 0; const y = low ? ground.height(p[0], p[2]) + 0.272 : p[1] - 0.075; o.position.set(low ? o.position.x : p[0], o.position.y + (y - o.position.y) * (low ? Math.min(1, dt * 9) : 1), low ? o.position.z : p[2]); o.quaternion.setFromAxisAngle(up, who.a.yaw + Math.PI / 2); }
     if (thrown.feast && !thrown.live.some((b) => b.kind === "popcorn")) thrown.feast = ctx.crumbs = null;
   };
+  stir.blob = blob; stir.dust = (x, z, hard) => thrown.dust(x, road.height(x, z), z, hard);
+  stir.crowd = (x, z) => { let d = 9; for (const q of actors) if (Math.abs(q.a.x - x) < d && herd.seen[q.i] >= 0) d = Math.min(d, near(q, x, z)); return d; };
+  stir.watch = (x, z, long = 5) => {
+    for (const q of actors) {
+      const d = near(q, x, z); if (!q.can || seated(q) || !standing(q) || q.aids || q.push || q.state === "sore" || q.state === "leave" || d > 14 || Math.abs(q.a.x) > 7.6 || (d > 6 && R() < 0.3)) continue; q.g.glance = 0.1;
+      watch(q, x, z, long + R() * 3); if (q.g.gear === "phone" && R() < 0.6) { q.film = 1; q.g.hold = "phone"; q.g.stand = clips[q.woman ? "photoF" : "photoM"]; } else if (!q.g.hold) { q.do = "gasp"; q.doing = -0.12 - R() * 0.4 - d * 0.03; face(q, 2.7); if (d < 7 && R() < 0.5) noise.gasp(aside(q.a.x), d, R() * 0.3); }
+    }
+  };
+  stir.bump = (x, z, vx, vz) => { const v = Math.hypot(vx, vz); if (v < 0.8) return; for (const q of actors) if (q.can && standing(q) && !seated(q) && near(q, x, z) < 0.5 && !(q.state === "shove" && q.push!.t < 0.4)) { shove(q, "stumble", (vx / v) * 0.6, (vz / v) * 0.6, 0.6, 0.75, 0.42); face(q, 2.8); noise.gasp(aside(q.a.x), 2); } };
   void qrot;
   const reset = () => {
     thrown.reset(); ctx.crumbs = null; say.reset(); count = heat = slow = rest = 0;

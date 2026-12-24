@@ -134,9 +134,9 @@ const view = follow(camera, model, rider.chest, ctx.calm, (x, z) => {
   for (let i = 0; i < 8; i++) { const gap = 0.25 - kerbDistance(to, z); if (gap <= 0) break; to -= Math.sign(to) * Math.max(0.05, gap); }
   return to - x;
 }, () => visitors.filter((g) => !g.agent.group.parked && g.agent.group.fade > 0.1).map((g) => g.agent));
-// Anything more that should happen when things meet lives in ./fall and is picked up here if it is there.
+// Anything more that should happen when things meet lives in ./fall and ./crash and is picked up here if it is there.
 const pace = { scale: 1 }, extras: Extra[] = [], kick = (n: number) => { if (!ctx.calm) view.eye.kick = Math.max(view.eye.kick, Math.min(1, n)); };
-for (const load of Object.values(import.meta.glob<{ build: BuildExtra }>("./fall/index.ts"))) {
+for (const load of Object.values({ ...import.meta.glob<{ build: BuildExtra }>("./fall/index.ts"), ...import.meta.glob<{ build: BuildExtra }>("./crash/index.ts") })) {
   const more = await (await load()).build({ ctx, model, rider, ground, boxes, pace, shake: kick, knock: model.knock, warm });
   if (more.group) { warm(more.group); scene.add(more.group); }
   extras.push(more);

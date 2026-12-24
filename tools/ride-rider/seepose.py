@@ -3,11 +3,11 @@ import bpy; from poses import *; import show
 O = OUT + "/old/"
 def old(n): return np.fromfile(O + n + ".v", np.float32).reshape(-1, 8), np.fromfile(O + n + ".i", np.uint32).reshape(-1, 3)
 b = Body(); used = np.unique(b.quads); mp = -np.ones(len(b.v), int); mp[used] = np.arange(len(used)); q = mp[b.quads]
-show.clear(); show.stage((560, 560), samples=8); only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(keys())
+show.clear(); show.stage((560, 560), samples=8); only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(keys(Body()))
 for n in ("body", "tiller", "leverL", "leverR"):
     v, f = old(n); show.mesh("s_" + n, v[:, :3], f, (.25, .05, .05) if n == "body" else (.12, .12, .13))
 for n in only:
-    k = keys()[n]; R, p, _ = resolve(b, k)
+    k = keys(b)[n]; R, p, _ = resolve(b, k)
     for o in list(bpy.data.objects):
         if o.name.startswith("rider"): bpy.data.objects.remove(o)
     show.mesh("rider", skin(b.v[used], b.w[used], matrices(b, R, p)), q, (.62, .5, .42))

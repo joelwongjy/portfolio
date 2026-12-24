@@ -114,11 +114,13 @@ export const grounded = (k: Skel, s: Stance, f: Frame, hold: Float32Array, dt: n
     c[at] = u * cs + (y * w - z * v) * sn; c[at + 1] = v * cs + side * sn; c[at + 2] = w * cs + (x * v - y * u) * sn; again = true;
     for (let m = 0; m < 3; m++) hold[i * 3 + m] = c[at + m];
   }
+  if (again) solve(k, s, f); again = false;
   // however it came about, no elbow or knee swings faster than this
   for (let i = 0; i < 4; i++) {
     const [a0, b0, e0] = LIMB[i], at = i < 2 ? C.elbow + i * 3 : C.knee + (i - 2) * 3, h = 12 + i * 3, { p } = f;
     let u = p[e0 * 3] - p[a0 * 3], v = p[e0 * 3 + 1] - p[a0 * 3 + 1], w = p[e0 * 3 + 2] - p[a0 * 3 + 2]; const l = Math.hypot(u, v, w) || 1; u /= l; v /= l; w /= l;
     let x = p[b0 * 3] - p[a0 * 3], y = p[b0 * 3 + 1] - p[a0 * 3 + 1], z = p[b0 * 3 + 2] - p[a0 * 3 + 2]; const d = x * u + y * v + z * w; x -= d * u; y -= d * v; z -= d * w; const n = Math.hypot(x, y, z); if (n < 0.02) continue; x /= n; y /= n; z /= n;
+    { const g = hold[h] * u + hold[h + 1] * v + hold[h + 2] * w, X = hold[h] - g * u, Y = hold[h + 1] - g * v, Z = hold[h + 2] - g * w, N = Math.hypot(X, Y, Z); if (N > 0.05) { hold[h] = X / N; hold[h + 1] = Y / N; hold[h + 2] = Z / N; } } // carried along as the limb itself swings
     if (hold[h] || hold[h + 1] || hold[h + 2]) { const a = Math.acos(clamp(x * hold[h] + y * hold[h + 1] + z * hold[h + 2], -1, 1)), most = dt * 11; near(hold, h, x, y, z, a > most ? most / a : 1); if (a > most) { for (let m = 0; m < 3; m++) c[at + m] = hold[i * 3 + m] = hold[h + m]; again = true; } } else { hold[h] = x; hold[h + 1] = y; hold[h + 2] = z; }
   }
   if (again) solve(k, s, f);

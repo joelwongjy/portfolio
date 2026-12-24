@@ -35,8 +35,8 @@ const leg = (s: number): Limit[] => [
 const spine = (cone: number, twist: number): Limit => ({ kind: 0, cone: cone * D, twist: [-twist * D, twist * D], mid: [0, 1, 0], bone: 5, fold: [0, 0] });
 export const LIMITS: Limit[] = [spine(0, 0), spine(30, 16), spine(30, 26), { ...spine(46, 58) }, ...side(1), ...side(-1), ...leg(1), ...leg(-1)];
 
-/** Something hard that moves: the scooter. Boxes are centre and half size in its own axes (x right, y up, z back). */
-export type Mover = { x: number; y: number; z: number; heading: number; vx: number; vz: number; spin: number; boxes: number[][] };
+/** Something hard that moves: the scooter. Boxes are centre and half size in its own axes (x right, y up, z back). One that has fallen over has a full `turn` in place of a heading, and turns about all axes (`roll`, radians a second). */
+export type Mover = { x: number; y: number; z: number; heading: number; vx: number; vz: number; spin: number; boxes: number[][]; turn?: Float64Array; roll?: number[] };
 export type World = {
   height: (x: number, z: number) => number;
   /** distance to the kerb; only near one does the slope of the ground matter */
@@ -48,7 +48,7 @@ export type World = {
 type Dot = { b: number; x: number; y: number; z: number; r: number };
 
 let SLID = 0, INTO = 0;
-const T = new Float64Array(24), Q = new Float64Array(16);
+const T = new Float64Array(24), Q = new Float64Array(16), TURN = new Float64Array(4);
 
 // The same few functions again, for this file's own arrays only: kept apart from the general ones they run twice as fast.
 const mul = (o: Float64Array, i: number, a: Float64Array, j: number, b: Float64Array, k: number) => {
@@ -279,8 +279,9 @@ export class Ragdoll {
     if (!m || this.freed > 0) return;
     const c = Math.cos(m.heading), n = Math.sin(m.heading);
     for (let i = 0; i < dots.length; i++) {
-      const o = i * 3, r = dots[i].r, dx = at[o] - m.x, dz = at[o + 2] - m.z; if (Math.abs(dx) > 1.4 || Math.abs(dz) > 1.4) continue;
-      const lx = dx * c - dz * n, lz = dx * n + dz * c, ly = at[o + 1] - m.y;
+      const o = i * 3, r = dots[i].r, dx = at[o] - m.x, dz = at[o + 2] - m.z; if (Math.abs(dx) > 1.4 || Math.abs(dz) > 1.4 || (m.turn && (dots[i].b === 6 || dots[i].b === 9))) continue; // a hand is never pinned under what tumbles
+     
+      let lx = dx * c - dz * n, lz = dx * n + dz * c, ly = at[o + 1] - m.y; if (m.turn) { if (Math.abs(ly) > 1.4) continue; TURN[0] = -m.turn[0]; TURN[1] = -m.turn[1]; TURN[2] = -m.turn[2]; TURN[3] = m.turn[3]; rot(T, 12, TURN, 0, dx, ly, dz); lx = T[12]; ly = T[13]; lz = T[14]; }
       for (const [bx, by, bz, hx, hy, hz] of m.boxes) {
         const px = lx - bx, py = ly - by, pz = lz - bz, ex = Math.abs(px) - hx, ey = Math.abs(py) - hy, ez = Math.abs(pz) - hz;
         if (ex > r || ey > r || ez > r) continue;
@@ -289,8 +290,8 @@ export class Ragdoll {
         if (g > 0) { if (g >= r) continue; u = (Math.sign(px) * gx) / g; v = (Math.sign(py) * gy) / g; w = (Math.sign(pz) * gz) / g; deep = r - g; }
         else if (ez > ex && ez > ey) { w = Math.sign(pz) || -1; deep = r - ez; } else if (ex > ey) { u = Math.sign(px) || 1; deep = r - ex; } else { v = Math.sign(py) || 1; deep = r - ey; }
         // the point of the scooter that is touched moves with it, and round with it
-        const vx = m.vx + m.spin * dz, vz = m.vz - m.spin * dx;
-        this.contact(i, u * c + w * n, v, -u * n + w * c, deep, vx, vz, 0.35, this.at[o + 1] - r < floor[i] + 0.02 && dots[i].b > 10 ? 1 : 2.4); this.touch[i] |= 2; this.hitBy = this.age;
+        const dy = at[o + 1] - m.y, vx = m.vx + m.spin * dz - (m.roll ? m.roll[2] * dy : 0), vz = m.vz - m.spin * dx + (m.roll ? m.roll[0] * dy : 0); if (m.turn) rot(T, 12, m.turn, 0, u, v, w); else { T[12] = u * c + w * n; T[13] = v; T[14] = -u * n + w * c; }
+        this.contact(i, T[12], T[13], T[14], deep, vx, vz, 0.35, this.at[o + 1] - r < floor[i] + 0.02 && dots[i].b > 10 ? 1 : m.turn ? 1.1 : 2.4); this.touch[i] |= 2; this.hitBy = this.age;
         break;
       }
     }

@@ -1,6 +1,10 @@
 // The contract between src/ride/rider.ts (rider agent) and src/ride/main.ts (game agent). Scooter only.
 import type * as T from "three";
 import type { Ctx } from "../core/types";
+import type { PoseName, Rig, Shapes } from "./rider/load";
+import type { looks } from "./rider/look";
+import type { Skeleton } from "./rider/pose";
+import type { Scooter } from "./scooter";
 export type RiderState = {
   x: number; y: number; z: number;   // scooter centre on the ground, metres
   heading: number;                   // radians; 0 rides towards -z (the castle), positive turns left
@@ -18,6 +22,8 @@ export type Rider = {
   group: T.Object3D;                               // rider and scooter; add to the scene
   update: (dt: number, s: RiderState) => void;     // poses body, cloth, wheels, bars, suspension
   chest: T.Vector3;                                // world position for the camera to frame
+  hold: ((dt: number) => void) | null;             // src/ride/crash takes the pose over here, after the riding pose has been worked out
+  parts: { rig: Rig; poses: PoseName[]; bones: Skeleton; ride: Scooter; look: ReturnType<typeof looks>; shapes: Shapes; rows: Float32Array };
   ready: boolean;                                  // true when final textures are in
 };
 export type BuildRider = (ctx: Ctx) => Promise<Rider>;

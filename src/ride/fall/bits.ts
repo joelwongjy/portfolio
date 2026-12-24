@@ -113,7 +113,7 @@ export const bits = (herd: Herd, ground: Ground, few: boolean, heard: (kind: Kin
         run(corns, corn, false); run(drops, wet, true);
       }
       for (const q of stains) if (q.m.visible && q.t < 3) { q.t += dt; const k = 1 - Math.exp(-q.t * 2.6); q.m.scale.set(0.25 + 0.75 * k, 1, 0.25 + 0.75 * k); }
-      let any = 0; puffs.forEach((p, i) => { if (p.t < 0.9) { any = 1; p.t += dt; const f = Math.exp(-dt * 3.4); p.vx *= f; p.vz *= f; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 0.13; const u = p.t / 0.9, size = p.s * (1 + u * 2.2); m4.makeScale(size, Math.max(0, 0.26 * (1 - u) ** 1.5 * Math.min(1, u * 12)), size).setPosition(p.x, p.y + size * 0.2, p.z); dusty.setMatrixAt(i, m4); } else dusty.setMatrixAt(i, none); });
+      let any = 0; puffs.forEach((p, i) => { if (p.t < 0.9) { any = 1; p.t += dt; const f = Math.exp(-dt * 3.4); p.vx *= f; p.vz *= f; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 0.13; const u = p.t / 0.9, size = p.s * (1 + u * 2.2); m4.makeScale(size, Math.max(0, 0.26 * Math.max(0, 1 - u) ** 1.5 * Math.min(1, u * 12)), size).setPosition(p.x, p.y + size * 0.2, p.z); dusty.setMatrixAt(i, m4); } else dusty.setMatrixAt(i, none); });
       if (any || dusty.count) { dusty.count = any ? PUFFS : 0; dusty.instanceMatrix.needsUpdate = true; }
     },
     reset() {

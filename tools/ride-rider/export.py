@@ -43,7 +43,7 @@ def ground(): return np.array([[-3., 0, -3], [-3, 0, 3], [3, 0, 3], [3, 0, -3]])
 def frames(p, f): n = np.zeros_like(p); c = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); [np.add.at(n, f[:, k], c) for k in range(3)]; return unit(n)
 
 
-b = Body(); K = keys(); POSE = {k: resolve(b, K[k]) for k in POSES}; MAT = {k: matrices(b, R, p) for k, (R, p, _) in POSE.items()}
+b = Body(); K = keys(b); POSE = {k: resolve(b, K[k]) for k in POSES}; MAT = {k: matrices(b, R, p) for k, (R, p, _) in POSE.items()}
 used = np.unique(b.quads); mp = -np.ones(len(b.v), int); mp[used] = np.arange(len(used)); btri = mp[np.concatenate([b.quads[:, [0, 1, 2]], b.quads[:, [0, 2, 3]]])]; BV, BW = b.v[used], b.w[used]
 # ------------------------------------------------------------------ the scooter
 sc = scooter.build(1. if HI else .72, .74 if HI else .5); O = OUT + "/old/"; old = lambda n: (np.fromfile(O + n + ".v", np.float32).reshape(-1, 8).astype(float), np.fromfile(O + n + ".i", np.uint32).reshape(-1, 3)); R0, t0 = bars(0.)
@@ -59,7 +59,8 @@ def weigh(P, n=14):
     out = np.zeros((len(P), 64))
     for i, p in enumerate(P): r = kd.find_n(p, n); d = np.array([x[2] for x in r]); k = 1 / (d + .012) ** 2; out[i] = (BW[[x[1] for x in r]] * k[:, None]).sum(0) / k.sum()
     return out
-TREES = {k: soup((coarse[k], cloth_tris), (skin(BV, BW, MAT[k]), btri), (sc["seat"]["p"], sc["seat"]["f"]), (sc["body"]["p"], sc["body"]["f"]), ground()) for k in POSES}
+AFOOT = ("stand", "reach")
+TREES = {k: soup((coarse[k], cloth_tris), (skin(BV, BW, MAT[k]), btri), *([] if k in AFOOT else [(sc["seat"]["p"], sc["seat"]["f"]), (sc["body"]["p"], sc["body"]["f"])]), ground()) for k in POSES}
 P0 = np.concatenate([s.pose("rest") for s in SH]); cut = [0, SH[0].n, SH[0].n + SH[1].n]; F = np.concatenate([np.concatenate(SH[0].F), np.concatenate(SH[1].F) + cut[1]]); UV = np.concatenate([np.concatenate(s.UV) for s in SH]); M = np.concatenate([np.concatenate(s.M) for s in SH])
 i4, w4 = four(weigh(P0)); w_full = np.zeros((len(P0), 64)); np.put_along_axis(w_full, i4.astype(int), w4, 1)
 raw = np.concatenate([np.concatenate([np.einsum("ij,ijk->ik", w[1], s.d.c.uv[w[0]]) for w in s.W]) for s in SH]); under = np.where(np.arange(len(P0)) < cut[1], 0, .0060 * smooth(.76, .86, raw[:, 1]))     # the waistband draws in a little where the shirt always covers it
@@ -72,7 +73,7 @@ for k in POSES:
     o = 0
     for s in SH: n = s.d.sheet[0]; _, nn = s.d.eval(s.W[0], k); N[o:o + n] = nn; o += s.n
     P = P - N * under[:, None]
-    lim = .172 + .22 * (P[:, 1] - .75) - .022 * smooth(.12, .20, np.abs(P[:, 0])) + .2 * smooth(.850, .915, P[:, 1]) + .2 * smooth(.27, .33, np.abs(P[:, 0])); tail = np.arange(len(P)) < cut[1]; P[:, 2] = np.where(tail & (P[:, 2] > lim), lim, P[:, 2])     # the tail stays on his side of the back rest
+    lim = .172 + .22 * (P[:, 1] - .75) - .022 * smooth(.12, .20, np.abs(P[:, 0])) + .2 * smooth(.850, .915, P[:, 1]) + .2 * smooth(.27, .33, np.abs(P[:, 0])); tail = np.arange(len(P)) < cut[1]; P[:, 2] = np.where(tail & (P[:, 2] > lim) & (k not in AFOOT), lim, P[:, 2])     # the tail stays on his side of the back rest
     B = blend(w_full, MAT[k]); inv = np.linalg.inv(B[:, :, :3]); streams["p_" + k] = np.einsum("ijk,ik->ij", inv, P - B[:, :, 3]); streams["n_" + k] = unit(np.einsum("ijk,ik->ij", inv, N))
     ao = shade(P, N, TREES[k]); Ao = np.zeros(welds.max() + 1); np.add.at(Ao, welds, ao); streams["o_" + k] = (Ao / np.bincount(welds))[welds]; print("cloth", k, ao.mean().round(3), flush=True)
 # how freely each point can flutter: the hem at the back and sides, the sleeve openings, a little everywhere else
