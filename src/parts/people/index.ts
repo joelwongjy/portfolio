@@ -11,12 +11,13 @@ import { dress, Herd, layers, refine, TEXELS } from "./herd";
 import type { Range } from "./herd";
 import { props } from "./props";
 import type { Prop } from "./props";
-import { B, BONES, solver, unpack } from "./rig";
+import { B, BONES, sewn, solver, unpack } from "./rig";
 import type { Cast, Clip, Pose, Reach } from "./rig";
 import { foresee } from "./stand";
 import { random } from "../../core/tools";
 import { ground as survey } from "./net";
 import { scatter } from "./scatter";
+import { breeze, wardrobe } from "./tailor";
 import { walking, wrap } from "./walk";
 
 const AXLES = { stroller: [[0.115, -0.26], [0.09, 0.36]], chair: [[0.3, -0.14], [0.075, 0.24]], scooter: [[0.125, -0.42], [0.115, 0.56]] } as const;
@@ -24,11 +25,12 @@ const GRIP = { stroller: { y: 1.035, z: 0.42 - 0.53, x: 0.17 }, chair: { y: 0.92
 const SEAT = {
   chair: { hip: [0.605, -0.075], back: -0.13, foot: [0.095, 0.107, 0.4] },
   scooter: { hip: [0.72, -0.235], back: -0.06, foot: [0.1, 0.243, 0.2] },
-  stroller: { hip: [0.545, -0.03], back: -0.26, foot: [0.07, 0.25, 0.33] },
+  stroller: { hip: [0.545, 0.06], back: -0.38, foot: [0.07, 0.25, 0.38] },
 } as const;
 const shin = (c: Cast) => Math.round(c.joint[B.footL * 3] * 200) + Math.min(0.9, Math.max(0, c.joint[B.footL * 3 + 2] + 0.25));
 const ease = (t: number) => t * t * (3 - 2 * t);
 const PEOPLE = 200, tones = cheeks as unknown as Record<string, [number, number, number]>;
+const PLAIN = ["f013", "f019", "f022", "f202", "m004"];
 const MEALS = 40, SPOTS = PEOPLE + 100;
 
 export type Rider = { frame: T.Matrix4; hip: [number, number, number]; feet: [[number, number, number], [number, number, number]] | null; yaw: number; back: number; look: number; fade: number; walk?: number; nod?: number; hands?: [[number, number, number], [number, number, number]] };
@@ -36,7 +38,7 @@ export type Berth = { at: [number, number, number]; floor: number; fore: number;
 
 export const build: Build = async (ctx: Ctx) => {
   const { low } = ctx;
-  const [raw] = await Promise.all([ctx.bin("people/people.bin"), foresee()]), kit = unpack(raw);
+  const [raw, suit] = await Promise.all([ctx.bin("people/people.bin"), low ? null : ctx.bin(`people/cloth/${WHO}.bin`), foresee()]), kit = unpack(raw);
   const cast = kit.cast;
   const [w, h] = low ? [640, 384] : [1280, 768];
   const [atlas, mask] = await Promise.all([
@@ -44,11 +46,11 @@ export const build: Build = async (ctx: Ctx) => {
     layers(ctx.renderer, cast.map((c) => ctx.bin(`people/${c.name}.m.webp`)), low ? 320 : 640, low ? 192 : 384, false),
   ]);
   const clips = Object.fromEntries(kit.clips.map((c) => [c.name, c])) as Record<string, Clip>;
-  const herd = new Herd(PEOPLE * 6 + 84, PEOPLE + 194, atlas, mask);
+  const herd = new Herd(PEOPLE * 6 + 84, PEOPLE + 194, atlas, mask, !low);
   const [goods, plain] = [props(true), props(false)];
   const names = Object.keys(goods) as Prop[];
   const meshes = cast.flatMap((c) => [...c.lods, c.straps, c.sling].map(kit.mesh));
-  const own = Math.max(0, cast.findIndex((c) => c.name === WHO)), flesh = grasp(meshes[own * 5], cast[own]);
+  const own = Math.max(0, cast.findIndex((c) => c.name === WHO)), flesh = grasp(suit ? sewn(suit) : meshes[own * 5], cast[own]);
   await ctx.rest();
   const shapes = [...meshes, ...names.map((n) => goods[n]), ...names.map((n) => plain[n])], ranges = herd.shape([...shapes, flesh.body, flesh.head, flesh.chest, ...flesh.hands.flat()]), limbs = ranges.splice(shapes.length);
   const bodies = cast.map((_, i) => ranges.slice(i * 5, i * 5 + 3));
@@ -56,6 +58,7 @@ export const build: Build = async (ctx: Ctx) => {
   const slings = cast.map((_, i) => ranges[i * 5 + 4]);
   const prop = Object.fromEntries(names.map((n, i) => [n, [ranges[cast.length * 5 + i], ranges[cast.length * 5 + names.length + i], ranges[cast.length * 5 + names.length + i]]])) as Record<Prop, Range[]>;
 
+  const wind = low ? null : breeze(herd, cast), fit = wind && wardrobe(herd, cast, new Set([...PLAIN, WHO]), wind);
   const near = closet(ctx, herd, cast.map((c) => c.name), own);
   const spots = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
@@ -70,6 +73,7 @@ export const build: Build = async (ctx: Ctx) => {
   spots.renderOrder = 1;
   const group = new T.Group();
   group.add(herd, spots);
+  if (fit) group.add(fit.rack);
 
 
   const settle = () => {
@@ -398,6 +402,7 @@ export const build: Build = async (ctx: Ctx) => {
       veil(row, 1);
       herd.seen[row] = d < (low ? 5 : 9) ? 0 : d < (low ? 13 : 23) ? 1 : 2;
       near.mark(g.cast, d);
+      fit?.mark(row, g.cast, d);
       herd.shade[row] = d < 40 ? (d < 9 ? 1 : 2) : -1;
       const F = cast[g.cast].female, walk = clips[F ? "walkF1" : "walkM1"], run = clips.runF, idle = clips[F ? "idleF2" : "idleM2"], tall = (cast[g.cast].rest[1] / 0.92) * g.size, k = (v: number) => 1 - Math.exp(-dt * v), high = ground.height(b.x, b.z);
       q.y = q.was ? q.y + (high - q.y) * k(11) : high;
@@ -438,6 +443,7 @@ export const build: Build = async (ctx: Ctx) => {
     leapt = false;
     cam.copy(ctx.camera.position);
     near.clear();
+    fit?.clear();
     if (first) cam.set(ctx.ride.x, 1.27, ctx.ride.z);
     ctx.camera.getWorldDirection(fwd);
     const spread = Math.min(-0.1, 0.42 - 0.3 * ctx.camera.aspect * 0.5);
@@ -475,6 +481,7 @@ export const build: Build = async (ctx: Ctx) => {
       const visible = first || d < 6 || front > spread;
       herd.seen[i] = !visible ? -1 : d < (low ? 5 : 9) ? 0 : d < (low ? 13 : 23) ? 1 : 2;
       if (visible && fade > 0.3) near.mark(g.cast, d);
+      if (visible && fade >= 1) fit?.mark(i, g.cast, d);
       herd.shade[i] = fade < 0.6 || d > 40 || (!visible && d > 12) ? -1 : d < 9 && visible ? 1 : 2;
       if (out !== undefined) {
         veil(out, fade * clear);
@@ -830,6 +837,7 @@ export const build: Build = async (ctx: Ctx) => {
       veil(row, 1);
       herd.seen[row] = d < (low ? 5 : 9) ? 0 : d < (low ? 13 : 23) ? 1 : 2;
       near.mark(g.cast, d);
+      fit?.mark(row, g.cast, d);
       herd.shade[row] = d < 40 ? (d < 9 ? 1 : 2) : -1;
       const yaw = heading + Math.PI + s.face, [fx, fz] = [-Math.sin(s.face), -Math.cos(s.face)], me = hero.state, now = ctx.time;
       l.set(s.at[0] + fx * s.fore + fz * 0.11, s.floor + 0.088 * g.size, s.at[2] + fz * s.fore - fx * 0.11).applyMatrix4(frame);
@@ -869,6 +877,7 @@ export const build: Build = async (ctx: Ctx) => {
       veil(row, s.fade);
       herd.seen[row] = d < (low ? 5 : 9) ? 0 : d < (low ? 13 : 23) ? 1 : 2;
       near.mark(g.cast, d);
+      if (s.fade >= 1) fit?.mark(row, g.cast, d);
       herd.shade[row] = -1;
       const sits = Boolean(s.feet), pace = s.walk ? 1.3 : 0;
       g.idle += dt / clips.idleM1.time;
@@ -890,7 +899,7 @@ export const build: Build = async (ctx: Ctx) => {
     if (beats) patrol(beats, dt);
     const own = hero.state;
     herd.seen[mine] = own.on ? 0 : -1;
-    herd.shade[mine] = own.on ? 1 : -1;
+    herd.shade[mine] = own.on ? (suit && !own.bare ? 0 : 1) : -1;
     HELD.forEach((h, i) => { herd.seen[mine + 1 + i] = herd.shade[mine + 1 + i] = own.on && own.hold === h && !(own.seat && own.stow) ? 1 : -1; });
     if (!own.on && !own.seat) return;
     veil(mine, 1);
@@ -907,6 +916,7 @@ export const build: Build = async (ctx: Ctx) => {
     own.fists.forEach((k, i) => (extra[1 + i].lods = palms[i][k]));
     rig.solve(pose, herd.joints, mine * BONES * 12);
     if (own.tip && own.seat) carry(tipped.copy(own.tip), mine);
+    wind?.blow(mine, body, dt);
     pose.drop = undefined;
     pose.sink = 0;
     pose.ground = null;
@@ -952,7 +962,7 @@ export const build: Build = async (ctx: Ctx) => {
   };
   let live: ReturnType<typeof settle> | null = null;
   const part = {
-    group, herd, near, cast, count: 0, refining: false,
+    group, herd, near, fit, cast, count: 0, refining: false,
     async after() {
       await dress(location.search.includes("still"));
       if (!low) {
@@ -968,7 +978,7 @@ export const build: Build = async (ctx: Ctx) => {
       live = settle();
       Object.assign(part, { count: live.guests.length, guests: live.guests, groups: live.groups, vehicles: live.vehicles, cost: live.cost, closest: live.closest, spots: live.spots, hero: live.hero, embody: live.embody, scare: live.scare, shoo: live.shoo, palm: live.palm, greet: live.greet, react: live.react, gawk: live.gawk, reacts: live.reacts, troupe: live.troupe, board: live.board, knock: live.knock, portrait: live.portrait, post: live.post, survey: live.survey });
     },
-    update: (dt: number) => { herd.stash(); near.tick(dt); live?.update(dt); },
+    update: (dt: number) => { herd.stash(); near.tick(dt); fit?.tick(dt, dt <= 0); wind?.tick(); live?.update(dt); },
     solids: () => live?.solids() ?? [],
   };
   return part;

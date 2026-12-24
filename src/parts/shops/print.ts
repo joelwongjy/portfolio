@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { age, rub } from "../../core/age";
 import { random } from "../../core/tools";
 import type { Fonts } from "./kit";
 
@@ -33,13 +34,6 @@ export const pen = (fonts: Fonts) => {
 };
 
 const image = (url: string) => new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
-const wear = (g: G, x: number, y: number, w: number, h: number, seed: number, k = 1) => {
-  const r = random(seed);
-  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-  for (let i = 0; i < 26; i++) { const a = x + r() * w, b = y + r() * h, R = (0.05 + r() * 0.35) * w, f = g.createRadialGradient(a, b, 0, a, b, R); f.addColorStop(0, `rgba(${r() < 0.6 ? "92,62,28" : "255,246,220"},${0.07 * k})`); f.addColorStop(1, "rgba(120,80,40,0)"); g.fillStyle = f; g.fillRect(x, y, w, h); }
-  const e = g.createLinearGradient(x, y, x, y + h); e.addColorStop(0, `rgba(70,45,20,${0.2 * k})`); e.addColorStop(0.12, "rgba(0,0,0,0)"); e.addColorStop(0.85, "rgba(0,0,0,0)"); e.addColorStop(1, `rgba(70,45,20,${0.26 * k})`); g.fillStyle = e; g.fillRect(x, y, w, h);
-  g.restore();
-};
 
 export const printSheet = async (fonts: Fonts): Promise<Sheet> => {
   const canvas = document.createElement("canvas"); canvas.width = 2048; canvas.height = 2048;
@@ -67,13 +61,13 @@ export const printSheet = async (fonts: Fonts): Promise<Sheet> => {
     g.fillStyle = p.paper; g.fillRect(x + 24, y + 500, w - 48, 136);
     const words = p.line.split(" "), half = Math.ceil(words.length / 2);
     say(g, words.slice(0, half).join(" "), "face", 26, c, y + 552, p.ink, 350); say(g, words.slice(half).join(" "), "face", 26, c, y + 598, p.ink, 350);
-    g.restore(); wear(g, x, y, w, h, 20 + i);
+    g.restore(); age(g, x, y, w, h, 20 + i, { fold: true });
   });
   {
     const [x, y, w, h] = slot("board", 1768, 0, 280, 660);
     g.fillStyle = "#2b1510"; g.fillRect(x, y, w, h); g.strokeStyle = "#d6a950"; g.lineWidth = 6; g.strokeRect(x + 14, y + 14, w - 28, h - 28);
     say(g, "NOW", "lime", 54, x + w / 2, y + 120, "#f0dca4", 210); say(g, "SHOWING", "lime", 54, x + w / 2, y + 186, "#f0dca4", 220);
-    ["PeerPrep", "Wadio", "OpenJio", "Vlogs"].forEach((s, i) => { say(g, s, "face", 32, x + w / 2, y + 290 + i * 84, "#e7cf98", 210); g.fillStyle = "#a9793a"; g.fillRect(x + 60, y + 312 + i * 84, w - 120, 2); }); wear(g, x, y, w, h, 40);
+    ["PeerPrep", "Wadio", "OpenJio", "Vlogs"].forEach((s, i) => { say(g, s, "face", 32, x + w / 2, y + 290 + i * 84, "#e7cf98", 210); g.fillStyle = "#a9793a"; g.fillRect(x + 60, y + 312 + i * 84, w - 120, 2); }); age(g, x, y, w, h, 40, { paint: true });
   }
   {
     const [x, y, w, h] = slot("chalk", 0, 670, 640, 400);
@@ -90,11 +84,11 @@ export const printSheet = async (fonts: Fonts): Promise<Sheet> => {
     const [x, y, w, h] = slot(`tin${i}`, 650 + (i % 4) * 172, 670 + Math.floor(i / 4) * 200, 170, 198), c = ["#8d2f26", "#28483a", "#c98f35", "#2f4a6e", "#6d3a55", "#a3562b", "#e4d6b2", "#3c5f63"][i], light = i === 6 ? "#6b2a22" : "#f0dfb4";
     g.fillStyle = c; g.fillRect(x, y, w, h); g.strokeStyle = light; g.lineWidth = 4; g.strokeRect(x + 9, y + 9, w - 18, h - 18); g.lineWidth = 1.5; g.strokeRect(x + 16, y + 16, w - 32, h - 32);
     g.save(); g.translate(x + w / 2, y + 72); for (let k = 0; k < 16; k++) { g.rotate(Math.PI / 8); g.fillStyle = light; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(0, -8); g.lineTo(4, -34); g.lineTo(0, -40); g.lineTo(-4, -34); g.fill(); } g.restore();
-    g.fillStyle = light; g.beginPath(); g.arc(x + w / 2, y + 72, 16, 0, 7); g.fill(); say(g, s, i % 2 ? "bevan" : "fat", 26, x + w / 2, y + 150, light, 126); say(g, "FINEST QUALITY", "goudy", 9, x + w / 2, y + 170, light, 110, 0.1); wear(g, x, y, w, h, 60 + i);
+    g.fillStyle = light; g.beginPath(); g.arc(x + w / 2, y + 72, 16, 0, 7); g.fill(); say(g, s, i % 2 ? "bevan" : "fat", 26, x + w / 2, y + 150, light, 126); say(g, "FINEST QUALITY", "goudy", 9, x + w / 2, y + 170, light, 110, 0.1); age(g, x, y, w, h, 60 + i, { paint: true });
   });
   GAMES.forEach((s, i) => {
     const [x, y, w, h] = slot(`game${i}`, 1344 + (i % 2) * 352, 670 + Math.floor(i / 2) * 100, 350, 98), c = ["#8c2a24", "#1f4a40", "#caa04a", "#2b3f66", "#6b2f4d", "#b2622e"][(i * 5 + (i >> 1)) % 6];
-    g.fillStyle = c; g.fillRect(x, y, w, h); g.strokeStyle = "#f1dfae"; g.lineWidth = 5; g.strokeRect(x + 8, y + 8, w - 16, h - 16); say(g, s, i % 3 ? "circus" : "fat", 40, x + w / 2 + 3, y + 72, "rgba(0,0,0,.5)", 270); say(g, s, i % 3 ? "circus" : "fat", 40, x + w / 2, y + 69, "#f5e8c4", 270); wear(g, x, y, w, h, 80 + i);
+    g.fillStyle = c; g.fillRect(x, y, w, h); g.strokeStyle = "#f1dfae"; g.lineWidth = 5; g.strokeRect(x + 8, y + 8, w - 16, h - 16); say(g, s, i % 3 ? "circus" : "fat", 40, x + w / 2 + 3, y + 72, "rgba(0,0,0,.5)", 270); say(g, s, i % 3 ? "circus" : "fat", 40, x + w / 2, y + 69, "#f5e8c4", 270); age(g, x, y, w, h, 80 + i, { paint: true });
   });
   {
     const [x, y, w, h] = slot("globe", 0, 1080, 640, 320); g.fillStyle = "#7f9c9a"; g.fillRect(x, y, w, h);
@@ -108,29 +102,29 @@ export const printSheet = async (fonts: Fonts): Promise<Sheet> => {
     g.strokeStyle = "#2a1c12"; g.lineWidth = 3; for (const r of [150, 142, 96]) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
     ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"].forEach((s, i) => { g.save(); g.translate(cx, cy); g.rotate((i * Math.PI) / 6); say(g, s, "goudy", 28, 0, -104, "#241810", 60, 0); g.restore(); });
     for (let i = 0; i < 60; i++) { g.save(); g.translate(cx, cy); g.rotate((i * Math.PI) / 30); g.fillStyle = "#241810"; g.fillRect(-1, -149, i % 5 ? 2 : 4, 7); g.restore(); }
-    for (const [a, l, t] of [[5.05, 74, 9], [2.5, 108, 6]]) { g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = "#1a120c"; g.beginPath(); g.moveTo(-t, 14); g.lineTo(0, -l); g.lineTo(t, 14); g.fill(); g.restore(); } wear(g, x, y, w, h, 101, 0.6);
+    for (const [a, l, t] of [[5.05, 74, 9], [2.5, 108, 6]]) { g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = "#1a120c"; g.beginPath(); g.moveTo(-t, 14); g.lineTo(0, -l); g.lineTo(t, 14); g.fill(); g.restore(); } age(g, x, y, w, h, 101, { k: 0.6 });
   }
   for (let i = 0; i < 6; i++) {
     const [x, y, w, h] = slot(`mail${i}`, 980 + (i % 2) * 182, 1080 + Math.floor(i / 2) * 108, 180, 106); g.fillStyle = ["#efe5cd", "#e2d2ab", "#f3ecda", "#d9c39a", "#e9ddc2", "#e4d7bd"][i]; g.fillRect(x, y, w, h);
     g.fillStyle = ["#9a3b30", "#2f5a4c", "#3a4c78", "#8c5a2a", "#6d3a55", "#9a3b30"][i]; g.fillRect(x + w - 34, y + 10, 24, 30); g.fillStyle = "rgba(255,250,235,.6)"; g.fillRect(x + w - 30, y + 14, 16, 18);
     g.strokeStyle = "rgba(40,35,40,.75)"; g.lineWidth = 2; for (const r of [15, 11]) { g.beginPath(); g.arc(x + w - 56, y + 27, r, 0, 7); g.stroke(); } for (let k = 0; k < 4; k++) { g.beginPath(); for (let q = 0; q < 9; q++) g.lineTo(x + w - 44 + q * 4, y + 18 + k * 6 + Math.sin(q) * 1.6); g.stroke(); }
-    say(g, ["Mr J. Wong", "Miss Tan", "Town Square", "J. Wong Esq", "Main Street", "Singapore"][i], "script", 17, x + 76, y + 66, "#2b2433"); g.fillStyle = "rgba(43,36,51,.7)"; g.fillRect(x + 34, y + 78, 84, 1.6); g.fillRect(x + 44, y + 90, 66, 1.6); wear(g, x, y, w, h, 120 + i);
+    say(g, ["Mr J. Wong", "Miss Tan", "Town Square", "J. Wong Esq", "Main Street", "Singapore"][i], "script", 17, x + 76, y + 66, "#2b2433"); g.fillStyle = "rgba(43,36,51,.7)"; g.fillRect(x + 34, y + 78, 84, 1.6); g.fillRect(x + 44, y + 90, 66, 1.6); age(g, x, y, w, h, 120 + i);
   }
   for (let i = 0; i < 4; i++) {
     const [x, y, w, h] = slot(`label${i}`, i * 170, 1410, 168, 118); g.fillStyle = ["#f1e6cb", "#eedcae", "#e9e0cc", "#f2e8d2"][i]; g.fillRect(x, y, w, h); g.strokeStyle = ["#a5392c", "#2b4a78", "#2c5a45", "#a5392c"][i]; g.lineWidth = 4; g.strokeRect(x + 7, y + 7, w - 14, h - 14);
-    say(g, ["FRAGILE", "EXPRESS", "THIS WAY UP", "PARCEL POST"][i], "bevan", 24, x + w / 2, y + 48, g.strokeStyle as string, 132); g.fillStyle = "rgba(40,30,25,.6)"; for (const k of [66, 78, 90]) g.fillRect(x + 28, y + k, w - 60 - k / 3, 2); wear(g, x, y, w, h, 140 + i);
+    say(g, ["FRAGILE", "EXPRESS", "THIS WAY UP", "PARCEL POST"][i], "bevan", 24, x + w / 2, y + 48, g.strokeStyle as string, 132); g.fillStyle = "rgba(40,30,25,.6)"; for (const k of [66, 78, 90]) g.fillRect(x + 28, y + k, w - 60 - k / 3, 2); age(g, x, y, w, h, 140 + i);
   }
   {
     const [x, y, w, h] = slot("pattern", 0, 1540, 500, 500); g.fillStyle = "#cfae78"; g.fillRect(x, y, w, h); g.strokeStyle = "rgba(60,38,20,.8)"; g.lineWidth = 2.6;
     g.beginPath(); g.moveTo(x + 60, y + 460); g.lineTo(x + 70, y + 190); g.quadraticCurveTo(x + 130, y + 170, x + 120, y + 60); g.lineTo(x + 210, y + 40); g.quadraticCurveTo(x + 240, y + 100, x + 280, y + 40); g.lineTo(x + 280, y + 460); g.closePath(); g.stroke(); g.setLineDash([10, 7]); g.beginPath(); g.moveTo(x + 76, y + 446); g.lineTo(x + 86, y + 204); g.quadraticCurveTo(x + 146, y + 180, x + 136, y + 76); g.lineTo(x + 204, y + 58); g.stroke();
-    g.setLineDash([]); g.beginPath(); g.moveTo(x + 330, y + 440); g.quadraticCurveTo(x + 300, y + 200, x + 400, y + 90); g.quadraticCurveTo(x + 480, y + 210, x + 460, y + 440); g.closePath(); g.stroke(); say(g, "FRONT", "goudy", 20, x + 190, y + 300, "rgba(60,38,20,.8)"); say(g, "SLEEVE", "goudy", 18, x + 392, y + 330, "rgba(60,38,20,.8)"); for (let i = 0; i < 25; i++) { g.fillStyle = "rgba(60,38,20,.6)"; g.fillRect(x + i * 20, y, 1.6, i % 5 ? 8 : 16); } wear(g, x, y, w, h, 160);
+    g.setLineDash([]); g.beginPath(); g.moveTo(x + 330, y + 440); g.quadraticCurveTo(x + 300, y + 200, x + 400, y + 90); g.quadraticCurveTo(x + 480, y + 210, x + 460, y + 440); g.closePath(); g.stroke(); say(g, "FRONT", "goudy", 20, x + 190, y + 300, "rgba(60,38,20,.8)"); say(g, "SLEEVE", "goudy", 18, x + 392, y + 330, "rgba(60,38,20,.8)"); for (let i = 0; i < 25; i++) { g.fillStyle = "rgba(60,38,20,.6)"; g.fillRect(x + i * 20, y, 1.6, i % 5 ? 8 : 16); } age(g, x, y, w, h, 160, { fold: true });
   }
-  const plate = (name: string, s: string, f: string, x: number, y: number, w: number, h: number, bg: string, fg: string, sub?: string) => { slot(name, x, y, w, h); g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(x + 8, y + 8, w - 16, h - 16); say(g, s, f, h * (sub ? 0.3 : 0.42), x + w / 2, y + h * (sub ? 0.52 : 0.71), fg, w * 0.8, 0.06); if (sub) say(g, sub, "goudy", h * 0.13, x + w / 2, y + h * 0.78, fg, w * 0.8, 0.1); wear(g, x, y, w, h, 170 + x, 0.7); };
+  const plate = (name: string, s: string, f: string, x: number, y: number, w: number, h: number, bg: string, fg: string, sub?: string) => { slot(name, x, y, w, h); g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(x + 8, y + 8, w - 16, h - 16); say(g, s, f, h * (sub ? 0.3 : 0.42), x + w / 2, y + h * (sub ? 0.52 : 0.71), fg, w * 0.8, 0.06); if (sub) say(g, sub, "goudy", h * 0.13, x + w / 2, y + h * 0.78, fg, w * 0.8, 0.1); age(g, x, y, w, h, 170 + x, { k: 0.7, paint: true }); };
   plate("name", "J. WONG", "goudy", 510, 1540, 360, 190, "#b98f45", "#2a1a0c", "FRONTEND ENGINEER");
   plate("letters", "LETTERS", "bevan", 880, 1540, 260, 80, "#c29a4e", "#24170b"); plate("parcels", "PARCELS", "bevan", 880, 1626, 260, 80, "#c29a4e", "#24170b"); plate("resume", "RESUME", "bevan", 1150, 1540, 260, 80, "#c29a4e", "#24170b"); plate("tickets", "TICKETS", "lime", 1150, 1626, 260, 80, "#6e1a24", "#f1dba2");
   plate("open", "OPEN", "bevan", 1420, 1540, 220, 120, "#f1e4c4", "#7c2420"); plate("keys", "KEYS CUT", "bevan", 1650, 1540, 390, 120, "#1f3a2e", "#e6c06a"); plate("bell", "NIGHT BELL", "goudy", 510, 1740, 200, 70, "#c29a4e", "#24170b"); plate("price", "5c", "fat", 720, 1740, 110, 80, "#f3e7c9", "#8c2a24"); plate("new", "NEW", "fat", 840, 1740, 110, 80, "#f3e7c9", "#28483a");
   slot("book", 700, 1830, 420, 210); { const [x, y, w, h] = [700, 1830, 420, 210]; g.fillStyle = "#efe4ca"; g.fillRect(x, y, w, h); g.fillStyle = "rgba(60,48,38,.75)"; for (let p = 0; p < 2; p++) for (let k = 0; k < 13; k++) g.fillRect(x + 22 + p * 206, y + 22 + k * 13, 160 - (k % 5 === 4 ? 60 : rnd() * 14), 3); const f = g.createLinearGradient(x + w / 2 - 26, 0, x + w / 2 + 26, 0); f.addColorStop(0, "rgba(60,40,20,0)"); f.addColorStop(0.5, "rgba(60,40,20,.55)"); f.addColorStop(1, "rgba(60,40,20,0)"); g.fillStyle = f; g.fillRect(x + w / 2 - 26, y, 52, h); }
-  slot("wadio", 1130, 1720, 300, 320); { const [x, y, w, h] = [1130, 1720, 300, 320]; g.fillStyle = "#f1e6cc"; g.fillRect(x, y, w, h); g.fillStyle = "#8e2a26"; g.fillRect(x, y, w, 74); say(g, "DAYS TO GO", "goudy", 26, x + w / 2, y + 48, "#f1e6cc", 250, 0.08); say(g, "255", "fat", 120, x + w / 2, y + 226, "#2a1c14", 250); say(g, "WADIO", "goudy", 18, x + w / 2, y + 290, "#8e2a26", 200, 0.2); wear(g, x, y, w, h, 190, 0.6); }
+  slot("wadio", 1130, 1720, 300, 320); { const [x, y, w, h] = [1130, 1720, 300, 320]; g.fillStyle = "#f1e6cc"; g.fillRect(x, y, w, h); g.fillStyle = "#8e2a26"; g.fillRect(x, y, w, 74); say(g, "DAYS TO GO", "goudy", 26, x + w / 2, y + 48, "#f1e6cc", 250, 0.08); say(g, "255", "fat", 120, x + w / 2, y + 226, "#2a1c14", 250); say(g, "WADIO", "goudy", 18, x + w / 2, y + 290, "#8e2a26", 200, 0.2); age(g, x, y, w, h, 190, { k: 0.6 }); }
   return { canvas, tags };
 };
 
@@ -151,7 +145,29 @@ export const giltSheet = (fonts: Fonts): Sheet => {
   line("w3", "Keys Cut", "face", 0, 1, "#23513f", "KISI"); line("w4", "PARCEL POST", "bevan", 1, 1, "#8a3d2c", "SHOPEE"); line("e1", "J. WONG", "goudy", 2, 1, "#22365a");
   line("e2", "PATTERNS", "nouveau", 0, 2, "#1f5058", "PROPEL"); line("e2b", "PARTS", "nouveau", 1, 2, "#1f5058"); line("e4", "EVENING CLASSES", "fell", 2, 2, "#3b5a34", "NATIONAL UNIVERSITY OF SINGAPORE");
   line("e5", "MONEY ORDERS", "bevan", 0, 3, "#26365c"); line("e5b", "STAMPS", "bevan", 1, 3, "#26365c"); line("n1", "1901", "fat", 2, 3, "#5a1c18"); line("n2", "108", "fat", 0, 4, "#23513f"); line("n3", "122", "fat", 1, 4, "#22365a"); line("n4", "116", "fat", 2, 4, "#3b5a34");
+  rub(g, 0, 0, 2048, 1024, 9, 0.3);
   return { canvas, tags };
+};
+
+export const shadeSheet = (fonts: Fonts, side: number) => {
+  const canvas = document.createElement("canvas"); canvas.width = side; canvas.height = side / 2;
+  const g = canvas.getContext("2d")!, { path } = pen(fonts), W = side / 3, r = random(23), pad = 0.055;
+  let x = 0, y = 0, tall = 0;
+  const under = (s: string, font: string, h: number, max: number, gap: number, width: number, height: number) => {
+    const k = (W - 2) / (width + pad * 2), H = Math.ceil((height + pad * 2.4) * k);
+    if (x + W > side + 1) { x = 0; y += tall; tall = 0; }
+    const base = y + (height + pad) * k, p = path(s, font, h * k, x + W / 2, base, max * k, gap).p, off = side * 2;
+    g.save(); g.beginPath(); g.rect(x, y, W - 1, H - 1); g.clip();
+    const soft = (blur: number, down: number, a: number) => { g.save(); g.shadowColor = `rgba(12,8,5,${a})`; g.shadowBlur = blur * k; g.shadowOffsetX = off; g.shadowOffsetY = down * k; g.translate(-off, 0); g.fill(p); g.restore(); };
+    soft(0.05, 0.012, 0.3); soft(0.024, 0.007, 0.4); soft(0.009, 0.002, 0.55);
+    for (let i = 0; i < width * 26; i++) { const a = x + (pad + r() * width) * k, w = (0.0015 + r() ** 3 * 0.007) * k, l = (0.012 + r() * 0.06) * k, f = g.createLinearGradient(0, base, 0, base + l); f.addColorStop(0, `rgba(22,15,9,${0.08 + r() * 0.2})`); f.addColorStop(1, "rgba(22,15,9,0)"); g.fillStyle = f; g.fillRect(a, base - 2, w, l); }
+    g.restore();
+    const at: Rect = [x / side, 1 - (y + H - 1) / canvas.height, (x + W - 1) / side, 1 - y / canvas.height], sheet = { at, w: width + pad * 2, h: height + pad * 2.4, y: -pad * 0.2 };
+    x += W; tall = Math.max(tall, H);
+    if (y + tall > canvas.height) throw new Error("shade sheet is full");
+    return sheet;
+  };
+  return { canvas, tags: {}, under };
 };
 
 export const texture = (s: Sheet) => { const t = new T.CanvasTexture(s.canvas); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };

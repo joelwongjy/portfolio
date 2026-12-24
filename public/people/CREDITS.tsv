@@ -174,3 +174,27 @@ near/m204.b.avif	Microsoft Rocketbox Avatar Library, avatar textures (body fold 
 near/m204.d.avif	Microsoft Rocketbox Avatar Library, avatar textures (cloth and skin detail, print areas left blank)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
 near/m300.b.avif	Microsoft Rocketbox Avatar Library, avatar textures (body fold normals)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
 near/m300.d.avif	Microsoft Rocketbox Avatar Library, avatar textures (cloth and skin detail, print areas left blank)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/cf001.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/cf011.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/cm001.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/cm012.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/f001.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/f002.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/f003.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/f006.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/f008.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/f012.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/f015.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m001.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m002.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m006.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m007.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m012.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m015.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m017.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m019.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m026.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m027.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m110.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m204.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+cloth/m300.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox

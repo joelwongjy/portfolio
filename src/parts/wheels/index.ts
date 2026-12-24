@@ -32,7 +32,7 @@ const KINDS: Mood[] = [
 ];
 
 export const build: Build = async (ctx: Ctx) => {
-  const group = new T.Group(), print = await prints(), fit = new Fittings(), kit = close(ctx, print.map), eye = ctx.camera.position;
+  const group = new T.Group(), print = await prints(), fit = new Fittings(), kit = close(ctx, print.map, !ctx.low), eye = ctx.camera.position;
   group.name = "wheels";
   const near = (r: number, root: T.Object3D) => () => eye.distanceToSquared(root.position) < r * r;
   const person = new Person(), up = new T.Vector3();

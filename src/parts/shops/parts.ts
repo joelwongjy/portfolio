@@ -6,6 +6,9 @@ export const BRASS = rgb("#d9a950"), GOLD = rgb("#e0ab4c"), IRON = rgb("#2b2c2b"
 export type Tags = { print: Record<string, Rect>; gilt: Record<string, Rect> };
 export let tags: Tags = { print: {}, gilt: {} };
 export const useTags = (t: Tags) => { tags = t; };
+export type Under = (s: string, font: string, h: number, max: number, gap: number, width: number, height: number) => { at: Rect; w: number; h: number; y: number };
+export const shades: { under?: Under } = {};
+const round = (p: V2[], n = 3): V2[] => !shades.under ? p : p.flatMap((b, i) => { const c = p[i + 1]; if (!c) return [b]; const a = p[i - 1] ?? b, d = p[i + 2] ?? c; return Array.from({ length: n }, (_, j): V2 => { const t = j / n, h = (k: 0 | 1) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3); return [Math.max(0, h(0)), h(1)]; }); });
 
 export const card = (k: Kit, name: string, x: number, y: number, z: number, w: number, h: number, o: { mat?: "print" | "gilt"; tint?: Rgb; yaw?: number; rx?: number; rz?: number } = {}) => {
   const mat = o.mat ?? "print", [u0, v0, u1, v1] = tags[mat][name];
@@ -197,14 +200,14 @@ export const pendant = (k: Kit, x: number, y: number, z: number, len: number, o:
   const y1 = y - len; k.lathe("brass", x, y - 0.03, z, [[0, 0], [0.05, 0.004], [0.055, 0.016], [0.05, 0.03]], 12, BRASS); k.tube("iron", [[x, y, z], [x + 0.002, (y + y1) / 2, z], [x, y1, z]], 0.006, 5, dim(BRASS, 0.4));
   if (o.style === "green") { k.lathe("gloss", x, y1 - 0.12, z, [[0.19, 0], [0.185, 0.02], [0.13, 0.07], [0.05, 0.1], [0.035, 0.15]], 18, rgb("#1f4a38")); k.lathe("gloss", x, y1 - 0.121, z, [[0.034, 0.145], [0.048, 0.096], [0.128, 0.066], [0.183, 0.018], [0.188, 0]].map(([a, b]) => [a * 0.985, b] as V2), 18, CREAM); k.lathe("globe", x, y1 - 0.14, z, [[0, 0], [0.03, 0.01], [0.038, 0.035], [0.02, 0.07], [0.014, 0.1]], 10, [1, 0.8, 0.45]); }
   else if (o.style === "bulb") { k.lathe("brass", x, y1 - 0.05, z, [[0.016, 0], [0.018, 0.04], [0.008, 0.06]], 8, BRASS); k.lathe("globe", x, y1 - 0.13, z, [[0, 0], [0.028, 0.012], [0.036, 0.036], [0.022, 0.07], [0.013, 0.085]], 10, [1, 0.78, 0.42]); }
-  else { k.lathe("brass", x, y1 - 0.03, z, [[0.075, 0], [0.078, 0.02], [0.03, 0.045], [0.02, 0.09]], 14, BRASS); k.lathe("globe", x, y1 - 0.2, z, [[0, 0], [0.07, 0.012], [0.118, 0.06], [0.122, 0.1], [0.09, 0.145], [0.072, 0.17]], 16, [0.95, 0.8, 0.56]); }
+  else { k.lathe("brass", x, y1 - 0.03, z, [[0.075, 0], [0.078, 0.02], [0.03, 0.045], [0.02, 0.09]], 14, BRASS); k.lathe("globe", x, y1 - 0.2, z, round([[0, 0], [0.07, 0.012], [0.118, 0.06], [0.122, 0.1], [0.09, 0.145], [0.072, 0.17]]), shades.under ? 24 : 16, [0.95, 0.8, 0.56]); }
   k.lamp(x, y1 - 0.24, z, o.c ?? WARM, o.reach ?? 1.15);
 };
 export const sconce = (k: Kit, x: number, y: number, z: number, glow = 0.5) => {
   k.at(x, y, z, 0, () => k.lathe("brass", 0, 0, 0, [[0.055, 0], [0.05, 0.012], [0.025, 0.02], [0, 0.024]], 14, BRASS), Math.PI / 2);
   k.tube("brass", [[x, y, z + 0.02], [x, y - 0.02, z + 0.1], [x, y + 0.02, z + 0.18], [x, y + 0.1, z + 0.2]], 0.009, 7, BRASS);
   k.lathe("brass", x, y + 0.09, z + 0.2, [[0.012, 0], [0.05, 0.016], [0.058, 0.03]], 12, BRASS);
-  k.lathe("globe", x, y + 0.12, z + 0.2, [[0.05, 0], [0.085, 0.04], [0.095, 0.085], [0.075, 0.14], [0.05, 0.165], [0.056, 0.185]], 16, [0.85 * glow * 1.6, 0.72 * glow * 1.6, 0.5 * glow * 1.6]);
+  k.lathe("globe", x, y + 0.12, z + 0.2, round([[0.05, 0], [0.085, 0.04], [0.095, 0.085], [0.075, 0.14], [0.05, 0.165], [0.056, 0.185]]), shades.under ? 24 : 16, [0.85 * glow * 1.6, 0.72 * glow * 1.6, 0.5 * glow * 1.6]);
 };
 export const shelves = (k: Kit, x0: number, x1: number, y0: number, y1: number, z: number, d: number, rows: number, c: Rgb, fill: (row: number, y: number, x0: number, x1: number, z: number) => void, bays = 1, mat: Mat = "wood") => {
   for (let i = 0; i <= bays; i++) { const x = x0 + ((x1 - x0 - 0.03) * i) / bays; k.box(mat, x, x + 0.03, y0, y1, z, z + d, c, { b: 0.003, skip: "bd" }); }

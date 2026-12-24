@@ -6,9 +6,9 @@ import { digest, recall, record } from "./shade";
 export type V2 = [number, number];
 export type V3 = [number, number, number];
 export type Rgb = [number, number, number];
-export type Mat = "paint" | "wood" | "floor" | "brick" | "plaster" | "stone" | "tile" | "brass" | "iron" | "gold" | "cloth" | "wall" | "goods" | "print" | "gilt" | "glass" | "globe" | "lead" | "soft" | "gloss";
+export type Mat = "paint" | "wood" | "floor" | "brick" | "plaster" | "stone" | "tile" | "brass" | "iron" | "gold" | "cloth" | "wall" | "goods" | "print" | "gilt" | "glass" | "globe" | "lead" | "soft" | "gloss" | "shade";
 const ALIGNED = new Set<Mat>(["brick", "plaster", "stone", "tile", "floor", "wall"]);
-const BARE = new Set<Mat>(["glass", "gilt", "globe", "lead"]);
+const BARE = new Set<Mat>(["glass", "shade", "gilt", "globe", "lead"]);
 const INNER = new Set<Mat>(["wood", "floor", "wall", "soft", "gloss", "goods", "print", "cloth", "brass", "iron"]);
 export const NO = 8;
 

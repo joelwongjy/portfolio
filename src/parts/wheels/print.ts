@@ -1,12 +1,15 @@
 import * as T from "three";
 
-const SIDE = 1024;
+import { age, rub } from "../../core/age";
+
+const SIDE = 1024, PLATES = new Set(["dest", "plate", "ad", "rule", "gauge", "quadrant"]);
 export const prints = async () => {
   const canvas = document.createElement("canvas"), g = canvas.getContext("2d")!, at: Record<string, number[]> = {};
   canvas.width = canvas.height = SIDE;
   await Promise.all(['40px "Abril Fatface"', '40px "Old Standard"', '40px "League Gothic"'].map((f) => document.fonts.load(f).catch(() => [])));
   const area = (name: string, x: number, y: number, w: number, h: number, draw: () => void) => {
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(); g.restore();
+    age(g, x, y, w, h, x + y + 1, { paint: true }); if (!PLATES.has(name)) rub(g, x, y, w, h, x + y, 0.4);
     at[name] = [(x + 1) / SIDE, 1 - (y + h - 1) / SIDE, (x + w - 1) / SIDE, 1 - (y + 1) / SIDE];
   };
   const say = (text: string, px: number, x: number, y: number, ink: string, face = "Abril Fatface", gap = 2, back?: string) => {

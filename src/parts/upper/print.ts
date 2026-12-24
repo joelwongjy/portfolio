@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { age, rub } from "../../core/age";
 import type { Frame } from "./kit";
 
 export type Word = { w: number; h: number; draw: (g: CanvasRenderingContext2D, w: number, h: number) => void };
@@ -47,6 +48,7 @@ export const atlas = () => {
   for (const [k, w] of Object.entries(WORDS).sort((a, b) => b[1].h - a[1].h)) {
     if (x + w.w + 4 > SIZE) { x = 2; y += row + 4; row = 0; }
     g.save(); g.beginPath(); g.rect(x, y, w.w, w.h); g.clip(); g.translate(x, y); w.draw(g, w.w, w.h); g.restore();
+    if (w.w === 300) rub(g, x, y, w.w, w.h, x + y, 0.5); else age(g, x, y, w.w, w.h, x + y + 1, { paint: k !== "clock" });
     at.set(k, [x / SIZE, 1 - (y + w.h) / SIZE, (x + w.w) / SIZE, 1 - y / SIZE]);
     x += w.w + 4; row = Math.max(row, w.h);
   }

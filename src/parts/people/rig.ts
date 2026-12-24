@@ -7,7 +7,7 @@ export type Cast = {
   hat: number[]; hair: number; lums: number[]; colour: number[][]; skin: number[]; lods: Packed[]; straps: Packed; sling: Packed; eye: number[]; rest: number[]; joint: number[]; ib: Slice; bind: Float32Array;
 };
 export type Clip = { name: string; frames: number; time: number; stride: number; hip: number; q: Slice; r: Slice; quat: Float32Array; root: Float32Array };
-export type Mesh = { verts: number; words: Uint32Array; index: Uint32Array };
+export type Mesh = { verts: number; words: Uint32Array; index: Uint32Array; nap?: Uint32Array };
 
 export const B = { root: 0, pelvis: 1, spine: 2, spine1: 3, chest: 4, neck: 5, head: 6, armL: 8, foreL: 9, handL: 10, armR: 12, foreR: 13, handR: 14, thighL: 15, calfL: 16, footL: 17, toeL: 18, thighR: 19, calfR: 20, footR: 21, toeR: 22 };
 export const BONES = 23;
@@ -47,6 +47,18 @@ export function unpack(buffer: ArrayBuffer) {
   };
   return { ...meta, mesh };
 }
+
+export const tailored = (buffer: ArrayBuffer) => {
+  const [verts, base, all, v, i] = new Uint32Array(buffer, 0, 5), raw = new Uint8Array(verts * 32), index = new Uint8Array(all * 12);
+  MeshoptDecoder.decodeVertexBuffer(raw, verts, 32, new Uint8Array(buffer, 20, v));
+  MeshoptDecoder.decodeIndexBuffer(index, all * 3, 4, new Uint8Array(buffer, 20 + v, i));
+  return { verts, base, all, rows: new Uint32Array(raw.buffer), index: new Uint32Array(index.buffer) };
+};
+export const sewn = (buffer: ArrayBuffer): Mesh => {
+  const { verts, rows, index } = tailored(buffer), words = new Uint32Array(verts * 7), nap = new Uint32Array(verts);
+  for (let i = 0; i < verts; i++) { for (let k = 0; k < 7; k++) words[i * 7 + k] = rows[i * 8 + k]; nap[i] = rows[i * 8 + 7]; }
+  return { verts, words, index, nap };
+};
 
 export function solver(parents: number[], flat: Clip) {
   const lq = new Float32Array(BONES * 4);

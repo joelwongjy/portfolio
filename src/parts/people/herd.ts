@@ -26,19 +26,45 @@ uniform highp sampler2DArray uMask;
 varying vec4 vBend;
 varying float vAside;
 #endif
+#ifdef CLOTH
+flat varying int vLay;
+flat varying float vSwap; varying float vGone;
+vec3 swept(highp sampler2D from, int row, vec3 q, int lay) {
+  ivec2 at = ivec2(row % 11 * 6, textureSize(from, 0).y - 1 - row / 11);
+  vec4 s = mix(texelFetch(from, ivec2(at.x + 1, at.y), 0), texelFetch(from, at, 0), smoothstep(-.17, .17, q.x));
+  int side = q.x > 0. ? 0 : 1;
+  if (lay == 1) s = mix(s, texelFetch(from, ivec2(at.x + 4 + side, at.y), 0), smoothstep(.04, .2, extra.z));
+  else s = mix(s, texelFetch(from, ivec2(at.x + 2 + side, at.y), 0), smoothstep(.02, .25, extra.y) * step(0., nap.w));
+  return s.xyz * (1. + .4 * sin(s.w + q.y * 21. + q.x * 13. + q.z * 9.));
+}
+#endif
 float turned(vec4 a0, vec4 a1, vec4 a2, int b, int row) {
   vec3 c0 = texelFetch(uPose, ivec2(b * 3, row), 0).xyz, c1 = texelFetch(uPose, ivec2(b * 3 + 1, row), 0).xyz, c2 = texelFetch(uPose, ivec2(b * 3 + 2, row), 0).xyz;
   return acos(clamp((dot(a0.xyz, c0) + dot(a1.xyz, c1) + dot(a2.xyz, c2)) / dot(a0.xyz, a0.xyz) * .5 - .5, -1., 1.));
 }
-uniform highp sampler2D uPast; uniform mat4 uSeen; varying vec4 vNow, vWas;
-void posed(int id) {
+uniform highp sampler2D uPast; uniform mat4 uSeen;
+#ifndef SHADE
+varying vec4 vNow, vWas;
+#endif
+void posed(int raw) {
+#ifdef CLOTH
+  int id = raw & 0xfff;
+  vSwap = float((raw >> 12) & 255) / 255. * ((raw >> 20) > 0 ? -1. : 1.);
+#else
+  int id = raw;
+#endif
   vec4 a = texelFetch(uWho, ivec2(0, id), 0);
   vec4 fit = texelFetch(uWho, ivec2(5, id), 0);
   vec4 cut = texelFetch(uWho, ivec2(6, id), 0);
   vec4 crown = texelFetch(uWho, ivec2(8, id), 0);
   vec3 p = position * 2.2;
   vec3 n = nt.xyz;
-  int tag = int(nt.w * 127. + .5);
+  int tag = int(nt.w * 127. + .5), lay = 0;
+#ifdef CLOTH
+  if (tag > 4) { lay = tag - 4; tag = 0; }
+  vLay = lay;
+  vGone = 0.;
+#endif
   vRest = p;
   vFade = fract(a.x) * 2.;
   if (tag == 1) {
@@ -57,7 +83,16 @@ void posed(int id) {
     p.y -= front * yell * .013 * smoothstep(-.066, -.088, e.y) * smoothstep(-.2, -.13, e.y);
   }
   if (tag == 4) p = p * fit.w + fit.xyz;
-  else {
+  else if (lay > 0) {
+    float cutx = step(cut.x, .98), cuty = step(cut.y, .98);
+#ifdef CLOTH
+    vGone = lay == 1 ? cuty * (extra.z - cut.y) : lay == 2 ? cutx * (extra.y - cut.x) : 0.;
+#endif
+    if (a.z > 0.) p += nap.xyz * a.z * extra.x * mix(.8, 1.35, smoothstep(-.35, .5, nap.z) * smoothstep(.06, .0, extra.y));
+    if (a.z > 0. && lay == 1) p.y -= a.z * extra.x * abs(nap.w) * step(extra.z, .02) * .6;
+    if (lay == 1) p += nap.xyz * cuty * .009 * smoothstep(.0, cut.y, extra.z);
+    if (lay == 2) p += nap.xyz * cutx * .012 * smoothstep(cut.x * .4, cut.x, extra.y);
+  } else {
     if (a.z > 0. && tag == 0) p += n * a.z * extra.x * (n.z > 0. && extra.y == 0. ? 1.35 : .8);
     float leg = smoothstep(cut.x - .01, cut.x + .05, extra.y) * step(cut.x, .98);
     float arm = smoothstep(cut.y - .01, cut.y + .05, extra.z) * step(cut.y, .98);
@@ -86,6 +121,7 @@ void posed(int id) {
   }
   vec4 v = vec4(p, 1.);
   gPos = vec3(dot(r0, v), dot(r1, v), dot(r2, v));
+#ifndef SHADE
   vec4 o0 = vec4(0.), o1 = vec4(0.), o2 = vec4(0.);
   for (int i = 0; i < 4; i++) {
     float w = load[i];
@@ -97,6 +133,7 @@ void posed(int id) {
   }
   vNow = uSeen * modelMatrix * vec4(gPos, 1.);
   vWas = uSeen * modelMatrix * vec4(dot(o0, v), dot(o1, v), dot(o2, v), 1.);
+#endif
   gNor = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
 #ifdef DRESSED
   vBend = vec4(0., 0., p.x > 0. ? n.x : -n.x, 0.);
@@ -107,7 +144,22 @@ void posed(int id) {
 #else
   float close_ = 1.;
 #endif
+#ifdef CLOTH
+  if ((lay == 1 || lay == 2) && nap.w != 0.) {
+    vec3 out_ = normalize(vec3(dot(r0.xyz, nap.xyz), dot(r1.xyz, nap.xyz), dot(r2.xyz, nap.xyz)));
+    vec3 now = swept(uPose, row, p, lay) * abs(nap.w);
+    now -= out_ * min(0., dot(now, out_)) * .88;
+    gPos += now;
+#ifndef SHADE
+    vec3 was = swept(uPast, row, p, lay) * abs(nap.w);
+    was -= out_ * min(0., dot(was, out_)) * .88;
+    vNow = uSeen * modelMatrix * vec4(gPos, 1.);
+    vWas = uSeen * modelMatrix * vec4(vec3(dot(o0, v), dot(o1, v), dot(o2, v)) + was, 1.);
+#endif
+  }
+#endif
   if (tag == 0 && close_ > 0.) {
+    if (lay == 0) {
     vec3 wear = smoothstep(vec3(.25), vec3(.65), textureLod(uMask, vec3(seat, a.y), 0.).rgb);
     float side = p.x > 0. ? 0. : 4., shorts = step(cut.x, .98), rolled = step(cut.y, .98);
     float off = wear.r * (.005 + .015 * smoothstep(.74, .56, p.y / crown.y) * step(extra.z, .02) + mix(.007, .017 * smoothstep(.0, cut.y, extra.z), rolled) * step(.02, extra.z)) * (1. - rolled * smoothstep(cut.y - .02, cut.y + .02, extra.z));
@@ -118,8 +170,11 @@ void posed(int id) {
     off *= (1. - .55 * max(0., push.y)) * (1. + .9 * max(0., -push.y)) * length(r0.xyz) * close_;
     vec3 move = push * off;
     gPos += move;
+#ifndef SHADE
     vNow = uSeen * modelMatrix * vec4(gPos, 1.);
     vWas = uSeen * modelMatrix * vec4(vec3(dot(o0, v), dot(o1, v), dot(o2, v)) + move, 1.);
+#endif
+    }
 #ifdef DRESSED
     if (distance(cameraPosition, gPos) < 14.) {
     int limb = p.x > 0. ? 0 : 4;
@@ -152,6 +207,12 @@ varying vec4 vExtra;
 flat varying int vId;
 flat varying int vTag;
 flat varying float vFade;
+#ifdef CLOTH
+flat varying int vLay;
+flat varying float vSwap;
+#else
+const int vLay = 0;
+#endif
 varying vec4 vNow, vWas; uniform vec2 uWide; uniform float uCarry;
 ${CARRY}
 float gRough = .88, gBump = 1.;
@@ -244,10 +305,15 @@ float ruck(vec3 p, vec2 e, vec2 seed, out float amp) {
 }
 vec4 paint() {
   if (vFade < .995 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= vFade) discard;
-  vec4 a = who(0);
+  vec4 a = who(0), cut = who(6);
+#ifdef CLOTH
+  if (vSwap != 0. && vSwap < .999) { float s = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFlick, vec2(.06711056, .00583715)))); if (vSwap > 0. ? s >= vSwap : s < -vSwap) discard; }
+  if ((vLay == 1 && cut.y < .98 && vExtra.z > cut.y + .004) || (vLay == 2 && cut.x < .98 && vExtra.y > cut.x + .004)) discard;
+#endif
   vec3 at = vec3(vAt, a.y);
   vec4 t = texture(uAtlas, at);
   vec3 m = texture(uMask, at).rgb;
+  if (vLay > 0) m = vLay == 1 ? vec3(1., 0., 0.) : vLay == 2 ? vec3(0., 1., 0.) : vLay == 3 ? vec3(0., 0., m.b) : vExtra.z > .02 ? vec3(1., 0., 0.) : vec3(0., 1., 0.);
   float far = smoothstep(6., 16., length(vViewPosition));
   if (vTag == 4) {
     int i = int(vExtra.y * 255. + .5);
@@ -274,7 +340,7 @@ vec4 paint() {
   }
   vec3 c = t.rgb;
   float L = dot(c, vec3(.2126, .7152, .0722));
-  vec4 cut = who(6), lum = who(7), skin = who(5), hair = who(4);
+  vec4 lum = who(7), skin = who(5), hair = who(4);
   if (vTag == 2) { c = tame(mix(c, hair.rgb * clamp(L / max(.012, lum.z), .25, 2.2), hair.a), .68); gRough = .82; return vec4(c, 1.); }
   if (vTag == 3) { gRough = .1; return vec4(c * .92, 1.); }
   if (vTag == 1) {
@@ -310,7 +376,7 @@ vec4 paint() {
   vec3 ct = mix(c, cloth(top.rgb, floor(top.a), cut.z) * dt, fract(top.a) * 1.02);
   vec3 cb = mix(c, cloth(low.rgb, floor(low.a), cut.z) * db, fract(low.a) * 1.02);
   vec3 cs = mix(c, shoe.rgb * pow(clamp(L / who(8).x, .05, 3.), .72), shoe.a);
-  float gBare0 = max(step(cut.x, vExtra.y), step(cut.y, vExtra.z));
+  float gBare0 = vLay == 4 ? 1. : vLay > 0 ? 0. : max(step(cut.x, vExtra.y), step(cut.y, vExtra.z));
   vec3 neck = who(10).rgb, base = vec3(1., skin.a, cut.w) * a.w, bare = skin.rgb * neck * vec3(.95, 1.02, 1.08) * (.93 + .1 * blot(vRest.xy * 70.));
   if (gBare0 > 0.) {
     float knee = exp(-pow((vExtra.y - .5) / .045, 2.)) * step(.02, vExtra.y), front = smoothstep(-.3, .5, vAside);
@@ -320,6 +386,7 @@ vec4 paint() {
   float leg = step(cut.x, .98) * smoothstep(cut.x, cut.x + .012, vExtra.y);
   float arm = step(cut.y, .98) * smoothstep(cut.y, cut.y + .015, vExtra.z);
   float hem = step(cut.x, .98) * smoothstep(.09, 0., vExtra.y - cut.x) * leg + step(cut.y, .98) * smoothstep(.1, 0., vExtra.z - cut.y) * arm;
+  if (vLay > 0) { leg = vLay == 4 ? m.g : 0.; arm = vLay == 4 ? m.r : 0.; hem = vLay == 4 ? .7 * max(leg * step(cut.x, .98) * smoothstep(.07, .0, vExtra.y - cut.x), arm * step(cut.y, .98) * smoothstep(.07, .0, vExtra.z - cut.y)) : 0.; }
   float ankle = smoothstep(.93, .95, vExtra.y) * step(cut.x, .98);
   vec3 sock = mix(vec3(.55, .54, .52), vec3(.05), step(.6, fract(cut.z * 5.)));
   cb = mix(cb, mix(bare, sock, ankle), leg);
@@ -332,12 +399,18 @@ vec4 paint() {
   c = tame(own, .86) * (1. - min(1., m.r + m.g + m.b)) + ct * m.r + cb * m.g + tame(cs, .85) * m.b;
   c *= 1. - .55 * min(1., hem);
   gBare = max(arm * m.r, leg * m.g);
+  if (vLay == 1 || vLay == 2) {
+    float edge = vLay == 1 ? cut.y - vExtra.z : cut.x - vExtra.y, on = step(vLay == 1 ? cut.y : cut.x, .98), e = fwidth(edge);
+    c *= 1. - on * (.3 * smoothstep(.0035 + e, .0, abs(edge - .045)) + .3 * smoothstep(.012, .0, edge));
+    c *= 1. - .34 * vExtra.w;
+  }
   {
     float tall = vRest.y / who(8).y, inward = max(0., -vBend.z), outward = max(0., vBend.z);
     if (vExtra.z > .02) gShut = 1. - .42 * inward * smoothstep(1., .3, vExtra.z);
     else if (vExtra.y > .02) gShut = 1. - .5 * inward * smoothstep(.9, .0, vExtra.y) - .4 * m.g * smoothstep(.485, .56, tall);
     else gShut = 1. - .4 * outward * smoothstep(.52, .6, tall) * smoothstep(.86, .76, tall) - .4 * m.g * smoothstep(.485, .56, tall);
   }
+  if (vLay > 0 && vLay < 3) gShut *= 1. - .6 * vExtra.w;
   gRough = mix(.62, .92, min(1., (m.r * (1. - arm) + m.g * (1. - leg)))) - .12 * gSkin;
   gBump *= .7 * (1. - max(leg, arm));
   return vec4(c, 1.);
@@ -412,8 +485,9 @@ export class Herd extends T.BatchedMesh {
   near = { value: blank() as T.Texture };
   bump = { value: blank() as T.Texture };
   slots = Array.from({ length: 32 }, () => new T.Vector2());
+  worn = new Map<number, number>();
 
-  constructor(max: number, people: number, atlas: T.Texture, mask: T.Texture) {
+  constructor(max: number, people: number, atlas: T.Texture, mask: T.Texture, cloth = false) {
     const material = new T.MeshStandardMaterial({ side: T.DoubleSide });
     super(max, 1, 1, material);
     this.frustumCulled = false;
@@ -426,30 +500,31 @@ export class Herd extends T.BatchedMesh {
     this.shade = new Int8Array(max);
     this.rows = new Float32Array(max * TEXELS * 4);
     this.who = new T.DataTexture(this.rows, TEXELS, max, T.RGBAFormat, T.FloatType);
-    this.joints = new Float32Array(people * BONES * 12);
-    this.pose = new T.DataTexture(this.joints, BONES * 3, people, T.RGBAFormat, T.FloatType);
-    this.past = new T.DataTexture(this.joints.slice(), BONES * 3, people, T.RGBAFormat, T.FloatType);
+    const tall = people + (cloth ? Math.ceil(people / 11) : 0);
+    this.joints = new Float32Array(tall * BONES * 12);
+    this.pose = new T.DataTexture(this.joints, BONES * 3, tall, T.RGBAFormat, T.FloatType);
+    this.past = new T.DataTexture(this.joints.slice(), BONES * 3, tall, T.RGBAFormat, T.FloatType);
     this.who.needsUpdate = this.pose.needsUpdate = this.past.needsUpdate = true;
     const self = this as unknown as { _indirectTexture: T.DataTexture; _multiDrawBytesPerElement: number };
     self._multiDrawBytesPerElement = 4;
     this.ids = self._indirectTexture;
-    const uniforms = { uPose: { value: this.pose }, uWho: { value: this.who }, uAtlas: { value: atlas }, uMask: { value: mask }, uFine: this.fine, uFold: this.fold, uNear: this.near, uBump: this.bump, uSlot: { value: this.slots }, uSharp: this.sharp, uFlick: this.flick, uPast: { value: this.past }, uSeen: motion.seen, uWide: motion.size, uCarry: motion.on };
+    const uniforms = { uPose: { value: this.pose }, uWho: { value: this.who }, uAtlas: { value: atlas }, uMask: { value: mask }, uFine: this.fine, uFold: this.fold, uNear: this.near, uBump: this.bump, uSlot: { value: this.slots }, uSharp: this.sharp, uFlick: this.flick, uPast: { value: this.past }, uSeen: motion.seen, uWide: motion.size, uCarry: motion.on }, pre = cloth ? "#define CLOTH\n" : "";
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
-        .replace("#include <batching_pars_vertex>", `#include <batching_pars_vertex>\n#define DRESSED\n${COMMON}`)
+        .replace("#include <batching_pars_vertex>", `#include <batching_pars_vertex>\n${pre}#define DRESSED\n${COMMON}`)
         .replace("#include <batching_vertex>", BATCH)
         .replace("#include <beginnormal_vertex>", "vec3 objectNormal = gNor;")
         .replace("#include <begin_vertex>", "vec3 transformed = gPos;");
       s.fragmentShader = s.fragmentShader
-        .replace("#include <map_pars_fragment>", PAINT)
+        .replace("#include <map_pars_fragment>", pre + PAINT)
         .replace("#include <map_fragment>", "diffuseColor = paint();")
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gRough;")
         .replace("#include <normal_fragment_maps>", BUMP)
         .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
  if (gSkin > 0.) { float turn = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse *= 1. + vec3(.34, .07, 0.) * gSkin * smoothstep(0., .22, turn) * (1. - smoothstep(.22, .62, turn)); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.05, .985, .96), gSkin); }
- { float rim = pow(1. - saturate(dot(normal, geometryViewDir)), 3.); reflectedLight.directDiffuse *= 1. + rim * mix(vec3(1.4), vec3(.9, .4, .25), gSkin); reflectedLight.indirectDiffuse *= 1. + .5 * rim; }
+ { float rim = pow(1. - saturate(dot(normal, geometryViewDir)), 3.); reflectedLight.directDiffuse *= 1. + rim * mix(vec3(vLay == 1 || vLay == 2 ? .35 : 1.4), vec3(.9, .4, .25), gSkin); reflectedLight.indirectDiffuse *= 1. + .5 * rim; }
  reflectedLight.indirectDiffuse *= gShut; reflectedLight.indirectSpecular *= gShut; reflectedLight.directDiffuse *= .5 + .5 * gShut;
 #endif`)
         .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n if (uCarry > 0.) gl_FragColor.a = carry(vNow, vWas, uWide);");
@@ -459,9 +534,10 @@ export class Herd extends T.BatchedMesh {
     depth.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
-        .replace("#include <batching_pars_vertex>", `#include <batching_pars_vertex>\n${COMMON}`)
+        .replace("#include <batching_pars_vertex>", `#include <batching_pars_vertex>\n${pre}#define SHADE\n${COMMON}`)
         .replace("#include <batching_vertex>", BATCH)
         .replace("#include <begin_vertex>", "vec3 transformed = gPos - gNor * .012;");
+      if (cloth) s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vGone;\nvoid main() {\n if (vGone > .004) discard;");
     };
     depth.customProgramCacheKey = () => "people-depth";
     this.customDepthMaterial = depth;
@@ -487,7 +563,10 @@ export class Herd extends T.BatchedMesh {
       const at = first[i] * 3, l = 127 / Math.max(40, Math.hypot(sum[at], sum[at + 1], sum[at + 2]));
       seat[i] = seat[first[i]];
       for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round(sum[at + c] * l);
+      out[i * 4 + 3] = 0;
     }
+    v = 0;
+    for (const m of list) { if (m.nap) nap.set(m.nap, v); v += m.verts; }
   }
 
   shape(list: Mesh[]): Range[] {
@@ -533,7 +612,7 @@ export class Herd extends T.BatchedMesh {
     this.past.needsUpdate = true;
   }
 
-  private fill(pick: Int8Array) {
+  private fill(pick: Int8Array, swap = false) {
     const self = this as unknown as { _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number };
     const ids = this.ids.image.data as unknown as Uint32Array;
     let n = 0;
@@ -541,11 +620,11 @@ export class Herd extends T.BatchedMesh {
     for (const [k, it] of this.items.entries()) {
       const lod = pick[it.person];
       if (lod < 0) continue;
-      const r = it.lods[lod];
-      if (!r) continue;
+      const r = it.lods[lod], worn = swap ? this.worn.get(k) ?? 0 : 0;
+      if (!r || worn >= 1) continue;
       self._multiDrawStarts[n] = r.start;
       self._multiDrawCounts[n] = r.count;
-      ids[n++] = k;
+      ids[n++] = worn > 0 ? k | (Math.max(1, Math.round(worn * 255)) << 12) | (1 << 20) : k;
       tris += r.count / 3;
     }
     self._multiDrawCount = n;
@@ -554,7 +633,7 @@ export class Herd extends T.BatchedMesh {
   }
   onBeforeRender = () => {
     this.flick.value = (this.flick.value + 5.588238) % 357.6;
-    this.tris = this.fill(this.seen);
+    this.tris = this.fill(this.seen, true);
   };
   onBeforeShadow = () => {
     this.fill(this.shade);

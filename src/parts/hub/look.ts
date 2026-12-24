@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import type { Ctx } from "../../core/types";
+import { AGE, SHEET, WARE } from "../../core/wear";
 
 export const wind = { time: { value: 0 }, force: { value: 1 } };
 type Patch = { vertex?: [string, string][]; fragment?: [string, string][]; uniforms?: Record<string, T.IUniform> };
@@ -15,7 +16,7 @@ const patch = <M extends T.Material>(m: M, key: string, p: Patch) => {
 };
 const PARS = "#include <common>\nattribute vec4 kind;\nvarying vec4 vKind;\nvarying vec3 vAt;\nvarying vec2 vFlat;\nuniform float uTime;\nuniform float uForce;\n";
 const AT = "#include <project_vertex>\nvKind = kind;\nvFlat = uv;\nvAt = (modelMatrix * vec4(transformed, 1.0)).xyz;\n";
-const IN = "#include <common>\nvarying vec4 vKind;\nvarying vec3 vAt;\nvarying vec2 vFlat;\nuniform sampler2D uWear;\nuniform float uTime;\n";
+const IN = "#include <common>\nvarying vec4 vKind;\nvarying vec3 vAt;\nvarying vec2 vFlat;\nuniform sampler2D uWear;\nuniform float uTime;\n" + AGE;
 const GUST = `
   vec3 wAt = (modelMatrix * vec4(position, 1.0)).xyz;
   #ifdef USE_INSTANCING
@@ -55,26 +56,16 @@ export const looks = (ctx: Ctx) => {
     fragment: [["#include <common>", `${IN}uniform sampler2D uWood; float gLit = 0.0;\n`], ["#include <normal_fragment_maps>", `
       #include <normal_fragment_maps>
       ${up}
-      vec3 w = texture2D( uWear, vFlat * 1.7 ).rgb;
-      vec3 wide = texture2D( uWear, vFlat * 0.21 + 0.37 ).rgb;
-      vec3 fine = texture2D( uWear, vFlat * 3.7 ).rgb;
-      float bend = length( fwidth( nonPerturbedNormal ) ) / max( length( fwidth( vAt ) ), 1e-5 );
-      float close = 1.0 - smoothstep( 3.0, 9.0, length( vViewPosition ) );
-      float edge = smoothstep( 70.0, 260.0, bend ) * close;
-      float field = max( w.r, fine.r * 0.8 ) + edge * ( 0.25 + 0.75 * fine.g ) * 0.9;
-      float chip = smoothstep( 0.0, 0.05, field - 1.12 + vKind.z * ( 0.34 + wide.g * 0.6 ) ) * step( 0.02, vKind.z );
-      float wooden = step( 1.5, vKind.x ) * step( vKind.x, 2.5 ), lamp = step( 2.9, vKind.x ), shine = step( 0.5, vKind.x ) * step( vKind.x, 1.5 );
+      ${WARE}
+      float wooden = step( 1.5, vKind.x ) * step( vKind.x, 2.5 ), lamp = step( 2.9, vKind.x );
       vec3 grain = texture2D( uWood, vFlat ).rgb / vec3( 0.048, 0.0098, 0.003 );
       diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 1.0 ), clamp( grain, 0.25, 2.4 ), 0.7 ), wooden );
-      diffuseColor.rgb *= mix( 0.86 + 0.42 * wide.g + 0.2 * ( fine.g - 0.33 ), 0.94 + 0.1 * wide.g, saturate( shine ) );
-      vec3 under = wooden > 0.5 ? vec3( 0.2, 0.135, 0.085 ) * ( 0.6 + fine.g ) : mix( vec3( 0.055, 0.026, 0.015 ), vec3( 0.035, 0.032, 0.03 ), step( 0.5, fine.g * 1.6 ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, mix( under, diffuseColor.rgb * 0.4, shine ), chip );
-      float run = w.b * ( 1.0 - abs( upN.y ) ) * vKind.z;
-      diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.52, 0.42, 0.34 ) + vec3( 0.012, 0.007, 0.003 ), saturate( run * 1.1 ) );
-      float dust = vKind.w * ( smoothstep( 0.35, 1.0, upN.y ) * ( 0.25 + 0.55 * wide.g ) + 0.5 * exp( -max( vAt.y - 0.13, 0.0 ) * 6.0 ) * ( 0.4 + wide.g ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.17, 0.145, 0.115 ), saturate( dust ) * 0.62 );
-      roughnessFactor = saturate( mix( vKind.y + ( ( w.g - 0.33 ) * 0.5 + ( fine.g - 0.33 ) * 0.25 ) * ( 1.0 - 0.7 * saturate( shine ) ), 0.86, max( chip * ( 1.0 - shine ), dust * 0.8 ) ) );
-      metalnessFactor = shine * ( 1.0 - dust * 0.6 );
+      diffuseColor.rgb *= mix( 0.86 + 0.42 * wide.g + 0.2 * ( fine.g - 0.337 ), 0.94 + 0.1 * wide.g, shine );
+      vec3 under = wooden > 0.5 ? vec3( 0.2, 0.135, 0.085 ) * ( 0.6 + fine.g ) : mix( mix( vec3( 0.075, 0.05, 0.036 ), vec3( 0.05, 0.047, 0.044 ), step( 0.33, fine.g ) ), diffuseColor.rgb * 0.45, shine );
+      roughnessFactor = saturate( vKind.y + ( ( w.g - 0.337 ) * 0.9 + ( fine.g - 0.337 ) * 0.5 ) * ( 1.0 - 0.45 * shine ) );
+      age.chip *= 1.0 - wooden;
+      aged( diffuseColor.rgb, roughnessFactor, age, under );
+      metalnessFactor = shine * ( 1.0 - max( age.dust, age.dirt ) * 0.6 );
       if ( lamp > 0.5 ) { float rim = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ); diffuseColor.rgb = vColor.rgb * ( 0.86 + 0.3 * w.g ) * mix( 1.0, 0.72, rim * rim ); roughnessFactor = 0.24; metalnessFactor = 0.0; gLit = ( vKind.x - 3.0 ) * ( 1.0 - 0.55 * rim ); }
     `], ["#include <emissivemap_fragment>", "totalEmissiveRadiance = vColor.rgb * vec3( 1.0, 0.72, 0.4 ) * gLit;"]],
   });
@@ -87,10 +78,7 @@ export const looks = (ctx: Ctx) => {
       transformed += normal * wave * f * 0.11 * ( 0.4 + gust );`], ["#include <project_vertex>", AT]],
     fragment: [["#include <common>", IN], ["#include <lights_physical_pars_fragment>", through("0.45 * vKind.w")], ["#include <normal_fragment_maps>", `
       #include <normal_fragment_maps>
-      vec3 w = texture2D( uWear, vAt.xy * 0.55 + vAt.zz * 0.31 ).rgb;
-      diffuseColor.rgb *= 0.74 + 0.5 * w.g;
-      diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.66, 0.58, 0.48 ), saturate( w.b * 0.7 + 0.5 * exp( -max( vAt.y - 0.13, 0.0 ) * 5.0 ) ) );
-      roughnessFactor = saturate( vKind.z + ( w.g - 0.33 ) * 0.4 );
+      ${SHEET(ctx.low)}
     `]],
   });
   const sway = `#include <begin_vertex>

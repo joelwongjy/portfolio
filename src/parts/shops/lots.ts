@@ -3,7 +3,7 @@ import * as T from "three";
 import { LOTS, type Lot } from "../../core/plan";
 import { arc, dim, mix, rect, rgb, type Kit, type Rgb, type V2, type V3 } from "./kit";
 import * as G from "./goods";
-import { awning, BRASS, bracket, card, column, CREAM, crown, curtain, doorway, entablature, GOLD, IRON, LEAD, lights, OAK, panelled, pendant, pilaster, room, sconce, shelves, siding, solidLine, spandrel, stall, TOP, WALNUT, WARM, type Leaf } from "./parts";
+import { awning, BRASS, bracket, card, column, CREAM, crown, curtain, doorway, entablature, GOLD, IRON, LEAD, lights, OAK, panelled, pendant, pilaster, room, sconce, shades, shelves, siding, solidLine, spandrel, stall, TOP, WALNUT, WARM, type Leaf } from "./parts";
 
 const ORDER = ["w1", "w2", "w3", "w4", "e1", "e2", "e3", "e4", "e5"];
 type Shop = { k: Kit; W: number; body: Rgb; trim: Rgb; accent: Rgb; awn: [Rgb, Rgb]; lot: Lot };
@@ -23,7 +23,12 @@ const turn = (p: V2, q: V2, r: V2) => { const a = Math.hypot(q[0] - p[0], q[1] -
 const A0: V2 = [-13.71, 3.42], A1: V2 = [-7.67, -2.67], A2: V2 = [-7.76, -16.34], A3: V2 = [-7.09, -17.3], A4: V2 = [-7.14, -30.26], B0: V2 = [-7.9, -36.44], B1: V2 = [-7.947, -44.11], B2: V2 = [-9.54, -45.1];
 const C0: V2 = [7.93, -8.77], C1: V2 = [7.99, -2.81], C2: V2 = [13.73, 2.74], F0: V2 = [10.57, -41.54], F1: V2 = [9.26, -42.64], F2: V2 = [6.67, -39.65], F3: V2 = [8.03, -38.52], F4: V2 = [8.09, -30.09];
 const riser = (k: Kit, x: number, y: number, z: number, w: number, h: number, d: number, c: Rgb) => k.box("cloth", x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2, c, { b: 0.006, skip: "d" });
-const sign = (k: Kit, s: string, font: string, x: number, h: number, z: number, max: number, o: { gap?: number; c?: Rgb; y?: number; depth?: number; b?: number } = {}) => k.text("gold", s, font, h, x, o.y ?? 3.225, z, o.depth ?? 0.036, o.c ?? GOLD, { max, gap: o.gap ?? 0.09, b: o.b, side: rgb("#a3702c"), bevelC: rgb("#f2cd7d") });
+const sign = (k: Kit, s: string, font: string, x: number, h: number, z: number, max: number, o: { gap?: number; c?: Rgb; y?: number; depth?: number; b?: number } = {}) => {
+  const y = o.y ?? 3.225, gap = o.gap ?? 0.09, l = k.text("gold", s, font, h, x, y, z, o.depth ?? 0.036, o.c ?? GOLD, { max, gap, b: o.b, side: rgb("#a3702c"), bevelC: rgb("#f2cd7d") }), q = shades.under?.(s, font, h, max, gap, l.width, l.height);
+  if (!q) return;
+  const [u0, v0, u1, v1] = q.at, w = q.w / 2, e = q.h / 2;
+  k.at(x, y + q.y, z + 0.0015, 0, () => k.quad("shade", [-w, -e, 0], [w, -e, 0], [w, e, 0], [-w, e, 0], [1, 1, 1], { uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] }));
+};
 const gilt = (k: Kit, n: string, x: number, y: number, z: number, w: number) => card(k, n, x, y, z, w, w * 0.2966, { mat: "gilt" });
 type Nook = Leaf & { depth: number; d0: number; d1: number; sill: number; head: number; c: Rgb; door: Rgb; dot: Rgb; leaves?: 1 | 2; open?: number; number?: string; leadC?: Rgb[]; trans?: number; ceil?: number; cols?: number; field?: Rgb; soffit?: Rgb; doorHead?: number; noSides?: boolean };
 const nook = (k: Kit, x0: number, x1: number, o: Nook) => k.open(() => {
@@ -76,7 +81,7 @@ const w1corner = ({ k, body, trim, accent, awn }: Shop) => place(k, [-13.71, 3.4
 });
 
 const bulbs = (k: Kit, pts: V3[], gap: number, r = 0.021, c: Rgb = [1, 0.74, 0.38], phase = 0.9) => { let n = 0; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), m = Math.max(1, Math.round(L / gap)); for (let j = 0; j < m; j++) bulb(k, a[0] + ((b[0] - a[0]) * j) / m, a[1] + ((b[1] - a[1]) * j) / m, a[2] + ((b[2] - a[2]) * j) / m, r, c, phase ? 0.01 + (n++ % 7) * phase : 0); } };
-const bulb = (k: Kit, x: number, y: number, z: number, r: number, c: Rgb, phase: number) => { const s = k.soup("globe"), from = s.n; k.lathe("globe", x, y - r, z, [[0, 0], [r * 0.85, r * 0.45], [r, r], [r * 0.7, r * 1.7], [0, r * 2]], 7, c); for (let i = from; i < s.n; i++) { s.t[i * 2] = phase; } };
+const bulb = (k: Kit, x: number, y: number, z: number, r: number, c: Rgb, phase: number) => { const s = k.soup("globe"), from = s.n; k.lathe("globe", x, y - r, z, shades.under ? [[0, 0], [r * 0.62, r * 0.22], [r * 0.95, r * 0.68], [r * 0.95, r * 1.32], [r * 0.62, r * 1.78], [0, r * 2]] : [[0, 0], [r * 0.85, r * 0.45], [r, r], [r * 0.7, r * 1.7], [0, r * 2]], shades.under ? 10 : 7, c); for (let i = from; i < s.n; i++) { s.t[i * 2] = phase; } };
 
 const w2 = ({ k, W, body, trim, accent, awn }: Shop) => {
   const m = W / 2, a0 = 3.62, a1 = W - 3.62, Y = 0.62, red = rgb("#8c2e29"), D = 1.15, i0 = 4.35, i1 = W - 4.35, spring = 1.95, mint = mix(body, trim, 0.25);

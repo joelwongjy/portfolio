@@ -2,6 +2,7 @@ import * as T from "three";
 
 import { SUN } from "../../core/tools";
 import type { Ctx } from "../../core/types";
+import { AGE, SHEET, WARE } from "../../core/wear";
 
 export const wind = { time: { value: 0 }, force: { value: 1 } };
 type Patch = { vertex?: [string, string][]; fragment?: [string, string][]; uniforms?: Record<string, T.IUniform> };
@@ -16,7 +17,7 @@ const patch = <M extends T.Material>(m: M, key: string, p: Patch) => {
 };
 const PARS = "#include <common>\nattribute vec4 kind;\nvarying vec4 vKind;\nvarying vec3 vAt;\nvarying vec2 vFlat;\nuniform float uTime;\nuniform float uForce;\n";
 const AT = "#include <project_vertex>\nvKind = kind;\nvFlat = uv;\n#ifdef USE_INSTANCING\nvAt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvAt = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n";
-const IN = "#include <common>\nvarying vec4 vKind;\nvarying vec3 vAt;\nvarying vec2 vFlat;\nuniform sampler2D uWear;\nuniform float uTime;\n";
+const IN = "#include <common>\nvarying vec4 vKind;\nvarying vec3 vAt;\nvarying vec2 vFlat;\nuniform sampler2D uWear;\nuniform float uTime;\n" + AGE;
 const GUST = `
   vec3 wAt = (modelMatrix * vec4(position, 1.0)).xyz;
   #ifdef USE_INSTANCING
@@ -56,25 +57,13 @@ export const looks = (ctx: Ctx) => {
     fragment: [["#include <common>", IN], ["#include <normal_fragment_maps>", `
       #include <normal_fragment_maps>
       ${up}
-      vec3 w = texture2D( uWear, vFlat * 1.7 ).rgb;
-      vec3 wide = texture2D( uWear, vFlat * 0.21 + 0.37 ).rgb;
-      vec3 fine = texture2D( uWear, vFlat * 3.7 ).rgb;
-      float bend = length( fwidth( nonPerturbedNormal ) ) / max( length( fwidth( vAt ) ), 1e-5 );
-      float close = 1.0 - smoothstep( 3.0, 9.0, length( vViewPosition ) );
-      float edge = smoothstep( 70.0, 260.0, bend ) * close;
-      float field = max( w.r, fine.r * 0.8 ) + edge * ( 0.25 + 0.75 * fine.g ) * 0.9;
-      float chip = smoothstep( 0.0, 0.05, field - 1.12 + vKind.z * ( 0.34 + wide.g * 0.6 ) ) * step( 0.02, vKind.z );
-      float shine = vKind.x;
-      normal = normalize( mix( normal, nonPerturbedNormal, saturate( shine ) * 0.85 ) );
-      diffuseColor.rgb *= mix( 0.86 + 0.42 * wide.g + 0.2 * ( fine.g - 0.33 ), 0.94 + 0.1 * wide.g, saturate( shine ) );
-      vec3 under = mix( vec3( 0.055, 0.026, 0.015 ), vec3( 0.035, 0.032, 0.03 ), step( 0.5, fine.g * 1.6 ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, mix( under, diffuseColor.rgb * 0.4, shine ), chip );
-      float run = w.b * ( 1.0 - abs( upN.y ) ) * vKind.z;
-      diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.52, 0.42, 0.34 ) + vec3( 0.012, 0.007, 0.003 ), saturate( run * 1.1 ) );
-      float dust = vKind.w * ( smoothstep( 0.35, 1.0, upN.y ) * ( 0.25 + 0.55 * wide.g ) + 0.5 * exp( -max( vAt.y - 0.13, 0.0 ) * 6.0 ) * ( 0.4 + wide.g ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.17, 0.145, 0.115 ), saturate( dust ) * 0.62 );
-      roughnessFactor = saturate( mix( vKind.y + ( ( w.g - 0.33 ) * 0.5 + ( fine.g - 0.33 ) * 0.25 ) * ( 1.0 - 0.7 * saturate( shine ) ), 0.86, max( chip * ( 1.0 - shine ), dust * 0.8 ) ) );
-      metalnessFactor = shine * ( 1.0 - dust * 0.6 );
+      ${WARE}
+      normal = normalize( mix( normal, nonPerturbedNormal, saturate( vKind.x ) * 0.85 ) );
+      diffuseColor.rgb *= mix( 0.86 + 0.42 * wide.g + 0.2 * ( fine.g - 0.337 ), 0.94 + 0.1 * wide.g, shine );
+      vec3 under = mix( mix( vec3( 0.075, 0.05, 0.036 ), vec3( 0.05, 0.047, 0.044 ), step( 0.33, fine.g ) ), diffuseColor.rgb * 0.45, shine );
+      roughnessFactor = saturate( vKind.y + ( ( w.g - 0.337 ) * 0.9 + ( fine.g - 0.337 ) * 0.5 ) * ( 1.0 - 0.45 * shine ) );
+      aged( diffuseColor.rgb, roughnessFactor, age, under );
+      metalnessFactor = vKind.x * ( 1.0 - max( age.dust, age.dirt ) * 0.6 );
     `]],
   });
   const woodMap = colour("tex/wood_table_001_color.webp");
@@ -88,11 +77,13 @@ export const looks = (ctx: Ctx) => {
       vec3 fine = texture2D( uWear, vFlat * vec2( 5.0, 1.1 ) + 0.2 ).rgb;
       float bend = length( fwidth( nonPerturbedNormal ) ) / max( length( fwidth( vAt ) ), 1e-5 );
       float edge = smoothstep( 60.0, 240.0, bend ) * ( 1.0 - smoothstep( 3.0, 9.0, length( vViewPosition ) ) );
-      float bare = smoothstep( 0.0, 0.12, max( w.r, fine.r ) * 0.8 + edge * 0.5 - 0.95 + vKind.z * 0.6 );
-      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.135, 0.085 ) * ( 0.6 + fine.g ), bare * 0.8 );
-      float dust = vKind.w * ( smoothstep( 0.5, 1.0, upN.y ) * ( 0.15 + 0.4 * w.g ) + 0.4 * exp( -max( vAt.y - 0.13, 0.0 ) * 6.0 ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.18, 0.15, 0.12 ), saturate( dust ) * 0.55 );
-      roughnessFactor = saturate( vKind.y + ( w.g - 0.33 ) * 0.5 + bare * 0.35 );
+      Age age;
+      age.bare = flaked( max( w.r, fine.r * 0.8 ), vKind.z * 0.1 + edge * ( 0.12 + 0.4 * vKind.z ) * ( 0.2 + 1.8 * smoothstep( 0.25, 0.45, w.g ) ) ) * 0.75; age.chip = 0.0;
+      age.dirt = saturate( vKind.w * ( 0.4 * exp( -max( vAt.y - 0.13, 0.0 ) * 6.0 ) + w.b * 0.4 + smoothstep( 0.0, -0.8, upN.y ) * 0.3 ) );
+      age.dust = vKind.w * smoothstep( 0.5, 1.0, upN.y ) * ( 0.05 + 0.6 * w.g ) * 0.5;
+      age.fade = vKind.w * ( 0.12 + 0.45 * saturate( upN.y ) ) * fine.g;
+      roughnessFactor = saturate( vKind.y + ( w.g - 0.337 ) * 0.9 );
+      aged( diffuseColor.rgb, roughnessFactor, age, vec3( 0.2, 0.135, 0.085 ) * ( 0.6 + fine.g ) );
     `]],
   });
   const print = patch(new T.MeshStandardMaterial({ vertexColors: true, map: ctx.tex("green/print.webp", { srgb: true, clamp: true }), side: T.DoubleSide, roughness: 0.85, metalness: 0 }), "print", {
@@ -104,10 +95,7 @@ export const looks = (ctx: Ctx) => {
       transformed += normal * wave * f * 0.11 * ( 0.4 + gust );`], ["#include <project_vertex>", AT]],
     fragment: [["#include <common>", IN], ["#include <lights_physical_pars_fragment>", through("0.45 * vKind.w")], ["#include <normal_fragment_maps>", `
       #include <normal_fragment_maps>
-      vec3 w = texture2D( uWear, vAt.xy * 0.55 + vAt.zz * 0.31 ).rgb;
-      diffuseColor.rgb *= 0.74 + 0.5 * w.g;
-      diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.66, 0.58, 0.48 ), saturate( w.b * 0.7 + 0.5 * exp( -max( vAt.y - 0.13, 0.0 ) * 5.0 ) ) );
-      roughnessFactor = saturate( vKind.z + ( w.g - 0.33 ) * 0.4 );
+      ${SHEET(ctx.low)}
     `]],
   });
   const bark = new T.MeshStandardMaterial({ vertexColors: true, color: "#c3cbd0", map: colour("tex/japanese_zelkova_bark_color.webp"), normalMap: data("tex/japanese_zelkova_bark_normal.webp"), normalScale: new T.Vector2(1.5, 1.5), roughness: 0.95 });
@@ -137,9 +125,26 @@ export const looks = (ctx: Ctx) => {
   const petal = patch(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.62 }), "petal", {
     uniforms: grime,
     vertex: [["#include <common>", PARS], ["#include <begin_vertex>", sway], ["#include <project_vertex>", AT]],
-    fragment: [["#include <common>", IN], ["#include <lights_physical_pars_fragment>", through("0.8")], REACH, ["#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n diffuseColor.rgb *= vKind.x;"]],
+    fragment: [["#include <common>", IN], ["#include <lights_physical_pars_fragment>", through("0.8")], REACH, ["#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      diffuseColor.rgb *= vKind.x;
+      float by = ${ctx.low ? "0.0" : "1.0 - smoothstep( 3.0, 7.0, length( vViewPosition ) )"};
+      if ( by > 0.0 && vFlat.x > 0.0 ) {
+        float fan = vFlat.y / max( vFlat.x, 0.2 ), old = fract( vKind.z * 7.3 + vKind.x * 13.0 );
+        diffuseColor.rgb *= 1.0 - by * 0.2 * pow( abs( cos( fan * 9.5 ) ), 10.0 ) * ( 1.0 - 0.6 * vFlat.x );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.11, 0.05 ), by * 0.6 * smoothstep( 0.93, 1.05, vFlat.x + 0.07 * sin( fan * 17.0 + old * 40.0 ) ) * smoothstep( 0.45, 0.95, old ) );
+        diffuseColor.rgb *= 1.0 + by * 0.14 * smoothstep( 0.2, 0.0, abs( fan ) );
+      }`]],
   });
   const glass = new T.MeshPhysicalMaterial({ vertexColors: true, color: "#ffffff", roughness: 0.06, metalness: 0, transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false, specularIntensity: 1, envMapIntensity: 1.4 });
+  if (!ctx.low) patch(glass, "glass", {
+    uniforms: grime,
+    vertex: [["#include <common>", PARS], ["#include <project_vertex>", AT]],
+    fragment: [["#include <common>", IN], ["#include <normal_fragment_maps>", `
+      #include <normal_fragment_maps>
+      vec3 smear = texture2D( uWear, ( vAt.xy + vAt.zz * vec2( 1.0, 0.0 ) ) * vec2( 0.9, 0.7 ) ).rgb, dab = texture2D( uWear, ( vAt.xy + vAt.zz * vec2( 1.0, 0.0 ) ) * 2.3 ).rgb;
+      float film = 0.03 * smear.b + 0.12 * smoothstep( 0.34, 0.5, smear.g ) * smoothstep( 0.33, 0.46, dab.g );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.58, 0.52 ), saturate( film * 6.0 ) ); diffuseColor.a += film; roughnessFactor += film * 2.0;`]],
+  });
   const glow = patch(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24 }), "glow", {
     uniforms: grime,
     vertex: [["#include <common>", PARS], ["#include <project_vertex>", AT]],

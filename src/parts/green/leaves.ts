@@ -134,7 +134,7 @@ export const petals = (s: Soup, at: V | T.Vector3, face: T.Vector3, size: number
   for (let j = 0; j < count; j++) {
     const t = spin + (j / count) * Math.PI * 2 + (s.r() - 0.5) * 0.2, l = 0.86 + s.r() * 0.28, h = cup * (0.8 + s.r() * 0.5);
     const n = f.clone().addScaledVector(a, -Math.cos(t) * cup).addScaledVector(b, -Math.sin(t) * cup).normalize(), k = [0.75 + s.r() * 0.25, flex, ph, 0];
-    const q = [s.v(o, n, 0, 0, deep, k), s.v(pt(t - w, 0.62 * l, h * 0.55), n, 0, 0, c, k), s.v(pt(t - w * 0.5, l, h), n, 0, 0, mid, k), s.v(pt(t + w * 0.5, l, h * 0.9), n, 0, 0, mid, k), s.v(pt(t + w, 0.62 * l, h * 0.5), n, 0, 0, c, k)];
+    const q = [s.v(o, n, 0.02, 0, deep, k), s.v(pt(t - w, 0.62 * l, h * 0.55), n, 0.62, -1, c, k), s.v(pt(t - w * 0.5, l, h), n, 1, -0.5, mid, k), s.v(pt(t + w * 0.5, l, h * 0.9), n, 1, 0.5, mid, k), s.v(pt(t + w, 0.62 * l, h * 0.5), n, 0.62, 1, c, k)];
     if (lite) { s.tri(q[0], q[1], q[4]); s.tri(q[1], q[2], q[4]); } else { s.tri(q[0], q[1], q[2]); s.tri(q[0], q[2], q[3]); s.tri(q[0], q[3], q[4]); }
   }
   const k = [0.9, flex, ph, 0], m = [0, 1, 2, 3].map((j) => s.v(pt(j * 1.57, 0.14, 0.12), f, 0, 0, e, k));

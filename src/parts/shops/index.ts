@@ -5,22 +5,24 @@ import { Kit, type Fonts, type Mat, type PropIndex } from "./kit";
 import { buildLots, doors, lotIndex } from "./lots";
 import { CAST, materials, shared } from "./mats";
 import { mirror } from "./mirror";
-import { useTags } from "./parts";
-import { giltSheet, printSheet, texture } from "./print";
+import { shades, useTags } from "./parts";
+import { giltSheet, printSheet, shadeSheet, texture } from "./print";
 
 export const build: Build = async (ctx) => {
   const json = async <A>(u: string) => (await fetch(u)).json() as Promise<A>;
   const [fonts, index, bin] = await Promise.all([json<Fonts>("shops/letters.json"), json<PropIndex>("shops/goods/goods.json"), ctx.bin("shops/goods/goods.bin")]);
-  const print = await printSheet(fonts), gilt = giltSheet(fonts), kit = new Kit(fonts, index, bin);
+  const print = await printSheet(fonts), gilt = giltSheet(fonts), under = shadeSheet(fonts, ctx.low ? 8 : 2048), kit = new Kit(fonts, index, bin);
   useTags({ print: print.tags, gilt: gilt.tags });
-  const mats = materials(ctx, texture(print), texture(gilt));
+  shades.under = ctx.low ? undefined : under.under;
   buildLots(kit);
+  const mats = materials(ctx, texture(print), texture(gilt), texture(under));
   const group = new T.Group();
   group.name = "shops";
   for (const [key, soup] of kit.soups) {
     if (!soup.k) continue;
     const mat = key.split("/")[1] as Mat, mesh = new T.Mesh(kit.geometry(soup, mat), mats[mat]);
-    mesh.name = `shops/${key}`; mesh.matrixAutoUpdate = false; mesh.castShadow = CAST.has(mat); mesh.receiveShadow = mat !== "glass" && mat !== "globe";
+    mesh.name = `shops/${key}`; mesh.matrixAutoUpdate = false; mesh.castShadow = CAST.has(mat); mesh.receiveShadow = mat !== "glass" && mat !== "globe" && mat !== "shade";
+    if (mat === "shade") mesh.renderOrder = 3;
     if (mat === "gilt") mesh.renderOrder = 4;
     if (mat === "glass") mesh.renderOrder = 5;
     group.add(mesh);

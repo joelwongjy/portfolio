@@ -95,7 +95,7 @@ export class Soup {
     const slope = (j: number) => { const [a, b] = [profile[j], profile[j + 1]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
     const cut = Math.cos(o.sharp ?? 0.6);
     for (let j = 0; j < profile.length - 1; j++) {
-      const s = slope(j);
+      const s = slope(j), flat = Math.abs(s[1]) > 0.94;
       const blend = (q: number) => { if (q < 0 || q >= profile.length - 1) return s; const t = slope(q); return t[0] * s[0] + t[1] * s[1] > cut ? [t[0] + s[0], t[1] + s[1]] : s; };
       const ends = [blend(j - 1), blend(j + 1)];
       let last: number[] = [];
@@ -109,7 +109,7 @@ export class Soup {
           const lean = on ? Math.sin(t * o.count!) * (0.5 - 0.5 * w) * o.flute! * o.count! : 0;
           const [nr, ny] = ends[e];
           const n = new T.Vector3(Math.cos(t) * nr - Math.sin(t) * lean, ny, (Math.sin(t) * nr + Math.cos(t) * lean) / z).normalize();
-          return this.v(new T.Vector3(Math.cos(t) * r, y, Math.sin(t) * r * z), n, t * Math.max(r0, 0.03) + this.ou, y + this.ov);
+          return this.v(new T.Vector3(Math.cos(t) * r, y, Math.sin(t) * r * z), n, flat ? Math.cos(t) * r0 + this.ou : t * Math.max(r0, 0.03) + this.ou, flat ? Math.sin(t) * r0 + this.ov : y + this.ov);
         });
         if (q) this.quad(last[0], row[0], row[1], last[1]);
         last = row;

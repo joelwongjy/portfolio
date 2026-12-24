@@ -52,6 +52,7 @@ LeafSet024 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet024
 LeafSet025 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=LeafSet025
 Foliage001 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=Foliage001
 PaintedMetal010 · ambientCG · CC0 1.0 · https://ambientcg.com/view?id=PaintedMetal010
+Asphalt Floor (eye-candy.xyz) · Poly Haven · CC0 1.0 · https://polyhaven.com/a/asphalt_floor
 Abril Fatface · TypeTogether · OFL 1.1 · https://fonts.google.com/specimen/Abril+Fatface
 Goudy Bookletter 1911 · Barry Schwartz · OFL 1.1 · https://fonts.google.com/specimen/Goudy+Bookletter+1911
 Limelight · Sorkin Type Co · OFL 1.1 · https://fonts.google.com/specimen/Limelight
@@ -81,13 +82,13 @@ Microsoft Rocketbox Avatar Library, face textures (reduced) · Microsoft · MIT 
 Microsoft Rocketbox Avatar Library, normal maps (reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, avatar textures (body fold normals) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, avatar textures (cloth and skin detail, print areas left blank) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Asphalt 04 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/asphalt_04
 Asphalt031 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Asphalt031
 Short Bricks Floor · Poly Haven · CC0 1.0 · https://polyhaven.com/a/short_bricks_floor
 Concrete049 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Concrete049
 LeafSet022 · ambientCG · CC0 1.0 · https://ambientcg.com/a/LeafSet022
 LeafSet030 · ambientCG · CC0 1.0 · https://ambientcg.com/a/LeafSet030
-Asphalt Floor (eye-candy.xyz) · Poly Haven · CC0 1.0 · https://polyhaven.com/a/asphalt_floor
 MakeHuman base mesh, rig and weights · MakeHuman / MPFB team · CC0 1.0 · https://github.com/makehumancommunity/mpfb2
 Knobby knuckles target · jujube · CC0 1.0 · http://www.makehumancommunity.org/node/170
 Hand fingers correction target · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/1590

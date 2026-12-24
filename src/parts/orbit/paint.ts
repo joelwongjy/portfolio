@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import type { Ctx } from "../../core/types";
+import { AGE } from "../../core/wear";
 
 const head = `
 varying vec4 vTone;
@@ -59,18 +60,29 @@ export const netting = (ctx: Ctx) => {
   return m;
 };
 
-export const close = (ctx: Ctx, print: T.Texture) => {
+export const close = (ctx: Ctx, print: T.Texture, road = false) => {
   const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 1 }), wear = ctx.tex("orbit/wear.webp"), grain = ctx.tex("scooter/grain.webp");
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uWear: { value: wear }, uGrain: { value: grain }, uPrint: { value: print } });
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", `#include <common>\nattribute vec4 tone;\nattribute vec4 finish;\nattribute vec2 sheet;\nvarying float vGlow;\nvarying vec4 vKit;\nvarying vec2 vSheet;${head}`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvTone = tone;\nvKit = finish;\nvSheet = sheet;\nvSpot = position;\nvFace = normal;\nvGlow = 1.0;
+      .replace("#include <common>", `#include <common>\nattribute vec4 tone;\nattribute vec4 finish;\nattribute vec2 sheet;\nvarying float vGlow;\nvarying vec4 vKit;\nvarying vec2 vSheet;${road ? "\nvarying vec4 vRoad;" : ""}${head}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvTone = tone;\nvKit = finish;\nvSheet = sheet;\nvSpot = position;\nvFace = normal;\nvGlow = 1.0;${road ? `
+      vRoad = vec4(normal, 0.0);
+      #ifdef USE_BATCHING
+      vRoad.xyz = mat3(batchingMatrix) * normal;
+      #endif
+      vRoad.xyz = mat3(modelMatrix) * vRoad.xyz;` : ""}
       #ifdef USE_BATCHING_COLOR
       vGlow = vColor.r;
       #endif`);
+    if (road) s.vertexShader = s.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+      { vec4 at = vec4(transformed, 1.0);
+      #ifdef USE_BATCHING
+      at = batchingMatrix * at;
+      #endif
+      vRoad.w = (modelMatrix * at).y; }`);
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", `#include <common>\nuniform sampler2D uWear, uGrain, uPrint;\nuniform mat3 normalMatrix;\nvarying float vGlow;\nvarying vec4 vKit;\nvarying vec2 vSheet;${head}
+      .replace("#include <common>", `#include <common>\nuniform sampler2D uWear, uGrain, uPrint;\nuniform mat3 normalMatrix;\nvarying float vGlow;\nvarying vec4 vKit;\nvarying vec2 vSheet;${road ? `\nvarying vec4 vRoad;\n${AGE}` : ""}${head}
       vec3 side(vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); return w / (w.x + w.y + w.z); }
       vec3 wearAt(vec3 p, vec3 w) { return texture2D(uWear, p.zy).rgb * w.x + texture2D(uWear, p.xz).rgb * w.y + texture2D(uWear, p.xy).rgb * w.z; }`)
       .replace("#include <color_fragment>", `
@@ -85,9 +97,19 @@ export const close = (ctx: Ctx, print: T.Texture) => {
       base *= 1.0 + (broad.r - 0.5) * (slab ? 0.5 : 0.16) + (fine.r - 0.5) * (slab ? 0.3 : 0.08) + streak * 0.24;
       base = mix(base, base * vec3(0.42, 0.36, 0.3) + 0.002, dirt * 0.8);
       base = mix(base, mix(base * 1.6 + 0.03, vec3(0.2, 0.18, 0.16), 0.4), nick * 0.6);
+      ${road ? `if (!lamp && !printed) {
+        float bend = length(fwidth(vFace)) / max(length(fwidth(vSpot)), 1e-5), edge = smoothstep(28.0, 110.0, bend) * (1.0 - smoothstep(4.0, 10.0, length(vViewPosition)));
+        float low = exp(-max(vRoad.w - 0.12, 0.0) * 3.2), up = normalize(vRoad.xyz).y, r = 0.0, coat = hide || rubber || vKit.y > 0.5 ? 0.0 : 1.0;
+        Age age = Age(0.0, 0.0, 0.0, 0.0, 0.0);
+        float loose = close.b * 0.6 + fine.b * 0.5 + edge * 0.2;
+        age.chip = smoothstep(0.86, 0.92, loose) * edge * coat; age.bare = smoothstep(0.95, 1.0, loose) * edge * coat;
+        age.dirt = clamp(low * (0.35 + broad.g * 0.5) + smoothstep(0.0, -0.8, up) * 0.35, 0.0, 0.8);
+        age.dust = (smoothstep(0.4, 1.0, up) * (0.1 + 0.5 * smoothstep(0.35, 0.7, broad.g)) * 0.42 + low * smoothstep(0.35, 0.75, close.r) * 0.35) * (vKit.y > 0.5 ? 0.35 : 1.0);
+        if (rubber) age.dust = max(age.dust, 0.16 + 0.5 * smoothstep(0.35, 0.75, close.r * 0.6 + broad.g * 0.5));
+        aged(base, r, age, vec3(0.16, 0.13, 0.11)); dirt = max(dirt, max(age.dust * 1.6, age.dirt * 0.7)); }` : ""}
       if (lamp) base *= mix(0.2, 1.0, vGlow);
       diffuseColor.rgb = base;`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(vKit.x + (broad.r - 0.5) * 0.18 + (close.r - 0.5) * 0.16 + streak * 0.25 + dirt * 0.3, 0.08, 1.0);")
+      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = clamp(vKit.x + (broad.r - 0.5) * 0.18 + (close.r - 0.5) * 0.16 + streak * 0.25 + dirt * 0.3${road ? " + (printed ? 0.2 : 0.0)" : ""}, 0.08, 1.0);`)
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vKit.y * (1.0 - dirt * 0.45);")
       .replace("#include <normal_fragment_maps>", `
       {
@@ -105,6 +127,6 @@ export const close = (ctx: Ctx, print: T.Texture) => {
       reflectedLight.indirectDiffuse *= shade;
       reflectedLight.indirectSpecular *= mix(shade * shade, 1.0, 0.12);`);
   };
-  m.customProgramCacheKey = () => "orbit-close";
+  m.customProgramCacheKey = () => (road ? "road-close" : "orbit-close");
   return m;
 };

@@ -1,25 +1,25 @@
 import { B, BONES } from "./rig";
 import type { Cast, Mesh } from "./rig";
 
-const [NOR, UV, EXTRA, LOAD] = [3, 6, 8, 12], K = LOAD + BONES;
+const [NOR, UV, EXTRA, LOAD] = [3, 6, 8, 12], NAP = LOAD + BONES, K = NAP + 4;
 type Net = { rows: Float32Array; tag: Uint8Array; tris: number[] };
 export type Fist = "open" | "half" | "grip" | "point";
 export const FISTS: Fist[] = ["open", "half", "grip", "point"];
 export const HOLD: Record<Fist, [number, number]> = { open: [0.075, 0.02], half: [0.088, 0.03], grip: [0.088, 0.033], point: [0.162, 0.014] };
 
 const read = (m: Mesh): Net => {
-  const s = new Int16Array(m.words.buffer), b = new Uint8Array(m.words.buffer), n = new Int8Array(m.words.buffer), u = new Uint16Array(m.words.buffer), rows = new Float32Array(m.verts * K), tag = new Uint8Array(m.verts);
+  const s = new Int16Array(m.words.buffer), b = new Uint8Array(m.words.buffer), n = new Int8Array(m.words.buffer), u = new Uint16Array(m.words.buffer), nap = m.nap && new Int8Array(m.nap.buffer), rows = new Float32Array(m.verts * K), tag = new Uint8Array(m.verts);
   for (let i = 0; i < m.verts; i++) {
     const o = i * K, w = i * 14, c = i * 28;
     for (let k = 0; k < 3; k++) { rows[o + k] = s[w + k]; rows[o + NOR + k] = n[c + 8 + k] / 127; }
     tag[i] = Math.round(n[c + 11]);
     for (let k = 0; k < 2; k++) rows[o + UV + k] = u[w + 6 + k];
-    for (let k = 0; k < 4; k++) { rows[o + EXTRA + k] = b[c + 24 + k]; rows[o + LOAD + b[c + 16 + k]] += b[c + 20 + k] / 255; }
+    for (let k = 0; k < 4; k++) { rows[o + EXTRA + k] = b[c + 24 + k]; rows[o + LOAD + b[c + 16 + k]] += b[c + 20 + k] / 255; if (nap) rows[o + NAP + k] = nap[i * 4 + k]; }
   }
   return { rows, tag, tris: Array.from(m.index) };
 };
-const write = (net: Net): Mesh => {
-  const verts = net.tag.length, words = new Uint32Array(verts * 7), s = new Int16Array(words.buffer), b = new Uint8Array(words.buffer), n = new Int8Array(words.buffer), u = new Uint16Array(words.buffer);
+const write = (net: Net, sewn = false): Mesh => {
+  const verts = net.tag.length, words = new Uint32Array(verts * 7), s = new Int16Array(words.buffer), b = new Uint8Array(words.buffer), n = new Int8Array(words.buffer), u = new Uint16Array(words.buffer), nap = new Int8Array(sewn ? verts * 4 : 0);
   for (let i = 0; i < verts; i++) {
     const o = i * K, w = i * 14, c = i * 28, r = net.rows;
     for (let k = 0; k < 3; k++) { s[w + k] = Math.round(r[o + k]); n[c + 8 + k] = Math.round(r[o + NOR + k] * 127); }
@@ -30,8 +30,9 @@ const write = (net: Net): Mesh => {
     best.forEach((j, k) => { const v = k === 3 ? left : Math.min(left, Math.round((r[o + LOAD + j] / sum) * 255)); b[c + 16 + k] = j; b[c + 20 + k] = v; left -= v; });
     b[c + 20] += 0;
     for (let k = 0; k < 4; k++) b[c + 24 + k] = Math.round(r[o + EXTRA + k]);
+    if (sewn) for (let k = 0; k < 4; k++) nap[i * 4 + k] = Math.round(r[o + NAP + k]);
   }
-  return { verts, words, index: Uint32Array.from(net.tris) };
+  return { verts, words, index: Uint32Array.from(net.tris), ...(sewn && { nap: new Uint32Array(nap.buffer) }) };
 };
 const part = (net: Net, keep: (a: number, b: number, c: number) => boolean): Net => {
   const map = new Map<number, number>(), tris: number[] = [];
@@ -172,9 +173,9 @@ const shape = (net: Net, cast: Cast, side: 1 | -1) => {
 };
 
 export const grasp = (mesh: Mesh, cast: Cast) => {
-  const net = read(mesh), skin = finer(part(net, (a) => net.tag[a] === 0)), limb = (v: number, s: number) => { const o = v * K + LOAD, [a, f, h] = s > 0 ? [B.armL, B.foreL, B.handL] : [B.armR, B.foreR, B.handR]; return skin.rows[o + a] + skin.rows[o + f] + skin.rows[o + h] > 0.6; };
+  const sewn = Boolean(mesh.nap), net = read(mesh), flesh = part(net, (a) => net.tag[a] === 0 || net.tag[a] > 4), skin = sewn ? flesh : finer(flesh), limb = (v: number, s: number) => { const o = v * K + LOAD, [a, f, h] = s > 0 ? [B.armL, B.foreL, B.handL] : [B.armR, B.foreR, B.handR]; return skin.rows[o + a] + skin.rows[o + f] + skin.rows[o + h] > 0.6; };
   const arm = (s: number) => (a: number, b: number, c: number) => limb(a, s) && limb(b, s) && limb(c, s), [l, r] = [arm(1), arm(-1)];
-  const hand = (s: 1 | -1) => { const make = shape(finer(part(skin, s > 0 ? l : r)), cast, s); return FISTS.map((f) => write(make(f))); };
+  const hand = (s: 1 | -1) => { const own = part(skin, s > 0 ? l : r), make = shape(sewn ? own : finer(own), cast, s); return FISTS.map((f) => write(make(f), sewn)); };
   const high = (v: number) => { const o = v * K + LOAD; return [B.spine1, B.chest, B.neck, B.head, 7, 11, B.armL, B.armR].reduce((t, j) => t + skin.rows[o + j], 0) > 0.45; }, rest = (a: number, b: number, c: number) => !l(a, b, c) && !r(a, b, c), chest = (a: number, b: number, c: number) => high(a) && high(b) && high(c);
-  return { body: write(part(skin, (a, b, c) => rest(a, b, c) && !chest(a, b, c))), chest: write(part(skin, (a, b, c) => rest(a, b, c) && chest(a, b, c))), head: write(part(net, (a) => net.tag[a] !== 0)), hands: [hand(1), hand(-1)] };
+  return { body: write(part(skin, (a, b, c) => rest(a, b, c) && !chest(a, b, c)), sewn), chest: write(part(skin, (a, b, c) => rest(a, b, c) && chest(a, b, c)), sewn), head: write(part(net, (a) => net.tag[a] > 0 && net.tag[a] < 5), sewn), hands: [hand(1), hand(-1)] };
 };
