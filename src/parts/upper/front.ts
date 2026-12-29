@@ -164,5 +164,5 @@ export const front = (f: Frame, W: number, k: Front, p: Paint) => {
   if (k.lamps) for (const u of k.style === "bow" ? [m - 0.95, m + 0.95] : [0.18, W - 0.18]) lamp(f, u, 2.3, 0.13);
   if (k.hang) blade(f, k.hang, 0.55, 4.15);
   if (k.pots) for (const u of [0.55, W - 0.55]) tub(f, u, 0.42);
-  if (k.globes) { const red = rgb("#c4161c"), white = rgb("#fff8ea"), c = Math.round(W / 0.36), odd = Math.floor(c * 0.4); for (let i = 0; i < c; i++) globe(f, (i + 0.5) * (W / c), 3.0, 0.2, 0.042, i % 2 && i !== odd ? white : red, i % 2 || i === odd ? white : red); }
+  if (k.globes) { const red = rgb("#c4161c"), white = rgb("#fff8ea"), c = Math.round(W / 0.36), odd = W < 8 ? Math.floor(c * 0.4) : -1; for (let i = 0; i < c; i++) globe(f, (i + 0.5) * (W / c), 3.0, 0.2, 0.042, i % 2 && i !== odd ? white : red, i % 2 || i === odd ? white : red); }
 };
