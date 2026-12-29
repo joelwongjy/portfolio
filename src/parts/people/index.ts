@@ -14,7 +14,7 @@ import type { Range } from "./herd";
 import { props } from "./props";
 import type { Prop } from "./props";
 import { B, BONES, sewn, solver, unpack } from "./rig";
-import type { Cast, Clip, Pose, Reach } from "./rig";
+import type { Cast, Clip, Mesh, Pose, Reach } from "./rig";
 import { foresee } from "./stand";
 import { random } from "../../core/tools";
 import { ground as survey } from "./net";
@@ -38,6 +38,17 @@ const natural = (c: Cast, by: [number, number, number]) => {
   const [r, g, b] = tones[c.name], t = Math.min(1, Math.max(0, (r - 0.06) / 0.5)), fix = [1, (r * (0.51 + 0.11 * t)) / g, (r * (0.35 + 0.1 * t)) / b].map((v) => Math.min(1.7, Math.max(0.85, v)) ** 0.8), l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / (0.2126 * r + 0.7152 * g * fix[1] + 0.0722 * b * fix[2]);
   return by.map((v, i) => v * fix[i] * l ** 0.7) as [number, number, number];
 };
+const tuck = (m: Mesh, c: Cast) => {
+  const at = new Int16Array(m.words.buffer), unit = 32767 / 2.2, high = c.joint[B.armL * 3 + 1], k = high / 1.42;
+  for (let v = 0; v < m.verts; v++) {
+    const i = v * 14, [x, y, z] = [at[i] / unit, at[i + 1] / unit, at[i + 2] / unit];
+    if (z < 0) continue;
+    const t = Math.min(1, Math.max(0, (high - 0.09 * k - y) / (0.17 * k)));
+    at[i] = Math.round((x + Math.sign(x) * t * t * 0.06 * k) * unit);
+    at[i + 2] = Math.round((z - t * t * 0.14 * k) * unit);
+  }
+  return m;
+};
 const REST = [0.085, 0.03];
 const MEALS = 40, SPOTS = PEOPLE + 100;
 
@@ -57,7 +68,7 @@ export const build: Build = async (ctx: Ctx) => {
   const herd = new Herd(PEOPLE * 6 + 84, PEOPLE + 194, atlas, mask, !low);
   const [goods, plain] = [props(true), props(false)];
   const names = Object.keys(goods) as Prop[];
-  const meshes = cast.flatMap((c) => [...c.lods, c.straps, c.sling].map(kit.mesh));
+  const meshes = cast.flatMap((c) => [...c.lods.map(kit.mesh), tuck(kit.mesh(c.straps), c), kit.mesh(c.sling)]);
   const own = Math.max(0, cast.findIndex((c) => c.name === WHO)), flesh = grasp(suit ? sewn(suit) : meshes[own * 5], cast[own]);
   await ctx.rest();
   const shapes = [...meshes, ...names.map((n) => goods[n]), ...names.map((n) => plain[n])], ranges = herd.shape([...shapes, flesh.body, flesh.head, flesh.chest, ...flesh.hands.flat()]), limbs = ranges.splice(shapes.length);
