@@ -1,7 +1,7 @@
 import type { P } from "../../core/plan";
 import { noise, type Path, range, type Soup } from "./kit";
 
-export const BUFF = ["#b8a482", "#b19d7b", "#bda98a", "#ad9978"];
+export const BUFF = ["#a89e8c", "#a29886", "#ada391", "#9c9281"];
 type Fn = (s: number) => number;
 
 const bends = (path: Path) => path.pts.slice(1, -1).flatMap((p, i) => {
@@ -9,14 +9,14 @@ const bends = (path: Path) => path.pts.slice(1, -1).flatMap((p, i) => {
   return Math.abs(Math.atan2(Math.sin(t), Math.cos(t))) > 0.42 ? [path.s[i + 1]] : [];
 });
 
-export const face = (k: Soup, path: Path, o: { off: number; out: number; top: Fn; low: Fn; base?: Fn; from?: number; to?: number; size?: number; tone?: string; step?: number; shift?: number }) => {
-  const { off, out, top, low, base = () => 0, from = 0, to = path.length, size = 1, step = 0.5, shift = 0 } = o;
+export const face = (k: Soup, path: Path, o: { off: number; out: number; top: Fn; low: Fn; base?: Fn; from?: number; to?: number; size?: number; tone?: string; step?: number; shift?: number; contact?: boolean }) => {
+  const { off, out, top, low, base = () => 0, from = 0, to = path.length, size = 1, step = 0.5, shift = 0, contact = false } = o;
   const ends = [from, ...bends(path).filter((s) => s > from + 0.01 && s < to - 0.01), to];
   k.paint({ c: o.tone ?? "#e6e4e6", vary: 0 });
   for (let i = 0; i < ends.length - 1; i++) {
     const [a, b] = [ends[i], ends[i + 1]], mid = path.s.filter((s) => s > a + 0.02 && s < b - 0.02);
     const us = [...mid, ...range(Math.max(1, Math.round((b - a) / step)), a, b)].sort((x, y) => x - y).filter((s, j, all) => !j || s - all[j - 1] > 0.015);
-    k.sheet(us, [0, 1], (s, v) => { const p = path.at(Math.min(b - 1e-4, Math.max(a + 1e-4, s)), off); return [p[0], low(s) + (top(s) - low(s)) * v, p[1]]; }, { flip: out < 0, uv: (s, v) => [(s + shift) / size, (low(s) + (top(s) - low(s)) * v - base(s)) / size] });
+    k.sheet(us, contact ? [0, 0.1, 0.24, 0.86, 1] : [0, 1], (s, v) => { const p = path.at(Math.min(b - 1e-4, Math.max(a + 1e-4, s)), off); return [p[0], low(s) + (top(s) - low(s)) * v, p[1]]; }, { flip: out < 0, uv: (s, v) => [(s + shift) / size, (low(s) + (top(s) - low(s)) * v - base(s)) / size], tint: contact ? (_, v) => (v === 0 ? "#8c867c" : v === 0.1 ? "#c4bfb6" : v === 1 ? "#7e7c7c" : "#ffffff") : undefined });
   }
 };
 
