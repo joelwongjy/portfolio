@@ -25,14 +25,14 @@ const MOVE = `#include <begin_vertex>
     float keep = min( 1.0, reach * reach ) * uFull;
     vec2 most = uGrow;
   #endif
-  bool wood = uv.x >= 2.0 || uv.x < 0.0, bloom = kind.w < 0.02;
+  bool sprig = uv.x < -1.5, wood = !sprig && ( uv.x >= 2.0 || uv.x < 0.0 ), bloom = !sprig && kind.w < 0.02;
   float grown = keep >= 1.0 ? 1.0 : clamp( ( keep - root.w ) / ( 0.22 * keep ), 0.0, 1.0 );
-  float more = inversesqrt( keep );
-  grown *= wood ? min( more, 1.35 ) : bloom ? min( more, most.y ) : min( more, most.x );
+  float more = sprig ? pow( keep, -0.25 ) : inversesqrt( keep );
+  grown *= sprig ? min( more, 1.7 ) : wood ? min( more, 1.35 ) : bloom ? min( more, most.y ) : min( more, most.x );
   bool part = uv.x >= 1.0 && uv.x < 1.5 && uv.y < 0.25;
   float fine = uv.x < 0.5 && uv.y > 0.5 && uv.y < 0.75 ? 2.0 : 1.0, most1 = uv.x >= 1.5 && uv.x < 2.0 && uv.y < 0.25 ? 2.0 : 3.0 * max( 1.0, fine * 0.67 );
   float wide = length( away ) * grown * 950.0 / max( 0.1, distance( cameraPosition, home ) );
-  vTile = wood || part ? 1.0 : clamp( floor( min( grown * fine + kind.z * 0.8, wide / ( fine > 1.5 ? 8.0 + 5.0 * kind.z : 16.0 + 12.0 * kind.z ) ) ), 1.0, most1 );
+  vTile = wood || part || sprig ? 1.0 : clamp( floor( min( grown * fine + kind.z * 0.8, wide / ( fine > 1.5 ? 8.0 + 5.0 * kind.z : 16.0 + 12.0 * kind.z ) ) ), 1.0, most1 );
   #ifdef SHADE
     if ( fine > 1.5 ) grown = min( grown, 0.8 );
   #endif
@@ -50,9 +50,11 @@ float seatOf( const in int i ) { return getIndirectIndex( int( getIndirectIndex(
 `;
 const IN = `#include <common>
 varying vec4 vKind; varying vec3 vPaint; varying vec3 vAt; varying vec2 vSpot; varying float vTile;
-uniform sampler2D uGreen, uGreenN, uGrove, uGroveN, uBark, uBarkN;
-#ifdef PALM
+uniform sampler2D uGreen, uGreenN, uGrove, uGroveN, uBark, uBarkN, uBough;
+#ifdef FROND
 uniform sampler2D uPalm;
+#endif
+#ifdef PALM
 vec4 leafy( vec2 p, vec2 px, vec2 py, bool fir, out vec2 at, out vec2 ax, out vec2 ay ) {
   p += 0.22 * vec2( sin( p.y * 1.7 + p.x * 0.6 ), sin( p.x * 1.9 - p.y * 0.5 ) ); p.x += fract( sin( floor( p.y ) * 91.7 ) * 437.5 ); vec2 id = floor( p ), l = p - id;
   float h = fract( sin( dot( id, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
@@ -67,7 +69,7 @@ float reached = 1.0, lod = 0.0;
 `;
 const SAMPLE = `
   vec2 gx = dFdx( vSpot ), gy = dFdy( vSpot );
-  bool wood = vSpot.x >= 2.0, own = !wood && vSpot.x >= 1.0, bloom = vKind.w < 0.02;
+  bool sprig = vSpot.x < -1.5, wood = vSpot.x >= 2.0, own = !wood && vSpot.x >= 1.0, bloom = vKind.w < 0.02;
   vec2 spot = own ? vSpot - vec2( 1.0, 0.0 ) : vSpot;
   float tile = floor( vTile + 0.5 );
   if ( tile > 1.0 ) {
@@ -80,7 +82,7 @@ const SAMPLE = `
   lod = max( 0.0, 0.5 * log2( max( dot( gx, gx ), dot( gy, gy ) ) * 4194304.0 ) );
   vec4 leaf = wood ? vec4( textureGrad( uBark, spot, gx, gy ).rgb, 1.0 ) : own ? textureGrad( uGrove, spot, gx * 0.95, gy * 0.95 ) : textureGrad( uGreen, spot, gx * 0.95, gy * 0.95 );
   #ifdef PALM
-    bool palm = vSpot.x < 0.0;
+    bool palm = vSpot.x < 0.0 && ! sprig;
     bool skin = vSpot.x > 80.0;
     if ( skin ) {
       bool fir = vSpot.x > 92.0; wood = false; own = fir;
@@ -94,15 +96,25 @@ const SAMPLE = `
       lod = max( 0.0, 0.5 * log2( max( dot( gx, gx ), dot( gy, gy ) ) * 4194304.0 ) );
       leaf = vec4( mix( mix( vec3( 0.012, 0.018, 0.006 ), under.rgb * 0.42, under.a ), over.rgb, over.a ), 1.0 );
     }
+    #ifdef FROND
     if ( palm ) { leaf = textureGrad( uPalm, vSpot + vec2( 1.0, 0.0 ), gx * 0.8, gy * 0.8 ); lod = max( 0.0, lod - 1.6 ); }
+    #endif
   #endif
+  if ( sprig ) {
+    leaf = textureGrad( uBough, vSpot + vec2( 3.0, 0.0 ), gx * 0.7, gy * 0.7 ); lod = max( 0.0, lod - 1.6 );
+    leaf.rgb *= 0.55 + 1.05 * smoothstep( 0.08, 0.42, leaf.g );
+    #ifndef SHADE
+      leaf.a *= smoothstep( 0.12, 0.42, abs( dot( normalize( cross( dFdx( vAt ), dFdy( vAt ) ) ), normalize( cameraPosition - vAt ) ) ) );
+    #endif
+  }
   diffuseColor *= leaf;
 `;
 const VEIL = `
   if ( !wood ) {
     float soft = fwidth( diffuseColor.a );
     float crisp = smoothstep( 0.42 - 0.5 * soft, 0.42 + 0.5 * soft + 0.001, diffuseColor.a );
-    diffuseColor.a = mix( crisp, smoothstep( 0.1, 0.62, diffuseColor.a ), smoothstep( 1.5, 4.0, lod ) );
+      diffuseColor.a = sprig ? mix( crisp, smoothstep( 0.22, 0.78, diffuseColor.a ), smoothstep( 0.4, 2.5, lod ) ) : mix( crisp, smoothstep( 0.1, 0.62, diffuseColor.a ), smoothstep( 1.5, 4.0, lod ) );
+
     if ( diffuseColor.a < 0.16 ) discard;
   }
 `;
@@ -112,7 +124,7 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   if ( vSpot.x >= 2.0 || ( vSpot.x < 0.0 && vSpot.x >= -0.5 && vSpot.y < 0.5 ) ) return;
   float back = saturate( -dot( geometryNormal, directLight.direction ) * 0.75 + 0.25 );
   float glow = pow( saturate( -dot( geometryViewDir, directLight.direction ) ), 3.0 );
-  vec3 pass = vKind.w < 0.02 ? vec3( 1.0, 0.92, 0.95 ) : vec3( 0.8, 0.88, 0.5 );
+  vec3 pass = vKind.w < 0.02 ? vec3( 1.0, 0.92, 0.95 ) : vec3( 0.8, 0.84, 0.52 );
   reflectedLight.directDiffuse += directLight.color * material.diffuseColor * RECIPROCAL_PI * back * ( 0.6 + glow ) * reached * pass * mix( 0.35, 1.0, vKind.x );
 }
 #undef RE_Direct
@@ -128,6 +140,7 @@ const BUMP = `
   #ifdef PALM
     if ( palm ) rough = vec3( 0.0, 0.0, 1.0 );
   #endif
+  if ( sprig ) rough = vec3( 0.0, 0.0, 1.0 );
   rough.xy *= wood ? 1.4 : ( bloom ? 0.55 : 0.85 ) * ( 1.0 - 0.9 * smoothstep( 1.0, 3.5, lod ) );
   vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition ), side = cross( q1, normal ) * gx.x + cross( normal, q0 ) * gy.x, rise = cross( q1, normal ) * gx.y + cross( normal, q0 ) * gy.y;
   float det = max( dot( side, side ), dot( rise, rise ) ), fit = det == 0.0 ? 0.0 : inversesqrt( det );
@@ -138,7 +151,7 @@ const BUMP = `
     float stalk = bloom ? saturate( ( diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) * 1.12 ) * 14.0 ) : 0.0;
     if ( bloom ) diffuseColor.rgb = mix( pow( diffuseColor.rgb, vec3( 1.35 ) ) * 1.35, diffuseColor.rgb * vec3( 1.5, 1.35, 1.0 ), stalk );
     diffuseColor.rgb *= mix( vPaint, vec3( 1.0 ), stalk ) * mix( bloom ? 0.78 : 0.62, 1.0, vKind.x );
-    if ( !bloom ) diffuseColor.rgb *= vec3( 1.42, 1.38, 1.2 );
+    if ( !bloom ) diffuseColor.rgb *= vec3( 1.36, 1.3, 1.16 );
     roughnessFactor = bloom ? 0.75 : mix( 0.88, max( 0.56, vKind.w ), vKind.x );
   }
 `;
@@ -146,10 +159,10 @@ const BUMP = `
 export const looks = (ctx: Ctx, o: { full: { value: number }; palm?: string } = { full }) => {
   const leaves = ctx.tex("grove/leaves.webp", { srgb: true, clamp: true }), green = ctx.tex("green/leaves.webp", { srgb: true, clamp: true });
   const uniforms = {
-    uTime: wind.time, uForce: wind.force, uFull: o.full, uPalm: { value: o.palm ? ctx.tex(o.palm, { srgb: true, clamp: true }) : leaves }, uShade: { value: 0.3 }, uGrove: { value: leaves }, uGreen: { value: green }, uGroveN: { value: ctx.tex("grove/leaves_n.webp", { clamp: true }) }, uGreenN: { value: ctx.tex("green/leaves_n.webp", { clamp: true }) },
+    uTime: wind.time, uForce: wind.force, uFull: o.full, uPalm: { value: o.palm ? ctx.tex(o.palm, { srgb: true, clamp: true }) : leaves }, uBough: { value: ctx.tex("green/bough.webp", { srgb: true, clamp: true }) }, uShade: { value: 0.3 }, uGrove: { value: leaves }, uGreen: { value: green }, uGroveN: { value: ctx.tex("grove/leaves_n.webp", { clamp: true }) }, uGreenN: { value: ctx.tex("green/leaves_n.webp", { clamp: true }) },
     uBark: { value: ctx.tex("green/tex/japanese_zelkova_bark_color.webp", { srgb: true }) }, uBarkN: { value: ctx.tex("green/tex/japanese_zelkova_bark_normal.webp") },
   };
-  const define = o.palm ? "#define PALM\n#define DULL 0.72\n#define GREY vec3( 0.98, 1.07, 1.1 )\n" : "#define PALM\n#define DULL 0.4\n#define GREY vec3( 1.02, 1.05, 0.9 )\n", key = o.palm ? "palm" : "";
+  const define = o.palm ? "#define PALM\n#define FROND\n#define DULL 0.72\n#define GREY vec3( 0.98, 1.07, 1.1 )\n" : "#define PALM\n#define DULL 0.52\n#define GREY vec3( 1.02, 1.04, 0.9 )\n", key = o.palm ? "palm" : "";
   const plant = (shade: number, grow: [number, number]) => {
     const u = { ...uniforms, uShade: { value: shade }, uGrow: { value: new T.Vector2(...grow) } };
     const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.6, alphaTest: 0.4, alphaToCoverage: true });
@@ -160,14 +173,14 @@ export const looks = (ctx: Ctx, o: { full: { value: number }; palm?: string } = 
         .replace("#include <lights_physical_pars_fragment>", THROUGH).replace("#include <normal_fragment_begin>", T.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0"))
         .replace("#include <normal_fragment_maps>", BUMP).replace("#include <lights_fragment_begin>", SUNLIT)
         .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n if ( !wood ) { float calmed = mix( 0.45, 0.12, smoothstep( 0.5, 3.0, lod ) ); material.specularColor *= calmed; material.specularColorBlended *= calmed; material.specularF90 = 0.6 * calmed; material.roughness = max( material.roughness, mix( 0.55, 0.8, smoothstep( 0.5, 3.0, lod ) ) ); }")
-        .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= bloom ? mix( vec3( 1.0, 0.72, 0.78 ), vec3( 1.7, 1.5, 1.45 ), vKind.x ) : vec3( mix( 0.55, 1.3, vKind.x ) ); reflectedLight.indirectSpecular *= wood ? 0.4 : vKind.x * vKind.x * 0.7;");
+        .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= bloom ? mix( vec3( 1.0, 0.72, 0.78 ), vec3( 1.7, 1.5, 1.45 ), vKind.x ) : vec3( mix( 0.72, 1.35, vKind.x ) ); reflectedLight.indirectSpecular *= wood ? 0.4 : vKind.x * vKind.x * 0.7;");
     };
     m.customProgramCacheKey = () => `grove-plant${key}`;
     const d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, alphaTest: 0.4 });
     d.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace("#include <common>", `#define SHADE\n${PARS}`).replace("#include <batching_pars_vertex>", SEAT).replace("#include <begin_vertex>", MOVE);
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", define + IN).replace("#include <map_fragment>", SAMPLE).replace("#include <alphatest_fragment>", "if ( !wood && diffuseColor.a < 0.4 ) discard;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#define SHADE\n${define}${IN}`).replace("#include <map_fragment>", SAMPLE).replace("#include <alphatest_fragment>", "if ( !wood && diffuseColor.a < 0.4 ) discard;");
     };
     d.customProgramCacheKey = () => `grove-shade${key}`;
     return { body: m, depth: d, shade: u.uShade };
@@ -184,7 +197,10 @@ export const looks = (ctx: Ctx, o: { full: { value: number }; palm?: string } = 
         diffuseColor.rgb *= mix( near, wide, 0.4 );
         float patchy = texture2D( uWear, vAt.xz * 0.083 ).g + texture2D( uWear, vAt.zx * 0.029 ).g;
         diffuseColor.rgb *= 0.62 + 0.56 * patchy;
-        ${mown ? `float band = sin( ( vAt.x * 0.86 + vAt.z * 0.5 ) * 5.7 ) ; diffuseColor.rgb *= 1.0 + 0.055 * smoothstep( -0.5, 0.5, band );
+        ${mown ? `float band = sin( ( vAt.x * 0.86 + vAt.z * 0.5 ) * 5.7 ) ; diffuseColor.rgb *= 1.0 + 0.05 * smoothstep( -0.5, 0.5, band );
+        float tuft = texture2D( uWear, vAt.xz * 0.61 ).g, dry = smoothstep( 0.26, 0.5, texture2D( uWear, vAt.zx * 0.047 + 0.6 ).g * 0.6 + tuft * 0.4 );
+        diffuseColor.rgb *= 0.72 + 0.83 * tuft;
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) * vec3( 1.22, 1.12, 0.6 ), 0.2 + 0.4 * dry );
         float worn = smoothstep( 0.62, 0.95, texture2D( uWear, vAt.xz * 0.19 + 0.3 ).g + 0.25 * ( 1.0 - smoothstep( 0.0, 0.3, vEdge ) ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.5, 1.14, 0.95 ), worn * 0.55 );` : "diffuseColor.rgb *= mix( 0.72, 1.0, smoothstep( 0.0, 0.35, vEdge ) );"}
         diffuseColor.rgb = mix( diffuseColor.rgb, vCrop.rgb * ( 0.7 + 0.6 * near.g / max( 0.02, wide.g + near.g ) ), vCrop.a * smoothstep( 7.0, 24.0, length( vViewPosition ) ) );`);
