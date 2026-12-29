@@ -82,7 +82,7 @@ export const grime = (f: Frame, u0: number, u1: number, vTop: number, len: numbe
   f.face("grime", [[u0, vTop - len, w + 0.006], [u1, vTop - len, w + 0.006], [u1, vTop, w + 0.006], [u0, vTop, w + 0.006]], [1, 1, 1], { n: [0, 0, 1], uv: [[s, t0], [s + run, t0], [s + run, t1], [s, t1]], a: [a, a, a, a] });
 };
 
-const pane = (f: Frame, o: Open, shape: V2[], w: number, kind: Glass, seed: number, still = false) => {
+export const pane = (f: Frame, o: Open, shape: V2[], w: number, kind: Glass, seed: number, still = false) => {
   const rnd = f.t.rnd, k = still ? 0 : 1, a = (rnd() - 0.5) * 0.1 * k, b = (rnd() - 0.5) * 0.07 * k, l = Math.hypot(a, b, 1), s = f.t.soup("glass"), n = f.dir(a / l, b / l, 1 / l);
   const ids = shape.map(([u, v]) => { const g = f.world(u, v, w); return s.vert(g[0], g[1], g[2], n, (u - o.u) / o.w + 0.5, (v - o.v) / o.h, [1, 1, 1], 1, [seed, KIND[kind] ?? 10 + Number(kind.slice(4)), o.w, o.h]); });
   for (let i = 1; i < shape.length - 1; i++) s.tri(ids[0], ids[i], ids[i + 1]);

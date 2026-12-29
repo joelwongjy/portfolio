@@ -100,7 +100,15 @@ export const materials = (ctx: Ctx, printed: T.Texture) => {
             float edge = smoothstep(1.04, .94, at.y) * smoothstep(-.03, .02, at.y) * smoothstep(-.12, 0., at.x) * smoothstep(1.12, 1., at.x);
             at = vec2(1. - abs(1. - abs(at.x)), at.y); at = clamp(at, vec2(.004, .006), vec2(.996, .994));
             vec3 shown = textureGrad(uDisplay, vec2((mod(cell, 4.) + at.x) * .25, 1. - (floor(cell / 4.) + 1. - at.y) * .125), dx, dy).rgb * edge;
-            col = shown * .22; glow = shown * vec3(.86, .8, .7) * mix(.8, 1.15, r1) * (1.05 - .4 * smoothstep(.45, 1., at.y)) * (1. - .62 * streetHour.w); }
+            float pick = floor(cell * .5), tone = fract(pick * .377 + .13), dimly = max(shown.r, max(shown.g, shown.b));
+            vec3 paper = tone < .3 ? vec3(.36, .25, .15) : tone < .55 ? vec3(.2, .25, .19) : tone < .78 ? vec3(.33, .16, .12) : vec3(.4, .33, .22);
+            float x2 = (at.x - .5) * 2.75, fall = exp(-pow((at.y - .92) * 2.1, 2.)) * (.5 + .5 * cos(x2 * 4.6)) + .3;
+            float stripe = .9 + .1 * step(.5, fract(at.x * 22.)) ;
+            vec3 back_ = paper * stripe * fall * .3 * edge * (1. - smoothstep(.035, .16, dimly));
+            vec2 hang = vec2(mod(p.x + slope.x * .2 + seed * .5, 1.05) - .525, p.y + slope.y * .2 - size.y + .26);
+            float bowl = step(1.2, size.y) * smoothstep(.115, .1, length(hang * vec2(1., 1.35))), cord = step(1.2, size.y) * smoothstep(.009, .005, abs(hang.x)) * step(0., hang.y);
+            col = shown * .3 + paper * .02; glow = (shown * vec3(1.32, 1.18, .98) * mix(.9, 1.2, r1) * (.6 + .5 * fall) + back_) * (1. - .55 * streetHour.w);
+            glow *= 1. - cord; glow += step(1.2, size.y) * vec3(.2, .12, .05) * exp(-dot(hang, hang) * 7.); glow = mix(glow, vec3(1., .74, .42), bowl); }
           if (kind == 6. || kind == 7.) {
             vec2 s = (vAt - vec2(.5, .0)) * size; float a = atan(s.y, s.x) / 3.14159 * (kind == 7. ? 11. : 9.), rr = length(s) / max(size.x * .5, .01), k = floor(a) + floor(rr * 3.) * 7., h = fract(sin(k * 12.9 + seed * 5.) * 4375.5);
             vec3 st = h < .3 ? vec3(.44, .31, .14) : h < .55 ? vec3(.15, .24, .18) : h < .8 ? vec3(.46, .42, .32) : vec3(.33, .12, .09);
