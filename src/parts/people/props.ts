@@ -108,7 +108,7 @@ const boater = () => {
   const band = bend(lathe([[0.0885, 0.004], [0.0885, 0.042]], 30), (v) => v.set(v.x, v.y, v.z * 1.2));
   return pack([[g, 8], [band, 0]], B.head);
 };
-const bucket = () => pack([[bend(lathe([[0, 0.098], [0.06, 0.096], [0.074, 0.085], [0.088, 0.018], [0.09, 0.0], [0.115, -0.026], [0.136, -0.042]], 28), (v) => v.set(v.x, v.y, v.z * 1.2)), 0]], B.head);
+const bucket = () => pack([[bend(lathe([[0, 0.086], [0.058, 0.084], [0.074, 0.074], [0.09, 0.012], [0.094, 0.0], [0.126, -0.02], [0.152, -0.036]], 28), (v) => v.set(v.x, v.y, v.z * 1.2)), 0]], B.head);
 const shades = () => {
   const parts: Part[] = [], rim = (k: number) => Array.from({ length: 28 }, (_, i) => {
     const a = (i / 28) * Math.PI * 2, c = Math.cos(a), v = Math.sin(a), p = (u: number) => Math.sign(u) * Math.abs(u) ** 0.72, y = p(v) * (0.0195 + k);

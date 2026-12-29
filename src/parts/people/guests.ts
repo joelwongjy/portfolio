@@ -23,8 +23,8 @@ export type Vehicle = { kind: "stroller" | "chair" | "scooter"; agent: Agent; of
 const TOPS = ["#2b2d31", "#2d3440", "#28344a", "#33435c", "#3f6f9e", "#c23f34", "#c99a3f", "#c4c1b9", "#d2cfc8", "#dad6cc", "#8d8f91", "#6a6d71", "#4b4e53", "#5f7486", "#97a6b2", "#7b8672", "#5b5c4c", "#7f8c7a", "#41584a", "#9c8558", "#5f3a40", "#8f8a9b", "#48605f", "#8c4f3e", "#aeb4b0", "#8a4e49", "#e4e2dc", "#e4e2dc", "#3d8d97", "#c65a52", "#2f74b8", "#b23a3c", "#d58a92"];
 const LOWS = ["#475a70", "#5d7084", "#2e3848", "#232427", "#232427", "#2b2d30", "#8a7d65", "#66686b", "#50533f", "#53667a", "#a89f8b", "#37424f"];
 const SHOES = ["#b4b0a7", "#2a2a2c", "#2a2a2c", "#6b6b6e", "#6d5540", "#39445a", "#a39f96", "#3f3f43"];
-const HEAVY: Record<string, number> = { m204: 5, m004: 5, f015: 3.5, m006: 2, m300: 4 };
-const LONG = ["f012", "f013"];
+const HEAVY: Record<string, number> = { m204: 5, m004: 5, f015: 3.5, m006: 2, m300: 6, m002: 1.5 };
+const LONG = ["f012", "f013"], SKIRTS = ["f002", "f022", "f202", "cf011", "f012"];
 const EARS = ["#b3202c", "#b3202c", "#c98a9a", "#2f5f9a", "#c9a646", "#7a5a94"];
 const HAIR = ["#1d1713", "#2b1f18", "#3f2c1f", "#5b412c", "#7a5a3a", "#33231a", "#141212", "#54352a"];
 const BAGS = ["#2b2d31", "#4a5360", "#75705f", "#6a3a37", "#3d4a41", "#8b8478", "#3a4766", "#a08a78"];
@@ -50,13 +50,14 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
     old: cast.map((c, i) => i).filter((i) => cast[i].old && i !== staffM),
   };
   type Sort = keyof typeof pool | "any" | "staffM" | "staffF";
-  const choose = (sort: Sort, mates: Agent[]) => {
+  const choose = (sort: Sort, mates: Agent[], act: Act) => {
     if (sort === "staffM") return staffM;
     if (sort === "staffF") return staffF;
     const list = sort === "any" ? (rand() < 0.52 ? pool.woman : pool.man) : pool[sort];
     let [best, score] = [list[0], Infinity];
     for (const c of list) {
       let s = used[c] * 1.6 + rand() * 1.2 + (cast[c].old ? 0.9 : 0) + (cast[c].one ? 5 : 0) + (HEAVY[cast[c].name] ?? 0);
+      if (act === "sit" && SKIRTS.includes(cast[c].name)) s += 60;
       if (guests.some((g) => g.cast === c && mates.includes(g.agent))) s += 30;
       if (s < score) [best, score] = [c, s];
     }
@@ -121,7 +122,7 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
   };
   const named = (...n: string[]) => n.map((x) => clips[x]);
   const guest = (a: Agent, sort: Sort, act: Act, o: Partial<Guest> = {}): Guest => {
-    const ci = choose(sort, a.group.agents);
+    const ci = choose(sort, a.group.agents, act);
     const c = cast[ci];
     const F = c.female || c.child;
     const staff = sort === "staffM" || sort === "staffF";
