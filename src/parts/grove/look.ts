@@ -50,7 +50,13 @@ float seatOf( const in int i ) { return getIndirectIndex( int( getIndirectIndex(
 `;
 const IN = `#include <common>
 varying vec4 vKind; varying vec3 vPaint; varying vec3 vAt; varying vec2 vSpot; varying float vTile;
-uniform sampler2D uGreen, uGreenN, uGrove, uGroveN, uBark, uBarkN, uBough;
+uniform sampler2D uGreen, uGreenN, uGrove, uGroveN, uBark, uBough;
+#ifdef FROND
+  #define BARKED vec4( 0.5, 0.5, 1.0, 1.0 )
+#else
+  uniform sampler2D uBarkN;
+  #define BARKED textureGrad( uBarkN, spot, gx, gy )
+#endif
 #ifdef FROND
 uniform sampler2D uPalm;
 #endif
@@ -136,7 +142,7 @@ const SUNLIT = `
 #endif
 #include <lights_fragment_begin>`;
 const BUMP = `
-  vec3 rough = ( wood ? textureGrad( uBarkN, spot, gx, gy ) : own ? textureGrad( uGroveN, spot, gx, gy ) : textureGrad( uGreenN, spot, gx, gy ) ).xyz * 2.0 - 1.0;
+  vec3 rough = ( wood ? BARKED : own ? textureGrad( uGroveN, spot, gx, gy ) : textureGrad( uGreenN, spot, gx, gy ) ).xyz * 2.0 - 1.0;
   #ifdef PALM
     if ( palm ) rough = vec3( 0.0, 0.0, 1.0 );
   #endif
