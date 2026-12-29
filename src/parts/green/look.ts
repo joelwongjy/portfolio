@@ -121,7 +121,21 @@ export const looks = (ctx: Ctx) => {
       roughnessFactor = mix( 0.85, vKind.w, vKind.x );
     `], ["#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.specularColor *= 0.45; material.specularColorBlended *= 0.45; material.specularF90 = 0.35;"], ["#include <aomap_fragment>", "#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix( 1.6, 2.6, vKind.x ) * vec3( 1.05, 1.02, 1.2 ); reflectedLight.indirectSpecular *= vKind.x * vKind.x;"]],
   });
+  const boughMap = ctx.tex("green/bough.webp", { srgb: true, clamp: true });
+  const crown = patch(new T.MeshStandardMaterial({ vertexColors: true, map: boughMap, normalMap: ctx.tex("green/bough_n.webp", { clamp: true }), normalScale: new T.Vector2(0.6, 0.6), alphaTest: 0.42, alphaToCoverage: true, side: T.DoubleSide, roughness: 0.5 }), "crown", {
+    uniforms: grime,
+    vertex: [["#include <common>", PARS], ["#include <begin_vertex>", sway], ["#include <project_vertex>", AT]],
+    fragment: [["#include <common>", IN], ["#include <map_fragment>", cover.replace("2048.0", "1024.0") + "\n diffuseColor.a = min( 1.0, diffuseColor.a * ( 1.0 + 0.22 * lod ) );\n vec3 card = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); diffuseColor.a *= smoothstep( 0.12, 0.42, abs( dot( card, normalize( vViewPosition ) ) ) );"], ["#include <alphatest_fragment>", veil], ["#include <lights_physical_pars_fragment>", through("vec3( 1.0, 1.08, 0.5 ) * mix( 0.6, 1.0, vKind.x )")], REACH,
+      ["#include <normal_fragment_begin>", T.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0")],
+      ["#include <normal_fragment_maps>", `
+      #include <normal_fragment_maps>
+      normal = normalize( mix( normal, nonPerturbedNormal, 0.75 * smoothstep( 2.5, 5.0, lod ) ) );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) * vec3( 1.03, 1.05, 0.88 ), 0.5 ) * mix( 0.6, 1.0, vKind.x );
+      roughnessFactor = mix( 0.85, vKind.w, vKind.x );
+    `], ["#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.specularColor *= 0.45; material.specularColorBlended *= 0.45; material.specularF90 = 0.35;"], ["#include <aomap_fragment>", "#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix( 1.6, 2.6, vKind.x ) * vec3( 1.05, 1.02, 1.2 ); reflectedLight.indirectSpecular *= vKind.x * vKind.x;"]],
+  });
   const leafDepth = patch(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafMap, alphaTest: 0.42, side: T.DoubleSide }), "leaf-depth", { vertex: [["#include <common>", PARS], ["#include <begin_vertex>", sway], ["#include <project_vertex>", AT]] });
+  const crownDepth = patch(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: boughMap, alphaTest: 0.42, side: T.DoubleSide }), "crown-depth", { vertex: [["#include <common>", PARS], ["#include <begin_vertex>", sway], ["#include <project_vertex>", AT]] });
   const petal = patch(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.62 }), "petal", {
     uniforms: grime,
     vertex: [["#include <common>", PARS], ["#include <begin_vertex>", sway], ["#include <project_vertex>", AT]],
@@ -183,6 +197,6 @@ export const looks = (ctx: Ctx) => {
     });
     return m;
   };
-  return { paint, wood, print, bark, leaf, leafDepth, petal, glass, glow, balloon, ground };
+  return { paint, wood, print, bark, leaf, leafDepth, crown, crownDepth, petal, glass, glow, balloon, ground };
 };
 export type Looks = ReturnType<typeof looks>;

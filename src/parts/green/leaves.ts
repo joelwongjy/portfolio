@@ -6,7 +6,7 @@ import { Soup, v3, type V } from "./soup";
 export const CELL = { elm: [0, 1, 2, 3], box: [4, 5], geranium: [6, 7], ivy: [8, 9], grass: [10, 11], laurel: [12, 13], dry: [14], fallen: [15] };
 const [SIDE, FACE, DIR, P, N] = [new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()];
 
-export type Spray = { at: V | T.Vector3; dir: V | T.Vector3; out: V | T.Vector3; size: number; cell: number; tint: string; ao?: number; flex?: number; soft?: number; bend?: number; steps?: [number, number]; shine?: number; flat?: V | T.Vector3; quarter?: number };
+export type Spray = { at: V | T.Vector3; dir: V | T.Vector3; out: V | T.Vector3; size: number; cell: number; tint: string; ao?: number; flex?: number; soft?: number; bend?: number; steps?: [number, number]; shine?: number; flat?: V | T.Vector3; quarter?: number; grid?: number };
 
 export class Leaves extends Soup {
   add(o: Spray) {
@@ -17,7 +17,7 @@ export class Leaves extends Soup {
     FACE.addScaledVector(DIR, -FACE.dot(DIR)).normalize();
     SIDE.crossVectors(DIR, FACE).normalize();
     const [nu, nv] = o.steps ?? [2, 1], soft = o.soft ?? 0.65, bend = o.bend ?? 0.22;
-    const wide = o.quarter === undefined ? 0.25 : 0.125, [cx, cy] = [(o.cell % 4) / 4 + ((o.quarter ?? 0) % 2) * wide, Math.floor(o.cell / 4) / 4 + ((o.quarter ?? 0) >> 1) * wide], pad = 0.004, flip = r() < 0.5;
+    const grid = o.grid ?? 4, wide = (o.quarter === undefined ? 1 : 0.5) / grid, [cx, cy] = [(o.cell % grid) / grid + ((o.quarter ?? 0) % 2) * wide, Math.floor(o.cell / grid) / grid + ((o.quarter ?? 0) >> 1) * wide], pad = 0.004, flip = r() < 0.5;
     this.tint.set(o.tint).multiplyScalar(0.82 + r() * 0.36);
     const flex = o.flex ?? 1, phase = r() * 6.28, rows: number[][] = [];
     for (let j = 0; j <= nv; j++) {
@@ -33,7 +33,7 @@ export class Leaves extends Soup {
   }
 }
 
-export type TreeShape = { seed: number; trunk: number; high: number; wide: number; points: number; sprays: number; size: number; cells: number[]; tints: string[]; girth: number; steps?: [number, number]; thin?: number; step?: number; loose?: number; sides?: number; clumps?: number; puff?: number; twigs?: number };
+export type TreeShape = { seed: number; trunk: number; high: number; wide: number; points: number; sprays: number; size: number; cells: number[]; tints: string[]; girth: number; steps?: [number, number]; thin?: number; step?: number; loose?: number; sides?: number; clumps?: number; puff?: number; twigs?: number; boughs?: number };
 export const grow = (o: TreeShape) => {
   const r = random(o.seed), step = (o.step ?? 0.15) * Math.max(1, o.wide / 1.8), reach = step * 11, kill = step * 1.6;
   const mid = new T.Vector3(0, o.trunk + o.high * 0.47, 0), half = o.high / 2;
@@ -47,7 +47,7 @@ export const grow = (o: TreeShape) => {
     d.normalize();
     const l = edge(d) * (0.3 + 0.7 * r() ** 0.5), size = o.wide * (o.puff ?? 0.3) * (0.62 + r() * 0.72) * (1.12 - l * 0.3);
     const c = new T.Vector3(d.x * o.wide * l, d.y * half * l, d.z * o.wide * l).add(mid).addScaledVector(drift, 0.5 + d.y * 0.5);
-    if (clumps.every((q) => q.c.distanceTo(c) > (q.r + size) * 0.76)) clumps.push({ c, r: size });
+    if (clumps.every((q) => q.c.distanceTo(c) > (q.r + size) * (o.boughs ? 0.92 : 0.76))) clumps.push({ c, r: size });
   }
   const nearest = (p: T.Vector3) => { let best = clumps[0], low = 1e9; for (const q of clumps) { const l = Math.hypot(p.x - q.c.x, (p.y - q.c.y) * 1.35, p.z - q.c.z) / q.r; if (l < low) { low = l; best = q; } } return { d: p.clone().sub(best.c).normalize(), l: low }; };
   const depth = (p: T.Vector3) => { const d = p.clone().sub(mid); return Math.hypot(d.x / o.wide, d.y / half, d.z / o.wide); };
@@ -93,12 +93,25 @@ export const grow = (o: TreeShape) => {
     wood.paint({ c: low ? "#a9a094" : "#978d7e", wash: 0.2 });
     const sides = o.sides ?? (first > 0.045 ? 12 : first > 0.015 ? 7 : 4);
     const n = line.length - 1;
-    wood.tube(line.map((x) => nodes[x].p), (f) => { const q = Math.round(f * n), y = nodes[line[q]].p.y; const base = q === 0 && !low ? Math.min(nodes[line[0]].r, first * 1.25) : nodes[line[q]].r; return low ? base * (1 + 0.75 * Math.exp(-y * 7)) : base; }, sides, 0, false);
+    wood.tube(line.map((x) => nodes[x].p), (f) => { const q = Math.round(f * n), y = nodes[line[q]].p.y; const base = q === 0 && !low ? Math.min(nodes[line[0]].r, first * 1.25) : nodes[line[q]].r; return low ? base * (1 + 0.5 * Math.exp(-y * 3.2) + 0.9 * Math.exp(-y * 11)) : base; }, sides, 0, false);
   }
   const leaves = new Leaves();
   leaves.r = random(o.seed + 9);
   const ends = nodes.map((n, j) => ({ n, j })).filter(({ n, j }) => tips[j] <= Math.max(3, total * 0.02) && n.p.y > o.trunk * 0.9 && j > 3);
   const q = leaves.r, out = new T.Vector3(), dir = new T.Vector3();
+  const crown = new T.Vector3();
+  for (let s = 0, tries = 0; s < (o.boughs ?? 0) && tries < o.boughs! * 8; tries++) {
+    const { n } = ends[Math.floor(q() * ends.length)], from = nodes[Math.max(0, n.up)].p, { d, l } = nearest(n.p);
+    if (l > 1.25) continue;
+    s++;
+    const size = o.size * (0.62 + q() * 0.6) * (l > 0.85 ? 0.82 : 1);
+    dir.copy(n.p).sub(from).normalize().multiplyScalar(0.6).addScaledVector(d, 0.45 + l * 0.3).add(new T.Vector3(q() - 0.5, q() - 0.32, q() - 0.5).multiplyScalar(1.15)).normalize();
+    const at = n.p.clone().addScaledVector(dir, -size * (0.2 + q() * 0.25)), far = at.clone().addScaledVector(dir, size * 0.6);
+    crown.set((far.x - mid.x) / o.wide, ((far.y - mid.y) / half) * 0.9 + 0.12, (far.z - mid.z) / o.wide);
+    const deep = T.MathUtils.smoothstep(crown.length(), 0.15, 0.95), low = T.MathUtils.smoothstep(crown.y, -0.9, 0.3);
+    out.copy(crown).normalize().addScaledVector(d, 0.4).normalize();
+    leaves.add({ at, dir, out: out.clone(), size, grid: 2, cell: Math.floor(q() * 4), tint: o.tints[Math.floor(q() * o.tints.length)], ao: (0.32 + 0.68 * deep) * (0.72 + 0.28 * low), flex: 0.3 + 0.5 * deep, steps: o.steps ?? [2, 2], soft: 0.8, bend: 0.3 });
+  }
   for (let s = 0, tries = 0; s < o.sprays && tries < o.sprays * 6; tries++) {
     const { n } = ends[Math.floor(q() * ends.length)], from = nodes[Math.max(0, n.up)].p;
     const at = from.clone().lerp(n.p, q()).add(new T.Vector3(q() - 0.5, q() - 0.5, q() - 0.5).multiplyScalar(step * 1.1)), { d, l } = nearest(at);

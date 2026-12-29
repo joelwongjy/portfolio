@@ -69,14 +69,14 @@ export const build: Build = (ctx) => {
   const r = random(8);
   const instanced = (shape: { wood: T.BufferGeometry; leaves: T.BufferGeometry }, spots: [number, number, number, number, number][], near: boolean, tones?: string[]) => {
     const m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), c = new T.Color();
-    const parts = [new T.InstancedMesh(shape.wood, look.bark, spots.length), new T.InstancedMesh(shape.leaves, look.leaf, spots.length)];
+    const parts = [new T.InstancedMesh(shape.wood, look.bark, spots.length), new T.InstancedMesh(shape.leaves, look.crown, spots.length)];
     spots.forEach(([x, y, z, yaw, s], j) => {
       m.compose(new T.Vector3(x, y, z), q.setFromAxisAngle(up, yaw), new T.Vector3(s, s, s));
       parts.forEach((p) => p.setMatrixAt(j, m));
-      parts[1].setColorAt(j, tones ? c.set(tones[j]) : c.setHSL(0.15 + r() * 0.1, 0.1 + r() * 0.1, 0.64 + r() * 0.2));
+      parts[1].setColorAt(j, tones ? c.set(tones[j]) : c.setHSL(0.13 + r() * 0.12, 0.08 + r() * 0.14, 0.7 + r() * 0.2));
     });
     parts.forEach((p) => { p.castShadow = near; p.receiveShadow = true; p.computeBoundingSphere(); group.add(p); });
-    parts[1].customDepthMaterial = look.leafDepth;
+    parts[1].customDepthMaterial = look.crownDepth;
     return parts;
   };
   const dark = ["#b0b49c", "#9ca590", "#bcbc9e", "#8f9b88", "#c2c09c"];
@@ -84,32 +84,12 @@ export const build: Build = (ctx) => {
   const road = () => (ctx.parts.road ?? {}) as Road, pits = () => TREES.map((p, n) => road().treePits?.[n] ?? p);
   const spot = (n: number, yaw: number, s = 1): [number, number, number, number, number] => { const [x, z] = pits()[n]; return [x, (road().height?.(x, z) ?? K) - 0.02, z, yaw, s]; };
   const near = ctx.low ? 0.5 : 1;
-  instanced(grow({ seed: 21, trunk: 2.1, high: 5.4, wide: 5, points: 3000, step: 0.1, sprays: 27000 * near, size: 0.26, cells: CELL.elm, tints: dark, girth: 0.25, loose: 0.3, clumps: 120, puff: 0.15, thin: 0.009, twigs: 90 }), [[0.3, 0.18, 21.5, 0.5, 1]], true);
-  const kind = (seed: number, trunk: number, high: number, wide: number, clumps: number, puff: number, sprays: number) => grow({ seed, trunk, high, wide, clumps, puff, points: 1500, step: 0.115, sprays: sprays * near, size: 0.19, loose: 0.68, cells: CELL.elm, tints: dark, girth: 0.07, thin: 0.0055, twigs: 60 });
-  const kinds = [kind(3, 1.9, 3.35, 1.62, 62, 0.235, 14300), kind(14, 2.05, 3.05, 1.72, 58, 0.24, 14300), kind(37, 1.8, 3.6, 1.5, 58, 0.255, 13400)];
+  instanced(grow({ seed: 21, trunk: 2.1, high: 5.4, wide: 5, points: 3000, step: 0.1, sprays: 0, boughs: 2300 * near, size: 1, cells: CELL.elm, tints: dark, girth: 0.25, loose: 0.3, clumps: 120, puff: 0.15, thin: 0.009 }), [[0.3, 0.18, 21.5, 0.5, 1]], true);
+  const kind = (seed: number, trunk: number, high: number, wide: number, clumps: number, puff: number, boughs: number) => grow({ seed, trunk, high, wide, clumps, puff, points: 1100, step: 0.13, sprays: 0, boughs: boughs * near, size: 0.84, loose: 0.85, cells: CELL.elm, tints: dark, girth: 0.085, thin: 0.0065 });
+  const kinds = [kind(3, 2.0, 3.7, 1.85, 26, 0.32, 520), kind(14, 2.2, 3.4, 2.05, 30, 0.3, 560), kind(37, 1.9, 4.1, 1.75, 26, 0.33, 520)];
   const street: [number, number, number, number, number][] = [];
-  for (let j = 0; j < 11; j++) for (const e of [-1, 1]) { const z = -61 - j * 4.6 - (e > 0 ? 2.1 : 0); if (z > -99) street.push([e * (5.75 - (j / 11) * 0.7), 0, z, r() * 6, 0.95 + r() * 0.25]); }
-  const rows = instanced(grow({ seed: 5, trunk: 2.0, high: 2.9, wide: 1.7, points: 260, sprays: 900 * near, size: 0.52, cells: CELL.elm, tints: dark, girth: 0.075, steps: [1, 1], thin: 0.016, sides: 4 }), street, false);
-  const SHOWN = 4, fine = ctx.low ? [] : instanced(kinds[0], street.slice(0, SHOWN), false), order = street.map((_, i) => i), stood = new T.Vector3(1e6, 0, 0), put4 = new T.Matrix4(), up4 = new T.Vector3(0, 1, 0), turn4 = new T.Quaternion(), hues = rows.map((p) => (p.instanceColor ? p.instanceColor.array.slice() : null));
-  let coarse = street.length;
-  for (const p of fine) { p.castShadow = false; p.frustumCulled = false; }
-  if (fine.length) for (const p of rows) p.frustumCulled = false;
-  const closer = () => {
-    const { x, z } = ctx.camera.position;
-    if (!fine.length || (x - stood.x) ** 2 + (z - stood.z) ** 2 < 1.4) return;
-    stood.set(x, 0, z);
-    const far = (i: number) => Math.hypot(street[i][0] - x, street[i][2] - z);
-    order.sort((a, b) => far(b) - far(a));
-    const close = order.filter((i) => far(i) < 17).length, n = Math.min(SHOWN, close);
-    coarse = street.length - n;
-    order.forEach((i, slot) => {
-      const [tx, ty, tz, yaw, s] = street[i], m = put4.compose(new T.Vector3(tx, ty, tz), turn4.setFromAxisAngle(up4, yaw), new T.Vector3(s, s, s));
-      rows.forEach((p, k) => { p.setMatrixAt(slot, m); const h = hues[k]; if (h) p.instanceColor!.array.set(h.subarray(i * 3, i * 3 + 3), slot * 3); });
-      if (slot >= coarse) fine.forEach((p, k) => { p.setMatrixAt(slot - coarse, m); const h = hues[k]; if (h && p.instanceColor) (p.instanceColor.array as Float32Array).set(h.subarray(i * 3, i * 3 + 3), (slot - coarse) * 3); });
-    });
-    for (const p of [...rows, ...fine]) { p.instanceMatrix.needsUpdate = true; if (p.instanceColor) p.instanceColor.needsUpdate = true; }
-    rows.forEach((p) => { p.count = coarse; }); fine.forEach((p) => { p.count = n; });
-  };
+  for (let j = 0; j < 11; j++) for (const e of [-1, 1]) { const z = -61 - j * 4.6 - (e > 0 ? 2.1 : 0); if (z > -99) street.push([e * (5.75 - (j / 11) * 0.7), 0, z, r() * 6, 0.86 + r() * 0.32]); }
+  kinds.forEach((shape, i) => instanced(shape, street.filter((_, j) => (j * 7 + (j >> 2)) % 3 === i), false));
 
   const tie = new T.Vector3(6.32, K + 1.255, -14.26), middle = new T.Vector3(6.02, 3.12, -14.05), b = bunch(tie, middle, ctx.low ? 26 : 50);
   const skin = new Soup();
@@ -170,6 +150,6 @@ export const build: Build = (ctx) => {
         return { x: p[0] + dx * u - dz * 0.06, y: y - 0.2, z: p[1] + dz * u + dx * 0.06, yaw: Math.atan2(-dz, dx), w };
       }));
     },
-    update: (dt: number) => { closer(); wind.force.value = ctx.calm ? 0 : 1; if (!ctx.calm) wind.time.value += dt; },
+    update: (dt: number) => { wind.force.value = ctx.calm ? 0 : 1; if (!ctx.calm) wind.time.value += dt; },
   };
 };
