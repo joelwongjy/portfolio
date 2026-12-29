@@ -1,3 +1,4 @@
+import { file } from "../../core/files";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -11,7 +12,7 @@ import { STOP, terrace } from "./terrace";
 const SHARED = new Set<Mat>(["gilt", "glass", "print", "globe"]);
 
 export const build: Build = async (ctx) => {
-  const fonts = (await (await fetch("halls/letters.json")).json()) as Fonts;
+  const fonts = (await (await fetch(file("halls/letters.json"))).json()) as Fonts;
   await ctx.rest();
   const mats = materials(ctx), group = new T.Group(), solids: Kit["solids"] = [];
   await ctx.rest();

@@ -1,35 +1,34 @@
 import * as T from "three";
 
 import { FLOOR, WATER_LEVEL } from "../../core/castle-plan";
+import { quarry } from "../../core/quarry";
+import { striker } from "../../core/strike";
 import type { Build, Ctx, Part, Solid } from "../../core/types";
 import { plan } from "./beds";
 import { prune } from "./clear";
-import { nursery as flowers } from "./flowers";
 import { full, looks, want, wind } from "./look";
 import { smooth } from "./space";
-import { nursery as trees } from "./trees";
 import { Thicket } from "./weave";
 
 const flat = (x: number, z: number) => (z < -250 ? FLOOR : 0);
-export const build: Build = (ctx) => {
+export const build: Build = async (ctx) => {
   const group = new T.Group(), near = new T.Group(), far = new T.Group(), solids: Solid[] = [], thickets: Thicket[] = [];
   group.name = "grove"; near.name = "near"; far.name = "far";
   group.add(near, far);
-  const look = looks(ctx), stock = trees(ctx.low ? 0.6 : 1), bloom = flowers(ctx.low ? 0.7 : 1), goal = ctx.low ? 115000 : 252000;
+  const look = looks(ctx), { stock, bloom } = await quarry(ctx.low).grove, goal = ctx.low ? 115000 : 252000;
   const ground = { lawn: look.ground("grove/Grass001_color.webp", "grove/Grass001_normal.webp", 1.3, [68, 92, 40], "#475a2c", true), mulch: look.ground("green/tex/wood_chips_color.webp", "green/tex/wood_chips_normal.webp", 1.1, [80, 56, 27], "#4a3626", false) };
   let cleared: object[] = [];
   const plant = async () => {
     const hub = ctx.parts.hub as (Part & { height?: (x: number, z: number) => number }) | undefined, given = hub?.height;
     const height = given ? (x: number, z: number) => Math.max(WATER_LEVEL, given(x, z)) : flat;
-    const stone: T.Object3D[] = [], ray = new T.Raycaster(), way = new T.Vector3();
+    const stone: T.Object3D[] = [], from = new T.Vector3(), way = new T.Vector3();
     for (const n of ["castle", "moat"]) ctx.parts[n]?.group.traverse((o) => { if ((o as T.Mesh).isMesh && o.castShadow && !(o as T.SkinnedMesh).isSkinnedMesh) stone.push(o); });
     for (const o of stone) o.updateWorldMatrix(true, false);
-    ray.far = 5;
+    const strike = striker(stone);
     const face = (x: number, y: number, z: number, dx: number, dz: number) => {
-      ray.set(way.set(x, y, z).clone(), new T.Vector3(dx, 0, dz).normalize());
-      const hit = ray.intersectObjects(stone, false).find((h) => h.face);
+      const hit = strike(from.set(x, y, z), way.set(dx, 0, dz).normalize(), 5);
       if (!hit) return null;
-      const n = hit.face!.normal.clone().transformDirection(hit.object.matrixWorld);
+      const n = hit.normal;
       if (n.x * dx + n.z * dz > 0) n.negate();
       return Math.abs(n.y) > 0.6 ? null : { x: hit.point.x + n.x * 0.01, y: hit.point.y, z: hit.point.z + n.z * 0.01, nx: n.x, nz: n.z };
     };

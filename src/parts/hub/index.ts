@@ -1,8 +1,8 @@
 import * as T from "three";
 
+import { quarry } from "../../core/quarry";
 import type { Build } from "../../core/types";
 import { buildFar } from "./far";
-import { buildFloor } from "./floor";
 import * as G from "./ground";
 import { Kit } from "./kit";
 import { cells, picker, type Picker } from "./lod";
@@ -29,9 +29,9 @@ export const build: Build = async (ctx) => {
   const group = new T.Group(), near = new T.Group(), far = new T.Group(), pickers: Picker[] = [];
   group.name = "hub"; near.name = "near"; far.name = "far";
   group.add(near, far);
-  const m = materials(ctx), l = looks(ctx), f = buildFloor(ctx.low);
+  const m = materials(ctx), l = looks(ctx), f = await quarry(ctx.low).hub;
   for (const [n, s] of Object.entries(f)) {
-    const mesh = finish(s, m[n as keyof typeof m], n), g = mesh.geometry;
+    const g = s.geometry, mesh = finish(g, m[n as keyof typeof m], n);
     if (n === "mark") mesh.renderOrder = -1;
     if (n === "mark" || n === "litter") { const { all, items } = cells(g, 6); pickers.push(picker(g, all, items, [n === "mark" ? 24 : 18])); }
     if (n === "stone") {

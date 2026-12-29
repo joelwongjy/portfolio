@@ -1,12 +1,12 @@
 import * as T from "three";
 
+import { quarry } from "../../core/quarry";
 import type { Build } from "../../core/types";
 import { Kit } from "../hub/kit";
 import { cells, picker, type Picker } from "../hub/lod";
 import { looks } from "../hub/look";
 import { finish } from "../hub/mesh";
 import { materials as shared } from "../hub/shade";
-import { buildFloor } from "./floor";
 import { height, surface } from "./ground";
 import { furnish } from "./place";
 import { materials } from "./shade";
@@ -16,19 +16,19 @@ const seen = (x: number, z: number) => x < 118 && z < -126 && z > -214;
 const part = (g: T.BufferGeometry, index: number[]) => { const o = new T.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) o.setAttribute(n, a); o.setIndex(index); o.boundingSphere = new T.Sphere(new T.Vector3(88, 1, -170), 56); return o; };
 const inView = (p: ArrayLike<number>) => { const out: number[] = []; for (let i = 0; i < p.length; i += 9) if (seen((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 2] + p[i + 5] + p[i + 8]) / 3)) out.push(i / 3, i / 3 + 1, i / 3 + 2); return out; };
 
-export const build: Build = (ctx) => {
+export const build: Build = async (ctx) => {
   const group = new T.Group(), near = new T.Group(), far = new T.Group(), pickers: Picker[] = [], same = new T.Matrix4(), print = new Kit().print;
   group.name = "avenue"; near.name = "near"; far.name = "far";
   group.add(near, far);
   const old = shared(ctx), m = { ...materials(ctx), soil: old.soil, mark: old.mark }, l = looks(ctx);
   const distant = (g: T.BufferGeometry, index: number[], material: T.Material, name: string) => { if (!index.length) return; const mesh = new T.Mesh(part(g, index), material); mesh.name = `avenue-${name}`; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; far.add(mesh); };
-  for (const [n, s] of Object.entries(buildFloor())) {
+  for (const [n, s] of Object.entries(await quarry(ctx.low).avenue)) {
     const mesh = finish(s, m[n as keyof typeof m], n);
     mesh.name = `avenue-${n}`;
     if (n === "stone") mesh.castShadow = true;
     if (n === "mark") { mesh.renderOrder = -1; const { all, items } = cells(mesh.geometry, 8); pickers.push(picker(mesh.geometry, all, items, [26])); }
     near.add(mesh);
-    if (n !== "mark") distant(mesh.geometry, inView(s.pos), mesh.material as T.Material, `far-${n}`);
+    if (n !== "mark") distant(mesh.geometry, inView(s.attributes.position.array), mesh.material as T.Material, `far-${n}`);
   }
   const { zones, items, solids } = furnish();
   const add = (name: string, g: T.BufferGeometry, material: T.Material) => { const mesh = new T.Mesh(g, material); mesh.name = `avenue-${name}`; mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; near.add(mesh); };

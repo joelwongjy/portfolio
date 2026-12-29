@@ -18,11 +18,14 @@ export const lay = (s: Sheet, pieces: Poly[], f: (x: number, z: number) => Verte
     for (let i = 1; i < p.length - 1; i++) for (const k of [0, i + 1, i]) add(s, p[k][0], p[k][1], v[k]);
   }
 };
-export const finish = (s: Sheet, material: T.Material, name: string) => {
+export const shape = (s: Sheet) => {
   const g = new T.BufferGeometry(), f = (a: number[], n: number) => new T.Float32BufferAttribute(a, n);
   g.setAttribute("position", f(s.pos, 3)); g.setAttribute("normal", f(s.nor, 3)); g.setAttribute("uv", f(s.uv, 2));
   g.setAttribute("aDir", f(s.dir, 2)); g.setAttribute("aEdge", f(s.edge, 2)); g.setAttribute("color", f(s.tint, 4));
   g.computeBoundingSphere();
+  return g;
+};
+export const finish = (g: T.BufferGeometry, material: T.Material, name: string) => {
   const m = new T.Mesh(g, material);
   m.name = `hub-${name}`;
   m.receiveShadow = true;

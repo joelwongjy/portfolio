@@ -5,9 +5,12 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { HUB_SOUTH } from "./core/castle-plan";
 import { cave } from "./core/cave";
 import { AVENUE_WEST } from "./core/tomorrow-plan";
+import { file } from "./core/files";
 import { pace } from "./core/pace";
+import { makePictures } from "./core/pictures";
 import { freshRide, SUN } from "./core/tools";
 import { makeTrail } from "./core/trail";
+import { quarry } from "./core/quarry";
 import { ridesOf } from "./core/rides";
 import { stoke } from "./warm";
 import type { Build, Ctx, Part, Ride } from "./core/types";
@@ -34,6 +37,7 @@ const tick = () => new Promise<void>((done) => {
 const query = new URLSearchParams(location.search);
 const low = matchMedia("(pointer: coarse)").matches || query.has("low");
 const only = query.get("only")?.split(",");
+if (!only) quarry(low);
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
 const renderer = new T.WebGLRenderer({ canvas, antialias: !loaders.light || Boolean(only && !only.includes("light")), powerPreference: "high-performance" });
 for (const n of ["WEBGL_multi_draw", "EXT_disjoint_timer_query_webgl2", "KHR_parallel_shader_compile", "EXT_texture_filter_anisotropic"]) renderer.getContext().getExtension(n);
@@ -59,26 +63,9 @@ const straight = await (async () => {
     return false;
   }
 })();
-const picture = (url: string) => {
-  if (!straight) return textures.load(url);
-  const t = new T.Texture<ImageBitmap>();
-  manager.itemStart(url);
-  queueMicrotask(async () => {
-    try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`${r.status} ${url}`);
-      t.image = await createImageBitmap(await r.blob(), { imageOrientation: t.flipY ? "flipY" : "from-image", premultiplyAlpha: "none", colorSpaceConversion: "none" });
-      t.needsUpdate = true;
-      arrived.push(t);
-    } catch (e) {
-      console.error(e);
-      manager.itemError(url);
-    }
-    manager.itemEnd(url);
-  });
-  return t as T.Texture;
-};
-const arrived: T.Texture<ImageBitmap>[] = [];
+manager.setURLModifier(file);
+const pictures = makePictures(renderer, manager, !["still", "plain", "only"].some((k) => query.has(k)));
+const picture = (url: string) => (straight ? pictures.get(url) : textures.load(url));
 const files = new T.FileLoader(manager).setResponseType("arraybuffer");
 const cache = new Map<string, T.Texture>();
 const ctx: Ctx = {
@@ -268,10 +255,9 @@ if (!query.has("still")) {
   let cut = performance.now();
   for (const t of cache.values()) {
     if (!t.image) continue;
-    renderer.initTexture(t);
+    pictures.send(t);
     if (performance.now() - cut > 12) { await new Promise((done) => setTimeout(done, 0)); cut = performance.now(); }
   }
-  for (const t of arrived) if (t.image) t.image.close();
   frame(0);
   if (query.has("timer")) performance.measure("first", { start: since });
   const quality = ctx.parts.light?.quality as { get(): number; set(n: number): void } | undefined;
@@ -289,13 +275,15 @@ if (!query.has("still")) {
   await new Promise(requestAnimationFrame);
 }
 let last = performance.now();
-let live = !query.has("still");
+let live = !query.has("still"), whole = false, sharp = false;
 const loop = (now: number) => {
   requestAnimationFrame(loop);
   if (now - last < 12.4) return;
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
+  pictures.swap(now);
   if (live) frame(dt);
+  if (whole && !sharp && !pictures.left) { sharp = true; document.documentElement.dataset.sharp = "true"; dispatchEvent(new Event("load-progress")); }
 };
 requestAnimationFrame(loop);
 
@@ -316,8 +304,7 @@ const settle = async () => {
     await ctx.rest();
     for (const t of cache.values()) if (!done.has(t) && t.image) {
       done.add(t);
-      renderer.initTexture(t);
-      if (arrived.includes(t as T.Texture<ImageBitmap>)) (t.image as ImageBitmap).close();
+      pictures.send(t);
       await ctx.rest();
     }
     const was = renderer.getRenderTarget();
@@ -335,6 +322,7 @@ const settle = async () => {
   await ctx.rest();
   slicing = false;
   document.documentElement.dataset.whole = "true";
+  whole = true;
   light.again();
 };
 onward?.();
@@ -356,5 +344,6 @@ else document.documentElement.dataset.whole = "true";
   },
   play: () => (live = true),
 };
+pictures.begin();
 dispatchEvent(new Event("game-ready"));
 document.documentElement.dataset.ready = "true";

@@ -41,7 +41,7 @@ const boot = () => {
     const settle = (now: number) => {
       even = now - last < 30 ? even + 1 : 0;
       last = now;
-      if (even >= 12 || now - from > 1800) reveal();
+      if (even >= 12 || now - from > 900) reveal();
       else requestAnimationFrame(settle);
     };
     requestAnimationFrame(settle);

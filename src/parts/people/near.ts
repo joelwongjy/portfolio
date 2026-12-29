@@ -1,3 +1,4 @@
+import { file } from "../../core/files";
 import * as T from "three";
 
 import type { Ctx } from "../../core/types";
@@ -58,7 +59,7 @@ export const closet = (ctx: Ctx, herd: Herd, names: string[], pin: number) => {
     if (best < 0) return;
     if (!hooks.some((h) => h.cast < 0)) { const far = reach[hooks[worst()].cast]; if (far < LEAVE && far < reach[best] + 4) return; }
     busy = best;
-    worker!.postMessage({ id: best, urls: ["d", "b"].map((k) => new URL(`people/near/${names[best]}.${k}.avif`, document.baseURI).href) });
+    worker!.postMessage({ id: best, urls: ["d", "b"].map((k) => new URL(file(`people/near/${names[best]}.${k}.avif`), document.baseURI).href) });
   };
   const tick = (dt: number) => {
     if (!herd.sharp.value) return;

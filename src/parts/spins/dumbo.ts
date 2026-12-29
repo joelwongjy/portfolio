@@ -1,3 +1,4 @@
+import { file } from "../../core/files";
 import * as T from "three";
 
 import { DARK, type Shape, shape, type V } from "./kit";
@@ -15,7 +16,7 @@ const PLAIN: Record<number, Look> = {
 type Baked = { name: string; at: number; count: number; faces: number };
 export type Cast = { data: ArrayBuffer; parts: Record<string, Baked> };
 export const cast = async (): Promise<Cast> => {
-  const data = await (await fetch("spins/dumbo.bin")).arrayBuffer(), size = new DataView(data).getUint32(0, true);
+  const data = await (await fetch(file("spins/dumbo.bin"))).arrayBuffer(), size = new DataView(data).getUint32(0, true);
   const list = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))) as Record<string, [number, number, number]>;
   return { data, parts: Object.fromEntries(Object.entries(list).map(([name, [at, count, faces]]) => [name, { name, at: at + 4 + size, count, faces }])) };
 };

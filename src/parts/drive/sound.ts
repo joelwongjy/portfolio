@@ -1,3 +1,4 @@
+import { file as stamped } from "../../core/files";
 import { random } from "../../core/tools";
 import { keep, recall } from "./keep";
 import { HARE } from "./ride";
@@ -7,7 +8,7 @@ type Place = { far: number; side: number };
 export type Heard = { gale: number; rods: number; speed: number; throttle: number; rough: number; crowd: number; arcade: number; side: number; on: boolean; jets: Place[]; falls: Place[]; train: Place & { pace: number }; orbit: Place & { on: boolean; bell: boolean }; terrace: Place; ponds: Place[]; vault: number; hush: number; timber: boolean; park: number; street: number; shops: Record<string, Place>; rail: Place };
 export type Bit = "stone" | "wood" | "grass" | "hoof" | "wings" | "laugh" | "bird" | "whistle" | "shopbell" | "coin" | "shutter";
 export const TUNES: Record<string, string | [number, number]> = { arcade: "skills", toys: "tiktok", cafe: [11, -45.2] };
-const DIR = `${import.meta.env.BASE_URL}sound/`;
+const DIR = "sound/";
 export type Sound = {
   prepare: () => void; wake: () => void; hear: (h: Heard, dt: number) => void; horn: (on: boolean) => void; volume: number; muted: boolean; set: (volume: number, muted?: boolean) => void; bit: (name: Bit, loud?: number, side?: number, far?: number, pace?: number) => boolean; step: (on: "stone" | "wood" | "grass", pace: number) => void; level: () => number; tap: () => MediaStream | null;
   play: (name: "key" | "beep" | "relay" | "clunk" | "bump" | "rail" | "paper" | "stamp" | "tick" | "peep" | "gush" | "spill" | "thud" | "edge" | "plank" | "swell" | "grand" | "flap" | "bell" | "snow" | "chime" | "step" | "tread" | "tin" | "wood" | "brass" | "clay", loud?: number) => void;
@@ -76,7 +77,7 @@ export const makeSound = (): Sound => {
   };
 
   const pull = async (file: string, rate: number, channels = 1) => {
-    const r = await fetch(DIR + file);
+    const r = await fetch(stamped(DIR + file));
     if (!r.ok) throw new Error(`${file} ${r.status}`);
     return new OfflineAudioContext({ numberOfChannels: channels, length: 1, sampleRate: rate }).decodeAudioData(await r.arrayBuffer());
   };
@@ -86,7 +87,8 @@ export const makeSound = (): Sound => {
     s.start(0, from + at);
   };
   const record = async () => {
-    const { bits: list, loops } = (await (await fetch(`${DIR}bits.json`)).json()) as { bits: Record<Bit, [number, number][]>; loops: Record<string, [number, number]> };
+    if (!document.documentElement.dataset.ready) await new Promise((done) => addEventListener("game-ready", done, { once: true }));
+    const { bits: list, loops } = (await (await fetch(stamped(`${DIR}bits.json`))).json()) as { bits: Record<Bit, [number, number][]>; loops: Record<string, [number, number]> };
     const [short, folk, birds, jet] = await Promise.all([pull("bits.wav", 24000), pull("crowd.m4a", 32000, 2), pull("birds.m4a", 32000, 2), pull("fountain.m4a", 32000)]);
     bits = { buffer: short, list };
     begun = true;

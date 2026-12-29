@@ -4,7 +4,7 @@ import type { Build, Part } from "../../core/types";
 import { Kit } from "../hub/kit";
 import { cells, picker, type Picker } from "../hub/lod";
 import { looks } from "../hub/look";
-import { finish } from "../hub/mesh";
+import { finish, shape } from "../hub/mesh";
 import { materials as shared } from "../hub/shade";
 import { buildFloor } from "./floor";
 import { height, surface, within } from "./ground";
@@ -22,7 +22,7 @@ export const build: Build = async (ctx) => {
   const old = shared(ctx), m = { ...materials(ctx), soil: old.soil, mark: old.mark }, l = looks(ctx);
   await ctx.rest();
   for (const [n, s] of Object.entries(buildFloor())) {
-    const mesh = finish(s, m[n as keyof typeof m], n);
+    const mesh = finish(shape(s), m[n as keyof typeof m], n);
     await ctx.rest();
     mesh.name = `fair-${n}`;
     if (n === "wall") mesh.castShadow = true;

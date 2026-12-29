@@ -1,3 +1,4 @@
+import { file } from "../../core/files";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -38,7 +39,7 @@ const same = (p: V2, q: V2) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.02;
 const cut = (poly: V2[]) => poly.flatMap((p, i) => (FRONTS.some((f) => same(f.a, p) && same(f.b, poly[(i + 1) % poly.length])) ? [i] : []));
 
 export const build: Build = async (ctx) => {
-  const fonts = (await (await fetch("shops/letters.json")).json()) as Fonts, mats = looks(ctx), group = new T.Group(), solids: Solid[] = [];
+  const fonts = (await (await fetch(file("shops/letters.json"))).json()) as Fonts, mats = looks(ctx), group = new T.Group(), solids: Solid[] = [];
   await ctx.rest();
   group.name = "bazaar";
   for (const name of ["near", "far"]) {

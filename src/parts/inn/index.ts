@@ -1,3 +1,4 @@
+import { file } from "../../core/files";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -10,7 +11,7 @@ import { CAST, looks } from "./look";
 import { canopy, CHAIRS, gate, TABLES, yard } from "./yard";
 
 export const build: Build = async (ctx) => {
-  const fonts = (await (await fetch("shops/letters.json")).json()) as Fonts, mats = looks(ctx), group = new T.Group(), solids: Solid[] = TABLES.map(([x, z]) => ({ x, z, r: 0.95 }));
+  const fonts = (await (await fetch(file("shops/letters.json"))).json()) as Fonts, mats = looks(ctx), group = new T.Group(), solids: Solid[] = TABLES.map(([x, z]) => ({ x, z, r: 0.95 }));
   await ctx.rest();
   group.name = "inn";
   for (const name of ["near", "far"]) {
