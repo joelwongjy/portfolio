@@ -13,6 +13,11 @@ export const jobs = {
     return Object.fromEntries(Object.entries(buildFloor()).map(([n, s]) => [n, shape(s)]));
   },
   moat: async (low: boolean) => (await import("../parts/moat/shore")).shore(low),
+  dome: async (low: boolean) => {
+    const [{ hollow }, { peak }] = await Promise.all([import("../parts/dome/hollow"), import("../parts/dome/peak")]), on = () => undefined;
+    return { near: await hollow(on, await peak(on, low ? 240 : 460, low ? 96 : 172, true)), far: await hollow(on, await peak(on, 104, 56)) };
+  },
+  orbit: async (_low: boolean) => (await import("../parts/orbit/stock")).unpack(),
   fair: async (_low: boolean) => {
     const [{ gather }, { buildFloor }, { furnish }] = await Promise.all([import("../parts/hub/ware"), import("../parts/fair/floor"), import("../parts/fair/place")]);
     return gather(buildFloor(), furnish());

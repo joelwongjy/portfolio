@@ -27,7 +27,7 @@ export const build: Build = async (ctx) => {
   const soil = new T.Mesh(made.bank, new T.MeshStandardMaterial({ map: ctx.tex("green/tex/wood_chips_color.webp", { srgb: true }), normalMap: ctx.tex("green/tex/wood_chips_normal.webp"), vertexColors: true, roughness: 0.95 }));
   await ctx.rest();
   soil.name = "bank"; soil.receiveShadow = true;
-  const plants = buildPlants(ctx, (x, z, wide) => {
+  const plants = await buildPlants(ctx, (x, z, wide) => {
     if (COVES.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.3)) return false;
     for (const [o, w, front, back] of [[FALL, 6, 4, 3], [TEMPLE, 5.6, 5, 1.6]] as [typeof FALL, number, number, number][]) { const [dx, dz, c, s] = [x - o.x, z - o.z, Math.cos(o.yaw), Math.sin(o.yaw)], u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) < w + wide * 0.5 && v < front && v > -back - wide * 0.5) return false; }
     return true;

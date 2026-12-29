@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { pace } from "../../core/pace";
 import { random } from "../../core/tools";
 import type { Ctx } from "../../core/types";
 import { fans, palm } from "../beds/trees";
@@ -127,36 +128,36 @@ export const nursery = (low: boolean) => {
   add("red", flowering(71, ["#d8322c", "#e8503a", "#c02040"]), 12); add("gold", flowering(72, ["#f0a020", "#f4c040"]), 12);
   return { shapes, id, reach };
 };
-export const buildPlants = (ctx: Ctx, clear: Keep, { shapes, id, reach }: ReturnType<typeof nursery>) => {
+export const buildPlants = async (ctx: Ctx, clear: Keep, { shapes, id, reach }: ReturnType<typeof nursery>) => {
   const plants: Plant[] = [], r = random(90210), xs = REGION.map((p) => p[0]), zs = REGION.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
   const put = (name: string, x: number, z: number, size: number, cast = true, y = ground(x, z)) => plants.push({ shape: id[name], x, y, z, yaw: r() * 6.283, size: size * (open(x, z) && /tree|mass3|palm$|bamboo$/.test(name) ? 0.6 : 1), tint: vary([1, 1, 1], r, 0.16), near: reach[name] * (cast ? 1 : -1), tilt: 0 });
-  const scatter = (step: number, wide: number, fn: (x: number, z: number, q: number, edge: number, s: number) => void) => {
-    for (let z = z0; z < z1; z += step) for (let x = x0; x < x1; x += step) {
+  const scatter = async (step: number, wide: number, fn: (x: number, z: number, q: number, edge: number, s: number) => void) => {
+    for (let z = z0; z < z1; z += step) { if (pace.due()) await pace.rest(); for (let x = x0; x < x1; x += step) {
       const px = x + r() * step, pz = z + r() * step, edge = inward(px, pz);
       if (edge < 0.3 || dockGap(px, pz) < 4.2) continue;
       const { q, s } = near(px, pz);
       if (q < -0.35 || !clear(px, pz, wide)) continue;
       fn(px, pz, q, edge, s);
-    }
+    } }
   };
   const patch = (s: number, f: number) => Math.sin((wrapS(s) + f * 17) * 0.11 * f) > 0.1;
-  scatter(0.95, 0.5, (x, z, q, edge, s) => {
+  await scatter(0.95, 0.5, (x, z, q, edge, s) => {
     if (q > 3.2) return;
     const v = r();
     if (q < 0.55) { if (v < 0.62) put(patch(s, 1) ? "reed" : "taro", x, z, 0.7 + r() * 0.5, false, Math.max(WATER - 0.15, ground(x, z))); }
     else if (edge > 0.5) put(v < 0.3 ? "fern" : v < 0.5 ? "taro2" : v < 0.66 ? "taro" : v < 0.72 ? "red" : v < 0.77 ? "gold" : "fern", x, z, 0.75 + r() * 0.6, v < 0.5);
   });
-  scatter(2.2, 1.2, (x, z, q, edge, s) => {
+  await scatter(2.2, 1.2, (x, z, q, edge, s) => {
     if (q < 1.5 || edge < 1.2) return;
     const v = r();
     if (q < 6) put(v < 0.24 ? "banana" : v < 0.42 ? "banana2" : v < 0.55 ? "fan" : v < 0.72 ? "mass2" : patch(s, 2) ? "mass" : "taro", x, z, 0.75 + r() * 0.5);
   });
-  scatter(3.5, 1.6, (x, z, q, edge) => {
+  await scatter(3.5, 1.6, (x, z, q, edge) => {
     if (q < 2.6 || edge < 2) return;
     const v = r();
     put(q > 5 ? (v < 0.62 ? "mass3" : v < 0.8 ? "palm" : "bamboo") : v < 0.2 ? "bamboo" : v < 0.36 ? "bamboo2" : v < 0.62 ? "palm2" : v < 0.8 ? "palm" : "mass", x, z, 0.8 + r() * 0.4);
   });
-  scatter(6.2, 2, (x, z, q, edge) => { if (q > 2.4 && edge > 1.6) put(r() < 0.5 ? "tree" : "tree2", x, z, 0.8 + r() * 0.4); });
+  await scatter(6.2, 2, (x, z, q, edge) => { if (q > 2.4 && edge > 1.6) put(r() < 0.5 ? "tree" : "tree2", x, z, 0.8 + r() * 0.4); });
   for (let i = 0; i < REGION.length; i++) {
     const a = REGION[i], b = REGION[(i + 1) % REGION.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
     for (let t = 0.8; t < l; t += 2.3) for (const off of [1.1, 3]) {

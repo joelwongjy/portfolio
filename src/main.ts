@@ -324,7 +324,7 @@ const settle = async () => {
     await ctx.rest();
     for (const t of cache.values()) if (!done.has(t) && t.image) {
       done.add(t);
-      if (pictures.send(t) > 4e5) { skip = Math.max(skip, 1); await tick(); } else await ctx.rest();
+      if (await pictures.ease(t, tick) > 4e5) { skip = Math.max(skip, 1); await tick(); } else await ctx.rest();
     }
     await measure(part.group);
     const was = renderer.getRenderTarget();

@@ -3,7 +3,7 @@ import type { Jobs } from "./jobs";
 
 type Late = (typeof LATER)[number];
 type Cut<N extends keyof Jobs> = { [K in N]: Promise<Awaited<ReturnType<Jobs[K]>>> };
-const LANES = [["road"], ["hub"], ["grove", "moat", "avenue"]] as const, LATER = ["fair", "wood", "beds", "subs", "trail", "jungle", "river"] as const, PATIENCE = 20000;
+const LANES = [["road"], ["hub"], ["grove", "moat", "avenue"]] as const, LATER = ["dome", "orbit", "fair", "wood", "beds", "subs", "trail", "jungle", "river"] as const, PATIENCE = 20000;
 const lane = (names: readonly (keyof Jobs)[], low: boolean, patience: number) => {
   const waits = new Map<string, { done: (v: unknown) => void; fail: (e: Error) => void }>();
   const here = async (name: keyof Jobs, e: unknown) => { console.warn("built here instead", String(e)); return (await import("./jobs")).jobs[name](low); };
@@ -20,7 +20,7 @@ const lane = (names: readonly (keyof Jobs)[], low: boolean, patience: number) =>
       if (data.fault) w?.fail(new Error(data.fault)); else w?.done(unpack(data.made));
       if (!waits.size) { clearTimeout(slow); worker!.terminate(); }
     };
-    worker.postMessage({ names, low });
+    worker.postMessage({ names, low, base: document.baseURI });
   } catch (e) { clearTimeout(slow); stop(e as Error); }
   return all;
 };

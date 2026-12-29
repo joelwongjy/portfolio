@@ -167,17 +167,20 @@ export const plan = async (trees: Stock, beds: Record<string, Bed>, height: (x: 
   if (pace.due()) await pace.rest(); const north = Array.from({ length: Math.ceil(LOOP.length) }, (_, i) => LOOP.flat(i)).filter(([x, z]) => z < -286 && x > 150 && x < 242), ahead = (x: number, z: number) => x > 150 && north.every((p) => Math.abs(p[0] - x) > 2 || z > p[1]);
   if (pace.due()) await pace.rest(); belt(134, 236, -306, -272, (x, z, half, high) => shore(x, z, 2 + half) && (z < -284 || x > 183) && x + z * 0.1 > 106 && (high < 3.3 || !ahead(x, z)));
   if (pace.due()) await pace.rest(); belt(164, 250, -338, -292, (x, z, half) => !course(x, z, half) && !ahead(x, z) && (z < -306 || x > 236) && north.every((p) => Math.hypot(p[0] - x, p[1] - z) > 2 + half) && !built(x, z, 2 + half));
-  if (pace.due()) await pace.rest(); walk([...LAGOON, LAGOON[0]], 1.7, (x, z, yaw) => {
+  if (pace.due()) await pace.rest(); const around: [number, number, number][] = [];
+  walk([...LAGOON, LAGOON[0]], 1.7, (x, z, yaw) => around.push([x, z, yaw]));
+  for (const [x, z, yaw] of around) {
+    if (pace.due()) await pace.rest();
     const s = lagoon.has(x + Math.sin(yaw) * 0.5, z + Math.cos(yaw) * 0.5) ? -1 : 1, d = 1.1 + r() * 1.3, u = x + Math.sin(yaw) * s * d, v = z + Math.cos(yaw) * s * d;
-    if (v > -268 && !(x > 200)) return;
+    if (v > -268 && !(x > 200)) continue;
     if (Math.hypot(u - 182, v + 280) < 9) {
       const y = r() < 0.4 ? rock(u, v) : null;
       if (y !== null) put(drift(["fern", "ivy", "fern"], u, v), u, v, { size: 0.7 + r() * 0.35, y: y - 0.08 });
-      return;
+      continue;
     }
     put(drift(["tall", "shrub", "tall", "mound"], u, v), u, v, { size: 0.85 + r() * 0.5 });
     if (r() < 0.4) put(drift(["reed", "fern", "ivy"], u, v), x + Math.sin(yaw) * s * 0.5, z + Math.cos(yaw) * s * 0.5, { size: 1.1 });
-  });
+  }
   if (pace.due()) await pace.rest(); const strip = (x: number, z: number) => zones.find((a) => a.x0 > 176 && a.has(x, z));
   if (pace.due()) await pace.rest(); const edge = EAST.flat(), rim = (z: number) => { const k = edge.findIndex((p) => p[1] <= z); if (k < 0) return edge[edge.length - 1][0]; if (!k) return edge[0][0]; const a = edge[k - 1], b = edge[k]; return a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]); };
   if (pace.due()) await pace.rest(); const beyond = (x: number, z: number) => x > Math.max(rim(z - 3), rim(z), rim(z + 3)) + 1.2 && !strip(x, z);
