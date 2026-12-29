@@ -2,6 +2,7 @@ import * as T from "three";
 
 import { random } from "../../core/tools";
 import type { Ctx } from "../../core/types";
+import { BED } from "../road/shade";
 import { gritHead, gritUniforms, loadGrit } from "../road/grit";
 
 export const pixels = (data: Uint8Array, n: number, sharp: boolean, aniso: number) => {
@@ -73,11 +74,11 @@ float lane = cloud(vec2(P.x / 3.7, P.y / 61.)).g;
 vec2 u1 = vMetres / 4.04, u2 = mat2(.8, .6, -.6, .8) * vMetres / 3.05 + .37;
 float w = smoothstep(.4, .6, small.r);
 vec3 s = mix(texture2D(uMap, u1).rgb, texture2D(uMap, u2).rgb, w) * 2.;
-gN = mix(unpack(texture2D(uNor, u1).rg, .9), unpack(texture2D(uNor, u2).rg, .9), w);
+gN = mix(unpack(texture2D(uNor, u1).rg, .28), unpack(texture2D(uNor, u2).rg, .28), w);
 float open = smoothstep(.45, .75, mid.b);
-s = mix(vec3(1.), s, 1.15 + open * .5);
+s = mix(vec3(1.), s, .62 + open * .3);
 col = vTint.rgb * max(s, 0.) * max(s, 0.);
-col *= 1. + (big.r - .5) * .66 + (mid.g - .5) * .46 + (small.b - .5) * .16;
+col *= 1. + (big.r - .5) * .3 + (mid.g - .5) * .2 + (small.b - .5) * .1;
 col = mix(col, col * vec3(1.06, 1., .92), smoothstep(.5, .8, big.b));
 float worn = smoothstep(.48, .78, lane) * (1. - open * .5);
 col *= 1. + worn * .16;
@@ -89,9 +90,9 @@ float flag = step(9.5, vEdge.y), span = length(P - vec2(.35, -171.8)); vec2 size
 vec4 q = textureLod(uPal, (floor(c) + 7.5) / 128., 0.);
 vec2 j = clamp((.0055 + (small.g - .5) * .004 + .5 * pw - d) / pw, 0., 1.) * min(vec2(1.), .011 / pw + .1);
 float joint = max(j.x, j.y) * flag;
-col *= mix(vec3(1.), (.78 + q.g * .44) * mix(vec3(1.06, 1., .92), vec3(.95, 1., 1.06), q.b), flag);
+col *= mix(1., .93 + q.g * .14, flag);
 col = mix(col, vec3(.03, .028, .025), joint * .8); gRough += flag * (q.a - .5) * .2 + joint * .1;
-col = gritty(col * vec3(.8, .83, .88), vMetres, P, 1.12, 1.3 - worn * .4, .9, .37 + .26 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a));`;
+col = gritty(col * vec3(.8, .83, .88), vMetres, P, .84, .5 - worn * .2, .45, .34 + .26 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a));`;
 
 const brick = (body: string, long: string) => /* glsl */ `
 vec4 big = cloud(P / 27. + .2), mid = cloud(P.yx / 6.3), small = cloud(P / 1.7 + .4);
@@ -108,17 +109,6 @@ vec3 face, joint;
 ${body}
 col = mix(face * lum * lum, joint * lum * lum, mask) * vTint.rgb;
 col = gritty(col, vMetres, P, .42, .5 * (1. - mask * .3), .0, .3);`;
-
-const BED = brick(/* glsl */ `
-face = mix(vec3(.132, .05, .043), vec3(.132, .076, .08), q.g * .85);
-face = mix(face, vec3(.038, .047, .06), q.r);
-face *= .72 + q.b * .56;
-float dust = smoothstep(.38, .75, mid.r * .6 + small.g * .4);
-face = mix(face, vec3(.125, .115, .112), dust * .24 + .03);
-face *= 1. + (big.g - .5) * .5;
-joint = mix(vec3(.13, .115, .1), vec3(.33, .315, .285), smoothstep(.35, .7, mid.b * .7 + small.r * .3));
-joint *= 1. + (big.g - .5) * .4;
-gRough = mix(.72 - (1. - dust) * .18 - q.b * .08 - (q.a - .5) * .24, .95, mask) - (lum - 1.) * .12;`, ".19");
 
 const PAVE = brick(/* glsl */ `
 vec3 red = mix(vec3(.19, .085, .062), vec3(.265, .135, .1), q.g);
@@ -214,7 +204,7 @@ export const materials = (ctx: Ctx) => {
   const marks = { map: load("marks_c", true, true), nor: load("marks_n", false, true), noise, pal };
   const flat = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6, transparent: true, depthWrite: false } as const;
   return {
-    road: make("road", ROAD, of("road")), bed: make("bed", BED, of("bed")), pave: make("pave", PAVE, of("pave")), slab: make("slab", SLAB, of("road")), stone: make("stone", STONE, of("stone")), rail: make("rail", RAIL, marks),
+    road: make("road", ROAD, of("road")), bed: make("bed", BED, of("pave")), pave: make("pave", PAVE, of("pave")), slab: make("slab", SLAB, of("road")), stone: make("stone", STONE, of("stone")), rail: make("rail", RAIL, marks),
     soil: make("soil", SOIL, { map: ctx.tex("green/tex/wood_chips_color.webp", { srgb: true }), nor: ctx.tex("green/tex/wood_chips_normal.webp"), noise, pal }),
     mark: make("mark", MARK, marks, flat), litter: make("litter", MARK, marks, { alphaTest: 0.45, side: T.DoubleSide }),
   };

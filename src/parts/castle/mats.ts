@@ -84,7 +84,7 @@ export const materials = (ctx: Ctx) => {
     head: /* glsl */ `vec2 gTilt; vec2 gUv; vec2 gUw; float gFade; float gMask;
       const vec2 A = vec2(.9, .9); const vec2 B = vec2(.31, .31);\n`,
     map: /* glsl */ `{
-      vec2 q = vFace + (texture2D(uNoise, vFace * .31).rg - .5) * .06 + (texture2D(uNoise, vFace * 1.9).ba - .5) * .034 + (texture2D(uNoise, vFace * 6.1).rg - .5) * .008;
+      vec2 q = vFace + (texture2D(uNoise, vFace * .31).rg - .5) * .045 + (texture2D(uNoise, vFace * 1.9).ba - .5) * .012;
       float U = -log(max(.232 - .0085 * q.y, .04)) / .0085, V = U + .1 * sin(U * 2.4) + .03 * sin(U * 5.3 + 1.), row = floor(V), f = V - row, h = max(.232 - .0085 * q.y, .04) / (1. + .24 * cos(U * 2.4) + .16 * cos(U * 5.3 + 1.)), w = .37 * (.232 - .0085 * floor(q.y * 2.) * .5) / .232;
       float x = q.x / w + hash1(vec2(row, 3.)) * 50., i = floor(x);
       float e0 = i + (hash1(vec2(i, row)) - .5) * .8, e1 = i + 1. + (hash1(vec2(i + 1., row)) - .5) * .8;
@@ -93,19 +93,19 @@ export const materials = (ctx: Ctx) => {
       float dl = (x - e0) * w, dr = (e1 - x) * w, db = f * h, dt = (1. - f) * h;
       if (hash1(vec2(i + 9., row + 4.)) < .06) { float hi = step(.5, f), g = f - .5 * hi; db = g * h; dt = (.5 - g) * h; id = fract(id + hi * .41); id2 = fract(id2 + hi * .37); }
       float ex = min(dl, dr), ey = min(db, dt), r = h * .2, e = min(min(ex, ey), r - length(max(vec2(r) - vec2(ex, ey), 0.)));
-      vec2 gx = dFdx(vFace), gy = dFdy(vFace); float px = max(length(gx), length(gy)), joint = .0065 + .004 * id3;
+      vec2 gx = dFdx(vFace), gy = dFdy(vFace); float px = max(length(gx), length(gy)), joint = .0055 + .003 * id3;
       vec4 grit = texture2D(uNoise, vFace * 2.3), pit = texture2D(uNoise, vFace * 7.7);
       gFade = smoothstep(.14, .6, px / h);
-      gMask = mix(smoothstep(joint - px * .5, joint + .009 + px * .7, e + (grit.b - .5) * .022), .86, gFade);
+      gMask = mix(smoothstep(joint - px * .5, joint + .004 + px * .7, e + (grit.b - .5) * .006 + (pit.g - .5) * .005), .86, gFade);
       vec2 turn = id3 < .5 ? vec2(1., 1.) : vec2(-1., -1.);
       gUv = vFace * A + vec2(id * 7.31, id2 * 5.17); gUw = vFace * B * turn + vec2(id2 * 3.7, id * 9.1);
       float chip = dot(textureGrad(map, gUv, gx * A, gy * A).rgb, vec3(.3, .59, .11)), slab = dot(textureGrad(map, gUw, gx * B, gy * B).rgb, vec3(.3, .59, .11));
-      vec2 lean = 1. - smoothstep(vec2(joint), vec2(joint + h * .24), vec2(ex, ey) + (grit.g - .5) * .05);
+      vec2 lean = 1. - smoothstep(vec2(joint), vec2(joint + h * .24), vec2(ex, ey) + (grit.g - .5) * .018);
       gTilt = (vec2(dl < dr ? -lean.x : lean.x, db < dt ? -lean.y : lean.y) * .62 + (vec2(id, id2) - .5) * .34) * (1. - gFade);
       vec3 tone = id < .28 ? ${s(133, 132, 142)} : id < .46 ? ${s(112, 120, 142)} : id < .62 ? ${s(146, 126, 143)} : id < .76 ? ${s(164, 137, 143)} : id < .9 ? ${s(97, 103, 122)} : ${s(160, 155, 160)};
-      tone *= .8 + .36 * id2;
+      tone = mix(vec3(dot(tone, vec3(.3, .59, .11))) * vec3(1.03, 1., .98), tone, .62) * (.86 + .26 * id2);
       tone = mix(tone, ${s(114, 125, 146)} * .95, gFade * .5);
-      tone *= clamp(.42 + 1.15 * chip + 1.05 * slab, .5, 1.45) * vec3(.335, .4, .505);
+      tone *= clamp(.42 + 1.15 * chip + 1.05 * slab, .5, 1.45) * vec3(.37, .4, .45);
       tone *= 1. - .3 * smoothstep(.56, .74, pit.b) * (1. - gFade);
       tone *= mix(1., (.76 + .24 * smoothstep(joint, joint + .04, e)) * (db < dt ? 1. - .24 * lean.y : 1. + .1 * lean.y), 1. - gFade);
       diffuseColor.rgb = mix(${s(128, 127, 132)} * vec3(.41, .43, .47) * (.72 + .5 * grit.g), tone, gMask); }`,
@@ -132,7 +132,7 @@ ${SHADY}`,
     head: "vec2 gUv;\n",
     map: `{ gUv = vFace * .74 + vec2(floor(vPlace.y * 1.7) * .31, 0.); float chip = dot(texture2D(map, gUv).rgb, vec3(.3, .59, .11)), slab = dot(texture2D(map, vFace * .27).rgb, vec3(.3, .59, .11));
       diffuseColor.rgb *= clamp(.5 + .95 * chip + .9 * slab, .55, 1.4) * .92; diffuseColor.rgb *= 1. - .22 * smoothstep(.55, .72, texture2D(uNoise, vFace * 5.3).b); }`,
-    colour: `diffuseColor.rgb *= mix(vec3(1.), vec3(1.05, .98, .84), smoothstep(.1, -.6, outward().z));\n${WEATHER(0.26, 0.7)}`,
+    colour: `diffuseColor.rgb *= mix(vec3(1.), vec3(1., .97, .9), smoothstep(.1, -.6, outward().z));\n${WEATHER(0.26, 0.7)}`,
     normal: `{ vec3 m = texture2D(normalMap, gUv).xyz * 2. - 1., n = texture2D(normalMap, vFace * .27).xyz * 2. - 1.; normal = normalize(tbn * vec3(m.xy * .75 + n.xy * .5, 1.)); }\n${SHADY}`,
   });
 

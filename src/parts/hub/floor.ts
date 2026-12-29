@@ -70,7 +70,7 @@ export const buildFloor = (low: boolean) => {
   const inn = G.HALF - G.GROOVE - G.LIP, out = G.HALF + G.HEAD;
   const runs = tracks.map((line) => {
     const pair = (a: number, b: number) => [...ribbon(line, a, b), ...ribbon(line, -b, -a)];
-    return { line, full: ribbon(line, -G.BED, G.BED), brick: [...ribbon(line, -inn, inn), ...pair(out, G.BED)], groove: pair(G.HALF - G.GROOVE, G.HALF), head: pair(G.HALF, out), lip: pair(inn, G.HALF - G.GROOVE), all: pair(inn, out) };
+    return { line, full: ribbon(line, -G.BED, G.BED), brick: ribbon(line, -inn, inn), band: pair(out, G.BED), groove: pair(G.HALF - G.GROOVE, G.HALF), head: pair(G.HALF, out), lip: pair(inn, G.HALF - G.GROOVE), all: pair(inn, out) };
   });
   const rough = (list: Poly[]) => { const boxes = list.map(bounds); return (p: Poly) => { const b = bounds(p); return list.filter((_, i) => meet(b, boxes[i])); }; };
   const minus = (pieces: Poly[], cuts: Poly[]) => { const near = rough(cuts); return pieces.flatMap((p) => subtract([p], near(p))); };
@@ -82,25 +82,23 @@ export const buildFloor = (low: boolean) => {
       return { ...k, y: k.y + up, u, v: s, dir: [dir[1] * side, -dir[0] * side], tint: [kind === 1 ? 1 : kind === 2 ? 0.85 : 0, side > 0 ? 0.1 : 0.6, kind ? 1 : 0.35] };
     });
   };
-  const masonry = (pieces: Poly[], line: Station[], tint: number[]) => {
+  const masonry = (pieces: Poly[], line: Station[]) => {
     const find = along(line);
-    for (const p of pieces) {
-      const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), rim = Math.abs(find(c[0], c[1]).l) > G.BED - 0.112;
-      lay(bed, [p], (x, z) => {
-        const { s, l, dir } = find(x, z), k = crown(x, z);
-        return rim ? { ...k, u: s, v: G.BED - Math.abs(l) + 0.224 * 3, dir: [dir[1], -dir[0]], tint } : { ...k, u: l + 5, v: -s, dir, tint };
-      });
-    }
+    for (const p of pieces) lay(bed, [p], (x, z) => { const { s, l, dir } = find(x, z); return { ...crown(x, z), u: l + 5, v: -s, dir, tint: [1, 1, 1] }; });
+  };
+  const slurry = linear("#737372");
+  const border = (pieces: Poly[], line: Station[]) => {
+    const find = along(line);
+    for (const p of pieces) lay(stone, [p], (x, z) => { const { s, l, dir } = find(x, z), g = 0.8 + 0.2 * Math.min(1, (Math.abs(l) - out) / 0.12); return { ...crown(x, z), u: s, v: l, dir: [dir[1], -dir[0]], tint: [...slurry.map((v) => v * g), 0.5] }; });
   };
   runs.forEach((t, k) => {
     const others = runs.filter((_, i) => i !== k), earlier = runs.slice(0, k), all = (l: typeof runs, key: "groove" | "head" | "lip" | "all" | "full") => l.flatMap((o) => o[key]);
     steel(minus(t.groove, all(earlier, "groove")), t.line, 0, -0.024);
     steel(minus(minus(t.head, all(others, "groove")), all(earlier, "head")), t.line, 1, G.RAIL_TOP);
     steel(minus(minus(minus(t.lip, all(others, "groove")), all(others, "head")), all(earlier, "lip")), t.line, 2, 0.001);
-    const rim = [...ribbon(t.line, G.BED - 0.112, G.BED), ...ribbon(t.line, -G.BED, -G.BED + 0.112)];
-    const field = minus(minus(t.brick, all(others, "all")), all(earlier, "full")), near = rough(rim);
-    masonry(field.flatMap((q) => near(q).map((e) => intersect(q, e)).filter((e) => e.length)), t.line, [0.92, 0.92, 0.92]);
-    masonry(minus(field, rim), t.line, [1, 1, 1]);
+    const clear = (l: Poly[]) => minus(minus(l, all(others, "all")), all(earlier, "full"));
+    masonry(clear(t.brick), t.line);
+    border(clear(t.band), t.line);
     for (const e of [G.HALF - G.GROOVE, G.HALF]) for (const side of [1, -1]) for (let i = 1; i < t.line.length; i++) {
       const a = t.line[i - 1], b = t.line[i], p = at(a, e * side), q = at(b, e * side), facing = (e === G.HALF ? -1 : 1) * side;
       const wall = [[p, 0], [q, 0], [q, 1], [p, 0], [q, 1], [p, 1]] as [P, number][], ax = q[0] - p[0], az = q[1] - p[1];
@@ -110,15 +108,11 @@ export const buildFloor = (low: boolean) => {
   const taken = runs.flatMap((t) => t.full);
   const roadPieces = split(G.roadOuter, [G.island]);
   const gutters = [ribbon(outer, -G.GUTTER, 0), ribbon(inner, -G.GUTTER, 0)];
-  const throat = ccw([[0.1, -137.5], [5.6, -149.0], [4.3, -150.35], [-4.4, -150.2], [-5.5, -149.2]]);
-  const wedge = minus(minus(split(throat).flatMap((p) => roadPieces.map((q) => intersect(p, q)).filter((q) => q.length)), taken), gutters.flat());
-  lay(bed, grid(wedge, 1.25), (x, z) => ({ ...crown(x, z), u: x + 5, v: -z, dir: [1, 0], tint: [0.95, 0.95, 0.95] }));
-
   const tone = { old: linear("#66686c"), dark: linear("#54565a"), pale: linear("#747475"), fresh: linear("#4d4f53") };
   const centre: P = [0.35, -171.8];
   const spots = (list: number[][]) => list.map(([x, z, w, l, a, c], i) => ({ p: ccw(rect(x, z, Math.sin(a), Math.cos(a), l, w)), c: [tone.dark, tone.fresh, tone.pale][c], u: 1.7 * (i + 1) }));
   const patches = spots([[-2.9, -134.4, 1.1, 2.2, 0.02, 0], [-26.2, -166, 1.5, 3.4, 0.2, 0], [26.4, -178.5, 1.6, 2.4, 0.3, 1], [9.5, -196.6, 1.3, 3.2, 1.35, 2], [-14.6, -194.2, 1.1, 2.6, 0.9, 0], [18.3, -151.5, 1.2, 1.9, 0.8, 1]]);
-  let field = minus(minus(minus(grid(roadPieces, 6), taken), wedge), gutters.flat());
+  let field = minus(minus(grid(roadPieces, 6), taken), gutters.flat());
   const asphalt = (c: number[], off: number, row?: (x: number, z: number) => number) => (x: number, z: number) => { const k = crown(x, z); return { ...k, u: x + off, v: -z + off * 2, dir: [1, 0] as P, edge: [k.d - G.GUTTER, row?.(x, z) ?? 9] as P, tint: c }; };
   for (const q of patches) lay(road, grid(field.map((f) => intersect(f, q.p)).filter((f) => f.length), 1.6), asphalt(q.c, q.u));
   field = minus(field, patches.map((q) => q.p));
@@ -132,7 +126,7 @@ export const buildFloor = (low: boolean) => {
     cuts.push([[centre[0] + dir[0] * track, centre[1] + dir[1] * track], [centre[0] + dir[0] * reach(mid, 34), centre[1] + dir[1] * reach(mid, 34)]]);
   }
   const bays: { p: Poly; c: number[]; row: (x: number, z: number) => number }[] = cuts.map(([a], i) => {
-    const b = cuts[(i + 1) % cuts.length][0], far = (p: P): P => { const d = Math.hypot(p[0] - centre[0], p[1] - centre[1]); return [centre[0] + ((p[0] - centre[0]) / d) * 40, centre[1] + ((p[1] - centre[1]) / d) * 40]; }, t = range(-0.5, 0.55), away = (p: P, q: P) => { const v = Math.atan2(p[0] - centre[0], centre[1] - p[1]) - Math.atan2(q[0] - centre[0], centre[1] - q[1]); return v - Math.round(v / (Math.PI * 2)) * Math.PI * 2; }, wide = away(b, a);
+    const b = cuts[(i + 1) % cuts.length][0], far = (p: P): P => { const d = Math.hypot(p[0] - centre[0], p[1] - centre[1]); return [centre[0] + ((p[0] - centre[0]) / d) * 40, centre[1] + ((p[1] - centre[1]) / d) * 40]; }, t = range(-0.12, 0.14), away = (p: P, q: P) => { const v = Math.atan2(p[0] - centre[0], centre[1] - p[1]) - Math.atan2(q[0] - centre[0], centre[1] - q[1]); return v - Math.round(v / (Math.PI * 2)) * Math.PI * 2; }, wide = away(b, a);
     return { p: ccw([centre, far(a), far(b)]), row: (x, z) => 10 + i * 2 + Math.min(1.9999, Math.max(0, (2 * away([x, z], a)) / wide)), c: mix(tone.old, t > 0 ? tone.pale : tone.dark, Math.abs(t)) };
   });
   const cells = grid(field, 2.5);

@@ -29,7 +29,7 @@ vec3 gritty(vec3 c, vec2 m, vec2 p, float size, float k, float crack, float wet)
   float line = max(a.r, b.r * .8) * crack * smoothstep(.36, .56, wide.g);
   c *= 1. - line * .55; gRough += line * .1;
   float spot = max(a.b, b.b * .7);
-  c *= 1. - spot * .34; gRough -= spot * .1;
+  c *= 1. - spot * .09; gRough -= spot * .04;
   float level = wet - (wide.b * .55 + a.g * .25 + b.g * .2) - (g.b - .5) * .07;
   float damp = smoothstep(-.15, -.035, level), pool = smoothstep(.045, .075, level);
   c *= mix(vec3(1.), vec3(.63, .62, .63), damp) * (1. - .4 * pool);

@@ -5,7 +5,7 @@ import { ccw, Field, inside, type Poly, type Station } from "./shape";
 
 export type Ramp = { x: number; z: number; heading: number; width: number; depth: number };
 export type Slot = Ramp & { flare: number; line: Station[]; s: number };
-export const KERB_WIDTH = 0.3, GUTTER = 0.3, HALF = GAUGE / 2, HEAD = 0.058, GROOVE = 0.04, LIP = 0.026, BED = HALF + 0.92, RAIL_TOP = 0.004;
+export const KERB_WIDTH = 0.3, GUTTER = 0.3, HALF = GAUGE / 2, HEAD = 0.058, GROOVE = 0.04, LIP = 0.026, BED = HALF + 0.46, RAIL_TOP = 0.004;
 const DIP = 0.04, SPAN = 4.5, FLUSH = 0.006 - DIP;
 
 export const roadOuter: Poly = outline([...outer, outer[0]]);

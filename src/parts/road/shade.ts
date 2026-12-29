@@ -55,11 +55,11 @@ float lane = cloud(vec2(P.x / 3.7, P.y / 61.)).g;
 vec2 u1 = vMetres / 4.04, u2 = mat2(.8, .6, -.6, .8) * vMetres / 3.05 + .37;
 float w = smoothstep(.4, .6, small.r);
 vec3 s = mix(texture2D(uMap, u1).rgb, texture2D(uMap, u2).rgb, w) * 2.;
-gN = mix(unpack(texture2D(uNor, u1).rg, .9), unpack(texture2D(uNor, u2).rg, .9), w);
+gN = mix(unpack(texture2D(uNor, u1).rg, .5), unpack(texture2D(uNor, u2).rg, .5), w);
 float open = smoothstep(.45, .75, mid.b);
-s = mix(vec3(1.), s, 1.15 + open * .5);
+s = mix(vec3(1.), s, .62 + open * .3);
 col = vTint.rgb * max(s, 0.) * max(s, 0.);
-col *= 1. + (big.r - .5) * .66 + (mid.g - .5) * .46 + (small.b - .5) * .16;
+col *= 1. + (big.r - .5) * .3 + (mid.g - .5) * .2 + (small.b - .5) * .1;
 col = mix(col, col * vec3(1.06, 1., .92), smoothstep(.5, .8, big.b));
 float worn = smoothstep(.48, .78, lane) * (1. - open * .5);
 col *= 1. + worn * .16;
@@ -67,24 +67,18 @@ float grime = smoothstep(.55 + small.g * .9, .0, vEdge.x);
 col *= mix(vec3(1.), vec3(.6, .57, .53), grime * .85);
 gRough = .93 - worn * .2 - smoothstep(.55, .85, mid.r) * .13 + open * .04;
 gRough -= (s.g - 1.) * .12;
-float flag = step(9.5, vEdge.y); vec2 pw = fwidth(P) * .8 + 2e-4, c = vec2((abs(P.x) - 1.5) / 1.86, vEdge.y), f = fract(c), d = min(f, 1. - f) * vec2(1.86, 2.65);
-vec4 q = textureLod(uPal, (vec2(floor(c.x) + step(0., P.x) * 20., floor(c.y)) + 7.5) / 128., 0.);
-vec2 j = clamp((.0055 + (small.g - .5) * .004 + .5 * pw - d) / pw, 0., 1.) * min(vec2(1.), .011 / pw + .1);
-float joint = max(j.x, j.y) * flag;
-gN.xy += smoothstep(.03, .006, d) * sign(f - .5) * .3 * flag * (1. - joint) * clamp(1.5 - pw / .012, 0., 1.);
-col *= mix(vec3(1.), (.78 + q.g * .44) * mix(vec3(1.06, 1., .92), vec3(.95, 1., 1.06), q.b), flag);
-col = mix(col, vec3(.03, .028, .025), joint * .8); gRough += flag * (q.a - .5) * .2 + joint * .1;
-col = gritty(col * vec3(.8, .83, .88), vMetres, P, 1.12, 1.3 - worn * .4, .9, .37 + .26 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a));`;
+float heel = smoothstep(1.7, 1.0, abs(P.x)) * smoothstep(-96., -90., -abs(P.y)); col *= 1. - heel * .1;
+col = gritty(col * vec3(.8, .83, .88), vMetres, P, .84, .72 - worn * .3, .45, .34 + .26 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a));`;
 
-const brick = (body: string, long: string) => /* glsl */ `
+const brick = (body: string, long: string, tall: string) => /* glsl */ `
 vec4 big = cloud(P / 27. + .2), mid = cloud(P.yx / 6.3), small = cloud(P / 1.7 + .4);
-vec2 cell = vMetres / vec2(${long}, .112);
+vec2 cell = vMetres / vec2(${long}, ${tall});
 vec2 dx = dFdx(cell) / 128., dy = dFdy(cell) / 128.;
 float row = floor(cell.y), shift = mod(row, 2.) * .5;
 vec4 q = textureGrad(uPal, (vec2(floor(cell.x + shift), row) + .5) / 128., dx, dy);
-vec4 tx = texture2D(uMap, vMetres / vec2(${long} * 10., 2.24));
+vec4 tx = texture2D(uMap, vMetres / vec2(${long} * 10., ${tall} * 20.));
 float mask = tx.b, lum = tx.g * 2.;
-vec3 nn = unpack(texture2D(uNor, vMetres / vec2(${long} * 10., 2.24)).rg, 1.);
+vec3 nn = unpack(texture2D(uNor, vMetres / vec2(${long} * 10., ${tall} * 20.)).rg, 1.);
 nn.xy += (q.ba - .5) * .085 * (1. - mask);
 gN = normalize(nn);
 vec3 face, joint;
@@ -92,16 +86,15 @@ ${body}
 col = mix(face * lum * lum, joint * lum * lum, mask) * vTint.rgb;
 col = gritty(col, vMetres, P, .42, .5 * (1. - mask * .3), .0, .3);`;
 
-const BED = brick(/* glsl */ `
-face = mix(vec3(.132, .05, .043), vec3(.132, .076, .08), q.g * .85);
-face = mix(face, vec3(.038, .047, .06), q.r);
-face *= .72 + q.b * .56;
-float dust = smoothstep(.38, .75, mid.r * .6 + small.g * .4);
-face = mix(face, vec3(.125, .115, .112), dust * .24 + .03);
-face *= 1. + (big.g - .5) * .5;
-joint = mix(vec3(.13, .115, .1), vec3(.33, .315, .285), smoothstep(.35, .7, mid.b * .7 + small.r * .3));
-joint *= 1. + (big.g - .5) * .4;
-gRough = mix(.72 - (1. - dust) * .18 - q.b * .08 - (q.a - .5) * .24, .95, mask) - (lum - 1.) * .12;`, ".19");
+export const BED = brick(/* glsl */ `
+face = mix(vec3(.158, .07, .053), vec3(.2, .098, .076), q.g);
+face = mix(face, vec3(.105, .062, .054), q.r * .4) * (.86 + q.b * .28);
+float side = abs(vMetres.x - 5.), tread = smoothstep(.34, .08, side) * smoothstep(.3, .6, mid.r), soil = smoothstep(.25, .4, side + (small.g - .5) * .16);
+face = mix(face, vec3(dot(face, vec3(.35, .5, .15))) * vec3(1.14, 1., .88), .2 + .16 * smoothstep(.4, .7, mid.g));
+face *= (1. + (big.g - .5) * .26 + (mid.b - .5) * .2) * (1. + tread * .08);
+face *= mix(vec3(1.), vec3(.6, .56, .51), soil * .8);
+joint = mix(vec3(.05, .041, .034), vec3(.125, .106, .088), smoothstep(.4, .75, mid.b * .7 + small.r * .3)) * mix(1., .62, soil);
+gRough = mix(.84 - tread * .16 - (q.a - .5) * .16, .96, mask) - (lum - 1.) * .1;`, ".203", ".102");
 
 const PAVE = brick(/* glsl */ `
 vec3 red = mix(vec3(.19, .085, .062), vec3(.265, .135, .1), q.g);
@@ -115,7 +108,7 @@ face *= 1. + (big.r - .5) * .4 + (mid.b - .5) * .28;
 float grime = max(smoothstep(.42 + small.g * .5, .0, vEdge.y), .7 * smoothstep(.2 + small.r * .3, 0., vEdge.x));
 face *= mix(vec3(1.), vec3(.52, .49, .45), grime);
 joint = mix(vec3(.048, .038, .03), vec3(.15, .122, .096), smoothstep(.45, .8, mid.r)) * mix(1., .6, grime);
-gRough = mix(.84 - path * .12 - smoothstep(.5, .8, mid.a) * .1 - (q.a - .5) * .26, .96, mask) - (lum - 1.) * .1;`, ".212");
+gRough = mix(.84 - path * .12 - smoothstep(.5, .8, mid.a) * .1 - (q.a - .5) * .26, .96, mask) - (lum - 1.) * .1;`, ".212", ".112");
 
 const STONE = /* glsl */ `
 vec4 big = cloud(P / 21. + .5), mid = cloud(P / 4.1), small = cloud(vec2(P.x + P.y, P.x - P.y + vPlan.y * 3.) / 1.1);
@@ -155,9 +148,10 @@ export const materials = (ctx: Ctx) => {
   const noise = pixels(clouds(), 256, false, 4), pal = pixels(palette(), 512, true, top);
   const of = (n: string) => ({ map: load(`${n}_c`), nor: load(`${n}_n`), noise, pal });
   const marks = { map: load("marks_c", true, true), nor: load("marks_n", false, true), noise, pal };
+  const brickwork = of("pave");
   const flat = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6, transparent: true, depthWrite: false } as const;
   return {
-    road: make("road", ROAD, of("road")), bed: make("bed", BED, of("bed")), pave: make("pave", PAVE, of("pave")), stone: make("stone", STONE, of("stone")), rail: make("rail", RAIL, marks),
+    road: make("road", ROAD, of("road")), bed: make("bed", BED, brickwork), pave: make("pave", PAVE, brickwork), stone: make("stone", STONE, of("stone")), rail: make("rail", RAIL, marks),
     mark: make("mark", MARK, marks, flat), litter: make("litter", MARK, marks, { alphaTest: 0.45, side: T.DoubleSide }),
   };
 };

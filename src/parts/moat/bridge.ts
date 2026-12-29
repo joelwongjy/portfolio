@@ -53,8 +53,8 @@ export const buildBridge = (k: Soup, w: Soup, wall: Soup, net: Soup) => {
     const top = (s: number) => deck(zAt(s)) + HIGH;
     const start = path.s[pts.findIndex((p) => p[1] <= -223.3)];
     const base = (s: number) => deck(zAt(s));
-    face(wall, path, { off, out: -side, top, low: (s) => deck(zAt(s)) - 0.03, base, size: 1.45, tone: "#ffffff" });
-    face(wall, path, { off: side * THICK, out: side, top, low: (s) => (s < start ? -0.12 : deck(zAt(s)) - FOOT), base, size: 1.3 });
+    face(wall, path, { off, out: -side, top, low: (s) => deck(zAt(s)) - 0.03, base, size: 0.98, tone: "#ffffff", contact: true });
+    face(wall, path, { off: side * THICK, out: side, top, low: (s) => (s < start ? -0.12 : deck(zAt(s)) - FOOT), base, size: 0.98 });
     coping(k, path, { off, wide: side * THICK, top });
     fence(net, w, path, side * (THICK - 0.07), (z) => deck(z) + HIGH + 0.14);
     const [hx, hz] = pts[0], next = pts[1], turn = Math.atan2(next[0] - hx, next[1] - hz);
@@ -64,11 +64,11 @@ export const buildBridge = (k: Soup, w: Soup, wall: Soup, net: Soup) => {
 
     const front = (z: number) => rim(side, z) + side * (THICK - 0.005), straight = new Path([[front(MAIN.south + 0.15), MAIN.south + 0.15], [front(MAIN.gate - 0.02), MAIN.gate - 0.02]]);
     const zs = (s: number) => MAIN.south + 0.15 - s;
-    face(wall, straight, { off: 0, out: side, top: (s) => deck(zs(s)) - FOOT + 0.02, low: (s) => Math.min(soffit(zs(s)), deck(zs(s)) - FOOT), base: (s) => deck(zs(s)), step: 0.055, shift: start, size: 1.3 });
+    face(wall, straight, { off: 0, out: side, top: (s) => deck(zs(s)) - FOOT + 0.02, low: (s) => Math.min(soffit(zs(s)), deck(zs(s)) - FOOT), base: (s) => deck(zs(s)), step: 0.055, shift: start, size: 0.98 });
   }
   for (const arch of ARCHES) {
     const span = [rim(-1, arch.z) - THICK - 0.02, rim(1, arch.z) + THICK + 0.02];
-    for (const e of [-1, 1]) wall.paint({ c: "#ffffff", vary: 0 }).sheet(range(3, span[0], span[1]), range(16), (x, t) => { const y = WATER_LEVEL - 0.3 + (arch.h + 0.3) * t; return [x, y, arch.z + e * half(arch, y)]; }, { flip: e > 0, uv: (x, t) => [x / 1.3, t * 1.2 - 0.5] });
+    for (const e of [-1, 1]) wall.paint({ c: "#ffffff", vary: 0 }).sheet(range(3, span[0], span[1]), range(16), (x, t) => { const y = WATER_LEVEL - 0.3 + (arch.h + 0.3) * t; return [x, y, arch.z + e * half(arch, y)]; }, { flip: e > 0, uv: (x, t) => [x / 0.98, (t * (arch.h + 0.3)) / 0.98 - 0.5] });
   }
   for (const b of BAYS) {
     const y0 = deck(b.z) - FOOT + 0.02, R = b.r + THICK, inner = b.side > 0 ? 0 : Math.PI;

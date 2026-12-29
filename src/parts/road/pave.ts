@@ -35,7 +35,7 @@ export const paving = () => {
   const tracks = G.tracks.map((line, k) => {
     const clip = (p: Poly[]) => p.map((q) => intersect(q, box(LINES[k]))).filter((q) => q.length);
     const pair = (a: number, b: number) => [...clip(ribbon(line, a, b)), ...clip(ribbon(line, -b, -a))];
-    return { line, full: clip(ribbon(line, -G.BED, G.BED)), brick: [...clip(ribbon(line, -inner, inner)), ...pair(outer, G.BED)], groove: pair(G.HALF - G.GROOVE, G.HALF), head: pair(G.HALF, outer), lip: pair(inner, G.HALF - G.GROOVE), all: pair(inner, outer) };
+    return { line, full: clip(ribbon(line, -G.BED, G.BED)), brick: clip(ribbon(line, -inner, inner)), band: pair(outer, G.BED), groove: pair(G.HALF - G.GROOVE, G.HALF), head: pair(G.HALF, outer), lip: pair(inner, G.HALF - G.GROOVE), all: pair(inner, outer) };
   });
   const along = (line: Station[]) => {
     let hint = 0;
@@ -69,15 +69,14 @@ export const paving = () => {
       return { ...crown(x, z), y: crown(x, z).y + lift, u, v: s, dir: [dir[1] * side, -dir[0] * side], tint: [kind === 1 ? 1 : kind === 2 ? 0.85 : 0, side > 0 ? 0.1 : 0.6, kind ? 1 : 0.35] };
     });
   };
-  const masonry = (pieces: Poly[], line: Station[], tint: number[]) => {
+  const face = linear("#7a7a78"), chip = linear("#8d8c88"), slurry = linear("#737372");
+  const masonry = (pieces: Poly[], line: Station[]) => {
     const find = along(line);
-    for (const p of pieces) {
-      const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), edge = Math.abs(find(c[0], c[1]).l) > G.BED - 0.112;
-      lay(bed, [p], (x, z) => {
-        const { s, l, dir } = find(x, z), k = crown(x, z);
-        return edge ? { ...k, u: s, v: G.BED - Math.abs(l) + 0.224 * 3, dir: [dir[1], -dir[0]], tint } : { ...k, u: l + 5, v: -s, dir, tint };
-      });
-    }
+    for (const p of pieces) lay(bed, [p], (x, z) => { const { s, l, dir } = find(x, z); return { ...crown(x, z), u: l + 5, v: -s, dir, tint: [1, 1, 1] }; });
+  };
+  const border = (pieces: Poly[], line: Station[]) => {
+    const find = along(line);
+    for (const p of pieces) lay(stone, [p], (x, z) => { const { s, l, dir } = find(x, z), g = 0.8 + 0.2 * Math.min(1, (Math.abs(l) - outer) / 0.12); return { ...crown(x, z), u: s, v: l, dir: [dir[1], -dir[0]], tint: [...slurry.map((v) => v * g), 0.5] }; });
   };
   tracks.forEach((t, k) => {
     const others = tracks.filter((_, i) => i !== k), earlier = tracks.slice(0, k);
@@ -85,12 +84,9 @@ export const paving = () => {
     steel(subtract(t.groove, all(earlier, "groove")), t.line, 0, -0.024);
     steel(subtract(subtract(t.head, all(others, "groove")), all(earlier, "head")), t.line, 1, G.RAIL_TOP);
     steel(subtract(subtract(subtract(t.lip, all(others, "groove")), all(others, "head")), all(earlier, "lip")), t.line, 2, 0.001);
-        const rim = [...ribbon(t.line, G.BED - 0.112, G.BED), ...ribbon(t.line, -G.BED, -G.BED + 0.112)];
-    let field = subtract(subtract(subtract(t.brick, all(others, "all")), all(earlier, "full")), islandPieces);
-    const edges = field.flatMap((q) => rim.map((e) => intersect(q, e)).filter((e) => e.length));
-    field = subtract(field, rim);
-    masonry(edges, t.line, [0.92, 0.92, 0.92]);
-    masonry(field, t.line, [1, 1, 1]);
+    const clear = (l: Poly[]) => subtract(subtract(subtract(l, all(others, "all")), all(earlier, "full")), islandPieces);
+    masonry(clear(t.brick), t.line);
+    border(clear(t.band), t.line);
     for (const e of [G.HALF - G.GROOVE, G.HALF]) for (const side of [1, -1]) for (let i = 1; i < t.line.length; i++) {
       const a = t.line[i - 1], b = t.line[i], p = at(a, e * side), q = at(b, e * side);
       if (p[1] > LINES[k].from || q[1] < LINES[k].to || q[1] > LINES[k].from || p[1] < LINES[k].to) continue;
@@ -99,34 +95,20 @@ export const paving = () => {
     }
   });
   const taken = tracks.flatMap((t) => t.full);
-  const throat = ccw([[0.17, -5], [-1.64, 0.88], [-3.07, 3.4], [-1.81, 4.2], [-0.86, 3.7], [0.19, 3.36], [1.04, 3.5], [1.63, 3.82], [3.28, 3.25], [2.03, 0.86]]);
-  const wedge = subtract(subtract(split(throat), taken), islandPieces);
-  lay(bed, grid(wedge, 1.25), (x, z) => ({ ...crown(x, z), u: x + 5, v: -z, dir: [1, 0], tint: [0.95, 0.95, 0.95] }));
-
-  const tone = { old: linear("#66686c"), dark: linear("#54565a"), pale: linear("#747475"), fresh: linear("#4d4f53") };
+  const tone = { old: linear("#66686c"), dark: linear("#54565a"), pale: linear("#747475") };
   const patches: { p: Poly; c: number[]; u: number }[] = [
-    [-3.5, -9.6, 1.3, 2.7, 0.03, 0], [4.3, -14.4, 0.9, 4.4, -0.02, 0], [4.6, -27.6, 1.2, 1.5, 0.04, 1], [-3.7, -33, 1, 6.1, 0.01, 2], [2.9, -45.6, 2.2, 1.1, 0.12, 0], [-3.3, -58, 1.4, 3, 0, 0],
-  ].map(([x, z, w, l, a, c]) => ({ p: ccw(rect(x, z, Math.sin(a), Math.cos(a), l, w)), c: [tone.dark, tone.fresh, tone.pale][c], u: 0 }));
+    [4.3, -14.4, 0.9, 4.4, 0, 0], [-3.7, -33, 1, 6.1, 0, 1],
+  ].map(([x, z, w, l, a, c]) => ({ p: ccw(rect(x, z, Math.sin(a), Math.cos(a), l, w)), c: mix(tone.old, [tone.dark, tone.pale][c], 0.45), u: 0 }));
   patches.forEach((p, i) => (p.u = 1.7 * (i + 1)));
   let field = split(G.road, [G.island]);
   field = subtract(field, taken);
-  field = subtract(field, wedge);
   field = subtract(field, gutters.flat());
-  const panelTone = Array.from({ length: 64 }, () => range(-0.5, 0.55));
-  const asphalt = (c: number[] | null, off: number, row?: (x: number, z: number) => number) => (x: number, z: number) => { const k = crown(x, z); return { ...k, u: x + off, v: -z + off * 2, dir: [1, 0] as P, edge: [k.d - G.GUTTER, row?.(x, z) ?? 9] as P, tint: c ?? tone.old }; };
-  const bays: { p: Poly; c: number[]; row: (x: number, z: number) => number }[] = [];
-  const cuts: P[] = [];
-  for (let z = 5, i = 0; z > -104; i++) {
-    const next = z - range(4.4, 6.3), start = z;
-    cuts.push([z, i]);
-    for (const side of [-1, 1]) bays.push({ p: ccw([[0, z], [side * 7.4, z + side * 0.12], [side * 7.4, next + side * 0.12], [0, next]]), row: (x, q) => 10 + i * 2 + (2 * (start + (x / 7.4) * 0.12 - q)) / (start - next), c: mix(tone.old, panelTone[(i * 2 + (side > 0 ? 1 : 0)) % 64] > 0 ? tone.pale : tone.dark, Math.abs(panelTone[(i * 2 + (side > 0 ? 1 : 0)) % 64])) });
-    z = next;
-  }
+  const asphalt = (c: number[], off: number) => (x: number, z: number) => { const k = crown(x, z); return { ...k, u: x + off, v: -z + off * 2, dir: [1, 0] as P, edge: [k.d - G.GUTTER, 9] as P, tint: c }; };
+  const cuts: number[] = [];
+  for (let z = 2; z > -104; z -= range(11.5, 14.5)) cuts.push(z);
   for (const q of patches) lay(road, grid(field.map((f) => intersect(f, q.p)).filter((f) => f.length), 1.25), asphalt(q.c, q.u));
   field = subtract(field, patches.map((q) => q.p));
-  for (const b of bays) lay(road, grid(field.map((f) => intersect(f, b.p)).filter((f) => f.length), 1.25), asphalt(b.c, b.c[0] * 90, b.row));
-  field = subtract(field, bays.map((q) => q.p));
-  lay(road, grid(field, 1.5), asphalt(null, 0));
+  lay(road, grid(field, 1.5), asphalt(tone.old, 0));
 
   const concrete = linear("#6c6d6e");
   kerbLines.forEach((l, i) => {
@@ -134,7 +116,6 @@ export const paving = () => {
     for (const q of pieces) lay(stone, [q], (x, z) => { const { s, l: t, dir } = find(x, z), k = crown(x, z), g = 0.56 + 0.3 * Math.min(1, Math.abs(t) / G.GUTTER); return { ...k, u: s, v: t, dir: [dir[1], -dir[0]], tint: [...concrete.map((v) => v * g), 0.9] }; });
   });
 
-  const face = linear("#7a7a78"), chip = linear("#8d8c88");
   const kerb = (l: Station[], near: (q: Station) => boolean) => {
     const rows: { x: number; z: number; nx: number; nz: number; s: number; pull: number; joint: number; top: number; low: number; dirt: number }[] = [];
     let nextJoint = 1.1, chipAt = 0.6, chipEnd = 0, chipDeep = 0;
@@ -237,14 +218,15 @@ export const paving = () => {
   };
   const SEAM: [number, number] = [2, 62], TAR: [number, number] = [66, 190], DRY: [number, number] = [194, 318], SCUFF: [number, number] = [322, 446], SAND: [number, number] = [450, 510];
 
-  for (const [z] of cuts) for (const s of [-1, 1]) strip([road], [s * 1.3, z + s * 0.021], [s * 7.4, z + s * 0.12], 0.085, SEAM);
+  for (const z of cuts) for (const s of [-1, 1]) strip([road], [s * 0.95, z], [s * 7.4, z], 0.05, SEAM, undefined, 680, [1.4, 1.4, 1.4, 0.7]);
+  tracks.forEach((t) => { let n = 2; for (const q of t.line) { if (q.s < n) continue; n = q.s + 3.05; for (const e of [-1, 1]) strip([stone], at(q, e * outer), at(q, e * G.BED), 0.035, SEAM, undefined, 680, [1, 1, 1, 0.8]); } });
   tracks.forEach((t) => { for (const side of [1, -1]) { let a = t.line[0]; for (const q of t.line.slice(1)) { if (q.s - a.s < 1 && Math.abs(q.nx - a.nx) + Math.abs(q.nz - a.nz) < 0.03) continue; strip([road, stone], at(a, side * (G.BED + 0.012)), at(q, side * (G.BED + 0.012)), 0.075, SEAM, (a.s * 680) % 1100); a = q; } } });
   for (const q of patches) for (let i = 0; i < 4; i++) strip([road], q.p[i], q.p[(i + 1) % 4], 0.07, SEAM, undefined, 680, [1, 1, 1, 0.75]);
   const roadSpot = (): P => { for (;;) { const p: P = [range(-5.4, 6.8), range(-62, 6)]; if (G.kerbDistance(p[0], p[1]) > 0.45) return p; } };
   const paveSpot = (): P => { for (;;) { const p: P = [r() < 0.5 ? range(-8, -4.9) : range(5.4, 8.6), range(-60, 1)], d = -G.kerbDistance(p[0], p[1]); if (d > 0.1 && d < 3.2) return p; } };
-  for (let i = 0; i < 11; i++) { const [x, z] = roadSpot(), a = i % 3 ? range(-0.35, 0.35) : range(1.1, 1.9), l = range(1.6, 3.1); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.15, 0.24), TAR, 0, 2040 / l, [1, 1, 1, 0.85]); }
-  for (let i = 0; i < 16; i++) { const [x, z] = roadSpot(), a = range(0, 3.1), l = range(1.2, 3.4); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.1, 0.17), DRY, 0, 2040 / l, [1, 1, 1, range(0.45, 0.8)]); }
-  for (let i = 0; i < 34; i++) { const [x, z] = roadSpot(), a = range(-0.12, 0.12), l = range(1.2, 3.4); strip([road, bed], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.05, 0.12), SCUFF, 0, 2040 / l, [1, 1, 1, range(0.3, 0.75)]); }
+  for (let i = 0; i < 3; i++) { const [x, z] = roadSpot(), a = i % 3 ? range(-0.35, 0.35) : range(1.1, 1.9), l = range(1.6, 3.1); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.15, 0.24), TAR, 0, 2040 / l, [1, 1, 1, 0.85]); }
+  for (let i = 0; i < 5; i++) { const [x, z] = roadSpot(), a = range(0, 3.1), l = range(1.2, 3.4); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.1, 0.17), DRY, 0, 2040 / l, [1, 1, 1, range(0.45, 0.8)]); }
+  for (let i = 0; i < 18; i++) { const [x, z] = roadSpot(), a = range(-0.12, 0.12), l = range(1.2, 3.4); strip([road, bed], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.05, 0.12), SCUFF, 0, 2040 / l, [1, 1, 1, range(0.3, 0.75)]); }
   for (const q of G.slots) for (let i = 0; i < 7; i++) { const w = range(-0.5, 0.5) * q.width, x = q.x + Math.cos(q.heading) * w, z = q.z - Math.sin(q.heading) * w, a = q.heading + range(-0.3, 0.3); strip([road, stone], [x - Math.sin(a) * 1, z - Math.cos(a) * 1], [x + Math.sin(a) * 1.1, z + Math.cos(a) * 1.1], 0.09, SCUFF, 0, 950, [1, 1, 1, range(0.3, 0.6)]); }
   for (const { q, place } of slabs) {
     const k = (q.width / 2 / (q.width / 2 + G.FLARE)) * 9, lo = Math.round(9 - k), hi = Math.round(9 + k);
@@ -257,7 +239,7 @@ export const paving = () => {
   }
   const spot = (on: Sheet[], [x, z]: P, size: number, a: [number, number, number, number], o: Parameters<typeof stamp>[3] = {}, turn = range(0, 6.28), ratio = 1) => stamp(on, rect(x, z, Math.sin(turn), Math.cos(turn), size, size * ratio), a, o);
   for (let i = 0; i < 280; i++) { const on = i % 5 < 3 ? paveSpot() : roadSpot(), k = Math.floor(r() * 4), x = 512 + (k % 2) * 256, y = 1536 + (k >> 1) * 256; spot([road, bed, pave], on, range(0.028, 0.06), [x, y, x + 256, y + 256], { tint: [1, 1, 1, range(0.45, 0.95)] }); }
-  for (let i = 0; i < 62; i++) { const k = Math.floor(r() * 4); spot([road, bed, pave, stone], i % 3 ? roadSpot() : paveSpot(), range(0.35, 1.1) * (k === 3 ? 2 : 1), [k * 512, 1024, k * 512 + 512, 1536], { tint: [1, 1, 1, range(0.3, 0.85)] }); }
+  for (let i = 0; i < 24; i++) { const k = Math.floor(r() * 4); spot([road, bed, pave, stone], i % 3 ? roadSpot() : paveSpot(), range(0.35, 1.1) * (k === 3 ? 2 : 1), [k * 512, 1024, k * 512 + 512, 1536], { tint: [1, 1, 1, range(0.2, 0.5)] }); }
   const on = (l: Station[], z: number, x?: number) => l.reduce((a, q) => (Math.hypot(q.z - z, x === undefined ? 0 : q.x - x) < Math.hypot(a.z - z, x === undefined ? 0 : a.x - x) ? q : a));
   const drains = [on(west, -8.2), on(east, -7.6), on(west, -26.6), on(east, -25.4), on(west, -39), on(east, -36.9), on(west, -52), on(north, -55)];
   const iron = (sheets: Sheet[], [x, z]: P, l: number, w: number, dir: P, a: [number, number, number, number], tint = [1, 1, 1, 1]) => stamp(sheets, rect(x, z, dir[0], dir[1], l, w), a, { iron: true, tint });
