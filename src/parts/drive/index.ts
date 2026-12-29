@@ -82,7 +82,7 @@ export const build: Build = (ctx: Ctx) => {
     if (what === "splash") { sound.play("gush"); cue.dark(true); setTimeout(() => cue.dark(false), 650); }
   } });
   let ran = false, shooed = -9, agile = false;
-  let offer: Act | null = null, taught = recall<number>("main-street-off", 0), held: Control | null = null, bounced = 0, seated = 0, stuck = 0, outside = true, flipped = false, halting = false, skipping: { t: number; spent: number } | null = null, asking = -9;
+  let offer: Act | null = null, taught = recall<number>("main-street-off", 0), held: Control | null = null, bounced = 0, seated = 0, stuck = 0, outside = true, flipped = false, halting = false, skipping: { t: number; spent: number } | null = null, asking = -9, parking = false, late = -9;
   const cue = makeCue(ctx, () => act());
   const settled = (did: Act) => {
     flipped = false;
@@ -102,7 +102,14 @@ export const build: Build = (ctx: Ctx) => {
     if (panel?.kind === "map" || woke === null || skipping) return;
     if (panel) return void close();
     const wish = a === undefined ? foot.choose() : a;
-    if (!wish) return;
+    if (!wish) {
+      if (a !== undefined) return;
+      if (foot.busy()) late = ctx.time;
+      else if (foot.s.mode === "ride" && Math.abs(ride.speed) > 0.05) parking = true;
+      return;
+    }
+    parking = false;
+    late = -9;
     cue.flash();
     if (wish.kind === "wait") {
       if (foot.s.spot?.brake) return void (halting = true);
@@ -362,7 +369,11 @@ export const build: Build = (ctx: Ctx) => {
       survey();
       const pull = input.read();
       const afoot = foot.s.mode !== "ride", idle = panel?.kind === "map";
-      const levers = idle || !ride.on || afoot || foot.busy() ? { go: 0, turn: 0 } : pull;
+      if (afoot || panel) parking = false;
+      if (parking && Math.abs(ride.speed) < 0.06) act();
+      else if (late > 0 && !foot.busy()) { const due = ctx.time - late < 1.3; late = -9; if (due) act(); }
+      state.halt = parking;
+      const levers = parking || idle || !ride.on || afoot || foot.busy() ? { go: 0, turn: 0 } : pull;
       const squeeze = Math.min(0.32, Math.max(0, (state.jam ?? 0) - 1) * 0.4);
       const moving: Solid[] = world.live.flatMap((f) => f()).map((o) => (squeeze && "r" in o ? { ...o, r: Math.max(0.35, o.r - squeeze) } : o));
       const [px, pz] = [ride.x, ride.z];

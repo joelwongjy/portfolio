@@ -390,7 +390,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
       (frameOf(on.floor) ?? ctx.scene).add(rig);
       Object.assign(s, { yaw: from.yaw - turnOf(frameOf(on.floor)), pitch: 0, feet: on.y, tall: on.floor?.eye ?? EYE, pace: 0, face: ride.heading - turnOf(frameOf(on.floor)) });
       glide(from, frameOf(on.floor), on.x, on.y + s.tall, on.z, s.yaw, 0);
-      settleInto(was, 1.05);
+      settleInto(was, 0.85);
       Object.assign(ride, { on: false, speed: 0, throttle: 0, horn: 0 });
       if (ctx.parts.scooter?.eye !== view) home = ctx.parts.scooter?.eye ?? null;
       if (ctx.parts.scooter) ctx.parts.scooter.eye = view;
@@ -412,7 +412,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     up.loft = up.feat = up.climb = null;
     const was = stance();
     s.mode = "ride";
-    settleInto(was, 1.05);
+    settleInto(was, 0.85);
     ctx.ride.on = true;
     if (ctx.parts.scooter && home) ctx.parts.scooter.eye = home;
     rig.removeFromParent();
@@ -568,7 +568,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
       aim = [ex / far, ez / far];
       go = Math.min(1, 0.35 + far * 1.4);
       by = 0;
-    } else if (shiftOver || press0 || fallen || up.feat) go = by = 0;
+    } else if ((shiftOver && shiftOver.t < shiftOver.long * 0.58) || press0 || fallen || up.feat) go = by = 0;
     const push = Math.hypot(go, by), arc = out3 && !goal, still = s.pace < 0.35;
     const [sn, cs] = [Math.sin(s.yaw), Math.cos(s.yaw)], way: P | null = push ? aim ?? [(-sn * go + cs * by) / push, (-cs * go - sn * by) / push] : null;
     const off0 = way ? wrap(Math.atan2(-way[0], -way[1]) - s.face) : 0, gap = Math.abs(off0);

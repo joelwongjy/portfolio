@@ -14,7 +14,7 @@ export const LOCK = Math.atan(BASE / REAR);
 
 export type Levers = { go: number; turn: number };
 export type Hit = { nx: number; nz: number; depth: number; along: number };
-export type Drive = { rate: number; yaw: number; hit: number; soft: number; fence?: boolean; jam?: number; free?: number; boost?: number };
+export type Drive = { rate: number; yaw: number; hit: number; soft: number; fence?: boolean; jam?: number; free?: number; boost?: number; halt?: boolean };
 
 export const topSpeed = (dial: number, free = 0) => TORTOISE + (HARE + (OPEN - HARE) * free - TORTOISE) * (1 - (1 - Math.min(1, Math.max(0, dial))) ** (1 + 1.5 * free));
 const toward = (v: number, to: number, by: number) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
@@ -63,9 +63,9 @@ export const advance = (ride: Ride, levers: Levers, dt: number, near: (x: number
   const corner = tight > 1e-4 ? Math.sqrt(grip / tight) : Infinity;
   const want = go > 0 ? Math.min(top * go, corner) : go < 0 ? Math.max(top * go * 0.5, -corner) : 0;
   const braking = go === 0 || Math.sign(want) !== Math.sign(ride.speed || want);
-  const pull = braking ? 2.6 : Math.abs(want) < Math.abs(ride.speed) ? 1.6 : 1.35 * (1 - 0.45 * Math.min(1, Math.abs(ride.speed) / HARE)) + 0.45 * fast + 3.4 * boost;
-  state.rate = toward(state.rate, pull, dt * (braking ? 14 : 3.2));
-  if (go !== 0 && ride.speed === 0) state.rate = 0.25;
+  const pull = braking ? (state.halt ? 6.5 : 3) : Math.abs(want) < Math.abs(ride.speed) ? 1.6 : 2.3 * (1 - 0.4 * Math.min(1, Math.abs(ride.speed) / HARE)) + 0.5 * fast + 3.4 * boost;
+  state.rate = toward(state.rate, pull, dt * (braking ? 22 : 6));
+  if (go !== 0 && ride.speed === 0) state.rate = 0.5;
   const before = ride.speed;
   ride.speed = toward(ride.speed, want, state.rate * dt);
   if (go === 0 && Math.abs(ride.speed) < 0.02) ride.speed = 0;
