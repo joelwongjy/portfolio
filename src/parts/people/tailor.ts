@@ -1,4 +1,4 @@
-import { file as stamped } from "../../core/files";
+import { pull } from "../../core/files";
 import * as T from "three";
 
 import type { Ctx } from "../../core/types";
@@ -83,7 +83,7 @@ export const wardrobe = (herd: Herd, cast: Cast[], plain: Set<string>, wind: Ret
     busy = who;
     rails[rail].cast = -1;
     try {
-      const r = await fetch(stamped(`people/cloth/${cast[who].name}.bin`));
+      const r = await pull(`people/cloth/${cast[who].name}.bin`);
       if (!r.ok) throw new Error(`${r.status}`);
       const file = await r.arrayBuffer();
       jobs.push(() => {

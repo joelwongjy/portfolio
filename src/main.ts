@@ -5,7 +5,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { HUB_SOUTH } from "./core/castle-plan";
 import { cave } from "./core/cave";
 import { AVENUE_WEST } from "./core/tomorrow-plan";
-import { file } from "./core/files";
+import { file, pull, recover } from "./core/files";
 import { pace } from "./core/pace";
 import { makePictures } from "./core/pictures";
 import { freshRide, SUN } from "./core/tools";
@@ -66,7 +66,16 @@ const straight = await (async () => {
 manager.setURLModifier(file);
 const pictures = makePictures(renderer, manager, !["still", "plain", "only"].some((k) => query.has(k)));
 const picture = (url: string) => (straight ? pictures.get(url) : textures.load(url));
-const files = new T.FileLoader(manager).setResponseType("arraybuffer");
+const coming = new Map<string, Promise<ArrayBuffer>>();
+const bin = (url: string) => {
+  let job = coming.get(url);
+  if (!job) {
+    manager.itemStart(url);
+    job = pull(url).then((r) => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.arrayBuffer(); }).finally(() => { coming.delete(url); manager.itemEnd(url); });
+    coming.set(url, job);
+  }
+  return job;
+};
 const cache = new Map<string, T.Texture>();
 const ctx: Ctx = {
   renderer, scene, camera, canvas, ui: document.querySelector<HTMLElement>("#ui")!, low, calm: matchMedia("(prefers-reduced-motion: reduce)").matches, time: 0, ride: freshRide() as Ride, parts: {},
@@ -84,7 +93,7 @@ const ctx: Ctx = {
     return t;
   },
   gltf: (url) => gltf.loadAsync(url),
-  bin: (url) => files.loadAsync(url) as Promise<ArrayBuffer>,
+  bin,
   rest() {
     if (!slicing || performance.now() - slice < (ctx.ride.mode === "title" ? 30 : 4)) return;
     return tick();
@@ -100,7 +109,7 @@ const staged = !query.has("still") && !only && Boolean(loaders.light);
 const WORN = ["fort", "bazaar", "dome", "halls", "village", "inn", "fair", "stations", "orbit", "trail", "avenue", "beds"];
 const erect = async (n: string) => {
   try {
-    const mod = await loaders[n](), since = performance.now();
+    const mod = await loaders[n]().catch(async (e) => { if (await recover()) await new Promise(() => {}); throw e; }), since = performance.now();
     const part = await mod.build(ctx);
     if (query.has("timer")) performance.measure(n, { start: since });
     if (WORN.includes(n) && !query.has("fresh")) part.group.traverse((o) => { for (const m of [(o as T.Mesh).material ?? []].flat() as T.MeshStandardMaterial[]) if (m.isMeshStandardMaterial && !m.transparent && m.metalness < 0.5 && !m.alphaTest) m.defines = { ...m.defines, WORN: "" }; });
@@ -347,3 +356,4 @@ else document.documentElement.dataset.whole = "true";
 pictures.begin();
 dispatchEvent(new Event("game-ready"));
 document.documentElement.dataset.ready = "true";
+try { sessionStorage.removeItem("mended"); } catch {}

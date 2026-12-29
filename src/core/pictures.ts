@@ -1,6 +1,6 @@
 import * as T from "three";
 
-import { file, nameOf, small } from "./files";
+import { nameOf, pull, small } from "./files";
 
 type Shot = { url: string; flip: boolean; source: T.TextureSource<ImageBitmap | null>; users: T.Texture[]; job: Promise<void>; full: boolean; shut: boolean };
 
@@ -10,7 +10,7 @@ export const makePictures = (renderer: T.WebGLRenderer, manager: T.LoadingManage
   const shots = new Map<string, Shot>(), of = new WeakMap<T.Texture, Shot>(), wanted: Shot[] = [], come: { s: Shot; map: ImageBitmap }[] = [];
   let open = 0, lanes = 0, begun = false, last = 0;
   const load = async (url: string, flip: boolean, priority: RequestPriority) => {
-    const r = await fetch(url, { priority });
+    const r = await pull(url, { priority });
     if (!r.ok) throw new Error(`${r.status} ${url}`);
     return createImageBitmap(await r.blob(), { imageOrientation: flip ? "flipY" : "from-image", premultiplyAlpha: "none", colorSpaceConversion: "none" });
   };
@@ -30,7 +30,7 @@ export const makePictures = (renderer: T.WebGLRenderer, manager: T.LoadingManage
     while (lanes < LANES && wanted.length && (begun || !open)) {
       const s = wanted.shift()!;
       lanes++;
-      load(file(s.url), s.flip, "low").then((map) => {
+      load(s.url, s.flip, "low").then((map) => {
         s.full = true;
         if (s.shut) return void come.push({ s, map });
         s.source.data?.close();
@@ -40,7 +40,7 @@ export const makePictures = (renderer: T.WebGLRenderer, manager: T.LoadingManage
   };
   const start = (url: string, flip: boolean): Shot => {
     const less = brisk ? small(url) : null, s: Shot = { url, flip, source: new T.TextureSource<ImageBitmap | null>(null), users: [], full: !less, shut: false, job: Promise.resolve() };
-    s.job = load(less ?? file(url), flip, "auto").then((map) => { fill(s, map); if (less) wanted.push(s); });
+    s.job = load(less ?? url, flip, "auto").then((map) => { fill(s, map); if (less) wanted.push(s); });
     return s;
   };
   return {

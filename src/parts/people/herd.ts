@@ -1,4 +1,4 @@
-import { file } from "../../core/files";
+import { pull } from "../../core/files";
 import { CARRY, motion } from "../../core/motion";
 import * as T from "three";
 
@@ -692,7 +692,7 @@ export async function refine(ctx: Ctx, herd: Herd, names: string[]) {
   };
   const turn = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
   for (const [i, name] of names.entries()) {
-    const [a, b] = await Promise.all(["f", "n"].map(async (k) => { const r = await fetch(file(`people/fine/${name}.${k}.webp`)); if (!r.ok) throw new Error(`${r.status} ${name}`); return r.blob(); }));
+    const [a, b] = await Promise.all(["f", "n"].map(async (k) => { const r = await pull(`people/fine/${name}.${k}.webp`); if (!r.ok) throw new Error(`${r.status} ${name}`); return r.blob(); }));
     const [face, x, y] = await Promise.all([createImageBitmap(a, plain), createImageBitmap(b, 0, 0, fold[0], fold[1], plain), createImageBitmap(b, 0, fold[1], fold[0], fold[1], plain)]);
     await turn();
     lay(face, fine, i, i === n - 1);

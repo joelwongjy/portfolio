@@ -1,4 +1,4 @@
-import { file } from "../../core/files";
+import { pull } from "../../core/files";
 import * as T from "three";
 
 import type { Build, Solid } from "../../core/types";
@@ -10,7 +10,7 @@ import { street } from "./street";
 import { darken } from "./timber";
 
 export const build: Build = async (ctx) => {
-  const fonts = (await (await fetch(file("shops/letters.json"))).json()) as Fonts, mats = looks(ctx), group = new T.Group(), solids: Solid[] = [];
+  const fonts = (await (await pull("shops/letters.json")).json()) as Fonts, mats = looks(ctx), group = new T.Group(), solids: Solid[] = [];
   await ctx.rest();
   group.name = "fort";
   for (const name of ["near", "far"]) {

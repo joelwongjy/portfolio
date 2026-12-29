@@ -1,4 +1,4 @@
-import { file as stamped } from "../../core/files";
+import { pull as bring } from "../../core/files";
 import { random } from "../../core/tools";
 import { keep, recall } from "./keep";
 import { HARE } from "./ride";
@@ -77,7 +77,7 @@ export const makeSound = (): Sound => {
   };
 
   const pull = async (file: string, rate: number, channels = 1) => {
-    const r = await fetch(stamped(DIR + file));
+    const r = await bring(DIR + file);
     if (!r.ok) throw new Error(`${file} ${r.status}`);
     return new OfflineAudioContext({ numberOfChannels: channels, length: 1, sampleRate: rate }).decodeAudioData(await r.arrayBuffer());
   };
@@ -88,7 +88,7 @@ export const makeSound = (): Sound => {
   };
   const record = async () => {
     if (!document.documentElement.dataset.ready) await new Promise((done) => addEventListener("game-ready", done, { once: true }));
-    const { bits: list, loops } = (await (await fetch(stamped(`${DIR}bits.json`))).json()) as { bits: Record<Bit, [number, number][]>; loops: Record<string, [number, number]> };
+    const { bits: list, loops } = (await (await bring(`${DIR}bits.json`)).json()) as { bits: Record<Bit, [number, number][]>; loops: Record<string, [number, number]> };
     const [short, folk, birds, jet] = await Promise.all([pull("bits.wav", 24000), pull("crowd.m4a", 32000, 2), pull("birds.m4a", 32000, 2), pull("fountain.m4a", 32000)]);
     bits = { buffer: short, list };
     begun = true;

@@ -6,6 +6,18 @@
     <title>Joel Wong · Main Street</title>
     <meta name="claude:search" content="A 3D browser game and portfolio. Walk, ride and drive around a fan-made recreation of a theme park, and look in the shop windows on Main Street to read about Joel Wong's work, projects and skills." />
     <meta name="description" content="Joel Wong's portfolio, as an open-world day at the park. A fan project, not affiliated with Disney." />
+    <script>
+      window.mend = () => {
+        try {
+          if (document.documentElement.dataset.ready || sessionStorage.getItem("mended")) return false;
+          sessionStorage.setItem("mended", "1");
+        } catch { return false; }
+        const files = [...document.querySelectorAll("link[rel=modulepreload],script[type=module]")].map((e) => e.href || e.src).filter(Boolean);
+        Promise.allSettled(files.map((f) => fetch(f, { cache: "reload" }))).then(() => location.reload());
+        return true;
+      };
+      addEventListener("error", (e) => { if (e.target.tagName === "SCRIPT" && e.target.type === "module") addEventListener("DOMContentLoaded", mend), document.readyState !== "loading" && mend(); }, true);
+    </script>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <script>if (!/Mac|iP(hone|ad|od)/.test(navigator.platform)) document.documentElement.classList.add("inter")</script>
     <style>

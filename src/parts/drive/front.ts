@@ -1,3 +1,4 @@
+import { recover } from "../../core/files";
 import { ME } from "./words";
 import css from "./style.css?raw";
 
@@ -46,7 +47,8 @@ const boot = () => {
     };
     requestAnimationFrame(settle);
   });
-  import("../../main").catch((e) => {
+  import("../../main").catch(async (e) => {
+    if (await recover()) return;
     console.error(e);
     prompt.innerHTML = `The street cannot open here<br><a href="${ME.github}">GitHub</a> <a href="${ME.resume}">Résumé</a>`;
     track.remove();

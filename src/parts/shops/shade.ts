@@ -1,4 +1,4 @@
-import { file } from "../../core/files";
+import { pull } from "../../core/files";
 
 const recording = new URLSearchParams(location.search).has("record");
 export const made = new Map<string, Uint8Array>();
@@ -7,7 +7,7 @@ const known = await (async () => {
   const all = new Map<string, Uint8Array>();
   if (recording) return all;
   try {
-    const r = await fetch(file("shops/shade.bin"));
+    const r = await pull("shops/shade.bin");
     if (!r.ok || !r.body) return all;
     const bytes = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
     const view = new DataView(bytes.buffer), size = view.getUint32(0, true);

@@ -1,4 +1,4 @@
-import { file } from "../../core/files";
+import { pull } from "../../core/files";
 import * as T from "three";
 
 import type { Build } from "../../core/types";
@@ -10,7 +10,7 @@ import { shades, useTags } from "./parts";
 import { giltSheet, printSheet, shadeSheet, texture } from "./print";
 
 export const build: Build = async (ctx) => {
-  const json = async <A>(u: string) => (await fetch(file(u))).json() as Promise<A>;
+  const json = async <A>(u: string) => (await pull(u)).json() as Promise<A>;
   const [fonts, index, bin] = await Promise.all([json<Fonts>("shops/letters.json"), json<PropIndex>("shops/goods/goods.json"), ctx.bin("shops/goods/goods.bin")]);
   const print = await printSheet(fonts), gilt = giltSheet(fonts), under = shadeSheet(fonts, ctx.low ? 8 : 2048), kit = new Kit(fonts, index, bin);
   useTags({ print: print.tags, gilt: gilt.tags });
