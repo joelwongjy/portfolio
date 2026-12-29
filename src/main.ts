@@ -24,10 +24,10 @@ const loaders: Record<string, () => Promise<{ build: Build }>> = {
   fair: () => import("./parts/fair"), carousel: () => import("./parts/carousel"), spins: () => import("./parts/spins"), village: () => import("./parts/village"), wood: () => import("./parts/wood"), chalet: () => import("./parts/chalet"),
   trail: () => import("./parts/trail"), fort: () => import("./parts/fort"), bazaar: () => import("./parts/bazaar"), mine: () => import("./parts/mine"), jungle: () => import("./parts/jungle"), river: () => import("./parts/river"), rails: () => import("./parts/rails"), wheels: () => import("./parts/wheels"), subs: () => import("./parts/subs"), launch: () => import("./parts/launch"),
 };
-let slicing = false, slice = 0, room = 4, cost = 8, skip = 0;
+let slicing = false, slice = 0, room = 4, cost = 8, span = 16.7, skip = 0, odd = false;
 const channel = new MessageChannel();
 let waiting: (() => void)[] = [];
-const wakeAll = () => { const all = waiting; waiting = []; room = Math.min(5, Math.max(1.5, 12.5 - cost)); slice = performance.now(); for (const done of all) done(); };
+const wakeAll = () => { const all = waiting; waiting = []; room = Math.min(6, Math.max(2, Math.max(16.7, span) - 4.2 - cost)); slice = performance.now(); for (const done of all) done(); };
 channel.port1.onmessage = wakeAll;
 const turn = () => { if (skip > 0) { skip--; requestAnimationFrame(turn); } else channel.port2.postMessage(0); };
 const tick = () => new Promise<void>((done) => {
@@ -293,7 +293,9 @@ const loop = (now: number) => {
   if (now - last < 12.4) return;
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
-  if (pictures.swap(now)) skip = Math.max(skip, 1);
+  span += (dt * 1000 - span) * 0.1;
+  odd = !odd;
+  if ((odd || !waiting.length) && pictures.swap(now)) skip = Math.max(skip, 1);
   if (live) frame(dt);
   cost += (Math.min(40, performance.now() - now) - cost) * 0.15;
   if (whole && !sharp && !pictures.left) { sharp = true; document.documentElement.dataset.sharp = "true"; dispatchEvent(new Event("load-progress")); }
