@@ -326,7 +326,7 @@ vec3 streetBounce(vec3 d) {
 #ifdef USE_FOG
   float fogReach = length( vFogWay );
   float fogLong = 0.001 * max( fogReach - 260.0, 0.0 );
-  float fogStreet = min( fogReach * ${f(HAZE.density)}, 0.1087 + 0.00015 * ( fogReach - 87.0 ) ) + fogLong;
+  float fogStreet = min( fogReach * ${f(HAZE.density)}, 0.0609 + 0.00015 * ( fogReach - 87.0 ) ) + fogLong;
   float fogPark = 0.0004 * ( fogReach - 90.0 + sqrt( ( fogReach - 90.0 ) * ( fogReach - 90.0 ) + 400.0 ) ) + fogLong;
   float fogFactor = 1.0 - exp( - mix( fogStreet, fogPark, max( smoothstep( -72.0, -120.0, cameraPosition.z ), smoothstep( 30.0, 50.0, cameraPosition.x ) ) ) );
   vec3 fogTint = mix( ${glsl(HAZE.cool.toArray())}, ${glsl(HAZE.warm.toArray())}, pow( max( dot( vFogWay / max( fogReach, 1e-3 ), ${SUN_GLSL} ), 0.0 ), 5.0 ) );
