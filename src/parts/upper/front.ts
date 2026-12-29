@@ -63,8 +63,8 @@ const door = (g: Frame, k: Front, wood: Rgb, panel: Rgb, trim: Rgb, kind: Glass)
 const lamp = (f: Frame, u: number, v: number, w: number) => {
   f.box("iron", u - 0.05, u + 0.05, v - 0.02, v + 0.2, w, w + 0.02, IRON);
   f.side("iron", [[w, v + 0.13], [w + 0.2, v + 0.21], [w + 0.29, v + 0.15], [w + 0.29, v + 0.12], [w + 0.2, v + 0.18], [w, v + 0.1]], u - 0.011, u + 0.011, IRON);
-  f.lathe("iron", u, w + 0.28, [[0.02, 0], [0.06, 0.02], [0.075, 0.06], [0.02, 0.1], [0, 0.13]], 8, IRON, v + 0.1);
-  f.lathe("paint", u, w + 0.28, [[0, -0.2], [0.06, -0.185], [0.1, -0.12], [0.1, -0.06], [0.06, 0], [0.05, 0.02]], 10, MILK, v + 0.1);
+  f.lathe("iron", u, w + 0.28, [[0.02, 0], [0.06, 0.02], [0.075, 0.06], [0.02, 0.1], [0, 0.13]], 6, IRON, v + 0.1);
+  f.lathe("paint", u, w + 0.28, [[0, -0.2], [0.06, -0.185], [0.1, -0.12], [0.1, -0.06], [0.06, 0], [0.05, 0.02]], 8, MILK, v + 0.1);
 };
 const canopy = (f: Frame, a: number, b: number, v: number, d: number, h: number, cols: [Rgb, Rgb], w0: number) => {
   const n = Math.max(4, Math.round((b - a) / 0.26)), g = (b - a) / n, ph = f.t.rnd() * 6, still = (q: number[]) => q.map((x) => [ph, x, 0, 0]), z = w0 + d, y = v - h, m = 0.55, mw = w0 + d * m, mv = v - h * m - 0.045;
@@ -94,9 +94,9 @@ const tub = (f: Frame, u: number, w: number) => {
 };
 
 const globe = (f: Frame, u: number, v: number, w: number, r: number, left: Rgb, right: Rgb) => {
-  const at = (i: number, j: number): V3 => { const a = (i / 10) * Math.PI * 2, b = (j / 6) * Math.PI; return [u + Math.sin(a) * Math.sin(b) * r, v - Math.cos(b) * r, w + Math.cos(a) * Math.sin(b) * r]; };
-  for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) f.face("paint", [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], i < 5 ? right : left);
-  f.lathe("iron", u, w, [[0.02, 0], [0.026, 0.03], [0.02, 0.05]], 6, IRON, v + r * 0.9);
+  const at = (i: number, j: number): V3 => { const a = (i / 8) * Math.PI * 2, b = (j / 4) * Math.PI; return [u + Math.sin(a) * Math.sin(b) * r, v - Math.cos(b) * r, w + Math.cos(a) * Math.sin(b) * r]; };
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) f.face("paint", [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], i < 4 ? right : left);
+  f.lathe("iron", u, w, [[0.024, 0], [0.02, 0.05]], 5, IRON, v + r * 0.9);
 };
 export const front = (f: Frame, W: number, k: Front, p: Paint) => {
   const wood = rgb(k.wood), panel = rgb(k.panel), trim = k.trim ? rgb(k.trim) : p.trim, brd = rgb(k.board), e = 0.36, [A, B] = k.stock, segs: { p: V2; q: V2; door?: boolean; kind: Glass; n?: number; gold?: string }[] = [];
@@ -126,7 +126,7 @@ export const front = (f: Frame, W: number, k: Front, p: Paint) => {
     f.flat("paint", box(0, W, 0.13, 3.02), os.map((o) => outline(o)), 0, wood);
     for (const [i, o] of os.entries()) {
       const top = o.v + o.h - o.w / 2, r = o.w / 2;
-      f.ring("paint", arc(o.u, top, r + 0.2, 0, Math.PI, 18), arc(o.u, top, r + 0.03, 0, Math.PI, 18), 0.07, 0, 0, trim, false); f.ring("paint", arc(o.u, top, r + 0.23, 0, Math.PI, 18), arc(o.u, top, r + 0.17, 0, Math.PI, 18), 0.11, 0, 0.07, rgb(k.panel), false);
+      f.ring("paint", arc(o.u, top, r + 0.2, 0, Math.PI, 12), arc(o.u, top, r + 0.03, 0, Math.PI, 12), 0.07, 0, 0, trim, false); f.ring("paint", arc(o.u, top, r + 0.23, 0, Math.PI, 12), arc(o.u, top, r + 0.17, 0, Math.PI, 12), 0.11, 0, 0.07, rgb(k.panel), false);
       for (let j = 0; j <= 10; j++) f.bulb(o.u + Math.cos((j / 10) * Math.PI) * (r + 0.115), top + Math.sin((j / 10) * Math.PI) * (r + 0.115), 0.09);
       f.slab("paint", [[o.u - 0.06, top + r - 0.02], [o.u + 0.06, top + r - 0.02], [o.u + 0.1, top + r + 0.25], [o.u - 0.1, top + r + 0.25]], 0, 0.15, trim);
       if (i === at) {
