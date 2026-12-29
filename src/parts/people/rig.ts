@@ -17,7 +17,7 @@ export const BONES = 23;
 const ARM_L = [7, 8, 9, 10];
 const ARM_R = [11, 12, 13, 14];
 
-export type Reach = { side: 1 | -1; x: number; y: number; z: number; w: number; turn?: number; bar?: number[]; fwd?: number[]; aim?: number; cock?: number; hold?: number[] };
+export type Reach = { side: 1 | -1; x: number; y: number; z: number; w: number; turn?: number; bar?: number[]; fwd?: number[]; aim?: number; cock?: number; hold?: number[]; knee?: boolean };
 export type Perch = { hip: number[]; back: number; feet: number[][] };
 export type Pose = {
   perch: Perch | null;
@@ -399,6 +399,13 @@ export function solver(parents: number[], flat: Clip) {
           for (const b of [f, toe]) mul(wq, b * 4, 0, sy, 0, cy, soles[b * 4], soles[b * 4 + 1], soles[b * 4 + 2], soles[b * 4 + 3]);
           follow(toe, p);
         }
+      }
+      if (p.kerb > 0) for (const r of p.reach) {
+        if (!r.knee || r.w < 0.01) continue;
+        const k = (r.side > 0 ? B.calfL : B.calfR) * 3, h = (r.side > 0 ? B.thighL : B.thighR) * 3, back = 0.16;
+        r.x = wp[k] + (wp[h] - wp[k]) * back;
+        r.y = wp[k + 1] + (wp[h + 1] - wp[k + 1]) * back + 0.085 * p.size;
+        r.z = wp[k + 2] + (wp[h + 2] - wp[k + 2]) * back;
       }
       const limbs = p.reach.filter((r) => r.w > 0.01).map((r) => ({ r, bones: r.side > 0 ? [B.armL, B.foreL, B.handL] : [B.armR, B.foreR, B.handR], pole: [fz * r.side * 0.45 - fx * 0.35, -0.85, -fx * r.side * 0.45 - fz * 0.35] }));
       let short = 0;

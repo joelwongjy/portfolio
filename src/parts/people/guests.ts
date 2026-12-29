@@ -20,9 +20,12 @@ export type Guest = {
 };
 export type Vehicle = { kind: "stroller" | "chair" | "scooter"; agent: Agent; off: number; row: number; colour: string; second: string; roll: number; x: number; y: number; z: number; pitch: number };
 
-const TOPS = ["#232427", "#232427", "#2b2d31", "#2d3440", "#28344a", "#33435c", "#d2cfc8", "#d2cfc8", "#c4c1b9", "#dad6cc", "#8d8f91", "#6a6d71", "#4b4e53", "#5f7486", "#97a6b2", "#7b8672", "#5b5c4c", "#7f8c7a", "#41584a", "#9c8558", "#5f3a40", "#8f8a9b", "#48605f", "#8c4f3e", "#aeb4b0", "#8a4e49", "#e4e2dc", "#e4e2dc", "#3d8d97", "#c65a52", "#2f74b8", "#b23a3c", "#d58a92"];
+const TOPS = ["#2b2d31", "#2d3440", "#28344a", "#33435c", "#3f6f9e", "#c23f34", "#c99a3f", "#c4c1b9", "#d2cfc8", "#dad6cc", "#8d8f91", "#6a6d71", "#4b4e53", "#5f7486", "#97a6b2", "#7b8672", "#5b5c4c", "#7f8c7a", "#41584a", "#9c8558", "#5f3a40", "#8f8a9b", "#48605f", "#8c4f3e", "#aeb4b0", "#8a4e49", "#e4e2dc", "#e4e2dc", "#3d8d97", "#c65a52", "#2f74b8", "#b23a3c", "#d58a92"];
 const LOWS = ["#475a70", "#5d7084", "#2e3848", "#232427", "#232427", "#2b2d30", "#8a7d65", "#66686b", "#50533f", "#53667a", "#a89f8b", "#37424f"];
-const SHOES = ["#d0cdc6", "#d0cdc6", "#2a2a2c", "#77777a", "#7d6248", "#39445a", "#c9c6c0"];
+const SHOES = ["#b4b0a7", "#2a2a2c", "#2a2a2c", "#6b6b6e", "#6d5540", "#39445a", "#a39f96", "#3f3f43"];
+const HEAVY: Record<string, number> = { m204: 5, m004: 5, f015: 3.5, m006: 2, m300: 4 };
+const LONG = ["f012", "f013"];
+const EARS = ["#b3202c", "#b3202c", "#c98a9a", "#2f5f9a", "#c9a646", "#7a5a94"];
 const HAIR = ["#1d1713", "#2b1f18", "#3f2c1f", "#5b412c", "#7a5a3a", "#33231a", "#141212", "#54352a"];
 const BAGS = ["#2b2d31", "#4a5360", "#75705f", "#6a3a37", "#3d4a41", "#8b8478", "#3a4766", "#a08a78"];
 const HATS = ["#3a4252", "#b9b1a0", "#2b2c2f", "#7c6a52", "#8a4a44", "#77858f", "#d2ccc0", "#5c6650"];
@@ -53,7 +56,7 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
     const list = sort === "any" ? (rand() < 0.52 ? pool.woman : pool.man) : pool[sort];
     let [best, score] = [list[0], Infinity];
     for (const c of list) {
-      let s = used[c] * 1.6 + rand() * 1.2 + (cast[c].old ? 0.9 : 0) + (cast[c].one ? 5 : 0) + (cast[c].name === "m300" ? 4 : 0);
+      let s = used[c] * 1.6 + rand() * 1.2 + (cast[c].old ? 0.9 : 0) + (cast[c].one ? 5 : 0) + (HEAVY[cast[c].name] ?? 0);
       if (guests.some((g) => g.cast === c && mates.includes(g.agent))) s += 30;
       if (s < score) [best, score] = [c, s];
     }
@@ -81,7 +84,7 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
     const k = blond && shift < 0.8 ? 0.94 : deep ? shift : Math.max(shift, 0.62);
     const bulky = ["f022", "m006", "m300"].includes(c.name) || c.scarf || c.cap || c.name === "m204";
     const hatted = !bulky && !staff && rand() < (c.child ? 0.4 : 0.42);
-    const hem = c.hem < 1 || c.one || staff || c.old ? 1 : c.child ? (rand() < 0.6 ? 0.54 : 1) : rand() < (c.female ? 0.5 : 0.56) ? (c.female ? pick([0.34, 0.4, 0.52, 0.74]) : pick([0.5, 0.54])) : 1;
+    const hem = c.hem < 1 || LONG.includes(c.name) || c.one || staff || c.old ? 1 : c.child ? (rand() < 0.6 ? 0.54 : 1) : rand() < (c.female ? 0.5 : 0.56) ? (c.female ? pick([0.34, 0.4, 0.52, 0.74]) : pick([0.5, 0.54])) : 1;
     const sleeve0 = c.sleeve < 1 || c.one || jacket ? 1 : rand() < 0.68 ? pick([0.36, 0.42, 0.46]) : 1, sleeve = (guests.length * 0.618) % 1 < 0.4 ? sleeve0 : 1;
     const bag = staff ? 1 : rand();
     let print = staff || c.one || own || jacket ? 0 : pick([0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 6, 7]);
@@ -89,7 +92,7 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
     if (print >= 5 && ["m019", "m017", "cm012"].includes(c.name)) print = 0;
     if (kinds[print] >= most[print] * (low ? 0.4 : 1) || near.some((n) => print > 0 && n.topKind === print)) print = 0;
     kinds[print]++;
-    return {
+    const look: Look = {
       top: staff ? (ci === staffM ? "#5d2529" : "#2f4a40") : c.scarf ? pick(["#6f7a68", "#59606e", "#8a7468", "#a59c88"]) : fresh(TOPS, "top"),
       topKind: print,
       topMix: own ? 0.35 : 0.98,
@@ -98,10 +101,12 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
       hair: c.scarf ? pick(["#8e8478", "#5a4b52", "#a39a90", "#4d5a66"]) : c.old && c.name !== "m012" ? "#8d8983" : pick(deep ? HAIR.slice(0, 2) : HAIR), hairMix: c.name === "m012" || c.name === "m007" ? -1 : c.scarf ? 0.95 : blond ? (rand() < 0.3 ? 0.4 : 0) : c.old ? 0.5 : 0.85,
       skin: [k * 0.97, Math.pow(k, 1.05), Math.pow(k, 1.1) * 1.05],
       hem, sleeve, heft: c.child ? rand() * 0.012 : Math.max(-0.006, (rand() ** 1.7) * 0.062 - 0.006),
-      hat: staff ? "boater" : hatted ? pick<Prop>(c.child ? ["cap", "cap", "bucket"] : c.female ? ["straw", "straw", "cap", "bucket"] : ["cap", "cap", "cap", "straw", "bucket"]) : null,
+      hat: staff ? "boater" : hatted ? pick<Prop>(c.child ? ["cap", "ears", "ears", "bucket"] : c.female ? ["ears", "ears", "cap", "cap", "straw", "bucket"] : ["cap", "cap", "cap", "cap", "straw", "bucket"]) : null,
       hatColour: staff ? "#5d2529" : pick(HATS), shades: !staff && !c.child && c.name !== "f015" && rand() < 0.36,
       pack: !c.scarf && bag < (c.child ? 0.25 : 0.33) ? pick(BAGS) : null, sling: !c.child && bag > 0.7 && bag < 0.92 ? pick(BAGS) : null,
     };
+    if (look.hat === "ears") look.hatColour = EARS[guests.length % EARS.length];
+    return look;
   };
 
   const group = (kind: Group["kind"], o: Partial<Group> = {}): Group => {

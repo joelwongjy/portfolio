@@ -278,7 +278,9 @@ vec3 worn(vec3 c, float seed) {
   vec2 q = vec2(vRest.x + vRest.z * .7, vRest.y);
   float a = blot(q * 9. + seed * 31.) * .6 + blot(q * 23. + seed * 17.) * .4;
   float crease = 1. - abs(blot(vec2(q.x * 7., q.y * 26.) + seed * 9.) * 2. - 1.);
-  return c * (.86 + .24 * a) * (1. - .13 * crease * crease) + vec3(.012, .01, .007) * a;
+  float near = 1. - smoothstep(2.5, 6., length(vViewPosition));
+  if (near > 0.) { vec2 k = vec2(vRest.x + vRest.z, vRest.y - vRest.z * .4) * 1500., f = 1. - smoothstep(vec2(.6), vec2(1.7), fwidth(k)); c *= 1. + near * .11 * sin(k.x + k.y * .5) * sin(k.y) * f.x * f.y; }
+  return c * (.94 + .1 * a) * (1. - .1 * crease * crease) + vec3(.006, .005, .004) * a;
 }
 float ruck(vec3 p, vec2 e, vec2 seed, out float amp) {
   float s, lat, long_, even = .45;
@@ -342,7 +344,7 @@ vec4 paint() {
   vec3 c = t.rgb;
   float L = dot(c, vec3(.2126, .7152, .0722));
   vec4 lum = who(7), skin = who(5), hair = who(4);
-  if (vTag == 2) { c = tame(mix(c, hair.rgb * clamp(L / max(.012, lum.z), .25, 2.2), hair.a), .68); gRough = .82; return vec4(c, 1.); }
+  if (vTag == 2) { c = tame(mix(c, hair.rgb * clamp(L / max(.012, lum.z), .25, 2.2), hair.a), .68); c *= .78 + .5 * blot(vec2(vAt.x * 420., vAt.y * 60.)); gRough = .7; return vec4(c, 1.); }
   if (vTag == 3) { gRough = .1; return vec4(c * .92, 1.); }
   if (vTag == 1) {
     float scalp = hair.a < 0. ? m.b : 0.;
@@ -350,12 +352,13 @@ vec4 paint() {
     { float down = who(9).x - vRest.y, fore = vRest.z - who(9).y; m.b *= 1. - smoothstep(.1, .115, down) * max(smoothstep(-.125, -.1, fore), smoothstep(.15, .17, down)); }
     vec3 s = tame(c * skin.rgb, .86);
     vec3 h = tame(mix(c, hair.rgb * clamp(L / max(.012, lum.z), .25, 2.2), hair.a), .68);
+    { float lock = blot(vec2(atan(vRest.x, vRest.z - who(9).y + .09) * 62., vRest.y * 11.)); h *= .72 + .6 * lock * lock; }
     vec4 face = who(9);
     vec3 e = vRest - vec3(0., face.x, face.y);
     float front = smoothstep(-.06, .0, e.z) * (1. - m.b);
     float near = 1. - smoothstep(3., 9., length(vViewPosition));
     float flush = smoothstep(.034, .0, length(vec2(abs(e.x) - .04, (e.y + .038) * 1.1))) + .7 * smoothstep(.02, .0, length(e.xy + vec2(0., .045)));
-    s *= mix(vec3(1.), vec3(1.07, .9, .87), flush * front * .55);
+    s *= mix(vec3(1.), vec3(1.06, .9, .88), flush * front * .6);
     s *= 1. - front * .3 * smoothstep(.024, .006, length(vec2((abs(e.x) - .032) * .62, e.y - .006)));
     s *= 1. + near * front * .16 * (blot(vRest.xy * 230.) - .5) + front * .1 * (blot(vRest.xy * 34. + face.z * 40.) - .5);
     s = mix(vec3(dot(s, vec3(.3, .6, .1))), s, .94 + .1 * blot(vRest.xy * 60.));
@@ -364,12 +367,18 @@ vec4 paint() {
     gSkin = 1. - m.b;
     float shine = smoothstep(.03, .0, abs(e.x)) * smoothstep(-.05, .06, e.y);
     gBump = mix(.3, .8, m.b);
-    gRough = mix(.52 - .12 * shine * front + .1 * (blot(vRest.xy * 180.) - .5), .8, m.b);
+    gRough = mix(.58 - .13 * shine * front + .16 * (blot(vRest.xy * 180.) - .5), .72 + .16 * blot(vec2(atan(e.x, e.z + .09) * 46., e.y * 9.)), m.b);
     gRough = mix(gRough, .84, scalp);
     gShut = 1. - .45 * smoothstep(-.1, -.15, e.y) * smoothstep(-.02, -.09, e.z - .02) * (1. - smoothstep(.17, .24, -e.y));
     return vec4(mix(s, h, m.b), 1.);
   }
   vec4 top = who(1), low = who(2), shoe = who(3);
+  if (abs(hair.a - .95) < .004) {
+    float gap = smoothstep(.03, .006, L) * (1. - max(m.g, m.b)) * smoothstep(.02, .0, vExtra.y);
+    L = mix(clamp(L, lum.x * .72, lum.x * 1.3), lum.x * .8, gap);
+    m.r = max(m.r, gap);
+    top.a = floor(top.a) + .98;
+  }
   float dt = pow(clamp(L / lum.x, .14, 2.4), lum.x < .035 ? .46 : lum.x < .06 ? .58 : 1.08);
   float db = pow(clamp(L / lum.y, .06, 2.4), lum.y < .06 ? .62 : 1.);
   if (dt > 1.) dt = 1. + (dt - 1.) / (1. + .55 * (dt - 1.) + .8 * dot(top.rgb, vec3(.33)));
@@ -378,7 +387,7 @@ vec4 paint() {
   vec3 cb = mix(c, cloth(low.rgb, floor(low.a), cut.z) * db, fract(low.a) * 1.02);
   vec3 cs = mix(c, shoe.rgb * pow(clamp(L / who(8).x, .05, 3.), .72), shoe.a);
   float gBare0 = vLay == 4 ? 1. : vLay > 0 ? 0. : max(step(cut.x, vExtra.y), step(cut.y, vExtra.z));
-  vec3 neck = who(10).rgb, base = vec3(1., skin.a, cut.w) * a.w, bare = skin.rgb * neck * vec3(.95, 1.02, 1.08) * (.93 + .1 * blot(vRest.xy * 70.));
+  vec3 neck = who(10).rgb, base = vec3(1., skin.a, cut.w) * a.w, bare = skin.rgb * neck * vec3(.95, 1.02, 1.08) * (.95 + .07 * blot(vRest.xy * 70.));
   if (gBare0 > 0.) {
     float knee = exp(-pow((vExtra.y - .5) / .045, 2.)) * step(.02, vExtra.y), front = smoothstep(-.3, .5, vAside);
     bare *= mix(vec3(1.), vec3(.93, .78, .74), knee * front * .8) * (1. + .1 * front * smoothstep(.56, .7, vExtra.y)) * (.9 + .2 * blot(vec2(vRest.x + vRest.z, vRest.y) * 26.)) * mix(vec3(1.), vec3(1.05, .93, .9), blot(vRest.xy * 11. + cut.z * 9.));
@@ -412,7 +421,7 @@ vec4 paint() {
     else gShut = 1. - .4 * outward * smoothstep(.52, .6, tall) * smoothstep(.86, .76, tall) - .4 * m.g * smoothstep(.485, .56, tall);
   }
   if (vLay > 0 && vLay < 3) gShut *= 1. - .6 * vExtra.w;
-  gRough = mix(.62, .92, min(1., (m.r * (1. - arm) + m.g * (1. - leg)))) - .12 * gSkin;
+  gRough = mix(.62, .92, min(1., (m.r * (1. - arm) + m.g * (1. - leg)))) + gSkin * (.16 * blot(vec2(vRest.x + vRest.z, vRest.y) * 150.) - .1);
   gBump *= .7 * (1. - max(leg, arm));
   return vec4(c, 1.);
 }
@@ -524,8 +533,8 @@ export class Herd extends T.BatchedMesh {
         .replace("#include <normal_fragment_maps>", BUMP)
         .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
- if (gSkin > 0.) { float turn = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse *= 1. + vec3(.34, .07, 0.) * gSkin * smoothstep(0., .22, turn) * (1. - smoothstep(.22, .62, turn)); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.05, .985, .96), gSkin); }
- { float rim = pow(1. - saturate(dot(normal, geometryViewDir)), 3.); reflectedLight.directDiffuse *= 1. + rim * mix(vec3(vLay == 1 || vLay == 2 ? .35 : 1.4), vec3(.9, .4, .25), gSkin); reflectedLight.indirectDiffuse *= 1. + .5 * rim; }
+ if (gSkin > 0.) { float turn = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse *= 1. + vec3(.24, .06, .01) * gSkin * smoothstep(0., .22, turn) * (1. - smoothstep(.22, .62, turn)); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.03, .995, .98), gSkin); }
+ { float rim = pow(1. - saturate(dot(normal, geometryViewDir)), 3.); reflectedLight.directDiffuse *= 1. + rim * mix(vec3(vLay == 1 || vLay == 2 ? .35 : 1.4), vec3(.5, .3, .22), gSkin); reflectedLight.indirectDiffuse *= 1. + .5 * rim; }
  reflectedLight.indirectDiffuse *= gShut; reflectedLight.indirectSpecular *= gShut; reflectedLight.directDiffuse *= .5 + .5 * gShut;
 #endif`)
         .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n if (uCarry > 0.) gl_FragColor.a = carry(vNow, vWas, uWide);");
