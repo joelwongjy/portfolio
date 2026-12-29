@@ -1,3 +1,4 @@
+import { pace } from "../../core/pace";
 import type { P } from "../../core/plan";
 import { range, type Soup, type V } from "../moat/kit";
 import { FLOOR, GLOW, METAL, STEEL, WET } from "../stations/mats";
@@ -147,16 +148,16 @@ const far = (k: Soup) => {
   stones(k, 3.2, 22, -0.3, 1.15, 2.75, 0.42);
 };
 
-export const buildHouse = (k: Soup, print: Soup) => {
-  deck(k, print); roof(k); gable(k, print); walls(k, print); far(k);
-  for (const x of POSTS) post(k, x, RAIL - 0.12, 3.3);
-  const ends = [WEST + 0.06, ...GATES.flatMap((g) => [g - GATE, g + GATE]), EAST - 0.1];
-  for (let i = 0; i < ends.length; i += 2) iron(k, ends[i], ends[i + 1], RAIL);
-  iron(k, 0, 0, 0, 0, (t) => [WEST + 0.04, LEVEL, RAIL + (MOUTH - RAIL) * t]);
-  for (const [a, b] of [[PATH[1], PATH[2]], [PATH[4], PATH[3]]]) iron(k, 0, 0, 0, 0, (t) => { const [x, z] = mix(a, b, t); return [x, slope(x), z]; });
-  for (const x of [8.0, 12.6, 17.2, 20.8]) { wood(k, IRON, 0).bar([x, 3.42, -3.4], [x, 2.98, -3.4], 0.014, 0.014); lantern(k, x, 2.62, -3.4); }
-  const [x, z] = SIGN, y = slope(x);
-  k.put(x, y, z, -Math.PI / 2, () => {
+export const buildHouse = async (k: Soup, print: Soup) => {
+  if (pace.due()) await pace.rest(); deck(k, print); if (pace.due()) await pace.rest(); roof(k); if (pace.due()) await pace.rest(); gable(k, print); if (pace.due()) await pace.rest(); walls(k, print); if (pace.due()) await pace.rest(); far(k);
+  if (pace.due()) await pace.rest(); for (const x of POSTS) post(k, x, RAIL - 0.12, 3.3);
+  if (pace.due()) await pace.rest(); const ends = [WEST + 0.06, ...GATES.flatMap((g) => [g - GATE, g + GATE]), EAST - 0.1];
+  if (pace.due()) await pace.rest(); for (let i = 0; i < ends.length; i += 2) iron(k, ends[i], ends[i + 1], RAIL);
+  if (pace.due()) await pace.rest(); iron(k, 0, 0, 0, 0, (t) => [WEST + 0.04, LEVEL, RAIL + (MOUTH - RAIL) * t]);
+  if (pace.due()) await pace.rest(); for (const [a, b] of [[PATH[1], PATH[2]], [PATH[4], PATH[3]]]) iron(k, 0, 0, 0, 0, (t) => { const [x, z] = mix(a, b, t); return [x, slope(x), z]; });
+  if (pace.due()) await pace.rest(); for (const x of [8.0, 12.6, 17.2, 20.8]) { wood(k, IRON, 0).bar([x, 3.42, -3.4], [x, 2.98, -3.4], 0.014, 0.014); lantern(k, x, 2.62, -3.4); }
+  if (pace.due()) await pace.rest(); const [x, z] = SIGN, y = slope(x);
+  if (pace.due()) await pace.rest(); k.put(x, y, z, -Math.PI / 2, () => {
     wood(k, DARK, 0.05); for (const s of [-0.62, 0.62]) k.box(s, 1.3, 0, 0.12, 2.6, 0.12); k.box(0, 2.62, 0, 1.6, 0.14, 0.16);
     for (const s of [-1, 1]) shingles(k, [s * 0.4, 2.62], [0, 2.98], -0.92, 0.92);
     wood(k, DARK, 0).box(0, 1.96, 0, 1.14, 0.9, 0.05);

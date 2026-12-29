@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { pace } from "../../core/pace";
 import { add, M, type Kit, type Q } from "./kit";
 import { frame, HEART, LENGTH, LOW, point, S, SHIFT, type V } from "./path";
 
@@ -8,18 +9,19 @@ export const local = (s: number, x: number, y: number, z = 0): V => { frame(s, m
 const span = (a: number, b: number, step: number) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
 export const GAUGE = 0.5, PIT = -4.7;
 
-export const track = (k: Kit, low: boolean) => {
-  const steel = { c: "#5c6f8c", rough: 0.35, mode: M.rail }, ss = span(0, LENGTH, low ? 0.9 : 0.55);
-  k.use(steel); for (const e of [-1, 1]) k.pipe(ss.map((s) => local(s, e * GAUGE, -0.05)), 0.055, 6);
-  k.use({ ...steel, c: "#3f4c62" }); k.pipe(ss.map((s) => local(s, 0, -0.42)), 0.1, 6);
-  for (const s of span(0, LENGTH - 0.75, low ? 1.1 : 0.75)) { for (const e of [-1, 1]) k.bar(local(s, e * GAUGE, -0.08), local(s, 0, -0.4), 0.05); if (!low) k.quad(local(s, -0.42, -0.13, -0.13), local(s, 0.42, -0.13, -0.13), local(s, 0.42, -0.13, 0.13), local(s, -0.42, -0.13, 0.13), { cell: 9 }); }
-  const P = span(S.oneTop, LENGTH, 0.5).map((s) => ({ s, p: point(s) }));
-  k.use({ c: "#39465a", rough: 0.5, mode: M.rail });
-  for (let s = S.oneTop + 2; s < S.home; s += low ? 13 : 8.5) for (const e of s > S.two - 1 && s < S.twoTop + 1 ? [] : [-1, 1]) {
+export const track = async (k: Kit, low: boolean) => {
+  if (pace.due()) await pace.rest(); const steel = { c: "#5c6f8c", rough: 0.35, mode: M.rail }, ss = span(0, LENGTH, low ? 0.9 : 0.55);
+  if (pace.due()) await pace.rest(); k.use(steel); for (const e of [-1, 1]) k.pipe(ss.map((s) => local(s, e * GAUGE, -0.05)), 0.055, 6);
+  if (pace.due()) await pace.rest(); k.use({ ...steel, c: "#3f4c62" }); k.pipe(ss.map((s) => local(s, 0, -0.42)), 0.1, 6);
+  if (pace.due()) await pace.rest(); for (const s of span(0, LENGTH - 0.75, low ? 1.1 : 0.75)) { for (const e of [-1, 1]) k.bar(local(s, e * GAUGE, -0.08), local(s, 0, -0.4), 0.05); if (!low) k.quad(local(s, -0.42, -0.13, -0.13), local(s, 0.42, -0.13, -0.13), local(s, 0.42, -0.13, 0.13), local(s, -0.42, -0.13, 0.13), { cell: 9 }); }
+  if (pace.due()) await pace.rest(); const P = span(S.oneTop, LENGTH, 0.5).map((s) => ({ s, p: point(s) }));
+  if (pace.due()) await pace.rest(); k.use({ c: "#39465a", rough: 0.5, mode: M.rail });
+  if (pace.due()) await pace.rest(); for (let s = S.oneTop + 2; s < S.home; s += low ? 13 : 8.5) for (const e of s > S.two - 1 && s < S.twoTop + 1 ? [] : [-1, 1]) {
+    if (pace.due()) await pace.rest();
     const a = local(s, e * 0.1, -0.5), foot: V = [a[0] + (a[0] / 20) * 0.2, PIT, a[2]], clear = P.every((q) => Math.abs(q.s - s) < 4 || q.p.y > a[1] || Math.min(Math.hypot(q.p.x - a[0], q.p.z - a[2]), Math.hypot(q.p.x - foot[0] - e * 0.25, q.p.z - foot[2])) > (q.s > S.home - 1 ? 2.5 : 1.7));
     if (!clear || a[1] < PIT + 0.7 || (Math.abs(a[0]) < 18.4 && a[2] < 65.6)) continue; k.pipe([a, [foot[0] + e * 0.25, foot[1], foot[2]]], 0.075, 6);
   }
-  k.use({ c: "#7a7d85", rough: 0.4 }); for (const [a, b] of [[S.one - 1, S.oneTop + 0.5], [S.two - 1, S.twoTop + 0.5], [S.three - 1, S.top]]) for (const s of span(a, b, 0.4)) k.bar(local(s, 0, -0.16, -0.12), local(s, 0, -0.16, 0.12), 0.07, 0.03);
+  if (pace.due()) await pace.rest(); k.use({ c: "#7a7d85", rough: 0.4 }); for (const [a, b] of [[S.one - 1, S.oneTop + 0.5], [S.two - 1, S.twoTop + 0.5], [S.three - 1, S.top]]) for (const s of span(a, b, 0.4)) k.bar(local(s, 0, -0.16, -0.12), local(s, 0, -0.16, 0.12), 0.07, 0.03);
 };
 
 const ribs = (k: Kit, from: number, to: number, sec: Q[], look: Parameters<Kit["use"]>[0], step = 0.8, wrap = 1) => {
@@ -53,10 +55,11 @@ export const wonder = (k: Kit, at: V, eye: V, size: number, mode: number, tone: 
   const d = new T.Vector3(...eye).sub(new T.Vector3(...at)).normalize(), x = new T.Vector3(0, 1, 0).cross(d).normalize(), y = d.clone().cross(x); x.applyAxisAngle(y, tip); y.applyAxisAngle(x, tip * 0.9);
   const p = (i: number, j: number): V => new T.Vector3(...at).addScaledVector(x, (i * size) / 2).addScaledVector(y, (j * size) / 2).toArray() as V; k.use({ c: tone, mode, glow }); k.one([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], [[-1, -1], [1, -1], [1, 1], [-1, 1]], d.toArray() as V);
 };
-export const catwalk = (k: Kit) => {
-  const P = span(0, LENGTH, 0.5).map((s) => ({ s, p: point(s) })), clear = (s: number) => { const a = local(s, -1.5, 0.4); return Math.hypot(a[0], a[2] - HEART) < 33.4 && !(Math.abs(a[0]) < 14.6 && a[2] < 65.4 && a[1] < 5) && P.every((q) => Math.abs(q.s - s) < 7 || Math.abs(q.s - s) > LENGTH - 7 || Math.hypot(q.p.x - a[0], q.p.z - a[2]) > 1.75 || q.p.y - a[1] > 2.2 || a[1] - q.p.y > 2.4); };
-  const ss = span(S.oneTop + 1, S.home - 1, 1.1), ok = ss.map((s) => !(s > S.two - 3 && s < S.twoTop - 4) && clear(s)), rail = (i: number, x: number, y: number) => local(ss[i], x, y);
-  for (let i = 1; i < ss.length; i++) {
+export const catwalk = async (k: Kit) => {
+  if (pace.due()) await pace.rest(); const P = span(0, LENGTH, 0.5).map((s) => ({ s, p: point(s) })), clear = (s: number) => { const a = local(s, -1.5, 0.4); return Math.hypot(a[0], a[2] - HEART) < 33.4 && !(Math.abs(a[0]) < 14.6 && a[2] < 65.4 && a[1] < 5) && P.every((q) => Math.abs(q.s - s) < 7 || Math.abs(q.s - s) > LENGTH - 7 || Math.hypot(q.p.x - a[0], q.p.z - a[2]) > 1.75 || q.p.y - a[1] > 2.2 || a[1] - q.p.y > 2.4); };
+  if (pace.due()) await pace.rest(); const ss = span(S.oneTop + 1, S.home - 1, 1.1), ok = ss.map((s) => !(s > S.two - 3 && s < S.twoTop - 4) && clear(s)), rail = (i: number, x: number, y: number) => local(ss[i], x, y);
+  if (pace.due()) await pace.rest(); for (let i = 1; i < ss.length; i++) {
+    if (pace.due()) await pace.rest();
     if (!ok[i] || !ok[i - 1]) continue;
     k.use({ c: "#54565e", rough: 0.6, mode: M.floor }); k.quad(rail(i - 1, -1.95, -0.3), rail(i, -1.95, -0.3), rail(i, -1.05, -0.3), rail(i - 1, -1.05, -0.3), { cell: 9 });
     k.use({ c: "#6d7078", rough: 0.4, mode: M.rail }); for (const y of [0.25, 0.72]) k.bar(rail(i - 1, -1.95, y), rail(i, -1.95, y), 0.035); if (i % 2) k.bar(rail(i, -1.95, -0.3), rail(i, -1.95, 0.72), 0.035);

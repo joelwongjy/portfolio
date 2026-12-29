@@ -9,7 +9,8 @@ import { bubbleMaterial, fishMaterial, jellyMaterial, ORDER, rayMaterial, seaMat
 const TAU = Math.PI * 2, step = T.MathUtils.smoothstep, mix = T.MathUtils.lerp;
 const range = (n: number, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 const BASE = WL - 5.6, FIELD = { x: 124, z: -304, w: 124, h: 72 };
-const field = (() => { const [w, h] = [FIELD.w + 1, FIELD.h + 1], out: { d: number; s: number }[] = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.push(apart(FIELD.x + i, FIELD.z + j)); return (x: number, z: number) => out[Math.max(0, Math.min(h - 1, Math.round(z - FIELD.z))) * w + Math.max(0, Math.min(w - 1, Math.round(x - FIELD.x)))]; })();
+let grid: { d: number; s: number }[] | null = null;
+const field = (x: number, z: number) => { const w = FIELD.w + 1, h = FIELD.h + 1; if (!grid) { grid = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) grid.push(apart(FIELD.x + i, FIELD.z + j)); } return grid[Math.max(0, Math.min(h - 1, Math.round(z - FIELD.z))) * w + Math.max(0, Math.min(w - 1, Math.round(x - FIELD.x)))]; };
 export const bed = (x: number, z: number) => { const { d } = field(x, z); return BASE + (noise(x * 0.16, z * 0.16) - 0.4) * 0.9 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.25 + step(d, 3, 9) * (0.3 + noise(x * 0.11 + 9, z * 0.11) * 1.7) + step(d, 11, 17) * 1.8; };
 
 const stone = (k: Soup, x: number, y: number, z: number, w: number, h: number, d: number, c: string, seed: number, dark: number, n = 10) => {

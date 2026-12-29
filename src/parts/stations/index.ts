@@ -28,7 +28,7 @@ export const build: Build = async (ctx) => {
   const add = (to: T.Object3D, name: string, s: Soup, m: T.Material, cast = true) => { const mesh = new T.Mesh(s.geometry(), m); mesh.name = name; mesh.castShadow = cast; mesh.receiveShadow = true; to.add(mesh); return mesh; };
   const mono = new Soup(), pane = new Soup(), print = new Soup(), distant = new Soup(), stage = new Soup(), top = new Soup();
   await ctx.rest();
-  buildMono(mono, pane, print);
+  await buildMono(mono, pane, print);
   await ctx.rest();
   buildMonoFar(distant);
   await ctx.rest();

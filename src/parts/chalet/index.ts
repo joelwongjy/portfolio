@@ -37,7 +37,7 @@ export const build: Build = async (ctx) => {
   const add = (to: T.Object3D, name: string, k: Soup, m: T.Material, cast = true) => { const o = new T.Mesh(k.geometry(), m); o.name = `chalet-${name}`; o.castShadow = cast; o.receiveShadow = true; to.add(o); return o; };
   const house = new Soup(), print = new Soup(), thin = new Soup(), leaf = new Soup();
   await ctx.rest();
-  buildHouse(house, print); await ctx.rest(); buildFar(thin); await ctx.rest(); gateLeaf(leaf);
+  await buildHouse(house, print); await ctx.rest(); buildFar(thin); await ctx.rest(); gateLeaf(leaf);
   await ctx.rest();
   const stand = new T.Group(); await ctx.rest(); stand.position.set(DESK[0], LEVEL, DESK[1]); await ctx.rest(); stand.rotation.y = Math.PI; near.add(stand); await ctx.rest(); stand.add(work); await ctx.rest(); near.updateMatrixWorld(true);
   await ctx.rest();

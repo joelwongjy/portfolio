@@ -53,7 +53,7 @@ export const build: Build = async (ctx) => {
   const rocks = new Soup(); await ctx.rest(); buildCliff(rocks); await ctx.rest(); buildRuin(rocks);
   await ctx.rest();
   const stone = new T.Mesh(rocks.geometry(), stoneMaterial(ctx)); await ctx.rest(); stone.name = "stone"; stone.castShadow = stone.receiveShadow = true;
-  const beasts = await buildBeasts(solid, () => ctx.calm && !river.started, ctx.rest);
+  const beasts = await buildBeasts(solid, () => ctx.calm && !river.started, ctx.rest, made.beasts);
   await ctx.rest();
   close.add(stone, beasts.group, buildFalls(ctx, clock), buildMist(clock, [...Array.from({ length: 16 }, (_, i): [number, number, number, number] => { const p = way[Math.floor(((i + 0.5) / 16) * way.length)]; return [p.x, p.z, i * 1.7, 7 + (i % 3) * 2]; }), [FALL.x, FALL.z + 2, 3, 7], [FALL.x + 2, FALL.z + 3, 9, 6]]));
   await ctx.rest();

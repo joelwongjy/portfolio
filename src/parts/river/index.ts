@@ -27,7 +27,7 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   const coat = buildMaterial(ctx, true), part = (g: T.BufferGeometry, parent: T.Object3D, name: string) => { const m = new T.Mesh(g, coat); m.name = name; m.castShadow = m.receiveShadow = true; m.userData.moves = true; parent.add(m); return m; };
   await ctx.rest();
-  part(buildBoat(), boat, "river-boat-body");
+  part(await buildBoat(), boat, "river-boat-body");
   await ctx.rest();
   const wheel = part(buildWheel(), boat, "river-paddle"); await ctx.rest(); wheel.position.set(0, WHEEL.y, WHEEL.z);
   await ctx.rest();

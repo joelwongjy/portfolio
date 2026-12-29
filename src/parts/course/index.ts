@@ -38,13 +38,14 @@ export const build: Build = async (ctx) => {
   const traffic = new Traffic(), cars = new Fittings(), frames = Array.from({ length: COUNT }, () => new T.Group()), mine = frames[MINE], eye = ctx.camera.position;
   await ctx.rest();
   const close2 = () => eye.distanceToSquared(mine.position) < 45 ** 2;
-  frames.forEach((f, i) => {
+  for (const [i, f] of frames.entries()) {
+    await ctx.rest();
     f.rotation.order = "YXZ";
     group.add(f);
     const [paint, trim] = PAINTS[i % PAINTS.length], plate = print.at[`plate${i}`];
     if (i === MINE) cars.add("mine", f, shape((s) => { body(s, paint, trim, plate, true); dash(s, print.at); }));
     else cars.add(`car${i}`, f, shape((s) => { body(s, paint, trim, plate, false); if (i % 5) rider(s, -0.21, i % 3 ? 1 : 0.84, i * 5 + 1); if (i % 3) rider(s, 0.22, i % 2 ? 0.8 : 0.96, i * 3 + 2); }));
-  });
+  }
   await ctx.rest();
   const wheels = [-1, 1].map((e) => { const w = cars.add(`front${e}`, mine, shape((s) => frontWheel(s, e))); w.position.set(e * WHEELS.x, 0, WHEELS.front); return w; });
   await ctx.rest();

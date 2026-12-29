@@ -1,3 +1,4 @@
+import { pace } from "../../core/pace";
 import { dim, door, Frame, type Kit, rgb, type Rgb, type V2 } from "../castle/kit";
 import { hole, lantern, light, merlons, timberDoor } from "../castle/trim";
 import { BEAM, BRICK, BROWN, CREAM, DARK, FLOOR, GREY, hipped, joists, PLASTER, PLUM, quoin, ROCK, SAND, TAN, THATCH, timber, voussoirs, WARM, WHITE } from "./kit";
@@ -47,6 +48,6 @@ const run = (k: Kit, s: Run) => {
     if (s.roof !== false && rise && L > 2.3) hipped(f, 0, L, depth, eave, rise * Math.min(1, L / 4.6 + 0.25), { tint: roofs[look], tile: k.fine ? 0.24 : 0.5, row: look === "plain" ? 0.34 : 0.2 });
   });
 };
-export const walls = (k: Kit) => {
-  for (const side of [EAST, WEST]) { for (const s of side) run(k, s); k.lid(PLASTER, ring(side), side === EAST ? 4.62 : 4.9, rgb(120, 116, 110)); }
+export const walls = async (k: Kit) => {
+  for (const side of [EAST, WEST]) { for (const s of side) { if (pace.due()) await pace.rest(); run(k, s); } k.lid(PLASTER, ring(side), side === EAST ? 4.62 : 4.9, rgb(120, 116, 110)); }
 };

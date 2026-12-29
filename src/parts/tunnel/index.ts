@@ -28,11 +28,11 @@ export const build: Build = async (ctx) => {
   const add = async (name: string, k: Zone, m: T.Material, from: number, to: number, order = 900) => { const mesh = new T.Mesh(await k.baked(), m); mesh.name = name; mesh.visible = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = order; group.add(mesh); const back = new T.Mesh(mesh.geometry, veil); back.name = `${name}/veil`; back.visible = false; back.matrixAutoUpdate = false; back.renderOrder = 890; if (order === 900) group.add(back); return { mesh, back, from, to }; };
   const a = zone(0.1, 0.105, 0.12), b = zone(0.1, 0.105, 0.12), c = zone(0.012, 0.016, 0.034), d = zone(0, 0, 0), lips = zone(0.05, 0.055, 0.07);
   await ctx.rest();
-  passage(a, NORTH.from, NORTH.to, PLAIN, { left: [WORLD] }); await ctx.rest(); north(a, glass, low);
+  passage(a, NORTH.from, NORTH.to, PLAIN, { left: [WORLD] }); await ctx.rest(); await north(a, glass, low);
   await ctx.rest();
-  passage(b, START, 436, PLAIN, { right: [LENS, STORE] }); await ctx.rest(); passage(b, 436, DOME, COLD); await ctx.rest(); south(b, glass, low); await ctx.rest(); shut(b, 436, "#1f2330");
+  passage(b, START, 436, PLAIN, { right: [LENS, STORE] }); await ctx.rest(); passage(b, 436, DOME, COLD); await ctx.rest(); await south(b, glass, low); await ctx.rest(); shut(b, 436, "#1f2330");
   await ctx.rest();
-  space(c, DOME, TUBE.from, low);
+  await space(c, DOME, TUBE.from, low);
   await ctx.rest();
   tube(d, TUBE.from, TUBE.to, low);
   await ctx.rest();

@@ -18,7 +18,7 @@ export const build: Build = async (ctx) => {
     const k = new Kit(fine), to = new T.Group();
     await ctx.rest();
     to.name = name;
-    walls(k); await ctx.rest(); fronts(k); await ctx.rest(); signs(k, fonts);
+    await walls(k); await ctx.rest(); fronts(k); await ctx.rest(); signs(k, fonts);
     await ctx.rest();
     for (const [m, s] of k.soups) {
       const cast = s.sunless(mats[m].side === T.DoubleSide), g = s.geometry(m), mesh = new T.Mesh(g, mats[m]);

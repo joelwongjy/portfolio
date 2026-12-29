@@ -58,18 +58,19 @@ export const build: Build = async (ctx) => {
   const deskA = buildDesk("spins.desk", stand(fly, LANE.desk, LANE.at), flight, person, true), deskB = buildDesk("spins.cups", stand(cups, HUT.desk, HUT.at), tea, person, false);
 
   await ctx.rest();
-  const pair = (make: (q?: number) => T.BufferGeometry, at: T.Object3D[], q = 0.45) => ({ shape: make(), rough: make(q), at });
-  const model = await cast(), herd = [pair((q) => elephant(model, q), cars)];
-  for (const [k, c] of CLOTH.entries()) { herd.push(pair((q) => saddle(model, c, q), cars.filter((_, i) => i % CLOTH.length === k), 0.55)); await ctx.rest(); }
+  const pair = async (make: (q?: number) => T.BufferGeometry, at: T.Object3D[], q = 0.45) => { await ctx.rest(); const shape = make(); await ctx.rest(); return { shape, rough: make(q), at }; };
+  const model = await cast(), herd = [await pair((q) => elephant(model, q), cars)];
+  for (const [k, c] of CLOTH.entries()) { herd.push(await pair((q) => saddle(model, c, q), cars.filter((_, i) => i % CLOTH.length === k), 0.55)); await ctx.rest(); }
+  const bowls = []; for (const k of STYLES.keys()) bowls.push(await pair((q) => cup(k, q), all.filter((_, i) => (i * 5 + Math.floor(i / 6) * 2) % STYLES.length === k), 0.42));
   const crowd = new Crowd([
-    pair(rotor, [hub]), pair(rib, ribs), pair(arm, arms), { shape: stick(), at: [lever] }, pair(bigTable, [big]), pair(smallTable, tables), pair(wheel, rounds, 0.3),
+    await pair(rotor, [hub]), await pair(rib, ribs), await pair(arm, arms), { shape: stick(), at: [lever] }, await pair(bigTable, [big]), await pair(smallTable, tables), await pair(wheel, rounds, 0.3),
     ...herd,
-    ...STYLES.map((_, k) => pair((q) => cup(k, q), all.filter((_, i) => (i * 5 + Math.floor(i / 6) * 2) % STYLES.length === k), 0.42)),
+    ...bowls,
     { shape: gateLeaf(wide[0], "#4246a0", "#5a5cb4"), at: [doors[0]] }, { shape: gateLeaf(wide[1], "#7fbfa6", "#8fcab2"), at: [doors[1]] },
     ...deskA.items, ...deskB.items,
   ], paint, eye, ctx.low ? 4 : 8);
   await ctx.rest();
-  const still = [new T.Mesh(flyerStill(), paint), new T.Mesh(cupsStill(), paint)], pool = water(ctx), drops = [fly, cups];
+  const still = [new T.Mesh(flyerStill(), paint)]; await ctx.rest(); still.push(new T.Mesh(cupsStill(), paint)); await ctx.rest(); const pool = water(ctx), drops = [fly, cups];
   await ctx.rest();
   still.forEach((m, i) => { m.name = `spins-still-${i}`; m.castShadow = m.receiveShadow = true; m.position.copy(drops[i].position); });
   await ctx.rest();

@@ -28,8 +28,8 @@ export const jobs = {
   wood: async (low: boolean) => (await import("../parts/wood/shapes")).shapes(low ? 0.6 : 1),
   subs: async (low: boolean) => (await import("../parts/subs/sea")).depths(low),
   jungle: async (low: boolean) => {
-    const [{ land }, { nursery }] = await Promise.all([import("../parts/jungle/land"), import("../parts/jungle/plants")]);
-    return { bank: land(), ...nursery(low) };
+    const [{ land }, { nursery }, { hides }] = await Promise.all([import("../parts/jungle/land"), import("../parts/jungle/plants"), import("../parts/jungle/beasts")]);
+    return { bank: land(), beasts: hides(), ...nursery(low) };
   },
   river: async (low: boolean) => {
     const { nursery, soil } = await import("../parts/river/land");

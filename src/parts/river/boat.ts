@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { pace } from "../../core/pace";
 import type { P } from "../../core/plan";
 import type { V } from "../moat/kit";
 import { back, CABINS, D, front, GATE, half, holes, HOUSE, ringOf, ROOM, side, STACK, STAIRS, STERN, WHEEL, WIDE } from "./shape";
@@ -127,18 +128,18 @@ const stacks = (s: Yard) => {
   s.metal(GOLD, 0.35).turn([[0.46, -0.03], [0.5, 0], [0.46, 0.03], [0.4, 0], [0.46, -0.03]], [0, 0, 0], 4);
 };
 
-export const buildBoat = () => {
-  const s = new Yard();
-  hull(s);
-  for (const d of [0, 1, 2]) { deckAt(s, d); cabin(s, d); }
-  for (const d of [0, 1]) for (const e of [-1, 1]) {
+export const buildBoat = async () => {
+  if (pace.due()) await pace.rest(); const s = new Yard();
+  if (pace.due()) await pace.rest(); hull(s);
+  if (pace.due()) await pace.rest(); for (const d of [0, 1, 2]) { if (pace.due()) await pace.rest(); deckAt(s, d); if (pace.due()) await pace.rest(); cabin(s, d); }
+  if (pace.due()) await pace.rest(); for (const d of [0, 1]) for (const e of [-1, 1]) {
     const ps = spread(d + 1, 0.16).map(([x, z]): P => [e * x, z]);
     ps.forEach(([x, z], i) => { if (!(d === 0 && e < 0 && z > GATE.z0 - 0.05 && z < GATE.z1 + 0.05)) s.post(x, z, D[d], D[d + 1] - 0.2); if (i) s.lace(ps[i - 1], [x, z], D[d + 1] - 0.2); });
     if (e > 0) s.lace([-ps[0][0], ps[0][1]], ps[0], D[d + 1] - 0.2, 0.4);
   }
-  stairs(s); house(s); stacks(s);
-  s.coat(BLACK, 0.5).tube([[0, 1, -13.9], [0, 5.2, -14.3], [0, 9.4, -14.6]], (f) => 0.07 - f * 0.035, 8); s.metal(GOLD).turn([[0.001, 0], [0.1, 0.1], [0.001, 0.2]], [0, 9.38, -14.6], 10);
-  for (const e of [-1, 1]) {
+  if (pace.due()) await pace.rest(); stairs(s); house(s); stacks(s);
+  if (pace.due()) await pace.rest(); s.coat(BLACK, 0.5).tube([[0, 1, -13.9], [0, 5.2, -14.3], [0, 9.4, -14.6]], (f) => 0.07 - f * 0.035, 8); s.metal(GOLD).turn([[0.001, 0], [0.1, 0.1], [0.001, 0.2]], [0, 9.38, -14.6], 10);
+  if (pace.due()) await pace.rest(); for (const e of [-1, 1]) {
     s.white().box(e * 3.35, 1.35, 13.4, 0.42, 0.75, 3.2, 0.03); s.coat(GOLD, 0.5).box(e * 3.58, 1.35, 13.4, 0.03, 0.12, 3.0);
     s.coat(RED, 0.5).tube([[e * 3.8, 4.2, 9], [e * 3.7, 6.2, 11.8], [e * 3.4, 1.9, 15]], 0.045, 6);
     for (let i = 0; i < 5; i++) s.coat("#6b4a2f", 0.8).turn([[0.3, 0], [0.36, 0.3], [0.36, 0.5], [0.3, 0.8], [0.001, 0.8]], [e * (1.9 + (i % 2) * 0.75), D[0], -6.3 - Math.floor(i / 2) * 0.72 + (e > 0 ? 0 : 0.2)].map((v, k) => (k === 2 ? Math.max(v, e < 0 ? -6.4 : -7.6) : v)) as V, 12);
