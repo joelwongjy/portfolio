@@ -77,8 +77,8 @@ export const build: Build = async (ctx: Ctx) => {
     cubes.clean(cube, tidy);
     const next = pmrem.fromCubemap(tidy.texture, spare);
     let good: boolean | undefined = now ? cubes.sound(next) : undefined;
-    const reply = now ? null : cubes.heard(next);
-    while (good === undefined) { yield; good = reply!(); }
+    if (!now) cubes.heard(next).then((v) => { good = v; }, () => { good = false; });
+    while (good === undefined) yield;
     if (good) { spare = envs[i]; envs[i] = next; } else spare = next;
     envs[3] ??= pmrem.fromCubemap(tidy.texture);
     shown = -1;

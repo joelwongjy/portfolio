@@ -309,8 +309,8 @@ export const buildCubes = (renderer: T.WebGLRenderer) => {
   return {
     mix(a: T.Texture, b: T.Texture, to: T.WebGLCubeRenderTarget, k: number) { mix.uniforms.a.value = a; mix.uniforms.b.value = b; mix.uniforms.k.value = k; run(mix, to, to.texture.mipmaps!.length); },
     clean(from: T.WebGLCubeRenderTarget, to: T.WebGLCubeRenderTarget) { clean.uniforms.a.value = from.texture; clean.uniforms.texel.value = 1 / from.width; run(clean, to, 1); },
-    heard(env: T.WebGLCubeRenderTarget) {
-      const gl = renderer.getContext() as WebGL2RenderingContext, was = renderer.getRenderTarget(), ends = [0, env.texture.mipmaps!.length - 1];
+    async heard(env: T.WebGLCubeRenderTarget) {
+      const was = renderer.getRenderTarget(), ends = [0, env.texture.mipmaps!.length - 1];
       quad.material = probe;
       probe.uniforms.a.value = env.texture;
       const reads = ends.map((lod, i) => {
@@ -318,31 +318,10 @@ export const buildCubes = (renderer: T.WebGLRenderer) => {
         probe.uniformsNeedUpdate = true;
         renderer.setRenderTarget(pair[i]);
         renderer.render(stage, flat);
-        const store = gl.createBuffer();
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, store);
-        gl.bufferData(gl.PIXEL_PACK_BUFFER, 8, gl.STREAM_READ);
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.HALF_FLOAT, 0);
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        return store;
+        return renderer.readRenderTargetPixelsAsync(pair[i], 0, 0, 1, 1, new Uint16Array(4));
       });
       renderer.setRenderTarget(was);
-      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      return (): boolean | undefined => {
-        const state = fence ? gl.clientWaitSync(fence, 0, 0) : gl.WAIT_FAILED;
-        if (state === gl.TIMEOUT_EXPIRED) return;
-        gl.deleteSync(fence);
-        const good = state !== gl.WAIT_FAILED && !gl.isContextLost() && reads.map((store) => {
-          const q = new Uint16Array(4);
-          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, store);
-          gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, q);
-          const sum = T.DataUtils.fromHalfFloat(q[0]) + T.DataUtils.fromHalfFloat(q[1]) + T.DataUtils.fromHalfFloat(q[2]);
-          return Number.isFinite(sum) && sum > 0.0005 && sum < 120;
-        }).every(Boolean);
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        for (const store of reads) gl.deleteBuffer(store);
-        return good;
-      };
+      return (await Promise.all(reads)).every((v) => { const q = v as Uint16Array, sum = T.DataUtils.fromHalfFloat(q[0]) + T.DataUtils.fromHalfFloat(q[1]) + T.DataUtils.fromHalfFloat(q[2]); return Number.isFinite(sum) && sum > 0.0005 && sum < 120; });
     },
     sound(env: T.WebGLCubeRenderTarget) {
       const was = renderer.getRenderTarget();
