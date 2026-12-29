@@ -39,7 +39,7 @@ const show = (g: Frame, k: Front, wood: Rgb, panel: Rgb, trim: Rgb, kind: Glass,
   const m = Math.max(2, Math.round(L / 0.42)), t = (b - a) / m;
   for (let i = 0; i < m; i++) plate(g, { u: a + t * (i + 0.5), v: 2.39, w: t, h: TOP - 2.45 }, trim, k.style === "columns" ? "dark" : "stained", 0.06, 0.018);
   g.box("paint", 0, L, TOP - 0.065, TOP + 0.02, -0.1, 0.03, trim);
-  if (gold && WORDS[gold]) { const w = Math.min(L * 0.72, 1.5); word(g, gold, L / 2, low + 0.62, -0.055, w); }
+  if (gold && WORDS[gold]) { const w = Math.min(s * 0.84, 1.5); word(g, gold, a + s * (Math.floor(n / 2) + 0.5), low + 0.62, -0.055, w); }
   grime(g, 0, L, 0.62, 0.5, 0.032, 0.4, "damp");
 };
 const door = (g: Frame, k: Front, wood: Rgb, panel: Rgb, trim: Rgb, kind: Glass) => {
