@@ -7,6 +7,7 @@ import { cave } from "./core/cave";
 import { AVENUE_WEST } from "./core/tomorrow-plan";
 import { pace } from "./core/pace";
 import { freshRide, SUN } from "./core/tools";
+import { makeTrail } from "./core/trail";
 import { ridesOf } from "./core/rides";
 import { stoke } from "./warm";
 import type { Build, Ctx, Part, Ride } from "./core/types";
@@ -126,6 +127,8 @@ await Promise.all(names.filter((n) => !staged || !LATE.includes(n)).map(async (n
   const part = await erect(n);
   if (part) scene.add(part.group);
 }));
+const trail = makeTrail(renderer);
+for (const [n, p] of Object.entries(ctx.parts)) if (n !== "people") trail.watch(p.group);
 if (!ctx.parts.light?.render) {
   scene.background = new T.Color("#a9c3dc");
   const sun = new T.DirectionalLight("#ffe9c8", 3.4);
@@ -255,6 +258,7 @@ const frame = (dt: number) => {
   zone();
   if (ctx.parts.light?.render) ctx.parts.light.render(dt);
   else renderer.render(scene, camera);
+  trail.keep();
   (ctx.parts.guest?.shown as (() => void) | undefined)?.();
 };
 if (!query.has("still")) {
@@ -308,6 +312,7 @@ const settle = async () => {
     if (!part) continue;
     claims[n]?.();
     made.push(part);
+    trail.watch(part.group);
     await ctx.rest();
     for (const t of cache.values()) if (!done.has(t) && t.image) {
       done.add(t);
@@ -325,7 +330,7 @@ const settle = async () => {
     scene.add(part.group);
     await ctx.rest();
   }
-  for (const part of made) { await part.after?.(); await ctx.rest(); }
+  for (const part of made) { await part.after?.(); trail.watch(part.group); await ctx.rest(); }
   (ctx.parts.drive as Part & { recount?: () => void })?.recount?.();
   await ctx.rest();
   slicing = false;
@@ -337,7 +342,7 @@ if (staged) settle();
 else document.documentElement.dataset.whole = "true";
 
 (window as unknown as { game: unknown }).game = {
-  ctx, T, poses,
+  ctx, T, poses, trail,
   pose(p: string | Pose | null) {
     held = typeof p === "string" ? poses[p] : p;
     if (held) Object.assign(ctx.ride, { x: held[0], z: held[2], heading: held[3] });

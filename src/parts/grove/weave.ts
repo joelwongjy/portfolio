@@ -86,52 +86,113 @@ export class Weave {
   }
 }
 
-const eye = new T.Vector3(), M = new T.Matrix4();
 export type Plant = { shape: number; x: number; y: number; z: number; yaw: number; size: number; tint: Tint; near: number; tilt?: number };
-type Inner = { _multiDrawCounts: Int32Array; _multiDrawCount: number; _indirectTexture: T.DataTexture; _updateDrawParameters(c: T.Camera, g: T.BufferGeometry, m: T.Material): void };
+type Inner = { _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _indirectTexture: T.DataTexture };
+type Multi = { multiDrawElementsWEBGL(mode: number, counts: Int32Array, a: number, type: number, starts: Int32Array, b: number, n: number): void; multiDrawElementsInstancedWEBGL(mode: number, counts: Int32Array, a: number, type: number, starts: Int32Array, b: number, many: Int32Array, c: number, n: number): void };
+
+const TIERS = 48, TOP = 1.4, M = new T.Matrix4(), eye = new T.Vector3(), ball = new T.Sphere(), sight = new T.Frustum();
+const below = (ranks: Float32Array, k: number) => { let a = 0, b = ranks.length; while (a < b) { const m = (a + b) >> 1; if (ranks[m] < k) a = m + 1; else b = m; } return a; };
+let crowd: Int32Array | null = null;
+const taught = new WeakMap<T.WebGLRenderer, boolean>();
+const teach = (renderer: T.WebGLRenderer) => {
+  const known = taught.get(renderer);
+  if (known !== undefined) return known;
+  const multi = renderer.getContext().getExtension("WEBGL_multi_draw") as Multi | null;
+  taught.set(renderer, Boolean(multi));
+  if (!multi) return false;
+  const draw = multi.multiDrawElementsWEBGL.bind(multi), many = multi.multiDrawElementsInstancedWEBGL.bind(multi);
+  multi.multiDrawElementsWEBGL = (mode, counts, a, type, starts, b, n) => {
+    if (!crowd) return draw(mode, counts, a, type, starts, b, n);
+    many(mode, counts, a, type, starts, b, crowd, 0, n);
+    for (let i = 0; i < n; i++) renderer.info.render.triangles += (counts[i] * (crowd[i] - 1)) / 3;
+  };
+  return true;
+};
 
 export class Thicket extends T.BatchedMesh {
-  spots: { x: number; y: number; z: number; near: number; cast: boolean; ranks: Float32Array }[] = [];
   drawn = 0; seen = 0; mirrored = 0;
+  private at: Float32Array; private kind: Uint16Array; private tiers: Int32Array; private from: Int32Array; private ranks: Float32Array[];
+  private bin: Int32Array; private tally: Int32Array; private near: Float32Array; private many: Int32Array; private order: number[] = [];
   constructor(shapes: Shape[], plants: Plant[], material: T.Material, public depth: T.Material, public full: { value: number }, private want: { value: number }, private gaze: T.Camera, public shade: { value: number }, private dense: number) {
     super(plants.length, shapes.reduce((n, s) => n + s.geometry.attributes.position.count, 0), shapes.reduce((n, s) => n + s.geometry.index!.count, 0), material);
-    const ids = shapes.map((s) => { const id = this.addGeometry(s.geometry); s.geometry.dispose(); return id; }), up = new T.Vector3(0, 1, 0), lean = new T.Vector3(1, 0, 0), q = new T.Quaternion(), w = new T.Quaternion();
+    const ids = shapes.map((s) => { const id = this.addGeometry(s.geometry); s.geometry.dispose(); return id; }), up = new T.Vector3(0, 1, 0), lean = new T.Vector3(1, 0, 0), q = new T.Quaternion(), w = new T.Quaternion(), n = plants.length, bins = shapes.length * TIERS;
+    this.at = new Float32Array(n * 8); this.kind = new Uint16Array(n); this.ranks = shapes.map((s) => s.ranks);
+    this.from = Int32Array.from(ids, (id) => this.getGeometryRangeAt(id)!.start);
+    this.tiers = Int32Array.from({ length: bins }, (_, i) => { const r = shapes[Math.floor(i / TIERS)].ranks, t = i % TIERS; return t ? below(r, 2 ** (TOP - t / 3)) : r.length; });
+    this.bin = new Int32Array(n); this.tally = new Int32Array(bins); this.near = new Float32Array(bins); this.many = new Int32Array(n);
     for (const p of plants) {
-      const i = this.addInstance(ids[p.shape]);
+      const i = this.addInstance(ids[p.shape]), near = Math.abs(p.near);
       this.setMatrixAt(i, M.compose(new T.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw).multiply(w.setFromAxisAngle(lean, p.tilt ?? 0)), new T.Vector3(p.size, p.size, p.size)));
-      this.setColorAt(i, new T.Vector4(...p.tint, Math.abs(p.near)));
-      this.spots[i] = { x: p.x, y: p.y, z: p.z, near: Math.abs(p.near), cast: p.near > 0, ranks: shapes[p.shape].ranks };
+      this.setColorAt(i, new T.Vector4(...p.tint, near));
+      this.getBoundingSphereAt(ids[p.shape], ball)!.applyMatrix4(M);
+      this.at.set([ball.center.x, ball.center.y, ball.center.z, ball.radius, p.x, p.y, p.z, p.near > 0 ? near : -near], i * 8);
+      this.kind[i] = p.shape;
     }
+    const me = this as unknown as Inner, wide = Math.ceil(Math.sqrt(n * 2));
+    me._indirectTexture.dispose();
+    me._indirectTexture = new T.DataTexture(new Uint32Array(wide * wide), wide, wide, T.RedIntegerFormat, T.UnsignedIntType);
     this.customDepthMaterial = depth;
     this.castShadow = this.receiveShadow = true;
-    this.sortObjects = true;
     this.computeBoundingSphere();
     this.computeBoundingBox();
   }
-  private trim(fixed: number) {
-    const me = this as unknown as Inner, seat = me._indirectTexture.image.data as unknown as Uint32Array;
-    this.drawn = 0;
-    for (let j = 0; j < me._multiDrawCount; j++) {
-      const s = this.spots[seat[j]], k = fixed || Math.min(1, (s.near / Math.max(0.1, Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z))) ** 2) * this.full.value;
-      let a = 0, b = s.ranks.length;
-      while (a < b) { const m = (a + b) >> 1; if (s.ranks[m] < k) a = m + 1; else b = m; }
-      if (fixed && !s.cast) a = 0;
-      me._multiDrawCounts[j] = a * 6;
-      this.drawn += a * 2;
-    }
-  }
-  override onBeforeRender = (_: T.WebGLRenderer, __: T.Scene, camera: T.Camera, geometry: T.BufferGeometry, material: T.Material) => {
-    (this as unknown as Inner)._updateDrawParameters(camera, geometry, material);
+  private sow(renderer: T.WebGLRenderer, camera: T.Camera, fixed: number) {
+    const me = this as unknown as Inner, seat = me._indirectTexture.image.data as unknown as Uint32Array, { at, kind, bin, tally, near, tiers, many, order } = this, n = kind.length, planes = sight.planes, group = teach(renderer), full = this.full.value, wide = this.geometry.index!.array.BYTES_PER_ELEMENT;
+    sight.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     eye.setFromMatrixPosition(camera.matrixWorld);
+    tally.fill(0); near.fill(Infinity); order.length = 0;
+    let drawn = 0;
+    plant: for (let i = 0, o = 0; i < n; i++, o += 8) {
+      bin[i] = -1;
+      if (fixed && at[o + 7] < 0) continue;
+      const x = at[o], y = at[o + 1], z = at[o + 2], r = -at[o + 3];
+      for (let p = 0; p < 6; p++) { const f = planes[p], v = f.normal; if (v.x * x + v.y * y + v.z * z + f.constant < r) continue plant; }
+      const dx = at[o + 4] - eye.x, dy = at[o + 5] - eye.y, dz = at[o + 6] - eye.z, far = Math.max(0.01, dx * dx + dy * dy + dz * dz);
+      let b = kind[i] * TIERS;
+      if (!fixed) {
+        const t = Math.max(0, Math.min(TIERS - 1, Math.floor((TOP - Math.log2(Math.min(1, (at[o + 7] * at[o + 7]) / far) * full)) * 3)));
+        b += t;
+        if (!tiers[b]) continue;
+        drawn += tiers[b] + (t < TIERS - 1 ? tiers[b + 1] : tiers[b]);
+      }
+      bin[i] = b;
+      if (!tally[b]++) order.push(b);
+      if (far < near[b]) near[b] = far;
+    }
+    order.sort((a, b) => near[a] - near[b]);
+    let groups = group ? order.length : 0, put = 0;
+    if (!group) for (const b of order) groups += tally[b];
+    let g = 0;
+    for (const b of order) {
+      const s = Math.floor(b / TIERS), count = fixed ? below(this.ranks[s], fixed) : tiers[b], c = tally[b], start = this.from[s] * wide;
+      if (fixed) drawn += count * c * 2;
+      for (let j = group ? c - 1 : 0; j < c; j++) {
+        me._multiDrawStarts[g] = start;
+        me._multiDrawCounts[g] = count * 6;
+        many[g] = group ? c : 1;
+        seat[g] = groups + put + (group ? 0 : j);
+        g++;
+      }
+      tally[b] = groups + put;
+      put += c;
+    }
+    for (let i = 0; i < n; i++) if (bin[i] >= 0) seat[tally[bin[i]]++] = i;
+    me._multiDrawCount = g;
+    me._indirectTexture.needsUpdate = true;
+    this.drawn = drawn;
+    crowd = group ? many : null;
+  }
+  override onBeforeRender = (renderer: T.WebGLRenderer, _: T.Scene, camera: T.Camera) => {
     const main = camera === this.gaze;
     this.full.value = main ? this.want.value : this.want.value * 0.35;
-    this.trim(0);
+    this.sow(renderer, camera, 0);
     if (main) this.seen = this.drawn; else this.mirrored += this.drawn;
   };
-  override onBeforeShadow = (_: T.WebGLRenderer, __: T.Object3D, ___: T.Camera, camera: T.Camera, geometry: T.BufferGeometry, material: T.Material) => {
-    (this as unknown as Inner)._updateDrawParameters(camera, geometry, material);
+  override onAfterRender = () => { crowd = null; };
+  override onBeforeShadow = (renderer: T.WebGLRenderer, _: T.Object3D, __: T.Camera, camera: T.Camera) => {
     const box = camera as T.OrthographicCamera, wide = box.right - box.left;
     this.shade.value = this.dense * Math.min(1, Math.max(0.2, (FINE / wide) ** 2));
-    this.trim(this.shade.value);
+    this.sow(renderer, camera, this.shade.value);
   };
+  override onAfterShadow = () => { crowd = null; };
 }

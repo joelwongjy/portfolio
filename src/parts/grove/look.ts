@@ -44,6 +44,10 @@ const MOVE = `#include <begin_vertex>
   vec3 shake = vec3( sin( uTime * 4.6 + ph ), sin( uTime * 5.7 + ph * 1.7 ), cos( uTime * 4.1 + ph * 2.3 ) ) * 0.021 * gust * gust;
   transformed += ( shove + shake ) * kind.y * uForce;
   vAt = wAt;`;
+const SEAT = `#include <batching_pars_vertex>
+float seatOf( const in int i ) { return getIndirectIndex( int( getIndirectIndex( i ) ) + gl_InstanceID ); }
+#define getIndirectIndex seatOf
+`;
 const IN = `#include <common>
 varying vec4 vKind; varying vec3 vPaint; varying vec3 vAt; varying vec2 vSpot; varying float vTile;
 uniform sampler2D uGreen, uGreenN, uGrove, uGroveN, uBark, uBarkN;
@@ -151,7 +155,7 @@ export const looks = (ctx: Ctx, o: { full: { value: number }; palm?: string } = 
     const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.6, alphaTest: 0.4, alphaToCoverage: true });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace("#include <common>", PARS).replace("#include <begin_vertex>", MOVE);
+      s.vertexShader = s.vertexShader.replace("#include <common>", PARS).replace("#include <batching_pars_vertex>", SEAT).replace("#include <begin_vertex>", MOVE);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", define + IN).replace("#include <map_fragment>", SAMPLE).replace("#include <color_fragment>", "").replace("#include <alphatest_fragment>", VEIL)
         .replace("#include <lights_physical_pars_fragment>", THROUGH).replace("#include <normal_fragment_begin>", T.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0"))
         .replace("#include <normal_fragment_maps>", BUMP).replace("#include <lights_fragment_begin>", SUNLIT)
@@ -162,7 +166,7 @@ export const looks = (ctx: Ctx, o: { full: { value: number }; palm?: string } = 
     const d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, alphaTest: 0.4 });
     d.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace("#include <common>", `#define SHADE\n${PARS}`).replace("#include <begin_vertex>", MOVE);
+      s.vertexShader = s.vertexShader.replace("#include <common>", `#define SHADE\n${PARS}`).replace("#include <batching_pars_vertex>", SEAT).replace("#include <begin_vertex>", MOVE);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", define + IN).replace("#include <map_fragment>", SAMPLE).replace("#include <alphatest_fragment>", "if ( !wood && diffuseColor.a < 0.4 ) discard;");
     };
     d.customProgramCacheKey = () => `grove-shade${key}`;

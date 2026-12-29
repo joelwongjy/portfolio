@@ -4,6 +4,8 @@ import type { Build, Ctx, Solid } from "../../core/types";
 import { linear, populate } from "./guests";
 import type { Guest, Vehicle } from "./guests";
 import { FISTS, grasp } from "./grasp";
+import { makePlant } from "./plant";
+import type { Plant } from "./plant";
 import { LOOK, makeHero, SIZE, WHO } from "./hero";
 import cheeks from "./cheeks.json";
 import { closet } from "./near";
@@ -84,7 +86,14 @@ export const build: Build = async (ctx: Ctx) => {
   const sim = walking(ctx, ground, groups, rand, () => (leapt = true));
   const spread0 = scatter(ctx, ground, guests, groups, bags, () => sim, clips, rand);
   spread0.fresh();
-  const rig = solver(kit.parents, clips.idleF1);
+  const rig = solver(kit.parents, clips.idleF1), stance = makePlant(), steps = new Map<number, { plant: Plant; at: number }>();
+  const planted = (row: number, tick: number) => {
+    let s = steps.get(row);
+    if (!s) steps.set(row, (s = { plant: makePlant(), at: -9 }));
+    if (s.at !== tick - 1) s.plant.fresh = true;
+    s.at = tick;
+    return s.plant;
+  };
   rig.prime(cast[0]);
 
   const held = guests.filter((g) => g.gear);
@@ -394,7 +403,9 @@ export const build: Build = async (ctx: Ctx) => {
   };
   type Beat = {  on: boolean; x: number; z: number; yaw: number; pace: number; fall: number; sign: "" | "stop" | "scold" };
   const beat = watch.map(() => ({ phase: 0, go: 0, run: 0, look: 0, sign: 0, y: 0, was: false }));
+  let patrols = 0;
   const patrol = (list: Beat[], dt: number) => {
+    patrols++;
     watch.forEach((g, i) => {
       const row = duty + i, b = list[i], q = beat[i];
       if (!b?.on) { herd.seen[row] = herd.shade[row] = -1; q.was = false; return; }
@@ -412,9 +423,9 @@ export const build: Build = async (ctx: Ctx) => {
       q.phase = (q.phase + (b.pace * dt) / ((walk.stride * (1 - q.run) + run.stride * q.run) * tall * Math.max(0.5, q.go))) % 1;
       q.sign += ((b.sign && b.fall < 0 ? 1 : 0) - q.sign) * k(8);
       g.idle += dt / idle.time;
-      const me = hero.state, rel = wrap(Math.atan2(me.x - b.x, me.z - b.z) - b.yaw), steady = q.run > 0.01;
+      const me = hero.state, rel = wrap(Math.atan2(me.x - b.x, me.z - b.z) - b.yaw);
       q.look += (Math.max(-1, Math.min(1, rel)) - q.look) * k(5);
-      Object.assign(pose, { cast: cast[g.cast], x: b.x, y: q.y, z: b.z, yaw: b.yaw, size: g.size, a: steady ? walk : idle, pa: steady ? q.phase : g.idle, b: steady ? run : walk, pb: q.phase, mix: steady ? q.run : q.go, look: q.look, nod: 0, lean: q.run * 0.1, slump: 0.03, tilt: 0, up: 0, bob: 0, kerb: 0, seat: null, perch: null, ground: null, arms: null, armsMix: 0, armsSide: 0 });
+      Object.assign(pose, { cast: cast[g.cast], x: b.x, y: q.y, z: b.z, yaw: b.yaw, size: g.size, a: idle, pa: g.idle, b: walk, pb: q.phase, mix: q.go, c: run, pc: q.phase, more: q.run * q.go, look: q.look, nod: 0, lean: q.run * 0.1, slump: 0.03, tilt: 0, up: 0, bob: 0, kerb: 0, seat: null, perch: null, ground: null, arms: null, armsMix: 0, armsSide: 0 });
       reach[0].w = reach[1].w = 0;
       for (const r of reach) r.turn = 0;
       if (b.fall >= 0) { sprawl(g, b.fall, 3.4, b.x, q.y, b.z, b.yaw); }
@@ -423,7 +434,10 @@ export const build: Build = async (ctx: Ctx) => {
         if (b.sign === "scold") { hold(r, [b.x + fx * 0.36 * s - fz * (0.2 + wag), q.y + 1.46 * s, b.z + fz * 0.36 * s + fx * (0.2 + wag)], q.sign); hold(reach[0], [b.x + fz * 0.24 * s - fx * 0.02, q.y + 1.0 * s, b.z - fx * 0.24 * s - fz * 0.02], q.sign); }
         else hold(r, [b.x + fx * 0.55 * s - fz * 0.2, q.y + 1.42 * s, b.z + fz * 0.55 * s + fx * 0.2], q.sign);
       }
+      pose.dt = dt;
+      if (b.fall < 0 && d < 24) pose.plant = planted(row, patrols); else pose.c = b.fall < 0 ? pose.c : null;
       rig.solve(pose, herd.joints, row * BONES * 12);
+      pose.c = pose.plant = null;
       pose.drop = undefined;
       if (count0 < SPOTS - 1) { spot.makeRotationY(b.yaw).scale(palm.set(0.78, 1, 0.72)).setPosition(b.x, high + 0.008, b.z); spots.setMatrixAt(count0++, spot); spots.count = count0; spots.instanceMatrix.needsUpdate = true; }
     });
@@ -734,7 +748,10 @@ export const build: Build = async (ctx: Ctx) => {
         if (a.speed < 0.2) fume(reach[1], g.size, x, y, z, a.yaw, Math.min(1, t * 4, (2.6 - t) * 3));
         pose.look = aim(me.x, me.z, 1);
       } else { const q = reacts.get(g); if (q) gesture(g, i, q, dt, x, y, z, a.yaw); }
+      pose.dt = dt;
+      if (d < 16 && dt > 0 && !a.fall && pose.b !== clips.skip && (g.act === "walk" || g.act === "stand")) pose.plant = planted(i, frame);
       rig.solve(pose, herd.joints, i * BONES * 12);
+      pose.plant = null;
       if (d < 14 && visible && fade >= 1 && herd.shade[i] >= 0 && g.act !== "sit" && g.act !== "drive") n = tread(n, want, g.size);
       pose.drop = undefined;
       if (out !== undefined && g.hold && (herd.seen[out] >= 0 || reset)) handed(g, out);
@@ -914,7 +931,11 @@ export const build: Build = async (ctx: Ctx) => {
     extra[0].lods = faces[own.bare ? 1 : 0];
     cap.lods = own.bare ? capped : prop.cap;
     own.fists.forEach((k, i) => (extra[1 + i].lods = palms[i][k]));
+    if (own.spill) pose.c = null;
+    if (own.firm && !own.spill) pose.plant = stance; else stance.fresh = true;
+    pose.dt = dt;
     rig.solve(pose, herd.joints, mine * BONES * 12);
+    pose.c = pose.plant = null;
     if (own.tip && own.seat) carry(tipped.copy(own.tip), mine);
     wind?.blow(mine, body, dt);
     pose.drop = undefined;

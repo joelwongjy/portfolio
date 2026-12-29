@@ -48,6 +48,8 @@ export const along = (x: number, z: number) => {
 
 export const STAIR = { from: -48.6, land: -42.7, step: -41.4, to: -35.5, inner: 5.02, outer: 6.42 };
 export const stairAt = (s: number) => { const { from, land, step, to } = STAIR, half = TOP / 2; return s < land ? Math.max(0, ((s - from) / (land - from)) * half) : s < step ? half : Math.min(TOP, half + ((s - step) / (to - step)) * half); };
+export const FLIGHT = 18;
+export const treadAt = (s: number) => { const { from, land, step, to } = STAIR, half = TOP / 2, rung = (a: number, b: number) => Math.min(FLIGHT, Math.floor(((s - a + 0.02) / (b - a)) * FLIGHT) + 1) / FLIGHT; return s < from - 0.02 ? 0 : s < land ? rung(from, land) * half : s < step - 0.02 ? half : half + rung(step, to) * half; };
 
 export const HALL = 5.22, CORE = 4.74, RIM = 7.3, EDGE_OUT = 10.66;
 export const WALK = { foot: -14.7, top: 4.75, down: [0.3, 1.5] as P, up: [1.8, 3] as P, side: [0.12, 3.18] as P };

@@ -33,9 +33,10 @@ float jitter(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .0
 float veil(vec3 d) {
   vec2 p = d.xz / (d.y + .06) * 1.15; p = mat2(.86, .5, -.5, .86) * p;
   vec2 w = vec2(noise(vec3(p * .7, 1.)), noise(vec3(p * .7, 8.))) - .5; p += w * 1.5;
-  vec2 q = vec2(p.x * .55, p.y * 2.1); float s = 0., g = .5;
-  for (int i = 0; i < 7; i++) { s += noise(vec3(q, 3. + float(i))) * g; q = mat2(.96, .28, -.28, .96) * q * vec2(1.95, 2.3) + 3.7; g *= .56; }
-  return smoothstep(.46, .82, s) * smoothstep(.36, .62, noise(vec3(p * .42 + 4.2, 6.))) * smoothstep(.1, .3, d.y) * .54;
+  p += (vec2(noise(vec3(p * 2.6, 12.)), noise(vec3(p * 2.6, 17.))) - .5) * .07 + (vec2(noise(vec3(p * 7., 31.)), noise(vec3(p * 7., 37.))) - .5) * .035;
+  vec2 q = vec2(p.x * .62, p.y * 1.9); float s = 0., g = .5;
+  for (int i = 0; i < 7; i++) { s += noise(vec3(q, 3. + float(i))) * g; q = mat2(.96, .28, -.28, .96) * q * vec2(2.08, 1.96) + 3.7; g *= .52; }
+  return pow(smoothstep(.43, .86, s), 1.25) * smoothstep(.36, .62, noise(vec3(p * .42 + 4.2, 6.))) * smoothstep(.1, .3, d.y) * .54;
 }
 void main() {
   vec2 uv = (gl_FragCoord.xy + at) / vec2(${W}., ${H}.);

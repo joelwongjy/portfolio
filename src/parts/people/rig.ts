@@ -1,5 +1,8 @@
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
+import { settle, tread } from "./plant";
+import type { Plant, Shoe, Sole, Tread } from "./plant";
+
 type Slice = [number, number];
 export type Packed = { tris: number; verts: number; v: Slice; i: Slice };
 export type Cast = {
@@ -20,12 +23,16 @@ export type Pose = {
   perch: Perch | null;
   cast: Cast; x: number; y: number; z: number; yaw: number; size: number;
   a: Clip; pa: number; b: Clip | null; pb: number; mix: number;
+  c?: Clip | null; pc?: number; more?: number;
   arms: Clip | null; pArms: number; armsMix: number; armsSide: number;
   look: number; nod: number; lean: number; bob: number; seat: number | null; kerb: number; knees: number; slump: number; tilt: number; up: number;
   reach: Reach[];
   ground?: ((x: number, z: number) => number) | null;
+  tread?: ((x: number, z: number) => number) | null;
   drop?: number;
   sink?: number;
+  plant?: Plant | null;
+  dt?: number;
 };
 
 export function unpack(buffer: ArrayBuffer) {
@@ -148,7 +155,7 @@ export function solver(parents: number[], flat: Clip) {
     w /= l;
     for (const b of bones) spin(b, x, y, z, w);
   };
-  const ik = (a: number, b: number, c: number, tx: number, ty: number, tz: number, px: number, py: number, pz: number, w: number, p: Pose) => {
+  const ik = (a: number, b: number, c: number, tx: number, ty: number, tz: number, px: number, py: number, pz: number, w: number, p: Pose, span = 0.985) => {
     const [A, M, C] = [a * 3, b * 3, c * 3];
     tx = wp[C] + (tx - wp[C]) * w;
     ty = wp[C + 1] + (ty - wp[C + 1]) * w;
@@ -157,7 +164,7 @@ export function solver(parents: number[], flat: Clip) {
     const l2 = Math.hypot(wp[C] - wp[M], wp[C + 1] - wp[M + 1], wp[C + 2] - wp[M + 2]);
     let [dx, dy, dz] = [tx - wp[A], ty - wp[A + 1], tz - wp[A + 2]];
     const raw = Math.hypot(dx, dy, dz) || 1;
-    const d = Math.min(raw, (l1 + l2) * 0.985);
+    const d = Math.min(raw, (l1 + l2) * span);
     dx /= raw;
     dy /= raw;
     dz /= raw;
@@ -277,6 +284,60 @@ export function solver(parents: number[], flat: Clip) {
     a *= 0.25;
     spin(e, d[0] * Math.sin(a), d[1] * Math.sin(a), d[2] * Math.sin(a), Math.cos(a));
   };
+  const shoes = new Map<Cast, [Shoe, Shoe]>();
+  const shod = (c: Cast) => {
+    let s = shoes.get(c);
+    if (s) return s;
+    const into = (b: number, x: number, z: number) => { const m = b * 16, i = c.bind; return [0, 1, 2].map((k) => i[m + k] * x + i[m + 8 + k] * z + i[m + 12 + k]); };
+    s = [[B.footL, B.toeL], [B.footR, B.toeR]].map(([f, t]) => {
+      const [fx, fz, tx, tz] = [c.joint[f * 3], c.joint[f * 3 + 2], c.joint[t * 3], c.joint[t * 3 + 2]], l = Math.hypot(tx - fx, tz - fz) || 1, [ux, uz] = [(tx - fx) / l, (tz - fz) / l];
+      return { heel: into(f, fx - ux * 0.05, fz - uz * 0.05), ball: into(f, tx, tz), tip: into(t, tx + ux * 0.07, tz + uz * 0.07) };
+    }) as [Shoe, Shoe];
+    shoes.set(c, s);
+    return s;
+  };
+  const LEGS = [[B.thighL, B.calfL, B.footL, B.toeL], [B.thighR, B.calfR, B.footR, B.toeR]], bare = (): Sole => ({ at: [0, 0, 0], heel: [0, 0, 0], ball: [0, 0, 0], tip: [0, 0, 0], floor: 0 });
+  const under: [Sole, Sole] = [bare(), bare()], put: [Tread, Tread] = [{ x: 0, y: 0, z: 0, turn: 0 }, { x: 0, y: 0, z: 0, turn: 0 }], held = new Float32Array(8);
+  const stand = (p: Pose) => {
+    const plant = p.plant!, cast = shod(p.cast), dt = p.dt ?? 1 / 60;
+    LEGS.forEach(([, , f, toe], i) => {
+      const s = under[i];
+      for (let k = 0; k < 3; k++) s.at[k] = wp[f * 3 + k];
+      for (const [name, b] of [["heel", f], ["ball", f], ["tip", toe]] as const) {
+        const v = cast[i][name];
+        rotate(b, v[0] * p.size, v[1] * p.size, v[2] * p.size, tmp);
+        for (let k = 0; k < 3; k++) s[name][k] = wp[b * 3 + k] + tmp[k];
+      }
+      s.floor = p.ground ? p.y + Math.max(-0.4, Math.min(0.4, p.ground(s.at[0], s.at[2]) - p.y)) : p.y;
+    });
+    const fall = settle(plant, under, dt, p.tread);
+    if (fall > 1e-4) {
+      for (let b = 0; b < BONES; b++) wp[b * 3 + 1] -= fall;
+      for (const s of under) for (const q of [s.at, s.heel, s.ball, s.tip]) q[1] -= fall;
+    }
+    tread(plant, under, p.x, p.z, p.yaw, p.size, dt, put);
+    let need = 0;
+    LEGS.forEach(([t, c, f], i) => {
+      const span = (a: number, b: number) => Math.hypot(wp[a * 3] - wp[b * 3], wp[a * 3 + 1] - wp[b * 3 + 1], wp[a * 3 + 2] - wp[b * 3 + 2]), l = (span(t, c) + span(c, f)) * 0.994, flat = Math.hypot(put[i].x - wp[t * 3], put[i].z - wp[t * 3 + 2]);
+      need = Math.max(need, wp[t * 3 + 1] - put[i].y - Math.sqrt(Math.max(0.01, l * l - flat * flat)));
+    });
+    plant.dip = Math.min(0.12 * p.size, Math.max(need, plant.dip * Math.exp(-dt * 9)));
+    if (plant.dip > 1e-4) for (let b = 0; b < BONES; b++) wp[b * 3 + 1] -= plant.dip;
+    const [fx, fz] = [Math.sin(p.yaw) * 0.12, Math.cos(p.yaw) * 0.12];
+    LEGS.forEach(([t, c, f, toe], i) => {
+      const { x, y, z, turn } = put[i];
+      held.set(wq.subarray(f * 4, f * 4 + 4), 0);
+      held.set(wq.subarray(toe * 4, toe * 4 + 4), 4);
+      const [mx, my, mz] = [0, 1, 2].map((k) => wp[c * 3 + k] - (wp[t * 3 + k] + wp[f * 3 + k]) / 2), l = Math.hypot(mx, my, mz) || 1;
+      ik(t, c, f, x, y, z, mx / l + fx, my / l, mz / l + fz, 1, p, 0.995);
+      wq.set(held.subarray(0, 4), f * 4);
+      wq.set(held.subarray(4), toe * 4);
+      const [s, k] = [Math.sin(turn / 2), Math.cos(turn / 2)];
+      spin(f, 0, s, 0, k);
+      spin(toe, 0, s, 0, k);
+      follow(toe, p);
+    });
+  };
   const still = { yaw: 0, size: 1, x: 0, y: 0, z: 0, seat: null, lean: 0, look: 0, nod: 0, bob: 0, kerb: 0, slump: 0, tilt: 0, up: 0, perch: null } as unknown as Pose;
 
   return {
@@ -290,6 +351,7 @@ export function solver(parents: number[], flat: Clip) {
     solve(p: Pose, out: Float32Array, at: number) {
       sample(p.a, p.pa, 1, null);
       if (p.b && p.mix > 0) sample(p.b, p.pb, p.mix, null);
+      if (p.c && p.more) sample(p.c, p.pc!, p.more, null);
       if (p.arms && p.armsMix > 0) {
         if (p.armsSide >= 0) sample(p.arms, p.pArms, p.armsMix, ARM_L);
         if (p.armsSide <= 0) sample(p.arms, p.pArms, p.armsMix, ARM_R);
@@ -327,6 +389,7 @@ export function solver(parents: number[], flat: Clip) {
           });
         }
       }
+      if (p.plant) { if (p.perch || p.seat !== null || p.kerb > 0) p.plant.fresh = true; else stand(p); }
       if (p.kerb > 0) {
         for (const s of [1, -1]) {
           const [t, c, f, toe] = s > 0 ? [B.thighL, B.calfL, B.footL, B.toeL] : [B.thighR, B.calfR, B.footR, B.toeR];

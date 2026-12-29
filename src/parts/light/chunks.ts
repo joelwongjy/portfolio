@@ -284,9 +284,9 @@ vec3 streetPool(vec2 uv) {
 }
 vec3 streetSeen(vec3 c, vec3 d, float rough) {
   vec3 p = streetWorld(-vViewPosition);
-  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy + streetTurn.x, vec2(0.06711056, 0.00583715)))), t = 0.05, was = 0.0;
-  for (int i = 0; i < 20; i++) {
-    was = t; t += 0.07 + t * (0.2 + 0.06 * dither);
+  float t = 0.05, was = 0.0;
+  for (int i = 0; i < 26; i++) {
+    was = t; t += 0.06 + t * 0.17;
     if (t > 60.0) break;
     vec4 q = streetMirrorSeen * vec4(p + d * t, 1.0);
     if (q.w < 0.05) break;
@@ -297,6 +297,7 @@ vec3 streetSeen(vec3 c, vec3 d, float rough) {
       float lo = was, hi = t;
       for (int j = 0; j < 4; j++) { float m = 0.5 * (lo + hi); vec4 e = streetMirrorSeen * vec4(p + d * m, 1.0); if (e.w > textureLod(streetMirror, e.xy / e.w * 0.5 + 0.5, 0.0).a) hi = m; else lo = m; }
       q = streetMirrorSeen * vec4(p + d * hi, 1.0); uv = q.xy / q.w * 0.5 + 0.5;
+      if (q.w - textureLod(streetMirror, uv, 0.0).a > 0.05 + 0.05 * hi) continue;
       vec2 e = smoothstep(vec2(0.0), vec2(0.07), uv) * smoothstep(vec2(1.0), vec2(0.93), uv);
       return mix(c, streetPool(uv), e.x * e.y * smoothstep(0.2, 0.08, rough));
     }

@@ -4,7 +4,7 @@ import { NORTH } from "../track/plan";
 import { band, C, lampPost, pipe, PLAIN, Run, slabs, slats, steelRail, stops } from "./kit";
 import { carved } from "./letters";
 import { GLOW, METAL, RUBBER, STEEL, WET, FLOOR } from "./mats";
-import { at, BACK, breaks, EAST, FOOT, heightOn, LAST, type Leg, LEGS, lip, MOUND, PAD, POSTS, RISE, ROOF, STAIR, stairAt, TOP, WEST, yaw } from "./plan";
+import { at, BACK, breaks, EAST, FLIGHT, FOOT, heightOn, LAST, type Leg, LEGS, lip, MOUND, PAD, POSTS, RISE, ROOF, STAIR, stairAt, TOP, WEST, yaw } from "./plan";
 import { plate } from "./print";
 
 const floorLook = { c: C.floor, kind: FLOOR, rough: 0.62, vary: 0.07 };
@@ -213,7 +213,7 @@ const steps = (k: Soup, print: Soup) => {
       k.paint({ c: "#c9a93c", kind: METAL, vary: 0.2 }).mesh([p(inner + 0.05, s0 - 0.02, y + 0.004), p(inner + 0.05, s0 + 0.03, y + 0.004), p(outer - 0.05, s0 + 0.03, y + 0.004), p(outer - 0.05, s0 - 0.02, y + 0.004)], [PLAIN, PLAIN, PLAIN, PLAIN], [0, 1, 2, 0, 2, 3]);
     }
   };
-  tread(from, land, 18, 0); tread(step, to, 18, TOP / 2);
+  tread(from, land, FLIGHT, 0); tread(step, to, FLIGHT, TOP / 2);
   slabs(k, floorLook, at, land, step, () => inner, () => outer, () => TOP / 2, 0.2, 1.3);
   const S = [from, land, step, to];
   for (const n of [inner, outer]) band(k, { c: C.kerb, kind: METAL, rough: 0.55, vary: 0 }, (s) => at(S[s], n, [0, TOP / 2, TOP / 2, TOP][s]), [0, 1, 2, 3], -0.24, 0.2);

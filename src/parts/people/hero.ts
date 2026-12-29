@@ -9,7 +9,7 @@ export type P3 = [number, number, number];
 export type Seat = { hip: P3; back: number; feet: [P3, P3] };
 export type Grip = { at: P3; bar?: P3; fwd?: P3; aim?: number; cock?: number; fist: Fist; lap?: boolean };
 export type Hero = {
-  tip: Matrix4 | null; spill: { t: number; long: number } | null; on: boolean; x: number; y: number; z: number; yaw: number; pace: number; seat: Seat | null; hands: [Grip | null, Grip | null]; bare: number; fists: [number, number]; look: number; nod: number; spin: number; jostle: number; low: number; rush: number; still: number; steps: number; hold: Hold | null; wave: number; bite: number; aim: number; stow: boolean; ground: ((x: number, z: number) => number) | null;
+  tip: Matrix4 | null; spill: { t: number; long: number } | null; on: boolean; x: number; y: number; z: number; yaw: number; pace: number; seat: Seat | null; hands: [Grip | null, Grip | null]; bare: number; fists: [number, number]; look: number; nod: number; spin: number; jostle: number; low: number; rush: number; still: number; steps: number; hold: Hold | null; wave: number; bite: number; aim: number; stow: boolean; ground: ((x: number, z: number) => number) | null; firm: boolean; tread: ((x: number, z: number) => number) | null;
 };
 export type Hold = "popcorn" | "cone" | "cup" | "phone" | "balloon";
 export const SIZE = 0.99;
@@ -19,7 +19,7 @@ export const LOOK = { top: "#4d6f86", kind: 4, low: "#8f7d62", hem: 0.54, shoe: 
 const wrap1 = (v: number) => v - Math.round(v);
 
 export const makeHero = (cast: Cast, clips: Record<string, Clip>, falls: { walk: number[]; run: number[]; rest: number }) => {
-  const state: Hero = { tip: null, spill: null, on: false, x: 0, y: 0, z: 0, yaw: 0, pace: 0, seat: null, hands: [null, null], bare: 0, fists: [0, 0], look: 0, nod: 0, spin: 0, jostle: 0, low: 0, rush: 0, still: 0, steps: 0, hold: null, wave: 0, bite: 0, aim: 0, stow: false, ground: null };
+  const state: Hero = { tip: null, spill: null, on: false, x: 0, y: 0, z: 0, yaw: 0, pace: 0, seat: null, hands: [null, null], bare: 0, fists: [0, 0], look: 0, nod: 0, spin: 0, jostle: 0, low: 0, rush: 0, still: 0, steps: 0, hold: null, wave: 0, bite: 0, aim: 0, stow: false, ground: null, firm: false, tread: null };
   const now = { phase: 0, idle: 0, go: 0, run: 0, look: 0, nod: 0, lean: 0, roll: 0, held: 0, chew: -1, wave: 0, since: 0, glance: 0, glances: 0, tip: 0, t: 0, w: [0, 0], at: [[0, 0, 0], [0, 0, 0]] as number[][], bar: [[1, 0, 0], [-1, 0, 0]] as number[][], fwd: [[0, 0, 1], [0, 0, 1]] as number[][], turn: [0, 0], cock: [0.3, 0.3], aim: [0, 0], grip: [HOLD.grip, HOLD.grip] as number[][] };
   const tall = (cast.rest[1] / 0.92) * SIZE, walk = clips.walkM2, run = clips.runF, idle = clips.idleM1;
   const pose = (p: Pose, reach: Reach[], dt: number) => {
@@ -55,12 +55,11 @@ export const makeHero = (cast: Cast, clips: Record<string, Clip>, falls: { walk:
     const rest = 1 - now.go, shift = Math.sin(now.t * 0.42) * Math.min(1, s.still / 3) * rest;
     Object.assign(p, {
       cast, x: s.x, y: s.y, z: s.z, yaw: s.yaw, size: SIZE, look: now.look, nod: now.nod, lean: now.lean, slump: s.seat ? 0 : 0.04, tilt: s.seat ? 0 : Math.sin(now.phase * Math.PI * 2) * 0.03 * now.go + now.roll + shift * 0.035 + s.jostle * 0.1, up: 0, seat: null, perch: null, kerb: 0, bob: 0, arms: null, armsMix: 0, armsSide: 0,
-      ground: s.seat ? null : s.ground, sink: s.seat ? 0 : 0.36 * s.low,
+      ground: s.seat ? null : s.ground, tread: s.seat ? null : s.tread, sink: s.seat ? 0 : 0.36 * s.low,
     });
     if (s.seat) {
-      Object.assign(p, { a: idle, pa: now.idle, b: null, pb: 0, mix: 0, lean: 0, perch: s.seat });
-    } else if (now.run > 0.01) Object.assign(p, { a: walk, pa: now.phase, b: run, pb: now.phase, mix: now.run });
-    else Object.assign(p, { a: idle, pa: now.idle, b: walk, pb: now.phase, mix: now.go });
+      Object.assign(p, { a: idle, pa: now.idle, b: null, pb: 0, mix: 0, c: null, lean: 0, perch: s.seat });
+    } else Object.assign(p, { a: idle, pa: now.idle, b: walk, pb: now.phase, mix: now.go, c: run, pc: now.phase, more: now.run * now.go });
     if (!s.seat) p.lean += 0.42 * s.low;
     const [fx, fz] = [Math.sin(s.yaw), Math.cos(s.yaw)], place = (side: number, up: number, out: number): P3 => [s.x + fx * out - fz * side, s.y + up, s.z + fz * out + fx * side];
     const eats = s.hold === "popcorn" || s.hold === "cone" || s.hold === "cup";

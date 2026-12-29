@@ -11,6 +11,7 @@ import type { Print } from "./print";
 const STONE = { c: "#c9b998", rough: 0.85, kind: SLAB, grime: 0.4 }, HALL = { c: "#28473f", rough: 0.45, grime: 0.3 }, WHITE = { c: "#efe6d0", rough: 0.55, grime: 0.3 }, FACE = D.z0 - 0.15, RISE = (D.y - KERB_HEIGHT) / STAIR.steps, TREAD = (STAIR.z1 - STAIR.z0) / STAIR.steps;
 const ends = GATES.flatMap((x) => [x - HALF_GATE, x + HALF_GATE]).sort((a, b) => a - b), LINE_Z = D.z1 - 0.12;
 export const stairY = (z: number) => KERB_HEIGHT + Math.min(1, Math.max(0, (z - STAIR.z0) / (STAIR.z1 - STAIR.z0))) * (D.y - KERB_HEIGHT);
+export const treadY = (z: number) => KERB_HEIGHT + Math.min(STAIR.steps, Math.max(0, Math.floor((z - STAIR.z0) / TREAD) + 1)) * RISE;
 
 const rail = (s: Shape, x0: number, z0: number, x1: number, z1: number, y0: number, y1 = y0) => {
   const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 1.7)), at = (t: number, up: number): [number, number, number] => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + up, z0 + (z1 - z0) * t];
@@ -101,7 +102,7 @@ export const floors = (open: () => boolean): Floor[] => [
   { id: "rails.platform", frame: null, y: D.y, edge: [[D.x0, FACE], [D.x1, FACE], [D.x1, D.z1], [D.x0, D.z1]], get walls() { return open() ? always : shut; } },
   ...[-1, 1].map((e): Floor => {
     const [a, b] = [e * STAIR.in, e * STAIR.out], m = (a + b) / 2;
-    return { id: `rails.stair${e < 0 ? "W" : "E"}`, frame: null, y: (_, z) => stairY(z), edge: [[a, STAIR.z0 - 0.35], [b, STAIR.z0 - 0.35], [b, STAIR.z1], [a, STAIR.z1]], walls: [wall(a, STAIR.z0 - 0.4, a, STAIR.z1), wall(b, STAIR.z0 - 0.4, b, STAIR.z1), wall(m, STAIR.z0 + 0.1, m, STAIR.z1 - 0.1)] };
+    return { id: `rails.stair${e < 0 ? "W" : "E"}`, frame: null, y: (_, z) => stairY(z), tread: (_, z) => treadY(z), edge: [[a, STAIR.z0 - 0.35], [b, STAIR.z0 - 0.35], [b, STAIR.z1], [a, STAIR.z1]], walls: [wall(a, STAIR.z0 - 0.4, a, STAIR.z1), wall(b, STAIR.z0 - 0.4, b, STAIR.z1), wall(m, STAIR.z0 + 0.1, m, STAIR.z1 - 0.1)] };
   }),
 ];
 export const solids: Solid[] = [-1, 1].flatMap((e) => [wall(e * 25, FENCE, e * 39, FENCE), wall(e * 25, 50.9, e * 25, FENCE), ...[STAIR.in, STAIR.out].flatMap((x): Solid[] => [wall(e * x, STAIR.z0 - 0.4, e * x, 58), { x: e * x, z: STAIR.z0 - 0.3, r: 0.24 }])]);

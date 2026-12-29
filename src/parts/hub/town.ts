@@ -58,7 +58,7 @@ export const buildTown = (s: Soup, lite = false, close = false) => {
       const dir: P = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], out: P = [dir[1], -dir[0]], front: V = [out[0], 0, out[1]], m: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], { seen, near } = sight(a, b, out);
       if (m[0] > -56 && m[0] < 54 && m[1] > -292 && m[1] < -100) solids.push({ a, b });
       slim = lite || near > 34;
-      const rich = close && seen && Math.hypot(m[0] - YARD[0], m[1] - YARD[1]) < 12, turned = Math.atan2(-dir[1], dir[0]);
+      const booth = name === "hut" && !slim, rich = (close && seen && Math.hypot(m[0] - YARD[0], m[1] - YARD[1]) < 12) || booth, turned = Math.atan2(-dir[1], dir[0]);
       const at = (u: number, y: number, e: number): V => [a[0] + dir[0] * u + out[0] * e, y, a[1] + dir[1] * u + out[1] * e];
       const pane = (u: number, y: number, w: number, t: number, e: number, flat = false) => { const uv: P[] = [[run + u - w / 2, y], [run + u + w / 2, y], [run + u + w / 2, y + t], [run + u - w / 2, y + t]]; face([at(u - w / 2, y, e), at(u + w / 2, y, e), at(u + w / 2, y + t, e), at(u - w / 2, y + t, e)], flat ? uv.map(([p, q]): P => [q, p]) : uv, front); };
       const block = (u: number, y: number, w: number, t: number, thick: number, lift = 0) => {
@@ -119,6 +119,21 @@ export const buildTown = (s: Soup, lite = false, close = false) => {
         for (const q of [-1, 1]) { beam(u + q * v, y - drop - 0.07, u, y + high - 0.07, 0.2, f + 0.01); if (!slim) face([at(u + q * v, y - drop - 0.02, f), at(u, y + high - 0.02, f), at(u, y + high - 0.02, from), at(u + q * v, y - drop - 0.02, from)], [[0, 0], [k, 0], [k, lip], [0, lip]], [0, -1, 0]); }
       };
       const wide = seen && !o.plain && o.gable > 0, bays = wide && l > 7 ? Math.max(1, Math.round(l / 5.8)) : 1, cut = Array.from({ length: bays + 1 }, (_, j) => (j === 0 ? 0 : j === bays ? l : (l * (j + (r() - 0.5) * 0.24)) / bays));
+      if (booth) {
+        paint(o.trim, 4, 0.3);
+        for (const u of [0.05, l - 0.05]) { block(u, low + 0.32, 0.13, h - 0.5, 0.045); block(u, low + 0.32, 0.17, 0.1, 0.06); block(u, top - 0.36, 0.17, 0.1, 0.06); }
+        block(l / 2, low + 0.32, l, 0.035, 0.085); block(l / 2, top - 0.27, l, 0.035, 0.13);
+        const n = Math.max(2, Math.round(l / 0.42));
+        for (let k = 0; k <= n; k++) { const u = 0.1 + ((l - 0.2) * k) / n; block(u, top - 0.2, 0.055, 0.07, 0.24); block(u, top - 0.13, 0.055, 0.05, 0.28); }
+        paint("#8f8a7e", 0, 0.8); block(l / 2, low - 0.12, l + 0.14, 0.16, 0.09);
+        if (i === door) for (const q of [-1, 1]) {
+          const u = l / 2 + q * (Math.min(1.5, l - 0.6) / 2 + 0.34), y = low + 1.72;
+          if (u < 0.2 || u > l - 0.2) continue;
+          iron(); block(u, y - 0.02, 0.09, 0.26, 0.02); block(u, y + 0.2, 0.025, 0.025, 0.15); block(u, y + 0.13, 0.13, 0.02, 0.065, 0.075); block(u, y - 0.1, 0.1, 0.02, 0.05, 0.085);
+          for (const [p, e] of [[-0.045, 0.085], [0.045, 0.085], [-0.045, 0.13], [0.045, 0.13]]) block(u + p, y - 0.08, 0.01, 0.21, 0.01, e);
+          paint("#e8c890", 6, 0); block(u, y - 0.08, 0.08, 0.2, 0.04, 0.092);
+        }
+      }
       let was = false;
       for (let j = 0; j < bays; j++) {
         const [u0, u1] = [cut[j], cut[j + 1]], w = u1 - u0, mid = (u0 + u1) / 2, c = bays > 1 ? pick(o.c) : base, roll = r(), extra = r(), look = Math.floor(r() * 3);
@@ -191,6 +206,13 @@ export const buildTown = (s: Soup, lite = false, close = false) => {
       face([[a[0], y - 0.13, a[1]], [b[0], y - 0.13, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]], [[0, 0], [l, 0], [l, 0.13], [0, 0.13]], [b[1] - a[1], 0, a[0] - b[0]]);
       face([[p[0], y - 0.13, p[1]], [q[0], y - 0.13, q[1]], [b[0], y - 0.13, b[1]], [a[0], y - 0.13, a[1]]], [[0, 0], [l, 0], [l, 0.5], [0, 0.5]], [0, -1, 0]);
     });
+    if (name === "hut" && !lite) {
+      const apex = y + up + 0.2;
+      paint(o.roof[0], 3);
+      for (const a of eave) { const [x, z, t] = [c[0] - a[0], c[1] - a[1], apex - y], w = Math.hypot(x, z), long = Math.hypot(w, t); s.at(a[0], y + 0.012, a[1], Math.atan2(x, z), () => { for (let k = 0, n = Math.round(long / 0.24); k < n; k++) s.box([0.17, 0.022, long / n + 0.03], [0, 0.012, ((k + 0.5) * long) / n], 0.004, [0.05, 0, 0]); }, 1, [-Math.atan2(t, w), 0, 0]); }
+      paint(o.trim, 4, 0.2);
+      s.turn([[0.17, 0], [0.17, 0.05], [0.09, 0.09], [0.055, 0.17], [0.1, 0.22], [0.12, 0.29], [0.09, 0.36], [0.035, 0.41], [0.022, 0.52], [0.0005, 0.66]], [c[0], apex - 0.04, c[1]], 16, { sharp: 0.9 });
+    }
     if (!small) {
       paint(o.pitch > 0.4 ? "#7d7970" : roof, 4, 0);
       for (const f of T.ShapeUtils.triangulateShape(ridge.map((q) => new T.Vector2(...q)), [])) face(f.map((k): V => [ridge[k][0], high[k], ridge[k][1]]), f.map((k): P => ridge[k]), [0, 1, 0]);

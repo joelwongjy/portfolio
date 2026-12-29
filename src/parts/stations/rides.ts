@@ -1,7 +1,7 @@
 import type { P } from "../../core/plan";
 import type { Floor, Lot } from "../../core/rides";
 import type { Solid } from "../../core/types";
-import { along, BACK, climb, COLUMNS, CORE, DOORS, EAST, EDGE_OUT, flat, FOOT, HALL, heightOn, LAST, LEGS, lip, MOUND, MOVER_DESK, PAD, POSTS, RIM, RISE, stage, STAIR, stairAt, strip, TOP, WALK, wall, WEST } from "./plan";
+import { along, BACK, climb, COLUMNS, CORE, DOORS, EAST, EDGE_OUT, flat, FOOT, HALL, heightOn, LAST, LEGS, lip, MOUND, MOVER_DESK, PAD, POSTS, RIM, RISE, stage, STAIR, stairAt, treadAt, strip, TOP, WALK, wall, WEST } from "./plan";
 
 const TAU = Math.PI * 2, W = RISE.from - PAD, E = RISE.to + PAD;
 export const MONO_DESK = { s: -8.35, n: 2.78 };
@@ -31,7 +31,7 @@ export const monoFloors = (doorsOpen: () => boolean): Floor[] => {
       walls: [...wall(step(RISE.from, E, RISE.inner + 0.06)), ...wall([flat(E - 0.06, RISE.inner), flat(E - 0.06, LAST.outer)]), ...wall([flat(E, LAST.outer - 0.06), flat(RISE.to, LAST.outer - 0.06)]), ...wall([flat(RISE.to, LAST.inner), flat(RISE.to, RISE.outer)]), ...wall(step(RISE.to, RISE.from, RISE.outer - 0.05))] },
     { id: "monorail.last", frame: null, y: (x, z) => heightOn(2, along(x, z)), edge: [...step(RISE.to + 0.06, EAST - 0.06, LAST.outer), ...step(EAST - 0.06, RISE.to + 0.06, LAST.inner)], walls: [...wall(step(RISE.to, EAST, LAST.outer - 0.03)), ...wall(step(RISE.to, EAST, LAST.inner + 0.03))] },
     { id: "monorail.deck", frame: null, y: TOP, edge: [...strip(WEST, EAST, (s) => lip(s) - 0.08, 2.4), ...step(EAST, land, BACK), flat(land, STAIR.outer), flat(STAIR.to, STAIR.outer), flat(STAIR.to, BACK), ...step(STAIR.to, WEST, BACK)], get walls() { return doorsOpen() ? fixed : all; } },
-    { id: "monorail.stair", frame: null, y: (x, z) => stairAt(along(x, z)), edge: [...step(STAIR.from - 0.6, STAIR.to + 0.06, STAIR.inner), ...step(STAIR.to + 0.06, STAIR.from - 0.6, STAIR.outer)], walls: [...wall(step(STAIR.from, STAIR.to, STAIR.inner + 0.05)), ...wall(step(STAIR.from, STAIR.to, STAIR.outer - 0.05))] },
+    { id: "monorail.stair", frame: null, y: (x, z) => stairAt(along(x, z)), tread: (x, z) => treadAt(along(x, z)), edge: [...step(STAIR.from - 0.6, STAIR.to + 0.06, STAIR.inner), ...step(STAIR.to + 0.06, STAIR.from - 0.6, STAIR.outer)], walls: [...wall(step(STAIR.from, STAIR.to, STAIR.inner + 0.05)), ...wall(step(STAIR.from, STAIR.to, STAIR.outer - 0.05))] },
   ];
 };
 

@@ -76,6 +76,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     mode: "ride", at: { floor: null, x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, feet: 0, tall: EYE, spot: null, pace: 0, gone: 0, run: false, stride: 0, face: 0, real: 0, wish: 0, spin: 0, calm: 9, still: 0, low: 0, crouch: false, burst: 0, pivot: false,
   };
   const leap = makeLeap(hands.relief, world, hands.solid), { s: up } = leap;
+  let poised = 0;
   let goal: { a: Act; at: V3; t: number; best: number; stuck: number; done: (a: Act) => void } | null = null;
   let fallen: { t: number; long: number; from: P3 } | null = null;
   let shiftOver: { t: number; long: number; from: Stance; high: number } | null = null, press0: { t: number; at: V3; push: () => void; a: Act; done: (a: Act) => void } | null = null;
@@ -208,6 +209,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     } else if (pull.go < 0 && c.y <= l.at[1] + 0.02) { up.climb = null; }
   };
   const jump = () => {
+    if (poised) return false;
     if (up.climb) {
       const { l } = up.climb;
       up.climb = null;
@@ -216,6 +218,13 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     }
     if (s.mode !== "foot" || goal || shiftOver || press0 || fallen || up.feat || frameOf(s.at.floor) || (up.loft && !up.loft.down)) return false;
     s.crouch = false;
+    hands.relief.track(s.at.x, s.at.y, s.at.z, true);
+    if (hands.relief.listed && !hands.relief.fresh(s.at.x, s.at.y, s.at.z)) { poised = 0.25; return true; }
+    spring();
+    return true;
+  };
+  const spring = () => {
+    poised = 0;
     const { x, y, z } = s.at, feat = leap.scan(x, y, z, s.face, flat);
     if (!up.loft) up.safe = [x, y, z];
     const l = (up.loft ??= { vy: 0, vx: 0, vz: 0, down: true, peak: y, t: 0, dip: 0, wet: 0 });
@@ -223,7 +232,6 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     s.feet = y;
     if (feat) { up.feat = feat; s.spin = 0; hands.heard(feat.kind === "hop" ? "jump" : "grab", 0.5); }
     else { Object.assign(l, { vy: 3.35, vx: -Math.sin(s.face) * s.real, vz: -Math.cos(s.face) * s.real, down: false, peak: y, t: 0 }); hands.heard("jump", 0.4); }
-    return true;
   };
   const tread = (dx: number, dz: number) => {
     const { x, y, z } = s.at;
@@ -628,7 +636,12 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     }
     s.yaw = wrap(s.yaw + pull.dx);
     s.pitch = clamp(s.pitch + pull.dy, -1.2, 1.1);
-    if (s.mode === "foot" && !frameOf(s.at.floor)) hands.relief.track(s.at.x, s.at.y, s.at.z);
+    if (s.mode === "foot" && !frameOf(s.at.floor)) hands.relief.track(s.at.x, s.at.y, s.at.z, Boolean(up.loft || up.climb || poised));
+    if (poised) {
+      poised = Math.max(0, poised - dt);
+      if (s.mode !== "foot" || goal || shiftOver || press0 || fallen || frameOf(s.at.floor)) poised = 0;
+      else if (!poised || hands.relief.fresh(s.at.x, s.at.y, s.at.z)) spring();
+    }
     walk(dt, pull);
     const bob = ctx.calm ? 0 : Math.min(1, s.pace / WALK) * 0.014 * Math.cos((s.stride / 0.72) * Math.PI * 2);
     rig.position.set(s.at.x + slip.x, s.feet + s.tall * (1 - 0.28 * s.low) + slip.y + bob, s.at.z + slip.z);
@@ -703,8 +716,9 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     const act0 = s.mode === "foot" && !m.moving && !fallen ? leap.body(m.hip[0], s.feet, m.hip[2], s.face, s.pace) : null, walks = !m.moving && !act0 && (s.mode === "foot" || s.spot?.kind === "stand"), yaw = m.yaw + Math.PI, [fx, fz] = ahead(m.yaw);
     Object.assign(hero, { x: m.hip[0], y: m.feet[0][1] - 0.087, z: m.hip[2], yaw, pace: walks && s.mode === "foot" ? Math.max(s.real, Math.min(0.5, Math.abs(s.spin) * 0.16)) : 0, spin: walks && s.mode === "foot" ? s.spin : 0, rush: walks ? s.wish - s.pace : 0, still: s.mode === "foot" ? s.still : 0, seat: walks ? null : { hip: m.hip, back: s.spot?.sit?.back ?? (s.mode === "foot" ? 0.02 : s.mode === "ride" ? -0.17 : -0.05), feet: m.feet }, hands: [...m.hands], ground: null });
     if (act0) Object.assign(hero, { seat: { hip: act0.hip, back: act0.back, feet: act0.feet }, hands: act0.hands });
-    hero.low = walks && s.mode === "foot" ? Math.min(1, s.low + (up.loft?.dip ?? 0) * 0.8) : 0;
+    hero.low = walks && s.mode === "foot" ? Math.min(1, s.low + (up.loft?.dip ?? 0) * 0.8 + (poised ? (0.25 - poised) * 2.4 : 0)) : 0;
     hero.spill = fallen;
+    hero.firm = walks && s.mode === "foot" && !s.at.floor?.frame && !s.at.floor?.carry;
     hero.nod = hero.seat && hero.hands[0]?.fist === "open" && !hero.hands[0].lap ? -0.24 : 0;
     hero.tip = null;
     if (hero.seat && s.mode === "spot" && s.spot?.frame && !m.moving) {
@@ -725,8 +739,10 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
       hero.z = fallen.from[2] + (hero.z - fallen.from[2]) * k;
       pivot.x = hero.x; pivot.z = hero.z; pivot.y -= 0.55 * low;
     }
+    hero.tread = null;
     if (walks && s.mode === "foot") {
       const { floor, y } = s.at, w = world();
+      if (floor?.tread && !floor.frame && !up.loft) hero.tread = (x, z) => (inside(x, z, floor.edge) ? floor.tread!(x, z) : hero.ground!(x, z));
       hero.ground = up.loft ? (x, z) => { const h = hands.relief.top(x, z, 0.06, y + 0.4); return h > y - 0.4 ? h : hero.y; } : floor ? (x, z) => { const [lx, , lz] = into(floor.frame, x, y, z); return inside(lx, lz, floor.edge) ? out(floor.frame, lx, top(floor, lx, lz), lz)[1] : hero.y; } : (x, z) => { const h = w.height(x, z); return Math.abs(h - y) < STEP ? h : hero.y; };
     }
     if (press0 && press0.t < 0.7) {

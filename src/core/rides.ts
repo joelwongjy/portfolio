@@ -53,6 +53,7 @@ export type Floor = {
   frame: T.Object3D | null;
   edge: [number, number][];
   y: number | ((x: number, z: number) => number);
+  tread?: (x: number, z: number) => number;
   walls: Solid[];
   eye?: number;
   indoor?: boolean;

@@ -104,7 +104,9 @@ export const makeRelief = (ctx: Ctx, still: boolean) => {
       }
       return -Infinity;
     },
-    track(x: number, y: number, z: number) {
+    fresh: (x: number, y: number, z: number) => s.ready && Math.hypot(x - s.x, z - s.z) <= 1.7 && Math.abs(y - s.y) <= 0.6,
+    get listed() { return listed; },
+    track(x: number, y: number, z: number, needed: boolean) {
       if (!listed) {
         if (document.documentElement.dataset.whole !== "true" && !still) return;
         if (ctx.parts.light?.thin && !(ctx.parts.light.thin as { settled?: boolean }).settled && !still) return;
@@ -114,7 +116,7 @@ export const makeRelief = (ctx: Ctx, still: boolean) => {
         if (!listed) return;
       }
       if (s.busy) return;
-      if (!s.ready || Math.hypot(x - s.x, z - s.z) > 0.9 || Math.abs(y - s.y) > 0.6) shoot(x, y, z);
+      if (!s.ready || (needed && !this.fresh(x, y, z))) shoot(x, y, z);
     },
   };
 };
