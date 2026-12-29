@@ -9,10 +9,16 @@ export const lean = (level = 2) => {
 
 export const stoke = () => {
   try {
-    const w = new Worker(new URL("./stoker.ts", import.meta.url), { type: "module" });
-    w.onerror = (e) => e.preventDefault();
-    if (new URLSearchParams(location.search).has("timer")) w.onmessage = (e) => performance.mark(`warm ${JSON.stringify(e.data)}`);
+    const w = new Worker(new URL("./stoker.ts", import.meta.url), { type: "module" }), timer = new URLSearchParams(location.search).has("timer");
+    let finish = () => {}, pace = 2;
+    const fire = { cold: false, over: new Promise<void>((done) => { finish = done; }), go: () => w.postMessage({}), pace(n: number) { if (n !== pace) w.postMessage({ pace: (pace = n) }); } };
+    w.onerror = (e) => { e.preventDefault(); finish(); };
+    w.onmessage = ({ data }) => {
+      if (data.cold) fire.cold = true;
+      if (data.over) finish();
+      if (timer) performance.mark(`warm ${JSON.stringify(data)}`);
+    };
     w.postMessage({ url: new URL(file("warm.bin"), document.baseURI).href, bias: lean() });
-    return () => w.postMessage({});
+    return fire;
   } catch {}
 };

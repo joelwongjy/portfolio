@@ -307,6 +307,22 @@ const measure = async (group: T.Object3D) => {
   group.traverse((o) => { if ((o as T.Mesh).isMesh) all.push(o as T.Mesh); });
   for (const m of all) { if (!m.geometry.boundingSphere && m.geometry.attributes.position) m.geometry.computeBoundingSphere(); await ctx.rest(); }
 };
+const patient = async (fire: NonNullable<ReturnType<typeof stoke>>) => {
+  const at = new T.Vector3(), turn = new T.Quaternion();
+  let still = 0, spent = 0, over = false;
+  fire.over.then(() => { over = true; });
+  while (!over && spent < 90) {
+    const rests = ctx.ride.mode === "title" || ctx.ride.mode === "panel" || (camera.position.distanceTo(at) < 0.03 && camera.quaternion.angleTo(turn) < 0.01);
+    at.copy(camera.position);
+    turn.copy(camera.quaternion);
+    still = rests ? still + 0.1 : 0;
+    const pace = still > 0.6 || document.hidden ? 2 : at.z < -118 || Math.abs(at.x) > 20 ? 1 : 0;
+    fire.pace(pace);
+    if (pace === 2) spent += 0.1;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  fire.pace(2);
+};
 const settle = async () => {
   const light = ctx.parts.light as Part & { aim: () => void; greet: (o: T.Object3D) => Promise<void>; again: () => void; rouse: (o: T.Object3D) => Promise<void> };
   const done = new Set(cache.values());
@@ -315,6 +331,7 @@ const settle = async () => {
   later(low);
   await tick();
   await light.rouse(scene);
+  if (onward?.cold) await patient(onward);
   for (const n of LATE) {
     if (!loaders[n]) continue;
     const part = await erect(n);
@@ -347,7 +364,7 @@ const settle = async () => {
   whole = true;
   light.again();
 };
-onward?.();
+onward?.go();
 if (staged) settle();
 else document.documentElement.dataset.whole = "true";
 

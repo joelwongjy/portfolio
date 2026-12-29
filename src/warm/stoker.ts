@@ -1,21 +1,23 @@
 type Look = { fs: number; vs: number; pin: string[]; attribs: [string, number, number, number, boolean, number, number, number, boolean][]; blend: number[] | null; mask: boolean[]; mode: number };
 type Pack = { bias: string; street: number; lines: string[]; texts: number[][]; looks: Look[] };
 
-const post = self as unknown as { onmessage: (e: MessageEvent<{ url: string; bias: string; check?: boolean }>) => void; close: () => void; postMessage: (m: unknown) => void };
+const post = self as unknown as { onmessage: (e: MessageEvent<{ url?: string; bias: string; check?: boolean; pace?: number }>) => void; close: () => void; postMessage: (m: unknown) => void };
 
-let go = () => {};
+let go = () => {}, pace = 2;
+const nap = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const opened = new Promise<void>((done) => { go = done; });
 
 post.onmessage = async ({ data }) => {
+  if (data.pace !== undefined) return void (pace = data.pace);
   if (!data.url) return go();
   try {
     const r = await fetch(data.url);
-    if (!r.ok || !r.body) return post.close();
+    if (!r.ok || !r.body) throw new Error("no recording");
     const pack = (await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json()) as Pack;
     const lines = pack.bias === data.bias ? pack.lines : pack.lines.map((l) => l.replaceAll(pack.bias, data.bias));
     const text = (i: number) => pack.texts[i].map((n) => lines[n]).join("\n");
     const gl = new OffscreenCanvas(4, 4).getContext("webgl2");
-    if (!gl) return post.close();
+    if (!gl) throw new Error("no context");
     gl.getExtension("EXT_color_buffer_float");
     gl.getExtension("KHR_parallel_shader_compile");
     gl.getExtension("WEBGL_multi_draw");
@@ -53,14 +55,20 @@ post.onmessage = async ({ data }) => {
       return p;
     };
     const since = performance.now();
-    let wrong = 0;
+    let wrong = 0, cold = false;
     for (let n = 0; n < pack.looks.length; n++) {
       if (n === pack.street) {
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4));
-        post.postMessage({ street: n, ms: performance.now() - since });
+        const ms = performance.now() - since;
+        cold = ms > n * 30;
+        post.postMessage({ street: n, ms, cold });
         if (!data.check) await opened;
       }
-      const ahead = n < pack.street ? 8 : 4;
+      if (cold && n >= pack.street) {
+        while (pace === 0) await nap(60);
+        for (let t = 0; t < 1100 && pace === 1; t += 60) await nap(60);
+      }
+      const ahead = n < pack.street ? 8 : cold ? 1 : 4;
       for (let k = n, end = n < pack.street ? pack.street : pack.looks.length; k < Math.min(n + ahead, end); k++) link(pack.looks[k]);
       const look = pack.looks[n], p = link(look);
       gl.useProgram(p);
@@ -98,5 +106,6 @@ post.onmessage = async ({ data }) => {
     post.postMessage({ looks: pack.looks.length, wrong, ms: performance.now() - since });
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {}
+  post.postMessage({ over: true });
   post.close();
 };
