@@ -1,4 +1,5 @@
 import * as T from "three";
+import { later } from "../../core/quarry";
 import type { Build, Solid } from "../../core/types";
 import { dome } from "./cone";
 import { front, pylon, solids } from "./front";
@@ -29,9 +30,9 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   mesh(body.geometry(), white, near, "white"); await ctx.rest(); mesh(trim.geometry(), white, near, "front"); await ctx.rest(); mesh(lit.geometry(), glass, near, "signs", false);
   await ctx.rest();
-  mesh(await hollow(ctx.rest, await peak(ctx.rest, ctx.low ? 240 : 460, ctx.low ? 96 : 172, true)), rock, near, "peak"); await ctx.rest(); mesh(await hollow(ctx.rest, wash.geometry(), 0.3), wet, near, "water", false);
+  const made = await later(ctx.low).dome; await ctx.rest(); mesh(made.near, rock, near, "peak"); await ctx.rest(); mesh(await hollow(ctx.rest, wash.geometry(), 0.3), wet, near, "water", false);
   await ctx.rest();
-  mesh(thin.geometry(), white, far, "white"); await ctx.rest(); mesh(await hollow(ctx.rest, await peak(ctx.rest, 104, 56)), rock, far, "peak"); await ctx.rest(); mesh(await hollow(ctx.rest, drip.geometry(), 0.3), wet, far, "water", false);
+  mesh(thin.geometry(), white, far, "white"); await ctx.rest(); mesh(made.far, rock, far, "peak"); await ctx.rest(); mesh(await hollow(ctx.rest, drip.geometry(), 0.3), wet, far, "water", false);
   await ctx.rest();
   group.add(near, far);
   await ctx.rest();

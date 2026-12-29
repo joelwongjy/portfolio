@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { later } from "../../core/quarry";
 import type { Control, Rides, Spot, V3 } from "../../core/rides";
 import type { Build } from "../../core/types";
 import { Person } from "../orbit/person";
@@ -20,13 +21,13 @@ export const build: Build = async (ctx) => {
   group.name = "river"; near.name = "near"; far.name = "far"; boat.name = "river-boat";
   group.add(near, far, boat);
   await ctx.rest();
-  const water = buildWater(ctx), land = await buildLand(ctx), trees = await buildTrees(ctx, land.isle), motion = new Motion(ctx.calm), voice = makeVoice(), person = new Person();
+  const water = buildWater(ctx), made = await later(ctx.low).river, land = await buildLand(ctx, made.soil), trees = await buildTrees(ctx, land.isle, made.shapes), motion = new Motion(ctx.calm), voice = makeVoice(), person = new Person();
   await ctx.rest();
   near.add(water.mesh, land.group, trees.mesh);
   await ctx.rest();
   const coat = buildMaterial(ctx, true), part = (g: T.BufferGeometry, parent: T.Object3D, name: string) => { const m = new T.Mesh(g, coat); m.name = name; m.castShadow = m.receiveShadow = true; m.userData.moves = true; parent.add(m); return m; };
   await ctx.rest();
-  part(buildBoat(), boat, "river-boat-body");
+  part(await buildBoat(), boat, "river-boat-body");
   await ctx.rest();
   const wheel = part(buildWheel(), boat, "river-paddle"); await ctx.rest(); wheel.position.set(0, WHEEL.y, WHEEL.z);
   await ctx.rest();

@@ -27,7 +27,7 @@ export const makeBlocks = (ctx: Ctx, still: boolean) => {
         const plan = plans?.get(g);
         if (plan) plan.cells.forEach((q: Cell) => put(q.start, q.ends[BIG], q.x, q.y, q.z, q.r));
         else {
-          g.computeBoundingSphere();
+          if (!g.boundingSphere) g.computeBoundingSphere();
           const { center: k, radius } = g.boundingSphere ?? ball;
           const count = Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position.count);
           if (radius < 60 && count < 90000) put(g.drawRange.start, count, k.x, k.y, k.z, radius);

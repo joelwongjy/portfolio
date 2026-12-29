@@ -12,7 +12,7 @@ export const spread = (p: ArrayLike<number>, i: ArrayLike<number>, from: number,
 export const picker = (g: T.BufferGeometry, all: ArrayLike<number>, items: Item[], reach: number[]): Picker => {
   const most = items.reduce((n, q) => n + Math.max(...q.levels.map(([, c]) => c)), 0), index = new T.BufferAttribute(new Uint32Array(most), 1), now = items.map(() => -1);
   index.setUsage(T.DynamicDrawUsage);
-  g.computeBoundingSphere();
+  if (!g.boundingSphere) g.computeBoundingSphere();
   g.setIndex(index);
   return {
     pick(x, z) {

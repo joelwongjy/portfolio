@@ -40,8 +40,12 @@ const hippoHead = () => {
   return mergeGeometries([clean(skin), clean(k.geometry())])!;
 };
 
-export const buildBeasts = async (solid: T.Material, calm: () => boolean, rest: () => Promise<void> | undefined) => {
-  const group = new T.Group(), body = elephantBody(), down = elephantHead([[0, 0, -0.62, 0.21], [0, -0.42, -0.84, 0.16], [0, -0.9, -0.9, 0.12], [0.03, -1.3, -0.84, 0.09], [0.05, -1.55, -0.68, 0.07]]), up = elephantHead([[0, 0, -0.62, 0.21], [0, -0.3, -0.92, 0.16], [0, -0.32, -1.25, 0.125], [0, 0.0, -1.5, 0.095], [0, 0.42, -1.5, 0.075], [0, 0.66, -1.36, 0.06]]);
+export const hides = () => {
+  const body = elephantBody(), down = elephantHead([[0, 0, -0.62, 0.21], [0, -0.42, -0.84, 0.16], [0, -0.9, -0.9, 0.12], [0.03, -1.3, -0.84, 0.09], [0.05, -1.55, -0.68, 0.07]]), up = elephantHead([[0, 0, -0.62, 0.21], [0, -0.3, -0.92, 0.16], [0, -0.32, -1.25, 0.125], [0, 0.0, -1.5, 0.095], [0, 0.42, -1.5, 0.075], [0, 0.66, -1.36, 0.06]]);
+  return { body, down, up, snout: hippoHead() };
+};
+export const buildBeasts = async (solid: T.Material, calm: () => boolean, rest: () => Promise<void> | undefined, { body, down, up, snout }: ReturnType<typeof hides>) => {
+  const group = new T.Group();
   await rest();
   const herd = ([[-134.4, -41.0, -1.9, 1, down], [-135.6, -44.6, -1.25, 1.06, up], [-133.0, -46.0, -0.75, 0.62, up]] as [number, number, number, number, T.BufferGeometry][]).map(([x, z, yaw, size, face], i) => {
     const o = new T.Group(), b = new T.Mesh(body, solid), h = new T.Mesh(face, solid);
@@ -51,7 +55,7 @@ export const buildBeasts = async (solid: T.Material, calm: () => boolean, rest: 
     return { o, h, yaw, y: o.position.y, i };
   });
   await rest();
-  const snout = hippoHead(), pod = [[-70.4, -57.6, -2.2], [-72.6, -54.7, -1.5], [-73.4, -57.8, -2.7]].map(([x, z, yaw], i) => { const m = new T.Mesh(snout, solid); m.position.set(x, WATER, z); m.rotation.set(0, yaw, 0, "YXZ"); m.receiveShadow = m.castShadow = true; group.add(m); return { m, yaw, i }; });
+  const pod = [[-70.4, -57.6, -2.2], [-72.6, -54.7, -1.5], [-73.4, -57.8, -2.7]].map(([x, z, yaw], i) => { const m = new T.Mesh(snout, solid); m.position.set(x, WATER, z); m.rotation.set(0, yaw, 0, "YXZ"); m.receiveShadow = m.castShadow = true; group.add(m); return { m, yaw, i }; });
   await rest();
   let t = 4;
   return {

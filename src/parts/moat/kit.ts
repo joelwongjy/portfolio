@@ -1,7 +1,7 @@
 import * as T from "three";
 
 import type { P } from "../../core/plan";
-import { random } from "../../core/tools";
+import { fill, random } from "../../core/tools";
 
 export type V = [number, number, number];
 export type Look = { c: string; ao?: number; kind?: number; rough?: number; slip?: number; vary?: number };
@@ -18,6 +18,9 @@ export const noise = (x: number, y: number, z = 0) => {
   return e(0) * (1 - w) + e(1) * w;
 };
 export const rough = (x: number, y: number, z = 0) => noise(x, y, z) * 0.6 + noise(x * 2.1 + 7, y * 2.1, z * 2.1) * 0.27 + noise(x * 4.3, y * 4.3 + 3, z * 4.3) * 0.13 - 0.5;
+
+const hues = new Map<string, T.Color>();
+const hue = (c: string) => { let had = hues.get(c); if (!had) { if (hues.size > 4000) hues.clear(); hues.set(c, (had = new T.Color(c))); } return had; };
 
 export class Soup {
   p: number[] = []; n: number[] = []; t: number[] = []; c: number[] = []; k: number[] = []; i: number[] = [];
@@ -41,22 +44,21 @@ export class Soup {
     this.m = old;
   }
   mesh(pts: V[], uv: P[], tris: number[], weld: number[] | null = null, ao: number[] | null = null, tint: ((i: number) => string | null) | null = null, own: V[] | null = null) {
-    const base = this.p.length / 3, acc = new Float32Array(pts.length * 3), world = pts.map((q) => this.v.set(...q).applyMatrix4(this.m).toArray() as V);
-    const id = (i: number) => (weld ? weld[i] : i);
+    const base = this.p.length / 3, many = pts.length, acc = new Float32Array(many * 3), world = new Float64Array(many * 3), { v, look, colour, m } = this;
+    for (let i = 0, o = 0; i < many; i++, o += 3) { const q = pts[i]; v.set(q[0], q[1], q[2]).applyMatrix4(m); world[o] = v.x; world[o + 1] = v.y; world[o + 2] = v.z; }
     for (let j = 0; j < tris.length; j += 3) {
-      const [a, b, c] = [world[tris[j]], world[tris[j + 1]], world[tris[j + 2]]];
-      const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-      const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-      for (let e = 0; e < 3; e++) { const o = id(tris[j + e]) * 3; acc[o] += nx; acc[o + 1] += ny; acc[o + 2] += nz; }
+      const a = tris[j] * 3, b = tris[j + 1] * 3, c = tris[j + 2] * 3, ax = world[a], ay = world[a + 1], az = world[a + 2];
+      const ux = world[b] - ax, uy = world[b + 1] - ay, uz = world[b + 2] - az, vx = world[c] - ax, vy = world[c + 1] - ay, vz = world[c + 2] - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (let e = 0; e < 3; e++) { const i = tris[j + e], o = (weld ? weld[i] : i) * 3; acc[o] += nx; acc[o + 1] += ny; acc[o + 2] += nz; }
     }
-    const { look } = this;
-    for (let i = 0; i < pts.length; i++) {
-      const o = id(i) * 3, l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]) || 1, dye = tint?.(i);
-      this.p.push(...world[i]);
-      if (own) { this.v.set(...own[i]).transformDirection(this.m).multiplyScalar(0.8); this.v.set(this.v.x + (acc[o] / l) * 0.2, this.v.y + (acc[o + 1] / l) * 0.2, this.v.z + (acc[o + 2] / l) * 0.2).normalize(); this.n.push(this.v.x, this.v.y, this.v.z); } else this.n.push(acc[o] / l, acc[o + 1] / l, acc[o + 2] / l);
-      this.t.push(uv[i]?.[0] ?? 0, uv[i]?.[1] ?? 0);
-      this.colour.set(dye ?? look.c).multiplyScalar(this.shade);
-      this.c.push(this.colour.r, this.colour.g, this.colour.b);
+    for (let i = 0; i < many; i++) {
+      const o = (weld ? weld[i] : i) * 3, l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]) || 1, dye = tint?.(i), u = uv[i], w = i * 3;
+      this.p.push(world[w], world[w + 1], world[w + 2]);
+      if (own) { v.set(...own[i]).transformDirection(m).multiplyScalar(0.8); v.set(v.x + (acc[o] / l) * 0.2, v.y + (acc[o + 1] / l) * 0.2, v.z + (acc[o + 2] / l) * 0.2).normalize(); this.n.push(v.x, v.y, v.z); } else this.n.push(acc[o] / l, acc[o + 1] / l, acc[o + 2] / l);
+      this.t.push(u?.[0] ?? 0, u?.[1] ?? 0);
+      colour.copy(hue(dye ?? look.c)).multiplyScalar(this.shade);
+      this.c.push(colour.r, colour.g, colour.b);
       this.k.push(this.slip, (look.ao ?? 1) * (ao ? ao[i] : 1), look.kind ?? 0, look.rough ?? 0.85);
     }
     for (const q of tris) this.i.push(base + q);
@@ -104,11 +106,11 @@ export class Soup {
   geometry(clear = false) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.p, 3));
-    g.setAttribute("normal", new T.Int8BufferAttribute(Int8Array.from(this.n, (v) => Math.round(v * 127)), 3, true));
+    g.setAttribute("normal", new T.Int8BufferAttribute(fill(new Int8Array(this.n.length), (i) => Math.round(this.n[i] * 127)), 3, true));
     g.setAttribute("uv", new T.Float32BufferAttribute(this.t, 2));
-    if (clear) g.setAttribute("color", new T.Uint8BufferAttribute(Uint8Array.from({ length: (this.p.length / 3) * 4 }, (_, i) => (i % 4 === 3 ? 255 : Math.min(255, this.c[(i >> 2) * 3 + (i % 4)] * 255))), 4, true));
-    else g.setAttribute("color", new T.Uint8BufferAttribute(Uint8Array.from(this.c, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255)), 3, true));
-    if (!clear) g.setAttribute("aKind", new T.Uint8BufferAttribute(Uint8Array.from(this.k, (v, i) => (i % 4 === 2 ? v * 50 : Math.min(1, Math.max(0, v)) * 255)), 4, true));
+    if (clear) g.setAttribute("color", new T.Uint8BufferAttribute(fill(new Uint8Array((this.p.length / 3) * 4), (i) => (i % 4 === 3 ? 255 : Math.min(255, this.c[(i >> 2) * 3 + (i % 4)] * 255))), 4, true));
+    else g.setAttribute("color", new T.Uint8BufferAttribute(fill(new Uint8Array(this.c.length), (i) => Math.round(Math.min(1, Math.max(0, this.c[i])) * 255)), 3, true));
+    if (!clear) g.setAttribute("aKind", new T.Uint8BufferAttribute(fill(new Uint8Array(this.k.length), (i) => (i % 4 === 2 ? this.k[i] * 50 : Math.min(1, Math.max(0, this.k[i])) * 255)), 4, true));
     g.setIndex(this.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(this.i, 1) : new T.Uint16BufferAttribute(this.i, 1));
     return g;
   }

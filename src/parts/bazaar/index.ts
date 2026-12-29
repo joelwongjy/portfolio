@@ -48,7 +48,7 @@ export const build: Build = async (ctx) => {
     to.name = name; k.outside = true;
     block(k, BAZAAR, 6.4, C.cream, cut(BAZAAR)); await ctx.rest(); block(k, MIDDLE, 6.2, C.rose, cut(MIDDLE)); await ctx.rest(); block(k, SIDE, 4, C.ochre, cut(SIDE)); await ctx.rest(); block(k, BACK, 5.8, C.lime, cut(BACK)); await ctx.rest(); block(k, GRILL, 3.8, C.sand, cut(GRILL));
     await ctx.rest();
-    FRONTS.forEach((f, i) => front(k, f, fine, i * 5));
+    for (const [i, f] of FRONTS.entries()) { await ctx.rest(); front(k, f, fine, i * 5); }
     await ctx.rest();
     k.open(() => {
       roof(k, { x: -89.5, z: -133.4, yaw: 0.05, w: 15, d: 13, y: 6.5, rise: 2.8, ridge: 4, mat: "tile" }, fine);

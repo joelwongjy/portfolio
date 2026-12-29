@@ -1,3 +1,4 @@
+import { pace } from "../../core/pace";
 import type { V } from "../dome/soup";
 import { spotAt } from "../track/loop";
 import { chance, range, turned, type Q, type Zone } from "./bake";
@@ -74,4 +75,4 @@ const shop = (k: Zone, low: boolean) => {
   k.use({ c: "#5b4c40", rough: 0.7 }); for (let i = 0; i < 6; i++) k.box(turned([0, 0, 0], 0), 107.8, 135, 8.2, 8.6, -121 - i * 5.2, -120.75 - i * 5.2);
   bench(k, [133.6, y, -131.4], -Math.PI / 2, 2, "#8a5a34");
 };
-export const south = (k: Zone, glass: Zone, low: boolean) => { hall(k, glass, low); shop(k, low); frames(k, glass, LENS, 1, "#c9ced4"); frames(k, glass, STORE, 1, "#c98f4a"); };
+export const south = async (k: Zone, glass: Zone, low: boolean) => { hall(k, glass, low); if (pace.due()) await pace.rest(); shop(k, low); if (pace.due()) await pace.rest(); frames(k, glass, LENS, 1, "#c9ced4"); frames(k, glass, STORE, 1, "#c98f4a"); };

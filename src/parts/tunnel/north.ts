@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { pace } from "../../core/pace";
 import type { V } from "../dome/soup";
 import { spotAt } from "../track/loop";
 import { chance, range, turned, type Q, type Zone } from "./bake";
@@ -26,29 +27,30 @@ export const world = () => {
   g.globalAlpha = 0.07; for (let i = 0; i < 900; i++) { g.fillStyle = i % 2 ? "#fff" : "#000"; g.fillRect(chance(i) * w, chance(i + 0.5) * h, 40 + chance(i + 0.2) * 120, 1.5); } g.globalAlpha = 1;
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 };
-export const north = (k: Zone, glass: Zone, low: boolean) => {
-  const f = turned([111.4, 0, -204.1], -2.306), roof = 9.2;
-  room(k, [78, 123, 0, roof, -230, -189], "#3f6f78", "#8b7f72", "#2b3338", [2], [meets(78, -1, 66, 78), meets(123, -1, 12, 24)]);
-  const ss = range(13, 78.4, 1.4), o = -HALF - 0.17;
-  k.use({ c: "#3f6f78", rough: 0.8, mode: 1 });
-  for (let i = 1; i < ss.length; i++) { const open = ss[i] > WORLD.from + 0.1 && ss[i] < WORLD.to + 0.6; for (const [a, b, n] of (open ? [[-4.95, WORLD.sill, 4], [WORLD.head, 4.25, 2]] : [[-4.95, 4.25, 6]]) as [number, number, number][]) for (let j = 0; j < n; j++) { const p = (s: number, t: number) => spotAt(s, o, a + (b - a) * t), [t, u] = [j / n, (j + 1) / n], v = (q: number): number => (b - a) * q; k.toward(p(ss[i - 1], t), p(ss[i], t), p(ss[i], u), p(ss[i - 1], u), spotAt(ss[i], -16, 1), [[ss[i - 1], v(t)], [ss[i], v(t)], [ss[i], v(u)], [ss[i - 1], v(u)]]); } }
-  const [W, y0, y1] = [13, 1.1, 8.3], n = 26;
-  k.use({ c: "#fff", rough: 0.75, mode: 11 }); for (let i = 0; i < n; i++) for (let j = 0; j < 6; j++) { const [a, b, u, v] = [i / n, (i + 1) / n, j / 6, (j + 1) / 6], p = (s: number, t: number) => f((s - 0.5) * 2 * W, y0 + (y1 - y0) * t, 0); k.toward(p(a, u), p(b, u), p(b, v), p(a, v), f(0, 4, 9), [[a, u], [b, u], [b, v], [a, v]]); }
-  k.use({ c: "#c79a4e", rough: 0.35 }); k.box(f, -W - 0.15, W + 0.15, y0 - 0.18, y0, -0.1, 0.16); k.box(f, -W - 0.15, W + 0.15, y1, y1 + 0.18, -0.1, 0.16); for (const s of [-1, 1]) k.box(f, s * W - 0.12, s * W + 0.12, y0, y1, -0.1, 0.16);
-  k.use({ c: "#2f565e", rough: 0.8, mode: 1 }); k.quad(f(-W - 6, 0, -0.12), f(W + 6, 0, -0.12), f(W + 6, roof, -0.12), f(-W - 6, roof, -0.12));
-  for (let i = 0; i < 9; i++) { const x = -11.2 + i * 2.8; k.use({ c: "#e8dcc0", rough: 0.5 }); k.pipe([f(x, 8.62, 0.05), f(x, 8.62, 0.75)], 0.03, 6); k.use({ c: "#ffe9bf", rough: 0.6, glow: 1.6 }); k.box(f, x - 0.3, x + 0.3, 8.5, 8.62, 0.66, 0.8); k.lamp(f(x, 8.0, 1.5), [1.0, 0.9, 0.72], 2.3); }
-  const tones = ["#c8372f", "#e2ab2f", "#2f69a8", "#f0ead9", "#2d8a62", "#d9702c", "#6b3f86", "#2a9aa3"];
-  for (let i = 0; i < 16; i++) { const x = -12 + i * 1.6, z = 3.6 + (i % 2) * 1.5; k.use({ c: tones[(i * 3) % 8], rough: 0.9 }); k.sheet((u, v) => f(x + (u - 0.5) * 1.15 + 0.03 * Math.sin(v * 7 + i), 8.7 - v * 1.75, z + 0.07 * Math.sin(u * 8 + i + v * 2)), low ? 4 : 8, 3); k.use({ c: "#d3b36b", rough: 0.3 }); k.pipe([f(x - 0.62, 8.72, z), f(x + 0.62, 8.72, z)], 0.022, 5); k.use({ c: "#333", rough: 0.6 }); k.pipe([f(x, 8.72, z), f(x, roof, z)], 0.008, 4); }
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+export const north = async (k: Zone, glass: Zone, low: boolean) => {
+  if (pace.due()) await pace.rest(); const f = turned([111.4, 0, -204.1], -2.306), roof = 9.2;
+  if (pace.due()) await pace.rest(); room(k, [78, 123, 0, roof, -230, -189], "#3f6f78", "#8b7f72", "#2b3338", [2], [meets(78, -1, 66, 78), meets(123, -1, 12, 24)]);
+  if (pace.due()) await pace.rest(); const ss = range(13, 78.4, 1.4), o = -HALF - 0.17;
+  if (pace.due()) await pace.rest(); k.use({ c: "#3f6f78", rough: 0.8, mode: 1 });
+  if (pace.due()) await pace.rest(); for (let i = 1; i < ss.length; i++) { const open = ss[i] > WORLD.from + 0.1 && ss[i] < WORLD.to + 0.6; for (const [a, b, n] of (open ? [[-4.95, WORLD.sill, 4], [WORLD.head, 4.25, 2]] : [[-4.95, 4.25, 6]]) as [number, number, number][]) for (let j = 0; j < n; j++) { const p = (s: number, t: number) => spotAt(s, o, a + (b - a) * t), [t, u] = [j / n, (j + 1) / n], v = (q: number): number => (b - a) * q; k.toward(p(ss[i - 1], t), p(ss[i], t), p(ss[i], u), p(ss[i - 1], u), spotAt(ss[i], -16, 1), [[ss[i - 1], v(t)], [ss[i], v(t)], [ss[i], v(u)], [ss[i - 1], v(u)]]); } }
+  if (pace.due()) await pace.rest(); const [W, y0, y1] = [13, 1.1, 8.3], n = 26;
+  if (pace.due()) await pace.rest(); k.use({ c: "#fff", rough: 0.75, mode: 11 }); for (let i = 0; i < n; i++) for (let j = 0; j < 6; j++) { const [a, b, u, v] = [i / n, (i + 1) / n, j / 6, (j + 1) / 6], p = (s: number, t: number) => f((s - 0.5) * 2 * W, y0 + (y1 - y0) * t, 0); k.toward(p(a, u), p(b, u), p(b, v), p(a, v), f(0, 4, 9), [[a, u], [b, u], [b, v], [a, v]]); }
+  if (pace.due()) await pace.rest(); k.use({ c: "#c79a4e", rough: 0.35 }); k.box(f, -W - 0.15, W + 0.15, y0 - 0.18, y0, -0.1, 0.16); k.box(f, -W - 0.15, W + 0.15, y1, y1 + 0.18, -0.1, 0.16); for (const s of [-1, 1]) k.box(f, s * W - 0.12, s * W + 0.12, y0, y1, -0.1, 0.16);
+  if (pace.due()) await pace.rest(); k.use({ c: "#2f565e", rough: 0.8, mode: 1 }); k.quad(f(-W - 6, 0, -0.12), f(W + 6, 0, -0.12), f(W + 6, roof, -0.12), f(-W - 6, roof, -0.12));
+  if (pace.due()) await pace.rest(); for (let i = 0; i < 9; i++) { const x = -11.2 + i * 2.8; k.use({ c: "#e8dcc0", rough: 0.5 }); k.pipe([f(x, 8.62, 0.05), f(x, 8.62, 0.75)], 0.03, 6); k.use({ c: "#ffe9bf", rough: 0.6, glow: 1.6 }); k.box(f, x - 0.3, x + 0.3, 8.5, 8.62, 0.66, 0.8); k.lamp(f(x, 8.0, 1.5), [1.0, 0.9, 0.72], 2.3); }
+  if (pace.due()) await pace.rest(); const tones = ["#c8372f", "#e2ab2f", "#2f69a8", "#f0ead9", "#2d8a62", "#d9702c", "#6b3f86", "#2a9aa3"];
+  if (pace.due()) await pace.rest(); for (let i = 0; i < 16; i++) { const x = -12 + i * 1.6, z = 3.6 + (i % 2) * 1.5; k.use({ c: tones[(i * 3) % 8], rough: 0.9 }); k.sheet((u, v) => f(x + (u - 0.5) * 1.15 + 0.03 * Math.sin(v * 7 + i), 8.7 - v * 1.75, z + 0.07 * Math.sin(u * 8 + i + v * 2)), low ? 4 : 8, 3); k.use({ c: "#d3b36b", rough: 0.3 }); k.pipe([f(x - 0.62, 8.72, z), f(x + 0.62, 8.72, z)], 0.022, 5); k.use({ c: "#333", rough: 0.6 }); k.pipe([f(x, 8.72, z), f(x, roof, z)], 0.008, 4); }
+  if (pace.due()) await pace.rest(); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+    if (pace.due()) await pace.rest();
     const g = turned(f(s * (10.8 - i * 0.12), 0, 2.4 + i * 1.75), -2.306 - (s * Math.PI) / 2); k.use({ c: ["#d8783a", "#3b7f8c"][i % 2], rough: 0.5 }); k.box(g, -0.42, 0.42, 0.75, 2.15, -0.12, 0); for (const q of [-0.45, 0.42]) k.box(g, q, q + 0.03, 0.75, 2.15, -0.12, 0.42); k.box(g, -0.45, 0.45, 2.15, 2.2, -0.12, 0.42); k.use({ c: "#8f959b", rough: 0.35 }); k.pipe([g(0, 0, -0.06), g(0, 0.75, -0.06)], 0.06, 8);
     k.use({ c: "#22262b", rough: 0.35 }); k.box(g, -0.16, 0.16, 1.2, 1.62, 0, 0.12); k.pipe([g(-0.24, 1.62, 0.12), g(-0.25, 1.42, 0.17), g(-0.24, 1.22, 0.12)], 0.028, 6); k.pipe([g(-0.24, 1.22, 0.12), g(-0.2, 0.98, 0.16), g(-0.05, 1.05, 0.12), g(-0.02, 1.2, 0.1)], 0.008, 4); k.use({ c: "#cfd4d8", rough: 0.3 }); for (let q = 0; q < 12; q++) k.box(g, -0.1 + (q % 3) * 0.075, -0.05 + (q % 3) * 0.075, 1.27 + Math.floor(q / 3) * 0.06, 1.31 + Math.floor(q / 3) * 0.06, 0.12, 0.13); k.use({ c: "#fff2d2", rough: 0.5, glow: 1.3 }); k.box(g, -0.36, 0.36, 2.1, 2.15, 0.1, 0.36);
     if (!low && chance(i + s * 3) > 0.4) person(k, g(0, 0, 0.62), Math.PI - 2.306 - (s * Math.PI) / 2, 300 + i + s * 10, low);
   }
-  const face = -2.306 + Math.PI;
-  for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { const p = f(-6.3 + i * 4.2, 0, 3.6 + r * 2.5); bench(k, p, face, 3.2, ["#c0693a", "#3d7f86", "#d0a03e"][r]); if (!low) for (let q = 0; q < 4; q++) if (chance(r * 31 + i * 7 + q) > 0.42) person(k, f(-6.3 + i * 4.2 - 1.15 + q * 0.76, 0, 3.6 + r * 2.5), face + (chance(q + i) - 0.5) * 0.4, 200 + r * 40 + i * 8 + q, low, true); }
-  if (!low) for (let i = 0; i < 15; i++) person(k, f(-8.6 + i * 1.22 + chance(i) * 0.5, 0, 11 + chance(i + 50) * 2.2), face + (chance(i + 20) - 0.5) * 2.2, 400 + i, low);
-  rail(k, range(-7.8, 7.8, 1.95).map((x): Q => { const p = f(x, 0, 1.5); return [p[0], p[2]]; }), 0, "#cda45a");
-  for (const [x, z] of [[-7, 5.5], [0, 5.5], [7, 5.5], [-6, 11.5], [2, 11.5], [9, 10.5], [-11.5, 9]] as Q[]) pendant(k, f(x, 6.9, z), roof, [1.25, 1.02, 0.72], 3.1);
-  const e: V = spotAt(46, -3, 3.6); k.lamp(e, [0.35, 0.33, 0.3], 4);
-  frames(k, glass, WORLD, -1, "#c79a4e");
+  if (pace.due()) await pace.rest(); const face = -2.306 + Math.PI;
+  if (pace.due()) await pace.rest(); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { const p = f(-6.3 + i * 4.2, 0, 3.6 + r * 2.5); bench(k, p, face, 3.2, ["#c0693a", "#3d7f86", "#d0a03e"][r]); if (!low) for (let q = 0; q < 4; q++) if (chance(r * 31 + i * 7 + q) > 0.42) person(k, f(-6.3 + i * 4.2 - 1.15 + q * 0.76, 0, 3.6 + r * 2.5), face + (chance(q + i) - 0.5) * 0.4, 200 + r * 40 + i * 8 + q, low, true); }
+  if (pace.due()) await pace.rest(); if (!low) for (let i = 0; i < 15; i++) person(k, f(-8.6 + i * 1.22 + chance(i) * 0.5, 0, 11 + chance(i + 50) * 2.2), face + (chance(i + 20) - 0.5) * 2.2, 400 + i, low);
+  if (pace.due()) await pace.rest(); rail(k, range(-7.8, 7.8, 1.95).map((x): Q => { const p = f(x, 0, 1.5); return [p[0], p[2]]; }), 0, "#cda45a");
+  if (pace.due()) await pace.rest(); for (const [x, z] of [[-7, 5.5], [0, 5.5], [7, 5.5], [-6, 11.5], [2, 11.5], [9, 10.5], [-11.5, 9]] as Q[]) pendant(k, f(x, 6.9, z), roof, [1.25, 1.02, 0.72], 3.1);
+  if (pace.due()) await pace.rest(); const e: V = spotAt(46, -3, 3.6); k.lamp(e, [0.35, 0.33, 0.3], 4);
+  if (pace.due()) await pace.rest(); frames(k, glass, WORLD, -1, "#c79a4e");
 };

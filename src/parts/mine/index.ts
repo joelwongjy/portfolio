@@ -30,7 +30,7 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   add(near, "lining", lining(field), rockMaterial(ctx, T.DoubleSide), false);
   await ctx.rest();
-  add(near, "track", buildTrack(field), wood);
+  add(near, "track", await buildTrack(field), wood);
   await ctx.rest();
   add(far, "land", await land(field, 3), rock, false);
   await ctx.rest();

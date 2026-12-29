@@ -10,7 +10,7 @@ import { pace } from "./core/pace";
 import { makePictures } from "./core/pictures";
 import { freshRide, SUN } from "./core/tools";
 import { makeTrail } from "./core/trail";
-import { quarry } from "./core/quarry";
+import { later, quarry } from "./core/quarry";
 import { ridesOf } from "./core/rides";
 import { stoke } from "./warm";
 import type { Build, Ctx, Part, Ride } from "./core/types";
@@ -24,15 +24,18 @@ const loaders: Record<string, () => Promise<{ build: Build }>> = {
   fair: () => import("./parts/fair"), carousel: () => import("./parts/carousel"), spins: () => import("./parts/spins"), village: () => import("./parts/village"), wood: () => import("./parts/wood"), chalet: () => import("./parts/chalet"),
   trail: () => import("./parts/trail"), fort: () => import("./parts/fort"), bazaar: () => import("./parts/bazaar"), mine: () => import("./parts/mine"), jungle: () => import("./parts/jungle"), river: () => import("./parts/river"), rails: () => import("./parts/rails"), wheels: () => import("./parts/wheels"), subs: () => import("./parts/subs"), launch: () => import("./parts/launch"),
 };
-let slicing = false, slice = 0;
+let slicing = false, slice = 0, room = 4, cost = 8, span = 16.7, skip = 0, odd = false;
 const channel = new MessageChannel();
 let waiting: (() => void)[] = [];
-const wakeAll = () => { const all = waiting; waiting = []; slice = performance.now(); for (const done of all) done(); };
+const wakeAll = () => { const all = waiting; waiting = []; room = Math.min(6, Math.max(2, Math.max(16.7, span) - 4.2 - cost)); slice = performance.now(); for (const done of all) done(); };
 channel.port1.onmessage = wakeAll;
+const turn = () => { if (skip > 0) { skip--; requestAnimationFrame(turn); } else channel.port2.postMessage(0); };
 const tick = () => new Promise<void>((done) => {
   if (waiting.push(done) > 1) return;
+  const over = performance.now() - slice - room;
+  if (over > 4 && over < 400) skip = Math.max(skip, Math.min(6, Math.ceil(over / 8)));
   if (document.hidden) setTimeout(wakeAll);
-  else requestAnimationFrame(() => channel.port2.postMessage(0));
+  else requestAnimationFrame(turn);
 });
 const query = new URLSearchParams(location.search);
 const low = matchMedia("(pointer: coarse)").matches || query.has("low");
@@ -95,11 +98,11 @@ const ctx: Ctx = {
   gltf: (url) => gltf.loadAsync(url),
   bin,
   rest() {
-    if (!slicing || performance.now() - slice < (ctx.ride.mode === "title" ? 30 : 4)) return;
+    if (!pace.due()) return;
     return tick();
   },
 };
-pace.due = () => slicing && performance.now() - slice >= (ctx.ride.mode === "title" ? 30 : 4);
+pace.due = () => slicing && performance.now() - slice >= room;
 pace.rest = () => ctx.rest() as Promise<void> | undefined;
 manager.onProgress = (_, n, all) => dispatchEvent(new CustomEvent("load-progress", { detail: n / Math.max(1, all) }));
 
@@ -290,32 +293,42 @@ const loop = (now: number) => {
   if (now - last < 12.4) return;
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
-  pictures.swap(now);
+  span += (dt * 1000 - span) * 0.1;
+  odd = !odd;
+  if ((odd || !waiting.length) && pictures.swap(now)) skip = Math.max(skip, 1);
   if (live) frame(dt);
+  cost += (Math.min(40, performance.now() - now) - cost) * 0.15;
   if (whole && !sharp && !pictures.left) { sharp = true; document.documentElement.dataset.sharp = "true"; dispatchEvent(new Event("load-progress")); }
 };
 requestAnimationFrame(loop);
 
+const measure = async (group: T.Object3D) => {
+  const all: T.Mesh[] = [];
+  group.traverse((o) => { if ((o as T.Mesh).isMesh) all.push(o as T.Mesh); });
+  for (const m of all) { if (!m.geometry.boundingSphere && m.geometry.attributes.position) m.geometry.computeBoundingSphere(); await ctx.rest(); }
+};
 const settle = async () => {
   const light = ctx.parts.light as Part & { aim: () => void; greet: (o: T.Object3D) => Promise<void>; again: () => void; rouse: (o: T.Object3D) => Promise<void> };
   const done = new Set(cache.values());
   const made: Part[] = [];
   slicing = true;
+  later(low);
   await tick();
   await light.rouse(scene);
   for (const n of LATE) {
     if (!loaders[n]) continue;
     const part = await erect(n);
     if (!part) continue;
+    await ctx.rest();
     claims[n]?.();
     made.push(part);
     trail.watch(part.group);
     await ctx.rest();
     for (const t of cache.values()) if (!done.has(t) && t.image) {
       done.add(t);
-      pictures.send(t);
-      await ctx.rest();
+      if (await pictures.ease(t, tick) > 4e5) { skip = Math.max(skip, 1); await tick(); } else await ctx.rest();
     }
+    await measure(part.group);
     const was = renderer.getRenderTarget();
     light.aim();
     const ready = renderer.compileAsync(part.group, camera, scene);
@@ -326,7 +339,7 @@ const settle = async () => {
     scene.add(part.group);
     await ctx.rest();
   }
-  for (const part of made) { await part.after?.(); trail.watch(part.group); await ctx.rest(); }
+  for (const part of made) { await part.after?.(); await measure(part.group); trail.watch(part.group); await ctx.rest(); }
   (ctx.parts.drive as Part & { recount?: () => void })?.recount?.();
   await ctx.rest();
   slicing = false;

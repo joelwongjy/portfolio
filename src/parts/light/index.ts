@@ -77,8 +77,8 @@ export const build: Build = async (ctx: Ctx) => {
     cubes.clean(cube, tidy);
     const next = pmrem.fromCubemap(tidy.texture, spare);
     let good: boolean | undefined = now ? cubes.sound(next) : undefined;
-    if (!now) cubes.heard(next).then((v) => { good = v; }, () => { good = false; });
-    while (good === undefined) yield;
+    const reply = now ? null : cubes.heard(next);
+    while (good === undefined) { yield; good = reply!(); }
     if (good) { spare = envs[i]; envs[i] = next; } else spare = next;
     envs[3] ??= pmrem.fromCubemap(tidy.texture);
     shown = -1;
@@ -254,10 +254,12 @@ export const build: Build = async (ctx: Ctx) => {
       o.traverse((q) => { all.push(q); if ((q as T.Mesh).geometry) meshes.push(q); });
       const keyOf = (m: T.Mesh) => `${[m.material].flat().map((k) => k.uuid).join()} ${m.type} ${(m as unknown as T.InstancedMesh).instanceColor ? 1 : 0} ${Object.keys(m.geometry.attributes).sort().join()}`;
       const batches: T.Object3D[][] = [];
-      let cur: T.Object3D[] = [], freshKeys = 0;
+      let cur: T.Object3D[] = [], freshKeys = 0, heavy = 0;
       for (const q of meshes) {
         const m = q as T.Mesh, k = m.material ? keyOf(m) : "", isNew = Boolean(k && !seen.has(k));
-        if (cur.length >= 10 || (isNew && freshKeys >= 2 && cur.length > 0)) { batches.push(cur); cur = []; freshKeys = 0; }
+        const size = Object.values(m.geometry.attributes).reduce((n, a) => n + ((a as T.BufferAttribute).array?.byteLength ?? 0), m.geometry.index?.array.byteLength ?? 0);
+        if (cur.length >= 10 || (cur.length > 0 && ((isNew && freshKeys >= 2) || heavy + size > 4e6))) { batches.push(cur); cur = []; freshKeys = heavy = 0; }
+        heavy += size;
         if (isNew) { seen.add(k); freshKeys++; }
         cur.push(q);
       }

@@ -1,7 +1,7 @@
 import * as T from "three";
 
 import type { P } from "../../core/plan";
-import { random } from "../../core/tools";
+import { fill, random } from "../../core/tools";
 
 export type V = [number, number, number];
 export type Look = { c: string; ao?: number; kind?: number; rough?: number; slip?: number; vary?: number };
@@ -105,10 +105,10 @@ export class Rock {
   geometry() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.p, 3));
-    g.setAttribute("normal", new T.Int8BufferAttribute(Int8Array.from(this.n, (v) => Math.round(v * 127)), 3, true));
+    g.setAttribute("normal", new T.Int8BufferAttribute(fill(new Int8Array(this.n.length), (i) => Math.round(this.n[i] * 127)), 3, true));
     g.setAttribute("uv", new T.Float32BufferAttribute(this.t, 2));
-    g.setAttribute("color", new T.Uint8BufferAttribute(Uint8Array.from(this.c, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255)), 3, true));
-    g.setAttribute("aKind", new T.Uint8BufferAttribute(Uint8Array.from(this.k, (v, i) => (i % 4 === 2 ? v * 50 : Math.min(1, Math.max(0, v)) * 255)), 4, true));
+    g.setAttribute("color", new T.Uint8BufferAttribute(fill(new Uint8Array(this.c.length), (i) => Math.round(Math.min(1, Math.max(0, this.c[i])) * 255)), 3, true));
+    g.setAttribute("aKind", new T.Uint8BufferAttribute(fill(new Uint8Array(this.k.length), (i) => (i % 4 === 2 ? this.k[i] * 50 : Math.min(1, Math.max(0, this.k[i])) * 255)), 4, true));
     g.setIndex(this.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(this.i, 1) : new T.Uint16BufferAttribute(this.i, 1));
     return g;
   }

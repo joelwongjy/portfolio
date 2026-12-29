@@ -1,6 +1,6 @@
 import * as T from "three";
 
-import { random } from "../../core/tools";
+import { fill, random } from "../../core/tools";
 
 export type V = [number, number, number];
 export type Paint = { c: string; k?: [number, number, number, number]; wash?: number };
@@ -195,9 +195,9 @@ export class Soup {
   build() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(this.p), 3));
-    g.setAttribute("normal", new T.BufferAttribute(Int8Array.from(this.n, (v) => Math.round(v * 127)), 3, true));
+    g.setAttribute("normal", new T.BufferAttribute(fill(new Int8Array(this.n.length), (i) => Math.round(this.n[i] * 127)), 3, true));
     g.setAttribute("uv", new T.BufferAttribute(new Float32Array(this.u), 2));
-    g.setAttribute("color", new T.BufferAttribute(Uint16Array.from(this.c, (v) => Math.round(Math.min(1, v) * 65535)), 3, true));
+    g.setAttribute("color", new T.BufferAttribute(fill(new Uint16Array(this.c.length), (i) => Math.round(Math.min(1, this.c[i]) * 65535)), 3, true));
     g.setAttribute("kind", new T.BufferAttribute(new Float32Array(this.k), 4));
     g.setIndex(new T.BufferAttribute(this.p.length / 3 > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1));
     this.p = this.n = this.u = this.c = this.k = this.i = [];

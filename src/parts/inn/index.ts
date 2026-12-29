@@ -18,7 +18,7 @@ export const build: Build = async (ctx) => {
     const k = new Kit(fonts, {}, new ArrayBuffer(0)), to = new T.Group(), fine = name === "near";
     await ctx.rest();
     to.name = name; k.outside = true;
-    house(k, fine); await ctx.rest(); k.outside = true; canopy(k, fine); await ctx.rest(); k.outside = true; gate(k, fine); await ctx.rest(); k.bake(); await ctx.rest(); yard(k, fine);
+    await house(k, fine); await ctx.rest(); k.outside = true; canopy(k, fine); await ctx.rest(); k.outside = true; gate(k, fine); await ctx.rest(); k.bake(); await ctx.rest(); yard(k, fine);
     await ctx.rest();
     const heaps = new Map<string, T.BufferGeometry[]>();
     await ctx.rest();

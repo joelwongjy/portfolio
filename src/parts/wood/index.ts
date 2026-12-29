@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import { FLOOR } from "../../core/castle-plan";
+import { later } from "../../core/quarry";
 import type { Build, Ctx, Part, Solid } from "../../core/types";
 import { screen, thin } from "../beds/screen";
 import { prune } from "../grove/clear";
@@ -9,7 +10,6 @@ import { looks, wind } from "../grove/look";
 import { nursery } from "../grove/trees";
 import { Thicket, type Shape } from "../grove/weave";
 import { plan } from "./plan";
-import { shapes } from "./shapes";
 
 type Stock = { shapes: Shape[]; name: Record<string, number>; near: number[] };
 export const build: Build = async (ctx) => {
@@ -21,12 +21,12 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   let crowns: Thicket | undefined, floor: Thicket | undefined, last = 0, cleared: object[] = [];
   const plant = async () => {
-    const from = ctx.parts.grove as (Part & { stock?: Stock; bloom?: Record<string, Bed> }) | undefined, own = Object.entries(shapes(ctx.low ? 0.6 : 1)), base: Stock = from?.stock ?? (nursery(ctx.low ? 0.6 : 1) as Stock), bloom = from?.bloom ?? flowers(ctx.low ? 0.7 : 1);
+    const from = ctx.parts.grove as (Part & { stock?: Stock; bloom?: Record<string, Bed> }) | undefined, own = Object.entries(await later(ctx.low).wood), base: Stock = from?.stock ?? (nursery(ctx.low ? 0.6 : 1) as Stock), bloom = from?.bloom ?? flowers(ctx.low ? 0.7 : 1);
     await ctx.rest();
     const stock: Stock = { shapes: [...base.shapes, ...own.map(([, s]) => s.shape)], near: [...base.near, ...own.map(([, s]) => s.near)], name: { ...base.name, ...Object.fromEntries(own.map(([n], i) => [n, base.shapes.length + i])) } };
     await ctx.rest();
     const given = (ctx.parts.fair as (Part & { height?: (x: number, z: number) => number }) | undefined)?.height;
-    const { tall, low, cards, solids: hard, mulch, lawn } = plan(stock, bloom, (x, z) => { const y = given?.(x, z); return y === undefined || !Number.isFinite(y) ? FLOOR : y; });
+    const { tall, low, cards, solids: hard, mulch, lawn } = await plan(stock, bloom, (x, z) => { const y = given?.(x, z); return y === undefined || !Number.isFinite(y) ? FLOOR : y; });
     await ctx.rest();
     cleared = [await prune(stock.shapes, tall, hard), await prune(Object.values(bloom).map((b) => b.shape), low, hard), thin(cards)];
     await ctx.rest();

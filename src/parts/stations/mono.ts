@@ -1,3 +1,4 @@
+import { pace } from "../../core/pace";
 import { random } from "../../core/tools";
 import type { Soup, V } from "../moat/kit";
 import { NORTH } from "../track/plan";
@@ -263,7 +264,7 @@ export const PIECES: Record<string, Piece> = {
   deck: (k, _, p) => deck(k, p), pylons, ramps, trough, plant, roof, sign, pipes,
   mound: (k, _, p) => mound(k, p), steps: (k, _, p) => steps(k, p), fences: (k, _, p) => fences(k, p), seats,
 };
-export const buildMono: Piece = (k, pane, print) => { for (const make of Object.values(PIECES)) make(k, pane, print); };
+export const buildMono = async (k: Soup, pane: Soup, print: Soup) => { for (const make of Object.values(PIECES)) { if (pace.due()) await pace.rest(); make(k, pane, print); } };
 export const buildMonoFar = (k: Soup) => {
   const S = stops(ROOF[0], ROOF[1], 7);
   for (const side of [0, 1]) k.paint({ c: "#33476f", kind: METAL, vary: 0 }).sheet(S, [0, 1], (s, v) => at(s, v ? TIPS[side] : VALLEY, ridge(v ? TIPS[side] : VALLEY)), { uv: () => PLAIN });

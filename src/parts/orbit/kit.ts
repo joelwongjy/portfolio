@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { fill } from "../../core/tools";
 import type { P } from "../../core/plan";
 import { type Look, Soup, type V } from "../moat/kit";
 
@@ -71,7 +72,7 @@ export class Shape extends Soup {
     g.setAttribute("normal", new T.BufferAttribute(normal, 4, true));
     g.setAttribute("tone", new T.BufferAttribute(tone, 4, true));
     g.setAttribute("finish", new T.BufferAttribute(finish, 4, true));
-    g.setAttribute("sheet", new T.BufferAttribute(Uint16Array.from(this.t, (v) => Math.min(1, Math.max(0, v)) * 65535), 2, true));
+    g.setAttribute("sheet", new T.BufferAttribute(fill(new Uint16Array(this.t.length), (i) => Math.min(1, Math.max(0, this.t[i])) * 65535), 2, true));
     g.setIndex(new T.BufferAttribute(new Uint32Array(this.i), 1));
     return g;
   }

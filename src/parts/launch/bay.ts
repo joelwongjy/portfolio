@@ -100,8 +100,7 @@ const portals = (k: Kit) => {
   }
 };
 
-export const bay = (k: Kit) => k.put(0, LOW, SHIFT, 0, () => {
-  shell(k); platforms(k); portals(k); ship(k); shades(k);
+const dressing = (k: Kit) => {
   k.block([WALK.x0, HIGH - 0.25, z0], [x1, HIGH - 0.02, WALK.z1]);
   const blue: V = [0.035, 0.06, 0.4], violet: V = [0.62, 0.1, 0.34];
   for (const x of [-9.5, -3.2, 3.2, 9.5]) { k.lamp([x, 6.6, z0 + 2.6], blue, 4.2); k.lamp([x, 6.6, z1 - 2.6], blue, 4.2); }
@@ -109,4 +108,5 @@ export const bay = (k: Kit) => k.put(0, LOW, SHIFT, 0, () => {
   k.lamp([-7.8, 1.2, 33.4], [1.2, 0.4, 0.1], 1.7).lamp([9.4, 4.6, 27.2], [0.5, 0.42, 0.42], 2.1).lamp([-7.6, 3.6, 27.6], [0.34, 0.3, 0.42], 2.1).lamp([1, 3.3, 28], [0.4, 0.36, 0.42], 1.8).lamp([-10.8, 4.6, 22.6], [0.95, 0.3, 0.12], 1.5).lamp([2, HIGH + 2.6, z0 + 0.5], [0.3, 0.2, 0.55], 1.8).lamp([-10.6, 2.2, 35.4], [0.4, 0.5, 0.5], 1.3);
   k.lamp([12.2, 5.6, 27.4], [0.55, 0.14, 0.62], 2.4).lamp([12.4, 5.4, 34.4], [0.12, 0.2, 0.95], 2.4).lamp([12.6, 1.2, 28], [0.2, 0.3, 1.1], 1.5).lamp([-12, 5.6, 28.4], [0.8, 0.22, 0.2], 2.2);
   void DESK;
-});
+};
+export const bay = [shell, platforms, portals, ship, shades, dressing].map((draw) => (k: Kit) => void k.put(0, LOW, SHIFT, 0, () => draw(k)));

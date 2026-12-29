@@ -9,7 +9,8 @@ import { bubbleMaterial, fishMaterial, jellyMaterial, ORDER, rayMaterial, seaMat
 const TAU = Math.PI * 2, step = T.MathUtils.smoothstep, mix = T.MathUtils.lerp;
 const range = (n: number, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 const BASE = WL - 5.6, FIELD = { x: 124, z: -304, w: 124, h: 72 };
-const field = (() => { const [w, h] = [FIELD.w + 1, FIELD.h + 1], out: { d: number; s: number }[] = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.push(apart(FIELD.x + i, FIELD.z + j)); return (x: number, z: number) => out[Math.max(0, Math.min(h - 1, Math.round(z - FIELD.z))) * w + Math.max(0, Math.min(w - 1, Math.round(x - FIELD.x)))]; })();
+let grid: { d: number; s: number }[] | null = null;
+const field = (x: number, z: number) => { const w = FIELD.w + 1, h = FIELD.h + 1; if (!grid) { grid = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) grid.push(apart(FIELD.x + i, FIELD.z + j)); } return grid[Math.max(0, Math.min(h - 1, Math.round(z - FIELD.z))) * w + Math.max(0, Math.min(w - 1, Math.round(x - FIELD.x)))]; };
 export const bed = (x: number, z: number) => { const { d } = field(x, z); return BASE + (noise(x * 0.16, z * 0.16) - 0.4) * 0.9 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.25 + step(d, 3, 9) * (0.3 + noise(x * 0.11 + 9, z * 0.11) * 1.7) + step(d, 11, 17) * 1.8; };
 
 const stone = (k: Soup, x: number, y: number, z: number, w: number, h: number, d: number, c: string, seed: number, dark: number, n = 10) => {
@@ -69,15 +70,14 @@ const cave = (k: Soup, r: () => number) => {
   }
 };
 
-export const buildSea = async (ctx: Ctx) => {
-  const group = new T.Group(), k = new Soup(), r = random(77), low = ctx.low;
-  group.name = "sea"; group.visible = false;
+type Cast = { extra: Record<string, [Float32Array, number]>; many: number };
+export const depths = async (low: boolean) => {
+  const k = new Soup(), r = random(77);
   const g = low ? 2 : 1.25, xs = range(Math.round(FIELD.w / g), FIELD.x, FIELD.x + FIELD.w), zs = range(Math.round(FIELD.h / g), FIELD.z, FIELD.z + FIELD.h);
   k.paint({ c: "#c9b68a", kind: 1, rough: 0, vary: 0 }).sheet(xs, zs, (x, z) => [x, bed(x, z), z], { flip: true });
   for (let i = 0; i < k.p.length / 3; i++) { const q = field(k.p[i * 3], k.p[i * 3 + 2]); if (q.d < 10) k.k[i * 4 + 3] = caved(q.s); }
   const free = (s: number) => caved(s) < 0.01 && (s < MOUTH - 4 || s > TAIL + 4), ruins = (s: number, off: number) => off > 0 && s > 55 && s < 77, ROCK = ["#7d6f5c", "#6c6458", "#8a7761", "#5f5b52"];
   for (let s = 0; s < LONG; s += low ? 3.2 : 1.7) for (const side of [1, -1]) {
-    await ctx.rest();
     if (!free(s)) continue;
     const off = side * (3.2 + r() ** 1.2 * 5.5), w = 0.35 + r() ** 2.2 * 1.9, [x, z] = right(s + r(), off);
     if (field(x, z).d < 2.3 + w * 0.75 || (ruins(s, off) && Math.abs(off) < 9.5)) continue;
@@ -90,18 +90,14 @@ export const buildSea = async (ctx: Ctx) => {
     }
   }
   for (let i = 0; i < (low ? 40 : 150); i++) {
-    await ctx.rest();
     const s = r() * LONG, off = (r() < 0.68 ? 1 : -1) * (2.5 + r() * 2.6); if (!free(s) || (ruins(s, off) && off > 3.4)) continue;
     const [x, z] = right(s, off); if (field(x, z).d < 2.1) continue; const y = bed(x, z), size = 0.4 + r() * 0.7, kind = Math.floor(r() * 5); if (r() < 0.5) stone(k, x, y, z, size * 0.7, size * 0.6, size * 0.8, ROCK[i % 4], r() * 50, 0, 5);
     k.paint({ c: CORAL[Math.floor(r() * CORAL.length)], kind: 2, rough: 0, vary: 0.25 }); const up = y + size * 0.3;
     if (kind === 0) branch(k, x, up, z, size * 1.3, r); else if (kind === 1) brain(k, x, y, z, size * 0.8); else if (kind === 2) pipes(k, x, y, z, size * 1.2, r); else if (kind === 3) plate(k, x, y, z, size * 1.3, r); else fan(k, x, up, z, size * 1.8, r() * 6, r);
   }
   for (let i = 0; i < (low ? 14 : 34); i++) { const s = [18, 40, 92, LONG - 30][i % 4] + (r() - 0.5) * 13, side = r() < 0.7 ? 1 : -1; if (!free(s) || ruins(s, side)) continue; const [x, z] = right(s, side * (3.6 + r() * 3.4)), y = bed(x, z), from = k.p.length / 3; kelp(k, x, y, z, 2.8 + r() * 2, r); tubeUv(k, from, y); }
-  await ctx.rest(); ruin(k, r); await ctx.rest(); cave(k, r); await ctx.rest();
-  const add = (name: string, geometry: T.BufferGeometry, m: T.Material, order: number) => { const mesh = new T.Mesh(geometry, m); mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order; mesh.matrixAutoUpdate = false; group.add(mesh); return mesh; };
-  add("veil", new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), veilMaterial(), ORDER.veil);
-  add("bed", k.geometry(), seaMaterial(ctx), ORDER.sea);
-  await ctx.rest();
+  ruin(k, r); cave(k, r);
+  const ground = k.geometry();
 
   const fishy = new Soup(), prof = (z: number) => { const v = 0.5 - z; return [0.075 * Math.sin(Math.min(1, v * 1.35) * Math.PI) ** 0.75, 0.2 * Math.sin(Math.min(1, v * 1.22 + 0.02) * Math.PI) ** 0.7]; }, tail = -0.3;
   fishy.sheet(range(8), [0.5, 0.46, 0.36, 0.2, 0, -0.17, tail], (u, z) => { const [w, h] = prof(z); return [Math.cos(u * TAU) * Math.max(w, 0.008), Math.sin(u * TAU) * Math.max(h, z < 0 ? 0.035 : 0.004), z]; }, { ring: true });
@@ -110,19 +106,31 @@ export const buildSea = async (ctx: Ctx) => {
   const KINDS: [number, number, number, string, string][] = [[0.3, 1.25, 0, "#f2b705", "#14161c"], [0.24, 0.8, 1, "#c9d6dc", "#2f79c9"], [0.34, 1.05, 2, "#2458c9", "#f3c21b"], [0.5, 0.75, 3, "#8fa3a8", "#4d6167"], [0.26, 1.15, 0, "#ee7a2c", "#3a1a55"], [0.2, 0.7, 1, "#e35d7a", "#f3d9c0"]];
   const school = (s: number, off: number, y: number, n: number, kind: number, wide: number, pace: number) => { const [x, z] = right(s, off), [size, tall, type, a, b] = KINDS[kind], turn = r() < 0.5 ? 1 : -1, base = r() * TAU; for (let i = 0; i < n; i++) { home.push(x + (r() - 0.5) * wide, WL - y + (r() - 0.5) * wide * 0.7, z + (r() - 0.5) * wide, size * (1 + r() * 0.6)); const w = wide * (0.8 + r() * 0.35) + 0.6; way.push(w, 0.15 + r() * 0.15, w, 0); swim.push(turn * pace * (0.92 + r() * 0.1), base + r() * 1.7, tall, type); tone.set(a).toArray(skin, skin.length); tone.set(b).toArray(stripe, stripe.length); } };
   for (let s = 6, i = 0; s < LONG; s += low ? 14 : 4.6, i++) { if (!free(s)) continue; const kind = (i * 5 + 1) % 6; school(s, 3.1 + r() * 2.2, 1.5 + r() * 2.0, kind === 3 ? 5 : kind === 1 || kind === 5 ? 26 : 11, kind, 0.9 + r() * 1.3, 0.7 + r() * 0.5); if (i % 2) school(s + 3, -4.6 - r() * 3, 2 + r() * 2, 9, (kind + 2) % 6, 1.4, 0.8); }
-  const cast = (src: T.BufferGeometry, extra: Record<string, [number[], number]>, n: number) => { const o = new T.InstancedBufferGeometry(); o.setIndex(src.index); o.setAttribute("position", src.attributes.position); if (src.attributes.normal) o.setAttribute("normal", src.attributes.normal); for (const [name, [list, size]] of Object.entries(extra)) o.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(list), size)); o.instanceCount = n; return o; };
-  add("fish", cast(fishy.geometry(), { aHome: [home, 4], aWay: [way, 4], aSwim: [swim, 4], aSkin: [skin, 3], aBand: [stripe, 3] }, home.length / 4), fishMaterial(), ORDER.sea + 1);
+  const cast = (geometry: T.BufferGeometry, lists: Record<string, [number[], number]>, many: number): Cast & { geometry: T.BufferGeometry } => ({ geometry, many, extra: Object.fromEntries(Object.entries(lists).map(([n, [list, size]]) => [n, [new Float32Array(list), size]])) });
+  const fish = cast(fishy.geometry(), { aHome: [home, 4], aWay: [way, 4], aSwim: [swim, 4], aSkin: [skin, 3], aBand: [stripe, 3] }, home.length / 4);
 
   const bell = new Soup(); bell.sheet(range(20), range(7), (u, v) => { const a = u * TAU, b = v * Math.PI * 0.56, w = Math.sin(b) * 0.5 * (1 + 0.04 * v * Math.cos(a * 8)); return [Math.cos(a) * w, Math.max(0, Math.cos(b) * 0.46 + 0.06), Math.sin(a) * w]; }, { ring: true }); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, d = i % 2 ? 0.44 : 0.12, l = i % 2 ? 1.5 : 0.9; bell.sheet([-1, 1], range(8), (u, v) => [Math.cos(a) * d * (1 - v * 0.3) + u * (i % 2 ? 0.008 : 0.05 * (1 - v)), -0.03 - v * l, Math.sin(a) * d * (1 - v * 0.3) + u * 0.01 * Math.sin(v * 20)]); }
   const jelly: number[] = [], tint: number[] = []; for (let i = 0; i < (low ? 8 : 18); i++) { const s = mix(MOUTH + 6, TAIL - 5, (i + r()) / (low ? 8 : 18)), [x, z] = right(s, r() < 0.75 ? 2.5 + r() * 1.8 : -2.6 - r() * 1.6); jelly.push(x, WL - 1.9 - r() * 2.4, z, 0.45 + r() * 0.6); tone.set(GLOWS[Math.floor(r() * 5)]).toArray(tint, tint.length); }
-  add("jelly", cast(bell.geometry(), { aHome: [jelly, 4], aSkin: [tint, 3] }, jelly.length / 4), jellyMaterial(), ORDER.mist);
+  const jellies = cast(bell.geometry(), { aHome: [jelly, 4], aSkin: [tint, 3] }, jelly.length / 4);
 
   const rays = new Soup(); for (let i = 0; i < 26; i++) { const s = (i / 26) * LONG; if (!free(s)) continue; const [x, z] = right(s, 3.4 + r() * 5), a = 0.4 + r() * 0.5; rays.sheet(range(4), [0, 1], (u, v) => [x + (u - 0.5) * 7 * Math.cos(a) - (1 - v) * 0 + v * -2.2, WL - 5.6 + v * 5.5, z + (u - 0.5) * 7 * Math.sin(a) + v * 1.9], { uv: (u, v) => [i * 6 + u * 6, v] }); }
-  add("rays", rays.geometry(), rayMaterial(), ORDER.mist);
+  
 
   const drops: number[] = []; for (let i = 0; i < 26; i++) { const s = r() * LONG; if (!free(s)) continue; const [x, z] = right(s, 3.4 + r() * 3); for (let j = 0; j < 9; j++) drops.push(x + (r() - 0.5) * 0.25, r(), z + (r() - 0.5) * 0.25, 0.012 + r() ** 2 * 0.03); }
   for (let i = 0; i < (low ? 160 : 520); i++) { const [x, z] = right(MOUTH - 2.6 + r() * 1.1, (r() - 0.5) * 9); drops.push(x, r(), z, 0.015 + r() ** 2 * 0.055); }
   for (let i = 0; i < 150; i++) { const a = r() * TAU, d = 1.3 + r() * 1.6; drops.push(Math.cos(a) * d, r(), Math.sin(a) * d * 2, 10.012 + r() ** 2 * 0.045); }
-  const bubbles = bubbleMaterial(); add("bubbles", cast(new T.PlaneGeometry(2, 2), { aHome: [drops, 4] }, drops.length / 4), bubbles, ORDER.mist + 1);
+  return { bed: ground, fish, jellies, rays: rays.geometry(), bubbles: cast(new T.PlaneGeometry(2, 2), { aHome: [drops, 4] }, drops.length / 4) };
+};
+export const buildSea = (ctx: Ctx, made: Awaited<ReturnType<typeof depths>>) => {
+  const group = new T.Group();
+  group.name = "sea"; group.visible = false;
+  const add = (name: string, geometry: T.BufferGeometry, m: T.Material, order: number) => { const mesh = new T.Mesh(geometry, m); mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order; mesh.matrixAutoUpdate = false; group.add(mesh); return mesh; };
+  const cast = ({ geometry: src, extra, many }: Cast & { geometry: T.BufferGeometry }) => { const o = new T.InstancedBufferGeometry(); o.setIndex(src.index); o.setAttribute("position", src.attributes.position); if (src.attributes.normal) o.setAttribute("normal", src.attributes.normal); for (const [name, [list, size]] of Object.entries(extra)) o.setAttribute(name, new T.InstancedBufferAttribute(list, size)); o.instanceCount = many; return o; };
+  add("veil", new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), veilMaterial(), ORDER.veil);
+  add("bed", made.bed, seaMaterial(ctx), ORDER.sea);
+  add("fish", cast(made.fish), fishMaterial(), ORDER.sea + 1);
+  add("jelly", cast(made.jellies), jellyMaterial(), ORDER.mist);
+  add("rays", made.rays, rayMaterial(), ORDER.mist);
+  const bubbles = bubbleMaterial(); add("bubbles", cast(made.bubbles), bubbles, ORDER.mist + 1);
   return { group, bubbles };
 };

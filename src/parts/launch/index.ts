@@ -33,14 +33,14 @@ export const build: Build = async (ctx) => {
   const t: Time = { time: { value: 0 }, run: { value: 0 }, flash: { value: 0 }, work: { value: 0 }, live: { value: 0 }, gate: { value: new T.Vector3(1, 1, 1) } };
   const solid = material(t, map, { low }), moving = material(t, map, { low, moving: true }), lamps: Record<Zone, Lamp[]> = { hall: [], bay: [], exit: [], ride: [] };
   await rest();
-  const add = async (name: string, zone: Zone, draw: ((k: Kit) => void)[], o: { cell?: number; order?: number } = {}) => {
+  const add = async (name: string, zone: Zone, draw: ((k: Kit) => void | Promise<void>)[], o: { cell?: number; order?: number } = {}) => {
     const k = new Kit(AMBIENT[zone]); if (low) k.cell = 1.3; if (o.cell) k.cell = o.cell;
-    for (const d of draw) { d(k); await rest(); }
+    for (const d of draw) { await d(k); await rest(); }
     lamps[zone].push(...k.lamps);
     const m = new T.Mesh(await k.geometry(rest), solid); m.name = `launch-${name}`; m.renderOrder = o.order ?? 0; group.add(m); await rest();
     return m;
   };
-  const front = await add("front", "hall", [lobby, corridors, porch]), inner = await add("lanes", "hall", [lanes]), room = await add("bay", "bay", [bay]), back = await add("exit", "exit", [exit]);
+  const front = await add("front", "hall", [lobby, corridors, porch]), inner = await add("lanes", "hall", [lanes]), room = await add("bay", "bay", bay), back = await add("exit", "exit", [exit]);
   const rails = await add("track", "ride", low ? [(k) => track(k, low)] : [(k) => track(k, low), catwalk], { order: 905, cell: 9 }), tunnels = await add("lifts", "ride", [lifts], { order: 905 }), sky = await add("sky", "ride", [(k) => heavens(k, low)], { order: 904, cell: 99 });
   const dust = sparks(low ? 1400 : 3200), points = new T.Points(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(dust.at, 3)).setAttribute("tone", new T.BufferAttribute(dust.hue, 3)).setAttribute("size", new T.BufferAttribute(dust.size, 1)), new T.ShaderMaterial({
     uniforms: { uTime: t.time, uWork: t.work, uTall: { value: 1 } },
