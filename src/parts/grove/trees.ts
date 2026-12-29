@@ -1,7 +1,7 @@
 import { random } from "../../core/tools";
-import { GROVE, hex, vary, Weave, type N3, type Shape, type Tint } from "./weave";
+import { BOUGH, GROVE, hex, vary, Weave, type N3, type Shape, type Tint } from "./weave";
 
-const ELM = [0, 1, 2, 3], BOX = [4, 5], LAUREL = [12, 13], FIR = [GROVE, GROVE + 1], PINE = [GROVE + 2, GROVE + 3], SCALE = [GROVE + 4, GROVE + 5], OLIVE = [GROVE + 6, GROVE + 7], PEPPER = [GROVE + 8, GROVE + 9], TRUMPET = [GROVE + 14, GROVE + 15];
+const ELM = [0, 1, 2, 3], BOX = [4, 5], LAUREL = [12, 13], FIR = [GROVE, GROVE + 1], PINE = [GROVE + 2, GROVE + 3], SCALE = [GROVE + 4, GROVE + 5], OLIVE = [GROVE + 6, GROVE + 7], PEPPER = [GROVE + 8, GROVE + 9], TRUMPET = [GROVE + 14, GROVE + 15], SPRIGS = [BOUGH, BOUGH + 1, BOUGH + 2, BOUGH + 3];
 const norm = (x: number, y: number, z: number): N3 => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 const pick = <V>(a: V[], r: () => number) => a[Math.floor(r() * a.length)];
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -42,7 +42,7 @@ export const broad = (o: Broad): Shape => {
       p = [p[0] + d[0] * step, p[1] + d[1] * step, p[2] + d[2] * step];
     }
     const rank = level === 0 ? 0.008 * (o.thin ?? 1) : Math.min(0.9, (o.thin ?? 1) * 0.5 * (0.0065 / Math.max(0.0065, thick)) ** 1.15 * (0.8 + r() * 0.4));
-    w.tube(level === 3 ? [...line.slice(0, 4), ...line.slice(-4)] : line, level === 0 ? 9 : level === 1 ? 6 : level === 2 ? 4 : 3, vary(bark, r, 0.1), rank, level > 1 ? 0.25 : 0, level > 1 ? 0.75 : 0.95);
+    if (level < 3 || o.cells[0] < BOUGH) w.tube(level === 3 ? [...line.slice(0, 4), ...line.slice(-4)] : line, level === 0 ? 9 : level === 1 ? 6 : level === 2 ? 4 : 3, vary(bark, r, 0.1), rank, level > 1 ? 0.25 : 0, level > 1 ? 0.75 : 0.95);
     if (level === 3) { const e = pts[pts.length - 1]; for (const q of pts.slice(1)) tips.push({ p: q.p, d: q.d, l: edge(e.p), end: q === e }); return; }
     const gap = [0.62, 0.5, 0.34][level] / dense, start = [0.3, 0.26, 0.16][level];
     let az = r() * 7;
@@ -74,7 +74,7 @@ export const broad = (o: Broad): Shape => {
       branch(from, g, reach(from, g) * (0.88 + r() * 0.1), (o.girth / Math.sqrt(stems)) * (0.42 + r() * 0.16), 0);
     }
   }
-  const kept = tips.filter((t) => !open(t.p)), total = o.sprays;
+  const leafy = o.cells[0] >= BOUGH, kept = tips.filter((t) => !open(t.p)), total = o.sprays;
   if (o.bloom) {
     const ends = kept.filter((t) => t.end && t.l > 0.4 && t.l < 1.04).filter((t, _, all) => all.filter((q) => Math.hypot(q.p[0] - t.p[0], q.p[1] - t.p[1], q.p[2] - t.p[2]) < 1).length > 4), puffs = [...Array(o.bloom.puffs)].map(() => ({ ...pick(ends, r), wide: 0.3 + r() * 0.3, tint: vary(pick(blooms, r), r, 0.1) })), young = o.bloom.young.map(hex);
     for (let i = 0; i < total; i++) {
@@ -90,6 +90,7 @@ export const broad = (o: Broad): Shape => {
     const t = kept[Math.floor(r() * kept.length)], a = r() - 0.5, b = r() - 0.5, c = r() - 0.5, at: N3 = [t.p[0] + a * 0.34, t.p[1] + b * 0.3, t.p[2] + c * 0.34], l = Math.min(1.25, edge(at));
     const away = norm((at[0] - mid[0]) / o.wide, (at[1] - mid[1]) / up + 0.25, (at[2] - mid[2]) / o.wide), dir = norm(t.d[0] * 0.5 + away[0] * 0.55 + a * 1.5, t.d[1] * 0.5 + away[1] * 0.45 + b * 1.3, t.d[2] * 0.5 + away[2] * 0.55 + c * 1.5);
     const high = (at[1] - mid[1]) / up, ao = (0.3 + 0.7 * smooth(0.25, 1.0, l)) * (0.72 + 0.28 * smooth(-0.9, 0.35, high));
+    if (leafy) { const size = o.size * (0.62 + r() * 0.62) * (l > 0.9 ? 0.82 : 1), slip = size * (0.25 + r() * 0.25), k = r(); w.spray({ at: [at[0] - dir[0] * slip, at[1] - dir[1] * slip, at[2] - dir[2] * slip], dir, out: away, size, cell: pick(o.cells, r), tint: vary(pick(tints, r), r, 0.1), rank: k * k, ao, flex: 0.3 + 0.4 * l, shine: o.shine ?? 0.5, soft: 0.78, bend: 0.3 }); continue; }
     w.spray({ at, dir, out: norm(away[0] * 0.7 + dir[0] * 0.4, away[1] * 0.7 + dir[1] * 0.4, away[2] * 0.7 + dir[2] * 0.4), size: o.size * (0.65 + r() * 0.6), cell: pick(o.cells, r), tint: vary(pick(tints, r), r, 0.2), rank: r(), ao, flex: 0.4 + 0.5 * l, shine: o.shine ?? 0.5 });
   }
   if (o.hang) {
@@ -256,15 +257,15 @@ export const LEAFY = { ELM, BOX, LAUREL, FIR, PINE, SCALE, OLIVE, PEPPER, TRUMPE
 export type Named = Record<string, number>;
 export const nursery = (k: number): { shapes: Shape[]; name: Named; near: number[] } => {
   const name: Named = {}, shapes: Shape[] = [], near: number[] = [], add = (n: string, s: Shape, d: number) => { name[n] = shapes.length; shapes.push(s); near.push(d); };
-  const n = (v: number) => Math.round(v * k), deep = ["#a3a978", "#8f9a6a", "#b0b180", "#838f62"], fresh = ["#a5ad70", "#97a268", "#b1b278", "#8a9762"];
-  const pink = { puffs: 620, tints: ["#e98cab", "#e07e9f", "#ee9bb9", "#d87196", "#f2abc3"], size: 0.31, young: ["#b89a62", "#a88c56", "#9aa060"] };
+  const n = (v: number) => Math.round(v * k), deep = ["#a3a978", "#8f9a6a", "#b0b180", "#838f62"], fresh = ["#a3a67c", "#949b72", "#aeab84", "#88916c"];
+  const pink = { puffs: 620, tints: ["#e5a3b8", "#da94ab", "#ebb2c4", "#d0859e", "#efc0ce"], size: 0.31, young: ["#b89a62", "#a88c56", "#9aa060"] };
   const trumpet = { fork: 2.2, high: 6.2, wide: 4.9, girth: 0.22, limbs: 7, polar: [0.35, 1.2] as [number, number], bark: "#4d433c", cells: ELM, tints: fresh, size: 0.2, sprays: n(12500), wob: 0.5, lift: 0.05, lumps: 0.55, gaps: 0.35, lean: 0.16, bloom: pink };
   add("trumpetA", broad({ ...trumpet, seed: 41, drift: [1.3, 0.2] }), 18);
   add("trumpetB", broad({ ...trumpet, seed: 58, drift: [1.1, -0.5], high: 5.9 }), 18);
-  add("shadeA", broad({ seed: 23, fork: 2.5, high: 7.4, wide: 4.5, girth: 0.25, limbs: 6, polar: [0.25, 1.15], bark: "#8d8375", cells: LAUREL, tints: deep, size: 0.35, sprays: n(11500), wob: 0.3, lumps: 0.5, gaps: 0.2, shine: 0.42 }), 9.5);
-  add("shadeB", broad({ seed: 77, fork: 2.2, high: 8.2, wide: 4.2, girth: 0.27, limbs: 6, polar: [0.2, 1.05], bark: "#7d7468", cells: LAUREL, tints: ["#949c68", "#838d5e", "#a3a672"], size: 0.33, sprays: n(10500), wob: 0.34, lumps: 0.7, gaps: 0.35, shine: 0.42 }), 9.5);
-  add("airy", broad({ seed: 52, fork: 1.75, high: 5.5, wide: 2.35, girth: 0.11, limbs: 5, polar: [0.18, 0.85], bark: "#857b6f", cells: ELM, tints: fresh, size: 0.2, sprays: n(3000), wob: 0.4, lift: 0.09, lumps: 0.9, gaps: 1.9 }), 9.5);
-  add("elm", broad({ seed: 12, fork: 2.7, high: 8.4, wide: 3.9, girth: 0.2, limbs: 5, polar: [0.18, 0.8], bark: "#8a8073", cells: ELM, tints: fresh, size: 0.23, sprays: n(9000), wob: 0.32, lift: 0.09, lumps: 0.7, gaps: 1.1 }), 9.5);
+  add("shadeA", broad({ seed: 23, fork: 2.5, high: 7.4, wide: 4.5, girth: 0.25, limbs: 6, polar: [0.25, 1.15], bark: "#8d8375", cells: SPRIGS, tints: deep, size: 0.72, sprays: n(2000), wob: 0.3, lumps: 0.5, gaps: 0.2, shine: 0.42 }), 15);
+  add("shadeB", broad({ seed: 77, fork: 2.2, high: 8.2, wide: 4.2, girth: 0.27, limbs: 6, polar: [0.2, 1.05], bark: "#7d7468", cells: SPRIGS, tints: ["#949c68", "#838d5e", "#a3a672"], size: 0.72, sprays: n(1850), wob: 0.34, lumps: 0.7, gaps: 0.35, shine: 0.42 }), 15);
+  add("airy", broad({ seed: 52, fork: 1.75, high: 5.5, wide: 2.35, girth: 0.11, limbs: 5, polar: [0.18, 0.85], bark: "#857b6f", cells: SPRIGS, tints: fresh, size: 0.52, sprays: n(560), wob: 0.4, lift: 0.09, lumps: 0.9, gaps: 1.9 }), 15);
+  add("elm", broad({ seed: 12, fork: 2.7, high: 8.4, wide: 3.9, girth: 0.2, limbs: 5, polar: [0.18, 0.8], bark: "#8a8073", cells: SPRIGS, tints: fresh, size: 0.64, sprays: n(1400), wob: 0.32, lift: 0.09, lumps: 0.7, gaps: 1.1 }), 15);
   add("olive", broad({ seed: 35, fork: 1.25, high: 4.4, wide: 2.7, girth: 0.17, limbs: 6, stems: 2, polar: [0.35, 1.0], bark: "#91897b", cells: OLIVE, tints: ["#c4cbb4", "#aeb8a0", "#d0d2b8"], size: 0.24, sprays: n(5600), wob: 0.55, lumps: 0.75, gaps: 1.2, twist: 2.2, shine: 0.4 }), 9);
   add("pepper", broad({ seed: 19, fork: 2.0, high: 5.6, wide: 4.6, girth: 0.27, limbs: 6, polar: [0.4, 1.2], bark: "#7c6c5a", cells: PEPPER, tints: ["#858f5a", "#768252", "#929a62"], size: 0.3, sprays: n(4300), wob: 0.45, lumps: 0.45, gaps: 0.7, hang: n(1150), low: 0.3 }), 11);
   const cedar = { bark: "#6d6054", cells: FIR, tints: ["#aebfae", "#9cb0a2", "#bccab4", "#8da396"], droop: 0.6, shape: 0.82, gap: 0.12 };

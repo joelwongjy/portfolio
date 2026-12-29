@@ -49,7 +49,7 @@ export const buildTrees = (ctx: Ctx, list: Tree[]) => {
         float a = clamp((c.a - 0.42) / max(fwidth(c.a), 1e-3) + 0.5, 0.0, 1.0);
         if (a < 0.02) discard;
         float near = mix(l.b, l.g, vLook.z), through = mix(l.g, l.b, vLook.z);
-        vec3 leaf = c.rgb * vec3(1.12, 1.42, 0.8) * mix(vec3(1.0), vec3(1.14, 1.0, 0.82), fract(vLook.w * 7.0)) * vLook.w;
+        vec3 leaf = c.rgb * vec3(1.14, 1.32, 0.86) * mix(vec3(1.0), vec3(1.14, 1.0, 0.82), fract(vLook.w * 7.0)) * vLook.w;
         vec3 o = leaf * (${glsl([sun.r, sun.g, sun.b])} * (near * 1.25 + through * 0.3) + vec3(0.32, 0.4, 0.48) * l.r * mix(0.55, 1.0, vHigh) + vec3(0.05, 0.055, 0.035));
         gl_FragColor = vec4(o, a);
         #include <fog_fragment>

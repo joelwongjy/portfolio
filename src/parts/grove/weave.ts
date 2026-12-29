@@ -5,7 +5,7 @@ export type Tint = [number, number, number];
 export type Spray = { at: N3; dir: N3; out: N3; size: number; cell: number; tint: Tint; rank: number; ao?: number; flex?: number; shine?: number; soft?: number; lie?: boolean; quarter?: number; hang?: boolean; wide?: number; bend?: number; mid?: boolean };
 export type Shape = { geometry: T.BufferGeometry; ranks: Float32Array };
 
-export const GROVE = 16, BARK = 32, REACH = 8, FINE = 50;
+export const GROVE = 16, BARK = 32, BOUGH = 64, REACH = 8, FINE = 50;
 export const hex = (s: string): Tint => { const c = new T.Color(s); return [c.r, c.g, c.b]; };
 export const vary = (c: Tint, r: () => number, a = 0.18): Tint => { const k = 1 + (r() - 0.5) * 2 * a, w = (r() - 0.5) * a * 0.7; return [c[0] * k * (1 + w), c[1] * k, c[2] * k * (1 - w)]; };
 const unit = (x: number, y: number, z: number): N3 => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
@@ -27,13 +27,13 @@ export class Weave {
     const along = fx * dx + fy * dy + fz * dz;
     [fx, fy, fz] = unit(fx - dx * along, fy - dy * along, fz - dz * along);
     const sx = dy * fz - dz * fy, sy = dz * fx - dx * fz, sz = dx * fy - dy * fx;
-    const size = s.size, wide = size * (s.wide ?? 1), soft = s.soft ?? 0.45, bend = (s.bend ?? 0.2) * size, own = s.cell >= GROVE, cell = own ? s.cell - GROVE : s.cell;
-    const span = s.quarter === undefined ? 0.25 : 0.125, cx = (cell % 4) * 0.25 + ((s.quarter ?? 0) % 2) * span, cy = Math.floor(cell / 4) * 0.25 + ((s.quarter ?? 0) >> 1) * span, pad = own ? 0.0025 : 0.004, flip = r() < 0.5, phase = r(), flex = s.flex ?? 0.5;
+    const size = s.size, wide = size * (s.wide ?? 1), soft = s.soft ?? 0.45, bend = (s.bend ?? 0.2) * size, bough = s.cell >= BOUGH, own = !bough && s.cell >= GROVE, cell = bough ? s.cell - BOUGH : own ? s.cell - GROVE : s.cell;
+    const cols = bough ? 2 : 4, span = (s.quarter === undefined ? 1 : 0.5) / cols, cx = (cell % cols) / cols + ((s.quarter ?? 0) % 2) * span, cy = Math.floor(cell / cols) / cols + ((s.quarter ?? 0) >> 1) * span, pad = own ? 0.0025 : 0.004, flip = r() < 0.5, phase = r(), flex = s.flex ?? 0.5;
     const back = s.mid ? 0.5 : 0, [ax, ay, az] = s.at, mx = ax + dx * size * (0.5 - back), my = ay + dy * size * (0.5 - back), mz = az + dz * size * (0.5 - back), id: number[] = [];
     for (let q = 0; q < 4; q++) {
       const a = q & 1, b = q >> 1, x = (a - 0.5) * wide, y = (b - back) * size, sag = b * bend, [nx, ny, nz] = unit((fx + sx * (a - 0.5) * 0.7 + dx * (b - 0.5) * 0.4) * (1 - soft) + ox * soft, (fy + sy * (a - 0.5) * 0.7 + dy * (b - 0.5) * 0.4) * (1 - soft) + oy * soft, (fz + sz * (a - 0.5) * 0.7 + dz * (b - 0.5) * 0.4) * (1 - soft) + oz * soft);
       const u = cx + pad + (flip ? 1 - a : a) * (span - pad * 2), v = 1 - (cy + pad + (s.hang ? b : 1 - b) * (span - pad * 2));
-      id.push(this.point(ax + dx * y + sx * x - fx * sag, ay + dy * y + sy * x - fy * sag, az + dz * y + sz * x - fz * sag, nx, ny, nz, u + (own ? 1 : 0), v, s.tint, s.ao ?? 1, flex * (0.35 + 0.65 * b), phase, s.shine ?? 0.5, mx, my, mz, s.rank));
+      id.push(this.point(ax + dx * y + sx * x - fx * sag, ay + dy * y + sy * x - fy * sag, az + dz * y + sz * x - fz * sag, nx, ny, nz, u + (own ? 1 : bough ? -3 : 0), v, s.tint, s.ao ?? 1, flex * (0.35 + 0.65 * b), phase, s.shine ?? 0.5, mx, my, mz, s.rank));
     }
     this.faces.push({ rank: s.rank, i: [id[0], id[1], id[3], id[0], id[3], id[2]] });
   }
