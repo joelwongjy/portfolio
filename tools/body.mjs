@@ -1,0 +1,8 @@
+// how the rider sits: still, pulling away, into a bend, on the brakes; side by side. node tools/body.mjs out
+import {chromium} from 'playwright-core';import sharp from 'sharp';const[,,out='body',q='']=process.argv;
+const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:2});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,900)));p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:5480/?cold&'+q);await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(1000);
+await p.evaluate(()=>{const g=window.game,r=g.ctx.ride;Object.assign(r,{x:34,z:-172,heading:Math.PI/2,speed:0});r.dial=1;for(const q of g.ctx.parts.people.groups){const h=Math.hypot(q.x-34,q.z+172);if(h<30)q.x+=200}g.step(.8)});
+const c=[];let i=0;const shot=async s=>{await p.evaluate(s=>window.game.step(s),s);c.push({input:await sharp(await p.screenshot()).extract({left:830,top:520,width:900,height:760}).resize(600).toBuffer(),left:i%3*604,top:(i/3|0)*511});i++};
+await shot(.1);await p.keyboard.down('w');await p.keyboard.down('Shift');await shot(.45);await shot(1.5);await p.keyboard.down('a');await shot(.55);await p.keyboard.up('a');await p.keyboard.up('w');await p.keyboard.up('Shift');await p.keyboard.down('d');await p.keyboard.down('s');await shot(.35);await shot(.4);
+await sharp({create:{width:1808,height:1018,channels:3,background:'#fff'}}).composite(c).jpeg({quality:88}).toFile(`shots/${out}.jpg`);await b.close();

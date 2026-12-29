@@ -1,16 +1,20 @@
 import type { Ctx } from "../../core/types";
 import { at, EDGES } from "./net";
 import type { Edge, Ground } from "./net";
+import type { Clip } from "./rig";
 
 export type Fall = { kind: "down" | "trip" | "jolt"; spin: number; t: number; long: number; vx: number; vz: number; fromX: number; fromZ: number };
+/** a recorded start, stop or turn that carries them along: t from 0 to 1, how far and how much round it goes for these legs, how much of it shows */
+export type Move = { clip: Clip; t: number; rate: number; far: number; size: number; warp: number; add: number; w: number; out: boolean; x: number; z: number; yaw: number; ends: "walk" | "stand" };
 export type Agent = {
   x: number; z: number; yaw: number; vx: number; vz: number; r: number; pace: number; group: Group; lat: number; back: number; order: number;
-  hx: number; hz: number; hyaw: number; dx: number; dz: number; alert: number; fixed: boolean; rig: boolean; speed: number; far: number; aside?: { x: number; z: number; t: number; e: number; w: number }; flee?: { x: number; z: number; t: number; fromX: number; fromZ: number }; fall?: Fall; hurt?: number; soft?: boolean; dull?: boolean;
+  hx: number; hz: number; hyaw: number; dx: number; dz: number; alert: number; fixed: boolean; rig: boolean; speed: number; far: number; aside?: { x: number; z: number; t: number; e: number; w: number }; flee?: { x: number; z: number; t: number; fromX: number; fromZ: number }; fall?: Fall; hurt?: number; errand?: { x: number; z: number; fx: number; fz: number; pace: number }; soft?: boolean; frail?: boolean; dull?: boolean;
+  move?: Move; halt?: "stop" | "held" | "ready" | "go"; late?: number; able?: boolean; round?: number; facing?: boolean;     // round: how fast they are turning
 };
 export type Group = {
   kind: "walk" | "stand" | "sit" | "staff"; agents: Agent[]; pace: number; seed: number; wide: number; rig: boolean;
   x: number; z: number; hx: number; hz: number; edge: Edge; s: number; dir: number; off: number; lane: number; side: number; file: number; still: boolean;
-  spot: Spot | null; fade: number; leaving: boolean; parked: boolean; wait: number;
+  spot: Spot | null; fade: number; leaving: boolean; parked: boolean; wait: number; rest?: number; ride?: boolean;
 };
 export type Spot = { kind: "chat" | "photo" | "look" | "lean" | "alone" | "bench" | "kerb" | "staff" | "table" | "ledge" | "queue"; x: number; z: number; yaw: number; n: number; taken: Group | null; high?: number; chairs?: { x: number; z: number; yaw: number; top?: number }[] };
 
@@ -23,7 +27,7 @@ const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : 
 
 export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => number, moved: () => void) {
   const everyone = groups.flatMap((g) => g.agents);
-  const agents: Agent[] = [];
+  const agents: Agent[] = [], extras: Agent[] = [];
   const sx = new Float32Array(TIMES.length);
   const sz = new Float32Array(TIMES.length);
   const me = { x: ctx.ride.x, z: ctx.ride.z, h: ctx.ride.heading, spin: 0, horn: 0, v: 0, fx: 0, fz: -1, foot: false };
@@ -32,7 +36,7 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
 
   const rapid = () => me.v > 3.2;
   const room = (x: number, z: number, a: Agent) => {
-    if (a.soft && rapid()) return 0.5;
+    if ((a.soft || a.frail) && rapid()) return 0.5;
     const [ox, oz] = [x - me.x, z - me.z];
     const d = Math.hypot(ox, oz) || 1;
     if (me.foot) return HARD;
@@ -40,7 +44,7 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
   };
 
   const barred = (a: Agent, x: number, z: number) => {
-    if (a.soft && rapid()) return false;
+    if ((a.soft || a.frail) && rapid()) return false;
     const d = Math.hypot(x - me.x, z - me.z);
     return d < HARD + a.r - 0.3 && d < Math.hypot(a.x - me.x, a.z - me.z);
   };
@@ -132,11 +136,48 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
     g.side = 0;
   };
 
+  /** Turning has a beginning and an end. */
+  const face = (a: Agent, to: number, most: number, quick: number, dt: number) => {
+    const d = wrap(to - a.yaw), want = clamp(d * 5, -most, most), was = a.round ?? 0;
+    a.round = was + clamp(want - was, -quick * dt, quick * dt);
+    const by = a.round * dt; a.yaw = wrap(a.yaw + (Math.sign(by) === Math.sign(d) && Math.abs(by) > Math.abs(d) ? d : by));
+  };
+  /** Along with a recorded step: it says how far they get and how far round. */
+  const march = (a: Agent, m: Move, dt: number) => {
+    m.t = Math.min(1, m.t + (dt * m.rate) / m.clip.time);
+    const go = m.clip.go!, n = go.length / 3 - 1, u = m.t * n, f = Math.min(n - 1, Math.floor(u)), k = u - f, at = (j: number) => go[f * 3 + j] * (1 - k) + go[f * 3 + 3 + j] * k, [x, z, y] = [at(0), at(1), at(2)], turn = m.warp ? y * m.warp : m.add * smooth(0, 0.9, m.t);
+    const base = a.yaw - m.yaw, way = base + turn - (m.warp ? y : 0), [dx, dz, s, c] = [(x - m.x) * m.far * m.size, (z - m.z) * m.far * m.size, Math.sin(way), Math.cos(way)], [gx, gz] = [dx * c + dz * s, dz * c - dx * s];
+    Object.assign(m, { x, z, yaw: turn }); a.yaw = wrap(base + turn); a.round = 0;
+    a.vx = a.dx = gx / Math.max(dt, 1e-3); a.vz = a.dz = gz / Math.max(dt, 1e-3); a.speed = Math.hypot(a.vx, a.vz);
+    const [nx, nz] = [a.x + gx, a.z + gz]; if (barred(a, nx, nz) || (ground.depth(nx, nz, a.r * 0.7) > 0 && ground.depth(a.x, a.z, a.r * 0.7) <= 0)) { m.out = true; return; }
+    a.x = nx; a.z = nz;
+  };
+  /** Now and then a party stops to look about, and goes on, or back the way it came. */
+  const pause = (g: Group, dt: number, wide: number) => {
+    if (g.wait > 0) {
+      const most = g.agents.some((a) => a.flee || a.errand || a.aside || a.fall); if ((g.wait -= dt) > 0 && !most) return true;
+      g.wait = 0; g.rest = 16 + rand() * 50;
+      if (rand() < 0.2 && !g.rig && !most) { g.dir = -g.dir; g.hx = -g.hx; g.hz = -g.hz; g.lane = -g.lane; for (const a of g.agents) a.lat = -a.lat; const q = at(g.edge, g.s); g.x = g.agents.reduce((n, a) => n + a.x, 0) / g.agents.length; g.z = g.agents.reduce((n, a) => n + a.z, 0) / g.agents.length; g.off = clamp((g.x - q.x) * -q.tz + (g.z - q.z) * q.tx, -q.w, q.w); }
+      return false;
+    }
+    g.rest = (g.rest ?? rand() * 45) - dt;
+    if (g.rest > 0 || g.edge.narrow || wide < 2.4 || g.side || g.fade < 1 || Math.hypot(g.x - me.x, g.z - me.z) < 2.6 || g.agents.some((a) => a.alert > 0 || a.flee || a.fall || a.hurt || a.halt || Math.hypot(a.hx - a.x, a.hz - a.z) > 0.9)) return false;
+    g.wait = 5 + rand() * 7; for (const a of g.agents) { a.halt = "stop"; a.facing = false; }
+    return true;
+  };
+  /** where somebody who has stopped turns: half towards the others, or off to one side */
+  const toward = (g: Group, a: Agent) => {
+    const along = Math.atan2(g.hx, g.hz); if (g.rig) return a.yaw; if (g.agents.length < 2) return along + Math.sin(g.seed * 7) * 0.9;
+    let [x, z] = [0, 0]; for (const b of g.agents) { x += b.x / g.agents.length; z += b.z / g.agents.length; }
+    return along + clamp(wrap(Math.atan2(x + g.hx * 0.5 - a.x, z + g.hz * 0.5 - a.z) - along), -1.15, 1.15);
+  };
+
   const lead = (g: Group, dt: number) => {
     let lag = 0;
     for (const a of g.agents) lag = Math.max(lag, Math.hypot(a.hx - a.x, a.hz - a.z));
     g.still = ctx.calm;
     let q = at(g.edge, g.s);
+    if (pause(g, dt, q.w)) return;
     const gx = q.x - q.tz * g.off;
     const gz = q.z + q.tx * g.off;
     const slip = Math.hypot(gx - g.x, gz - g.z);
@@ -188,7 +229,7 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
 
   let lone = false;
   return {
-    agents, everyone, me, home, rapid,
+    agents, extras, everyone, me, home, rapid,
     scare(x: number, z: number, r: number) {
       for (const a of agents) {
         const d = Math.hypot(a.x - x, a.z - z);
@@ -239,6 +280,7 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
         if (g.kind === "walk") lead(g, dt);
         for (const a of g.agents) agents.push(a);
       }
+      agents.push(...extras);
       for (let i = 0; i < agents.length; i++) {
         const a = agents[i];
         const g = a.group;
@@ -250,6 +292,7 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
         a.alert = Math.max(0, a.alert - dt);
         if (a.hurt) a.hurt = Math.max(0, a.hurt - dt);
         if (a.fall) {
+          a.move = a.halt = undefined; a.round = 0;
           const f = a.fall, slow = Math.exp(-dt * (f.t < 0.42 ? 1.2 : 6));
           f.t += dt;
           f.vx *= slow;
@@ -266,6 +309,11 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
           }
           continue;
         }
+        if (a.move && !a.move.out) {
+          if (a.alert > 0 || a.flee || a.aside || a.errand) a.move.out = true;
+          else { if (g.kind === "walk") home(a); march(a, a.move, dt); continue; }
+        }
+        if (a.halt && g.wait <= 0 && a.halt !== "go") { if (a.halt === "held") { a.halt = "ready"; a.late = rand() * 0.35 + a.order * 0.22; } else if (a.halt === "stop") a.halt = undefined; else if ((a.late = (a.late ?? 0) - dt) <= 0) a.halt = "go"; }
         let [px, pz] = [0, 0];
         if (g.kind === "walk") home(a);
         const [ex, ez] = [a.hx - a.x, a.hz - a.z];
@@ -276,6 +324,7 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
           px = ex * pull + g.hx * on;
           pz = ez * pull + g.hz * on;
           if (g.still && e < 0.3) px = pz = 0;
+          if (a.halt) [px, pz] = a.halt === "stop" ? [g.hx * g.pace, g.hz * g.pace] : [0, 0];
         } else if (e > (Math.hypot(a.vx, a.vz) > 0.2 ? 0.08 : 0.3) && (a.alert <= 0 || e > 3)) {
           const s = Math.min(0.85, e * 1.4) / e;
           px = ex * s;
@@ -290,10 +339,16 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
           const run = a.flee.t > 2.4;
           px = run ? a.flee.x : 0;
           pz = run ? a.flee.z : 0;
-          if (!run && a.speed < 0.2) a.yaw = wrap(a.yaw + clamp(wrap(Math.atan2(a.flee.fromX - a.x, a.flee.fromZ - a.z) - a.yaw), -4 * dt, 4 * dt));
+          if (!run && a.speed < 0.2) face(a, Math.atan2(a.flee.fromX - a.x, a.flee.fromZ - a.z), 4, 22, dt);
           if (a.flee.t <= 0) a.flee = undefined;
         }
-        if (a.flee || a.aside || (tick + i) % (a.far < 9 ? 4 : a.far < 30 ? 11 : 19) === 0) steer(a, px, pz);
+        if (a.errand) { // over to whoever is lying there
+          const q = a.errand, dx = q.x - a.x, dz = q.z - a.z, d = Math.hypot(dx, dz), v = d < 0.12 ? 0 : Math.min(q.pace, d * 2.4) / d;
+          px = dx * v; pz = dz * v; a.alert = Math.max(a.alert, 0.3);
+          if (a.speed < 0.25) face(a, Math.atan2(q.fx - a.x, q.fz - a.z), 4, 22, dt);
+        }
+        if (a.hurt) { const v = Math.hypot(px, pz), most = a.hurt > 20 ? 0.8 : 1.1; if (v > most) { px *= most / v; pz *= most / v; } }
+        if (a.flee || a.aside || a.errand || (tick + i) % (a.far < 9 ? 4 : a.far < 30 ? 11 : 19) === 0) steer(a, px, pz);
         const [cx, cz] = [a.dx - a.vx, a.dz - a.vz];
         const c = Math.hypot(cx, cz);
         const k = Math.min(1, ((a.alert > 0 ? 5 : a.rig ? 1.6 : 2.4) * dt) / (c || 1));
@@ -302,12 +357,14 @@ export function walking(ctx: Ctx, ground: Ground, groups: Group[], rand: () => n
         a.speed = Math.hypot(a.vx, a.vz);
         if (a.speed > 0.14) {
           const d = wrap(Math.atan2(a.vx, a.vz) - a.yaw);
-          const rate = (a.rig ? 1.5 : a.alert > 0 ? 6 : 3.6) * dt;
-          a.yaw = wrap(a.yaw + clamp(d, -rate, rate));
+          face(a, a.yaw + d, a.rig ? 1.5 : a.alert > 0 ? 6 : 3.6, a.alert > 0 ? 40 : 14, dt);
           a.speed *= Math.max(a.alert > 0 ? 0.55 : 0.2, Math.cos(Math.min(1.5, Math.abs(d))));
         } else {
           a.speed = 0;
-          if (g.kind !== "walk" && !a.flee) a.yaw = wrap(a.yaw + clamp(wrap(a.hyaw - a.yaw), -2 * dt, 2 * dt));
+          if (!a.flee && !a.errand && (g.kind !== "walk" || a.halt === "held")) {     // round on the spot, once it is worth moving the feet for
+            const to = g.kind === "walk" ? toward(g, a) : a.hyaw, d = Math.abs(wrap(to - a.yaw)); if (d > 0.35) a.facing = true; else if (d < 0.04) a.facing = false;
+            if (a.facing) face(a, to, 1.5, 5, dt); else a.round = 0;
+          } else if (!a.flee && !a.errand) a.round = 0;
         }
         const f = a.speed / (Math.hypot(a.vx, a.vz) || 1);
         let nx = a.x + a.vx * f * dt;

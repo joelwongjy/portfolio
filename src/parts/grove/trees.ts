@@ -29,58 +29,70 @@ export const broad = (o: Broad): Shape => {
   const open = (p: N3) => holes.some((h) => Math.hypot(p[0] - h[0], p[1] - h[1], p[2] - h[2]) < h[3]);
   const tips: { p: N3; d: N3; l: number; end: boolean }[] = [];
   const wob = o.wob ?? 0.3, lift = o.lift ?? 0.06, dense = o.dense ?? 1;
-  const branch = (from: N3, dir: N3, len: number, thick: number, level: number) => {
-    const n = Math.max(2, Math.ceil(len / [0.34, 0.34, 0.3, 0.3][level])), step = len / n, line: number[] = [], pts: { p: N3; d: N3; f: number; t: number }[] = [];
-    let p: N3 = [...from], d: N3 = [...dir];
-    const turn = [(r() - 0.5) * wob, (r() - 0.5) * wob * 0.6, (r() - 0.5) * wob];
-    for (let i = 0; i <= n; i++) {
-      const f = i / n, t = thick * (1 - 0.72 * f) * (i ? 1 : 1.12);
-      line.push(p[0], p[1], p[2], Math.max(0.004, t));
-      pts.push({ p: [...p], d: [...d], f, t });
-      if (i % 3 === 2) { turn[0] = (r() - 0.5) * wob; turn[1] = (r() - 0.5) * wob * 0.6; turn[2] = (r() - 0.5) * wob; }
-      d = norm(d[0] + turn[0], d[1] + turn[1] + lift * (level < 2 ? 1 : 0.4) - (level === 3 ? 0.06 : 0), d[2] + turn[2]);
-      p = [p[0] + d[0] * step, p[1] + d[1] * step, p[2] + d[2] * step];
+  // Every limb leaves along the way its parent was going and then bends to its own; it thins to nothing; and near a fork its rings stand close, so the join can be moulded.
+  const branch = (from: N3, dir: N3, len: number, thick: number, level: number, run: N3 = dir, stem?: number[]) => {
+    const pts: { p: N3; d: N3; f: number; t: number; s: number }[] = [], line: number[] = stem ? stem.slice() : [], pace = [0.4, 0.4, 0.34, 0.3][level], swing = Math.min(len * 0.45, thick * 5 + 0.12);
+    let p: N3 = [...from], d: N3 = [...run], s = 0, veer: N3 = [0, 0, 0], next = 0, turn: N3 = [0, 0, 0];
+    for (let go = true; go; ) {
+      const f = Math.min(1, s / len), t = Math.max(0.0035, thick * ((1 - f) ** 0.8 * 0.93 + 0.07) * (stem ? 1 : (0.62 + 0.38 * smooth(0, thick * 2.6, s)) * (1 + 0.16 * Math.exp((-s / thick) * 0.3))));
+      if (!stem || s > 0) line.push(p[0], p[1], p[2], t);
+      pts.push({ p: [...p], d: [...d], f, t, s });
+      go = f < 1; if (!go) break;
+      if (s >= next) { turn = [(r() - 0.5) * wob, (r() - 0.5) * wob * 0.6, (r() - 0.5) * wob]; next = s + pace * 2.6; }
+      const step = Math.min(len - s < pace * 0.4 ? 1e9 : len - s, level < 2 && s < thick * 5 ? Math.max(0.07, thick * 0.95) : pace * (0.8 + 0.4 * f)), k = step / 0.34;
+      veer = [veer[0] + (turn[0] - veer[0]) * 0.5, veer[1] + (turn[1] - veer[1]) * 0.5, veer[2] + (turn[2] - veer[2]) * 0.5];
+      const own = smooth(0, swing, s + step * 0.5), pull = Math.min(1, own * 0.9 * k + 0.08) * smooth(swing * 2.6, swing * 0.9, s);
+      d = norm(d[0] + (dir[0] - d[0]) * pull + veer[0] * k, d[1] + (dir[1] - d[1]) * pull + (veer[1] + lift * (level < 2 ? 1 : 0.4) - (level === 3 ? 0.06 : 0)) * k, d[2] + (dir[2] - d[2]) * pull + veer[2] * k);
+      s = Math.min(len, s + step); p = [p[0] + d[0] * step, p[1] + d[1] * step, p[2] + d[2] * step];
     }
-    const rank = level === 0 ? 0.008 * (o.thin ?? 1) : Math.min(0.9, (o.thin ?? 1) * 0.5 * (0.0065 / Math.max(0.0065, thick)) ** 1.15 * (0.8 + r() * 0.4));
-    w.tube(level === 3 ? [...line.slice(0, 4), ...line.slice(-4)] : line, level === 0 ? 9 : level === 1 ? 6 : level === 2 ? 4 : 3, vary(bark, r, 0.1), rank, level > 1 ? 0.25 : 0, level > 1 ? 0.75 : 0.95);
-    if (level === 3) { const e = pts[pts.length - 1]; for (const q of pts.slice(1)) tips.push({ p: q.p, d: q.d, l: edge(e.p), end: q === e }); return; }
+    const rank = stem ? 0 : level === 0 ? 0.008 * (o.thin ?? 1) : Math.min(0.9, (o.thin ?? 1) * 0.5 * (0.0065 / Math.max(0.0065, thick)) ** 1.15 * (0.8 + r() * 0.4)), last = pts[pts.length - 1];
+    w.tube(level === 3 ? [...line.slice(0, 4), ...line.slice(-4)] : line, stem ? 12 : level === 0 ? 8 : level === 1 ? (thick > 0.035 ? 6 : 5) : level === 2 ? 4 : 3, stem ? bark : vary(bark, r, 0.07), rank, level > 1 ? 0.25 : 0, level > 1 ? 0.75 : 0.95, { flare: stem ? 1 : 0, joint: thick > 0.03 && level < 2 });
+    if (level === 3) { for (const q of pts.slice(1)) tips.push({ p: q.p, d: q.d, l: edge(last.p), end: q === last }); return; }
     const gap = [0.62, 0.5, 0.34][level] / dense, start = [0.3, 0.26, 0.16][level];
     let az = r() * 7;
     for (let at = len * start; at < len * 0.99; at += gap * (0.7 + r() * 0.6)) {
-      const q = pts[Math.min(n, Math.round((at / len) * n))]; az += 2.4 + (r() - 0.5) * 0.9;
+      const q = pts.reduce((a, b) => (Math.abs(b.s - at) < Math.abs(a.s - at) ? b : a)); az += 2.4 + (r() - 0.5) * 0.9;
       const go = tilted(q.d, 0.55 + r() * 0.6, az); if (level < 2) go[1] = go[1] * 0.7 + 0.1;
-      const g = norm(...go), room = reach(q.p, g), want = level === 0 ? room * (0.72 + r() * 0.3) : level === 1 ? Math.min(room, len * 0.62) * (0.65 + r() * 0.45) : Math.min(room + 0.15, 0.55 + r() * 0.55);
-      if (want > 0.22) branch(q.p, g, want, Math.max(0.006, q.t * (0.44 + r() * 0.16)), level + 1);
+      const g = norm(...go), room = reach(q.p, g), want = level === 0 ? room * (0.72 + r() * 0.3) : level === 1 ? Math.min(room, len * 0.62) * (0.65 + r() * 0.45) : Math.min(room + 0.1, 0.4 + r() * 0.45);
+      if (want > 0.22) branch(q.p, g, want, Math.max(0.006, q.t * (0.46 + r() * 0.2)), level + 1, norm(q.d[0] * 0.7 + g[0] * 0.5, q.d[1] * 0.7 + g[1] * 0.5, q.d[2] * 0.7 + g[2] * 0.5));
     }
-    const e = pts[n]; if (level < 3 && reach(e.p, e.d) > 0.3) branch(e.p, e.d, Math.min(1.1, reach(e.p, e.d)), Math.max(0.006, e.t), 3);
+    if (reach(last.p, last.d) > 0.12) branch(last.p, last.d, Math.min(0.75, Math.max(0.25, reach(last.p, last.d))), Math.max(0.006, last.t), 3);
+    else tips.push({ p: last.p, d: last.d, l: edge(last.p), end: true });
   };
   const stems = o.stems ?? 1;
   for (let s = 0; s < stems; s++) {
-    const a = (s / stems) * 6.28 + r(), out = stems > 1 ? 0.16 : 0, lean = o.lean ?? 0.14, line: number[] = [], h = o.fork * (0.85 + r() * 0.3), n = Math.max(5, Math.ceil(h / 0.3));
-    const sway = r() * 6, way = Math.atan2(drift[1], drift[0]);
+    const a = (s / stems) * 6.28 + r(), out = stems > 1 ? 0.12 : 0, lean = o.lean ?? 0.14, line: number[] = [], h = o.fork * (0.85 + r() * 0.3), n = Math.max(6, Math.ceil(h / 0.26)), wide = o.girth / Math.sqrt(stems);
+    const sway = r() * 6, way = Math.atan2(drift[1], drift[0]), runs: N3[] = [];
     let p: N3 = [0, 0, 0], d: N3 = [0, 1, 0];
     for (let i = 0; i <= n; i++) {
-      const f = i / n, y = f * h, bend = lean * h * f * f;
+      const f = (i / n) ** 1.35, y = f * h, bend = lean * h * f * f;     // rings crowd at the root, where the flare is
       p = [Math.cos(a) * (out + (stems > 1 ? 0.42 * y * 0.55 : 0)) + Math.cos(way) * bend + Math.sin(y * 2.3 + sway) * 0.05 * (o.twist ?? 1) * f, y - 0.12, Math.sin(a) * (out + (stems > 1 ? 0.42 * y * 0.55 : 0)) + Math.sin(way) * bend + Math.cos(y * 1.9 + sway) * 0.05 * (o.twist ?? 1) * f];
       if (i) d = norm(p[0] - line[i * 4 - 4], p[1] - line[i * 4 - 3], p[2] - line[i * 4 - 2]);
-      line.push(...p, (o.girth / Math.sqrt(stems)) * (1 - 0.28 * f) * (1 + 0.7 * Math.exp(-y * 5)));
+      runs.push(d); line.push(...p, wide * (1 - 0.2 * f) * (1 + 0.85 * Math.exp(-y * 3.6)));
     }
-    w.tube(line, 10, vary(bark, r, 0.06), 0, 0, 1);
-    const limbs = Math.max(2, Math.round(o.limbs / stems)); let az = r() * 7;
+    const limbs = Math.max(2, Math.round(o.limbs / stems)), top = line.slice(-4); let az = r() * 7;
     for (let i = 0; i < limbs; i++) {
       az += 2.4 + (r() - 0.5) * 0.6;
-      const polar = o.polar[0] + (o.polar[1] - o.polar[0]) * (limbs > 1 ? i / (limbs - 1) : 0) * (0.85 + r() * 0.3), back = Math.min(n, n - Math.floor(r() * r() * n * 0.3)), from: N3 = [line[back * 4], line[back * 4 + 1], line[back * 4 + 2]];
-      const g = tilted(stems > 1 ? d : [0, 1, 0], polar, az);
-      branch(from, g, reach(from, g) * (0.88 + r() * 0.1), (o.girth / Math.sqrt(stems)) * (0.42 + r() * 0.16), 0);
+      const polar = o.polar[0] + (o.polar[1] - o.polar[0]) * (limbs > 1 ? i / (limbs - 1) : 0) * (0.85 + r() * 0.3), back = i ? Math.max(2, n - Math.floor((0.02 + r() ** 1.4 * 0.34) * n)) : n, from: N3 = [line[back * 4], line[back * 4 + 1], line[back * 4 + 2]], was = runs[back];
+      const g = tilted(stems > 1 ? d : [0, 1, 0], polar, az), long = reach(from, g) * (0.9 + r() * 0.1);
+      // the first limb is the trunk itself going on; the others part from it
+      if (i && long < 0.7) continue;
+      if (!i) branch(from, g, Math.max(0.8, long), top[3], 0, was, line);
+      else branch(from, g, long, line[back * 4 + 3] * (0.5 + r() * 0.2), 0, norm(was[0] * 0.75 + g[0] * 0.45, was[1] * 0.75 + g[1] * 0.45, was[2] * 0.75 + g[2] * 0.45));
     }
   }
   const kept = tips.filter((t) => !open(t.p)), total = o.sprays;
   if (o.bloom) {
     const ends = kept.filter((t) => t.end && t.l > 0.4 && t.l < 1.04).filter((t, _, all) => all.filter((q) => Math.hypot(q.p[0] - t.p[0], q.p[1] - t.p[1], q.p[2] - t.p[2]) < 1).length > 4), puffs = [...Array(o.bloom.puffs)].map(() => ({ ...pick(ends, r), wide: 0.3 + r() * 0.3, tint: vary(pick(blooms, r), r, 0.1) })), young = o.bloom.young.map(hex);
     for (let i = 0; i < total; i++) {
+      if (i % 12 === 0) {     // the twigs no flower has reached yet are in leaf
+        const t = pick(kept, r), p: N3 = [t.p[0] + (r() - 0.5) * 0.25, t.p[1] + (r() - 0.5) * 0.2, t.p[2] + (r() - 0.5) * 0.25], up3 = norm((p[0] - mid[0]) / o.wide, 0.5, (p[2] - mid[2]) / o.wide);
+        w.spray({ at: p, dir: norm(t.d[0] + (r() - 0.5) * 1.2, t.d[1] + (r() - 0.5), t.d[2] + (r() - 0.5) * 1.2), out: up3, size: o.size * (0.9 + r() * 0.6), cell: pick(o.cells, r), tint: vary(pick(tints, r), r, 0.2), rank: r(), ao: 0.45 + 0.4 * smooth(0.3, 1, t.l), flex: 0.6, shine: 0.35 }); continue;
+      }
       const q = pick(puffs, r), v = norm(r() - 0.5, r() - 0.42, r() - 0.5), l = r() ** 0.45, at: N3 = [q.p[0] + v[0] * q.wide * l, q.p[1] + v[1] * q.wide * 0.72 * l, q.p[2] + v[2] * q.wide * l];
-      const away = norm((at[0] - mid[0]) / o.wide, (at[1] - mid[1]) / up + 0.25, (at[2] - mid[2]) / o.wide), high = (at[1] - mid[1]) / up, ao = (0.35 + 0.65 * smooth(0.3, 0.95, edge(at))) * (0.5 + 0.5 * smooth(-0.7, 0.5, v[1] * l)) * (0.8 + 0.2 * smooth(-0.9, 0.35, high)), leaf = v[1] > 0.3 && r() < 0.045;
+      const away = norm((at[0] - mid[0]) / o.wide, (at[1] - mid[1]) / up + 0.25, (at[2] - mid[2]) / o.wide), high = (at[1] - mid[1]) / up, ao = (0.35 + 0.65 * smooth(0.3, 0.95, edge(at))) * (0.5 + 0.5 * smooth(-0.7, 0.5, v[1] * l)) * (0.8 + 0.2 * smooth(-0.9, 0.35, high)), leaf = v[1] > 0.3 && r() < 0.06, under = !leaf && r() < 0.1;
       const out = norm(v[0] * 0.8 + away[0] * 0.7, v[1] * 0.8 + away[1] * 0.7, v[2] * 0.8 + away[2] * 0.7), dir = norm(v[0] + away[0] * 0.4 + (r() - 0.5) * 1.1, v[1] + away[1] * 0.4 + (r() - 0.5) * 1.1, v[2] + away[2] * 0.4 + (r() - 0.5) * 1.1);
+      if (under) { w.spray({ at: [q.p[0] + v[0] * q.wide * 0.72, q.p[1] - 0.1 + v[1] * q.wide * 0.45, q.p[2] + v[2] * q.wide * 0.72], dir, out, size: o.size * (1 + r() * 0.5), cell: pick(o.cells, r), tint: vary(pick(tints, r), r, 0.2), rank: r(), ao: ao * 0.75, flex: 0.6, shine: 0.35 }); continue; }
       if (leaf) w.spray({ at: [at[0] + v[0] * 0.1, at[1] + v[1] * 0.1, at[2] + v[2] * 0.1], dir, out, size: o.size * (0.7 + r() * 0.5), cell: pick(o.cells, r), tint: vary(pick(young, r), r, 0.2), rank: r(), ao, flex: 0.7, shine: 0.35 });
       else w.spray({ at, dir, out, size: o.bloom.size * (0.7 + r() * 0.5), cell: pick(TRUMPET, r), tint: vary(q.tint, r, 0.06), rank: r(), ao, flex: 0.6, shine: 0, soft: 0.86, bend: 0.12 });
     }
@@ -113,7 +125,7 @@ export const spire = (o: Spire): Shape => {
   const r = random(o.seed), w = new Weave(random(o.seed + 3)), bark = hex(o.bark), tints = o.tints.map(hex), trunk: number[] = [], n = 16, a = r() * 6, sway = o.sway ?? 0.12;
   const at = (f: number): N3 => [Math.sin(f * 3.1 + a) * sway * f * 2, f * o.high - 0.1, Math.cos(f * 2.6 + a) * sway * f * 2];
   for (let i = 0; i <= n; i++) { const f = i / n; trunk.push(...at(f), Math.max(0.012, o.girth * (1 - f) ** 0.85 * (1 + 0.6 * Math.exp(-f * o.high * 4)))); }
-  w.tube(trunk, 9, bark, 0, 0, 0.9);
+  w.tube(trunk, 10, bark, 0, 0, 0.9, { flare: 0.8 });
   const side = [...Array(6)].map(() => 0.72 + r() * 0.5);
   let az = r() * 6;
   for (let i = 0; i < o.count; i++) {
@@ -135,7 +147,7 @@ export const spire = (o: Spire): Shape => {
       }
       d = norm(d[0] - d[2] * bow, d[1] + (o.tuft ? 0.05 : -o.droop * 0.075 * (1 + g * 1.5)), d[2] + d[0] * bow); p = [p[0] + (d[0] * len) / m, p[1] + (d[1] * len) / m, p[2] + (d[2] * len) / m];
     }
-    w.tube(line, len > 1.4 ? 5 : 3, vary(bark, r, 0.1), Math.min(0.85, 0.35 * (0.012 / Math.max(0.012, thick)) ** 1.1), 0.2, 0.7);
+    w.tube(line, len > 1.4 ? 5 : 3, vary([bark[0] * 0.58, bark[1] * 0.6, bark[2] * 0.6], r, 0.14), Math.min(0.85, 0.35 * (0.012 / Math.max(0.012, thick)) ** 1.1), 0.2, 0.7);
   }
   return w.build();
 };
@@ -160,29 +172,27 @@ export const twisted = (seed: number, high: number, tints: string[]): Shape => {
 
 export type Boxed = { seed: number; wide: number; high: number; deep: number; stem: number; girth: number; fan: number; count: number; size: number; tints: string[] };
 export const boxed = (o: Boxed): Shape => {
-  const r = random(o.seed), w = new Weave(random(o.seed + 3)), tints = o.tints.map(hex), bark = hex("#75695c"), x = o.wide / 2, z = o.deep / 2, y0 = o.stem, y1 = o.stem + o.high, i = 0.3, core: Tint = [tints[1][0] * 0.42, tints[1][1] * 0.42, tints[1][2] * 0.36], under: Tint = [0.04, 0.06, 0.02];
+  const r = random(o.seed), w = new Weave(random(o.seed + 3)), tints = o.tints.map(hex), bark = hex("#75695c"), x = o.wide / 2, z = o.deep / 2, y0 = o.stem, y1 = o.stem + o.high;
   const trunk: number[] = [], top = y0 * (o.fan ? 0.62 : 1) + (o.fan ? 0 : 0.2), a = r() * 6;
   for (let k = 0; k <= 8; k++) { const f = k / 8; trunk.push(Math.sin(f * 4 + a) * 0.05 * o.fan * f, f * top - 0.08, Math.cos(f * 3.3 + a) * 0.05 * o.fan * f, o.girth * (1 - 0.25 * f) * (1 + 0.6 * Math.exp(-f * 12))); }
-  w.tube(trunk, 9, bark, 0, 0, 0.9);
-  const e = trunk.slice(-4);
+  w.tube(trunk, 10, bark, 0, 0, 0.9, { flare: 0.7, joint: true });
+  const e = trunk.slice(-4), e0 = trunk.slice(-8, -4);
   for (let k = 0; k < (o.fan ? 9 : 5); k++) {
     const b = k * 2.4 + r(), l = 0.35 + 0.6 * r(), tx = Math.cos(b) * x * l, tz = Math.sin(b) * z * l, my = o.fan ? (e[1] + y0) / 2 : y0 * 0.95;
-    w.tube([e[0], e[1] - 0.06, e[2], o.girth * 0.5, e[0] + (tx - e[0]) * 0.42 + (r() - 0.5) * 0.1, my + 0.04, e[2] + (tz - e[2]) * 0.42 + (r() - 0.5) * 0.1, o.girth * 0.36, tx, y0 + 0.12, tz, o.girth * 0.2], 5, bark, k < 4 ? 0.01 : 0.12, 0, 0.7);
+    w.tube([e0[0], e0[1], e0[2], o.girth * 0.5, e[0] + (tx - e[0]) * 0.07, e[1], e[2] + (tz - e[2]) * 0.07, o.girth * 0.47, e[0] + (tx - e[0]) * 0.42 + (r() - 0.5) * 0.1, my + 0.04, e[2] + (tz - e[2]) * 0.42 + (r() - 0.5) * 0.1, o.girth * 0.36, tx, y0 + 0.12, tz, o.girth * 0.2], 6, bark, k < 4 ? 0.01 : 0.12, 0, 0.75, { joint: true });
   }
-  const X = x - i, Z = z - i, A = y0 + i, B = y1 - i;
-  w.slab([-X, A, Z], [X, A, Z], [X, B, Z], [-X, B, Z], [0, 0, 1], core, 0.7, 0.3);
-  w.slab([X, A, -Z], [-X, A, -Z], [-X, B, -Z], [X, B, -Z], [0, 0, -1], core, 0.7, 0.3);
-  w.slab([-X, B, Z], [X, B, Z], [X, B, -Z], [-X, B, -Z], [0, 1, 0], core, 0.8, 0.3);
-  w.slab([-X, A, -Z], [X, A, -Z], [X, A, Z], [-X, A, Z], [0, -1, 0], under, 0.4);
-  w.slab([X, A, Z], [X, A, -Z], [X, B, -Z], [X, B, Z], [1, 0, 0], core, 0.7, 0.3);
-  w.slab([-X, A, -Z], [-X, A, Z], [-X, B, Z], [-X, B, -Z], [-1, 0, 0], core, 0.7, 0.3);
-  const area = [o.high * o.deep * 2, o.high * o.wide * 2, o.wide * o.deep, o.wide * o.deep * 0.45], sum = area[0] + area[1] + area[2] + area[3];
+  // cut by eye, not by ruler: a rounded block whose faces swell and dip together with the leaves on them, thin in places
+  const bend = (d: N3) => 1 + 0.05 * Math.sin(d[0] * 4.1 + o.seed) * Math.sin(d[1] * 4.7 + d[2] * 3.3 + o.seed * 2) + 0.035 * Math.sin(d[2] * 7.3 - d[0] * 5.9 + d[1] * 6.1 + o.seed), thin = (d: N3) => smooth(0.35, 0.95, Math.sin(d[0] * 6.7 + d[1] * 4.3 + o.seed) * Math.sin(d[2] * 6.1 - d[1] * 5.2 + o.seed * 3));
+  const mid = (y0 + y1) / 2, half = o.high / 2, m = 6, far = (d: N3) => (Math.abs(d[0] / x) ** m + Math.abs(d[1] / half) ** m + Math.abs(d[2] / z) ** m) ** (-1 / m) * bend(d);
+  const lie = (d: N3): N3 => { const l = far(d), g = (v: number, e: number) => Math.sign(v) * Math.abs((v * l) / e) ** (m - 1) / e; return norm(g(d[0], x) + d[0] * 0.12, g(d[1], half) + d[1] * 0.12, g(d[2], z) + d[2] * 0.12); };
+  const deep = o.size * 1.05, side = (f: number, u: number, v: number): N3 => { const s = f % 2 ? 1 : -1; return f < 2 ? [s * x, v * half, -s * u * z] : f < 4 ? [s * u * x, v * half, s * z] : [u * x, s * half, s * v * z]; };
+  for (let f = 0; f < 6; f++) w.hull(5, 5, tints[1], o.size * 2.4, (u, v) => { const d = norm(...side(f, Math.sin((u - 0.5) * Math.PI), Math.sin((v - 0.5) * Math.PI))), l = far(d), n = lie(d); return { p: [d[0] * l - n[0] * deep, mid + d[1] * l - n[1] * deep, d[2] * l - n[2] * deep], n, ao: f === 4 ? 0.16 : 0.34 + 0.22 * smooth(-1, 1, d[1] * 1.5) }; });
+  const area = [o.high * o.deep, o.high * o.deep, o.high * o.wide, o.high * o.wide, o.wide * o.deep * 0.55, o.wide * o.deep], sum = area.reduce((p, q) => p + q, 0);
   for (let k = 0; k < o.count; k++) {
-    let q = r() * sum, f = 0; while (q > area[f]) q -= area[f++];
-    const s = r() < 0.5 ? 1 : -1, u = r() * 2 - 1, v = r(), swell = Math.sin(u * 4.3 + o.seed + f * 2) * Math.sin(v * 5.1 + f), dent = (r() - 0.72) * 0.2 + swell * 0.05;
-    const p: N3 = f === 0 ? [s * (x + dent), y0 + v * o.high, u * z] : f === 1 ? [u * x, y0 + v * o.high, s * (z + dent)] : f === 2 ? [u * x, y1 + dent, (v * 2 - 1) * z] : [u * x, y0 - r() * 0.07, (v * 2 - 1) * z], out: N3 = f === 0 ? [s, 0.12, 0] : f === 1 ? [0, 0.12, s] : [0, f === 2 ? 1 : -1, 0], lift: N3 = [out[0], out[1] + (f < 2 ? 0.35 : 0), out[2]];
-    const flat = 1.7, n = [r() - 0.5, r() - 0.5, r() - 0.5].map((c, d) => c * flat * (Math.abs(out[d]) > 0.5 ? 0.35 : 1)), dir = norm(n[0] + out[0] * 0.28, n[1] + (f < 2 ? 0.4 : out[1] * 0.28), n[2] + out[2] * 0.28);
-    w.spray({ at: p, dir, out: lift, size: o.size * (0.65 + r() * 0.6), cell: pick(BOX, r), tint: vary(pick(tints, r), r, 0.17), rank: r(), ao: f === 3 ? 0.25 + r() * 0.2 : (0.66 + 0.2 * swell + 0.14 * r()) * (f === 2 ? 1.1 : 0.72 + 0.34 * v) * smooth(-0.2, 0.03, dent), flex: 0.02, shine: 0.6, soft: 0.92, mid: true, bend: 0.1 });
+    let q = r() * sum, f = 0; while (f < 5 && q > area[f]) q -= area[f++];
+    const d = norm(...side(f, r() * 2 - 1, r() * 2 - 1)), gap = thin(d); if (r() < gap * 0.55) continue;
+    const l = far(d), n = lie(d), shoot = r() < 0.025, sunk = shoot ? -o.size * (0.3 + r() * 0.4) : r() < 0.3 ? r() * deep : (r() - 0.5) * o.size * 0.3, out = norm(n[0], n[1] + 0.22, n[2]), high = d[1] * l / half, bulge = (bend(d) - 1) * 8;
+    w.spray({ at: [d[0] * l - n[0] * sunk, mid + d[1] * l - n[1] * sunk, d[2] * l - n[2] * sunk], dir: norm(n[0] * 0.5 + (r() - 0.5) * 1.7, n[1] * 0.4 + 0.4 + (r() - 0.5) * 1.1, n[2] * 0.5 + (r() - 0.5) * 1.7), out, size: o.size * (0.65 + r() * 0.6), cell: pick(BOX, r), tint: vary(pick(tints, r), r, shoot ? 0.3 : 0.17), rank: r(), ao: f === 4 ? 0.3 + r() * 0.2 : Math.max(0.3, (0.8 + 0.2 * smooth(-0.9, 0.8, high) + bulge * 0.35) * (1 - 0.45 * Math.max(0, sunk / deep)) * (1 - 0.25 * gap)), flex: shoot ? 0.1 : 0.03, shine: 0.45, soft: 0.85, mid: true, bend: 0.1 });
   }
   return w.build();
 };
@@ -192,7 +202,7 @@ export const tiered = (o: Tiered): Shape => {
   const r = random(o.seed), w = new Weave(random(o.seed + 3)), bark = hex(o.bark), tints = o.tints.map(hex), trunk: number[] = [], n = 18, a = r() * 6;
   const at = (f: number): N3 => [Math.sin(f * 3.1 + a) * o.sway * f * 2, f * o.high - 0.1, Math.cos(f * 2.4 + a) * o.sway * f * 2];
   for (let i = 0; i <= n; i++) { const f = i / n; trunk.push(...at(f), Math.max(0.014, o.girth * (1 - f) ** 0.8 * (1 + 0.6 * Math.exp(-f * o.high * 4)))); }
-  w.tube(trunk, 9, bark, 0, 0, 0.9);
+  w.tube(trunk, 10, bark, 0, 0, 0.9, { flare: 0.8 });
   const tuft = (p: N3, d: N3, ao: number, size: number) => {
     for (let s = 0; s < 3; s++) { const v: N3 = [r() - 0.5, r() * 0.5, r() - 0.5]; w.spray({ at: [p[0] + v[0] * 0.16, p[1] + v[1] * 0.1, p[2] + v[2] * 0.16], dir: norm(d[0] + v[0] * 1.3, d[1] + 0.3 + v[1] * 0.8, d[2] + v[2] * 1.3), out: norm(d[0] * 0.3 + v[0] * 0.5, 1, d[2] * 0.3 + v[2] * 0.5), size: size * (0.7 + r() * 0.5), cell: r() < 0.62 ? pick(FIR, r) : pick(PINE, r), tint: vary(pick(tints, r), r, 0.2), rank: r(), ao: ao * (0.8 + 0.2 * r()), flex: 0.45, shine: 0.3, lie: r() < 0.6, soft: 0.55, bend: -0.12 }); }
   };
@@ -214,7 +224,7 @@ export const tiered = (o: Tiered): Shape => {
         if (q === m) tuft(p, d, 1, o.size * 1.05);
         d = norm(d[0] - d[2] * bow, d[1] + 0.045 * (g > 0.5 ? 1.6 : -0.4), d[2] + d[0] * bow); p = [p[0] + (d[0] * len) / m, p[1] + (d[1] * len) / m, p[2] + (d[2] * len) / m];
       }
-      w.tube(line, len > 1.4 ? 5 : 3, vary(bark, r, 0.1), Math.min(0.8, 0.3 * (0.014 / Math.max(0.014, thick)) ** 1.1), 0.2, 0.7);
+      w.tube(line, len > 1.4 ? 5 : 3, vary([bark[0] * 0.58, bark[1] * 0.6, bark[2] * 0.6], r, 0.14), Math.min(0.8, 0.3 * (0.014 / Math.max(0.014, thick)) ** 1.1), 0.2, 0.7);
     }
   }
   return w.build();
@@ -226,8 +236,8 @@ export const clipped = (o: { seed: number; wide: number; high: number; deep: num
   for (let s = 0; s < stems; s++) {
     const a = s * 2.2 + r(), spread = stems > 1 ? 0.35 : 0, line: number[] = [];
     for (let i = 0; i <= 7; i++) { const f = i / 7; line.push(Math.cos(a) * spread * (0.4 + f * 1.6) + Math.sin(f * 5 + a) * 0.035, f * (o.stem + o.high * 0.45) - 0.08, Math.sin(a) * spread * (0.4 + f * 1.6) + Math.cos(f * 4 + a) * 0.035, o.girth * (1 - 0.35 * f) * (1 + 0.6 * Math.exp(-f * 14))); }
-    w.tube(line, 8, bark, 0, 0, 0.85);
-    for (let i = 0; i < 7; i++) { const b = r() * 6.28, h = o.stem * (0.92 + r() * 0.1), l = o.wide * (0.45 + r() * 0.4); w.tube([line[24], h, line[26], o.girth * 0.4, line[24] + Math.cos(b) * l * 0.5, h + o.high * 0.12, line[26] + Math.sin(b) * l * 0.5, o.girth * 0.28, line[24] + Math.cos(b) * l, h + o.high * 0.4, line[26] + Math.sin(b) * l, 0.01], 5, bark, 0.08, 0, 0.5); }
+    w.tube(line, 8, bark, 0, 0, 0.85, { flare: 0.7, joint: true });
+    for (let i = 0; i < 7; i++) { const b = r() * 6.28, h = o.stem * (0.92 + r() * 0.1), l = o.wide * (0.45 + r() * 0.4); w.tube([line[24], h - o.girth * 2.2, line[26], o.girth * 0.4, line[24] + Math.cos(b) * o.girth * 0.7, h, line[26] + Math.sin(b) * o.girth * 0.7, o.girth * 0.42, line[24] + Math.cos(b) * l * 0.5, h + o.high * 0.12, line[26] + Math.sin(b) * l * 0.5, o.girth * 0.28, line[24] + Math.cos(b) * l, h + o.high * 0.4, line[26] + Math.sin(b) * l, 0.01], 5, bark, 0.08, 0, 0.6, { joint: true }); }
   }
   for (let i = 0; i < o.count; i++) {
     const deep = r() < 0.22 ? r() * 0.4 : 1 - r() * r() * 0.12;
@@ -257,8 +267,8 @@ export type Named = Record<string, number>;
 export const nursery = (k: number): { shapes: Shape[]; name: Named; near: number[] } => {
   const name: Named = {}, shapes: Shape[] = [], near: number[] = [], add = (n: string, s: Shape, d: number) => { name[n] = shapes.length; shapes.push(s); near.push(d); };
   const n = (v: number) => Math.round(v * k), deep = ["#a3a978", "#8f9a6a", "#b0b180", "#838f62"], fresh = ["#a5ad70", "#97a268", "#b1b278", "#8a9762"];
-  const pink = { puffs: 620, tints: ["#e98cab", "#e07e9f", "#ee9bb9", "#d87196", "#f2abc3"], size: 0.31, young: ["#b89a62", "#a88c56", "#9aa060"] };
-  const trumpet = { fork: 2.2, high: 6.2, wide: 4.9, girth: 0.22, limbs: 7, polar: [0.35, 1.2] as [number, number], bark: "#4d433c", cells: ELM, tints: fresh, size: 0.2, sprays: n(12500), wob: 0.5, lift: 0.05, lumps: 0.55, gaps: 0.35, lean: 0.16, bloom: pink };
+  const pink = { puffs: 620, tints: ["#ec94b2", "#e586a6", "#f0a2be", "#dd7a9d", "#f4b2c8"], size: 0.36, young: ["#b89a62", "#a88c56", "#9aa060"] };
+  const trumpet = { fork: 2.2, high: 6.2, wide: 4.9, girth: 0.22, limbs: 7, polar: [0.35, 1.2] as [number, number], bark: "#4d433c", cells: ELM, tints: fresh, size: 0.2, sprays: n(11000), wob: 0.5, lift: 0.05, lumps: 0.55, gaps: 0.35, lean: 0.16, bloom: pink };
   add("trumpetA", broad({ ...trumpet, seed: 41, drift: [1.3, 0.2] }), 18);
   add("trumpetB", broad({ ...trumpet, seed: 58, drift: [1.1, -0.5], high: 5.9 }), 18);
   add("shadeA", broad({ seed: 23, fork: 2.5, high: 7.4, wide: 4.5, girth: 0.25, limbs: 6, polar: [0.25, 1.15], bark: "#8d8375", cells: LAUREL, tints: deep, size: 0.35, sprays: n(11500), wob: 0.3, lumps: 0.5, gaps: 0.2, shine: 0.42 }), 9.5);

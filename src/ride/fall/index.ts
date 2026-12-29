@@ -1,7 +1,7 @@
 import * as T from "three";
 
 import type { Guest } from "../../parts/people/guests";
-import { TEXELS, type Herd } from "../../parts/people/herd";
+import { MARKS, TEXELS, type Herd } from "../../parts/people/herd";
 import { B, BONES, type Cast, type Clip } from "../../parts/people/rig";
 import type { Agent } from "../../parts/people/walk";
 import type { BuildExtra, Contact } from "../hooks";
@@ -72,7 +72,7 @@ export const build: BuildExtra = ({ ctx, model, ground, place, boxes = [], pace,
   });
   const firsts = new Map(actors.filter((q) => q.person).map((q) => [q, { ...q.person!.habit }]));
   const face = (q: Actor, v: number | null) => { herd.rows[slot[q.i] * TEXELS * 4 + 39] = v ?? q.keep.smile * 1.1 - 0.15; herd.who.needsUpdate = true; q.gape = v !== null && v > 1.2 ? 0.45 + 0.35 * q.luck : 0; };
-  const stain = (q: Actor, kind: 0 | 1 | 2, k: number, x: number, y: number, z: number) => { if (!herd.marks || q.marks > 5) return; const d = herd.marks.image.data as Float32Array; d.set([x, y, z, kind + clamp(k, 0.02, 0.98)], (slot[q.i] * 6 + q.marks++) * 4); herd.marks.needsUpdate = true; };
+  const stain = (q: Actor, kind: 0 | 1 | 2, k: number, x: number, y: number, z: number) => { if (!herd.marks || q.marks > 5) return; const d = herd.marks.image.data as Float32Array; d.set([x, y, z, kind + clamp(k, 0.02, 0.98)], (slot[q.i] * MARKS + q.marks++) * 4); herd.marks.needsUpdate = true; };
   const take = (q: Actor, state: State) => { if (!q.own) { q.own = true; q.x = q.a.x; q.z = q.a.z; q.yaw = q.a.yaw; q.v = q.a.speed; q.a.soft = false; } q.state = state; q.t = 0; };
   /** what of theirs lies in the road, near enough to go and get */
   const lost = (q: Actor) => thrown.live.find((b) => (b.index === q.hat || (b.index === q.held && b.kind === "phone")) && b.asleep > 0.1 && Math.hypot(b.x[0] - q.a.x, b.x[2] - q.a.z) < 6 && open(b.x[0], b.x[2])) ?? null;
@@ -203,7 +203,7 @@ export const build: BuildExtra = ({ ctx, model, ground, place, boxes = [], pace,
   };
   const move = (q: Actor, x: number, z: number) => {
     for (const b of [...thrown.live]) if (b.from.person === q.i || b.index === q.held) thrown.back(b); q.g.hold = q.keep.hold; Object.assign(q.a, { x, z, yaw: x > 0 ? -1.5 : 1.5, speed: 0, hurt: 0 }); Object.assign(q, { sores: [], item: null, brace: 0 }); release(q); q.g.snap = true; face(q, null); // one of the others will pass that way later
-    if (q.marks && herd.marks) { (herd.marks.image.data as Float32Array).fill(0, slot[q.i] * 24, slot[q.i] * 24 + 24); herd.marks.needsUpdate = true; q.marks = 0; }
+    if (q.marks && herd.marks) { (herd.marks.image.data as Float32Array).fill(0, slot[q.i] * MARKS * 4, (slot[q.i] + 1) * MARKS * 4); herd.marks.needsUpdate = true; q.marks = 0; }
   };
   town!.move = (dt) => { if (dt <= 0) return; clock += dt; honk = ctx.ride.horn > 0.5 ? 1 : Math.max(0, honk - dt); { const back = s.speed < 0 ? -1 : 1; course.v = Math.abs(s.speed); course.x = -Math.sin(model.more.course) * back; course.z = -Math.cos(model.more.course) * back; } heat = Math.max(0, heat - dt * 0.12); 
     for (const q of actors) if (q.own || (q.person && q.person.habit.kind !== "crowd")) { q.a.x = q.x; q.a.z = q.z; q.a.yaw = q.yaw; } // the strolling crowd would take them back to where they used to walk
@@ -340,7 +340,7 @@ export const build: BuildExtra = ({ ctx, model, ground, place, boxes = [], pace,
     }
     for (const q of actors) {
       if (q.state === "down") {
-        const r = q.doll!, was = r.landed, vy = r.v[7]; muscles(r, { seed: q.luck * 9, hard: 1, sharp: q.luck, low: true }, road.height(r.x[0], r.x[2])); world.mover = r.age < 6 && away(r.x[0], r.x[2]) < 2.6 ? mover : null; r.tame(q.top); r.run(dt, world); r.tame(q.top); r.give(f); write(q.k, f, herd.joints, q.i); herd.pose.needsUpdate = true; q.x = q.a.x = f.p[3]; q.z = q.a.z = f.p[5]; q.a.speed = 0;
+        const r = q.doll!, was = r.landed, vy = r.v[7]; muscles(r, { seed: q.luck * 9, hard: 1, sharp: q.luck, low: true }, road.height(r.x[0], r.x[2])); world.mover = r.age < 6 && away(r.x[0], r.x[2]) < 2.6 ? mover : null; r.tame(q.top); r.run(dt, world); noise.body(r, aside(r.x[0]), away(r.x[0], r.x[2])); r.tame(q.top); r.give(f); write(q.k, f, herd.joints, q.i); herd.pose.needsUpdate = true; q.x = q.a.x = f.p[3]; q.z = q.a.z = f.p[5]; q.a.speed = 0;
         if (!was && r.landed) { const hard = Math.min(6, Math.abs(vy) + 1.2); noise.land(hard, aside(q.x), away(q.x, q.z)); if (!q.landed) { noise.oof(q.woman, aside(q.x), away(q.x, q.z), q.luck); face(q, -0.5); } thrown.dust(r.x[0], road.height(r.x[0], r.x[2]), r.x[2], hard); q.landed = true; }
         // somebody tumbling takes the next one with them
         if (r.age < 1.1) { const vx = r.v[6], vz = r.v[8], v = Math.hypot(vx, vz); if (v > 1.6) for (const m of actors) if (m !== q && m.can && standing(m) && !seated(m) && near(m, r.x[6], r.x[8]) < 0.46 && !(m.state === "shove" && m.push!.t < 0.4)) { const fx = vx / v, fz = vz / v; if (v > 2.7 && falling < CAP) { down(m, dt, { fx, fz, speed: Math.min(3.6, v * 0.8), off: R() * 1.2 - 0.6 }, false); falling++; } else shove(m, "stumble", fx * 0.75, fz * 0.75, 0.6, 0.75, 0.42); for (let b = 0; b < 16; b++) { r.v[b * 3] *= 0.8; r.v[b * 3 + 2] *= 0.8; } break; } }

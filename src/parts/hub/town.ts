@@ -32,6 +32,8 @@ const inset = (p: Poly, d: number): Poly => p.map((q, i) => {
   return [q[0], q[1]];
 });
 
+// the house behind the bakery stays inside the bakery's own walls (upper/town, plaza)
+const BEHIND: Shape = { p: BUILDINGS[35].p.flatMap(([x, z], i): P[] => (i === 19 ? [[-33.4, z]] : i === 20 ? [[-33.4, -107.4]] : i === 21 ? [[-33.4, -115.2]] : i >= 22 && i <= 26 ? (i === 26 ? [[-34.2, -119.6]] : []) : i === 27 ? [[-42.6, -128.4]] : i === 28 ? [] : i === 29 || i === 30 ? (i === 29 ? [[-43.6, -131.4]] : []) : [[x, z]])) };
 export const YARD: P = [0.2, -272];
 export const buildTown = (s: Soup, lite = false, close = false) => {
   const solids: Solid[] = [], q0 = new T.Vector3(), q1 = new T.Vector3(), q2 = new T.Vector3();
@@ -216,7 +218,7 @@ export const buildTown = (s: Soup, lite = false, close = false) => {
       }
     }
   };
-  for (const [i, o] of Object.entries(B)) house(BUILDINGS[+i], o, 0, +i + 1);
+  for (const [i, o] of Object.entries(B)) house(+i === 35 ? BEHIND : BUILDINGS[+i], o, 0, +i + 1);
   for (const [i, o] of Object.entries(K)) house(BLOCKS[+i], o, 0.07, +i + 101);
   return solids;
 };

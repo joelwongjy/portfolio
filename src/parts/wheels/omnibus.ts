@@ -2,11 +2,13 @@ import type { P } from "../../core/plan";
 import type { Floor } from "../../core/rides";
 import type { Solid } from "../../core/types";
 import type { Shape, V } from "../orbit/kit";
-import { type At, BRASS, gloss, HOLE, INK, ink, IRON, lamp, LEATHER, line, range, screen, trumpet, tufted, wing, WOOD } from "./kit";
+import { type At, BRASS, gloss, HOLE, INK, ink, IRON, lamp, LEATHER, line, pipe, plate, range, screen, trumpet, tufted, wing, WOOD } from "./kit";
 
 export const BUS = { base: 3.4, front: -2.05, rear: 1.35, r: 0.45, x: 0.86, half: 3.2, wide: 1.02, mid: 0.33, lock: 0.66, top: 5, pull: 0.95, eye: [-0.42, 1.88, -0.88] as V, from: 1.55, fromZ: -0.9 };
 const G = "#123527", K = "#e4d5a9", GREEN = gloss(G), CREAM = gloss(K), W = 0.98, DECK = 2.5, LOW = 0.6, STEP = 0.28, A = -1.56, B = 2.2, C = 2.86, D = 3.5;
 const stair = (x: number) => STEP + Math.min(1, Math.max(0, (0.85 - x) / 1.5)) * (DECK - STEP);
+// worn brass a hand has dulled: thick and matt enough not to sparkle from across the street
+const RAIL = { ...BRASS, rough: 0.36, grime: 0.32 };
 const wall = (...p: P[]): Solid[] => p.slice(1).map((b, i) => ({ a: p[i], b }));
 
 export const busFloors = (frame: Floor["frame"], open: () => boolean): Floor[] => [
@@ -50,10 +52,10 @@ export const omnibus = (s: Shape, at: At) => {
     s.print(at.ad, [e * (W - 0.0215), DECK + 0.2, 0.32], 1.5, 0.21, (-e * Math.PI) / 2);
     s.coat(BRASS);
     s.box(e * (W + 0.002), 1.225, 0.85, 0.06, 0.016, 2.74);
-    s.tube([[e * W, DECK + 0.95, A], [e * W, DECK + 0.95, B]], 0.018, 10);
-    s.tube([[e * W, DECK + 0.67, A], [e * W, DECK + 0.67, B]], 0.011, 8);
-    for (const z of range(6, A, B)) { s.tube([[e * W, DECK + 0.36, z], [e * W, DECK + 0.95, z]], 0.013, 8); s.ball(e * W, DECK + 0.95, z, 0.027, 10); }
-    s.tube([[e * 0.96, STEP + 0.02, 2.82], [e * 0.96, DECK - 0.06, 2.82]], 0.017, 10);
+    s.coat(RAIL).tube([[e * W, DECK + 0.95, A], [e * W, DECK + 0.95, B]], 0.021, 12);
+    s.tube([[e * W, DECK + 0.67, A], [e * W, DECK + 0.67, B]], 0.014, 10);
+    for (const z of range(6, A, B)) { s.tube([[e * W, DECK + 0.36, z], [e * W, DECK + 0.95, z]], 0.016, 10); s.ball(e * W, DECK + 0.95, z, 0.03, 12); }
+    if (e < 0) s.tube([[-0.96, STEP + 0.02, 2.82], [-0.96, DECK - 0.06, 2.82]], 0.019, 12); else pipe(s, [[0.96, STEP + 0.02, 2.82], [0.96, 1.95, 2.82], [0.96, 1.95, B]], 0.019, 0.1);
     s.tube([[e * 1.0, 0.95, 2.24], [e * 1.03, 1.0, 2.24], [e * 1.03, 1.7, 2.24], [e * 1.0, 1.75, 2.24]], 0.012, 8, 12);
     s.tube([[e * 1.0, 1.1, -1.5], [e * 1.03, 1.15, -1.5], [e * 1.03, 1.9, -1.5], [e * 1.0, 1.95, -1.5]], 0.012, 8, 12);
     s.coat(gloss("#c9a04a"));
@@ -92,31 +94,43 @@ export const omnibus = (s: Shape, at: At) => {
   for (const x of [-0.94, 0, 0.94]) s.box(x, 1.75, -0.52, 0.06, 0.8, 0.05, 0.01);
   s.coat(GREEN).box(0, DECK + 0.17, A, 1.96, 0.42, 0.04, 0.012);
   s.box(0.33, DECK + 0.17, B, 1.28, 0.42, 0.04, 0.012);
-  s.coat(BRASS);
-  for (const [x0, x1, z] of [[-W, W, A], [-0.3, W, B]]) for (const [y, r] of [[0.95, 0.018], [0.67, 0.011]]) s.tube([[x0, DECK + y, z], [x1, DECK + y, z]], r, 10);
-  for (const x of [-0.3, 0.33]) s.tube([[x, DECK, B], [x, DECK + 0.95, B]], 0.014, 8);
+  s.coat(RAIL);
+  for (const [x0, x1, z] of [[-W, W, A], [-0.3, W, B]]) for (const [y, r] of [[0.95, 0.021], [0.67, 0.014]]) s.tube([[x0, DECK + y, z], [x1, DECK + y, z]], r, 12);
+  for (const x of [-0.3, 0.33]) s.tube([[x, DECK, B], [x, DECK + 0.95, B]], 0.017, 10);
   s.coat(gloss("#17181a")).box(0, DECK + 0.2, A - 0.035, 0.86, 0.24, 0.05, 0.01);
   s.coat(INK).print(at.dest, [0, DECK + 0.2, A - 0.0615], 0.8, 0.2, Math.PI);
   s.print(at.rule, [-0.68, 1.6, B + 0.024], 0.4, 0.116);
   s.print(at.plate, [0.62, 0.72, D + 0.03], 0.32, 0.144);
 
-  const n = 9;
+  const n = 9, tread = (i: number) => STEP + ((i + 1) / n) * (DECK - STEP), nose = (i: number) => 0.85 - (i / n) * 1.5, tall = (x: number) => stair(x) + 0.93;
   for (let i = 0; i < n; i++) {
-    const x = 0.85 - ((i + 0.5) / n) * 1.5, y = STEP + ((i + 1) / n) * (DECK - STEP);
-    s.coat(WOOD).box(x, y - 0.02, 3.18, 0.2, 0.035, 0.6, 0.006);
-    s.coat(BRASS).box(x + 0.095, y - 0.012, 3.18, 0.014, 0.026, 0.6);
+    const x = (nose(i) + nose(i + 1)) / 2, y = tread(i), under = i ? tread(i - 1) : STEP;
+    s.coat(WOOD).box(x + 0.008, y - 0.017, 3.19, 0.196, 0.034, 0.58, 0.008);
+    s.coat({ ...IRON, rough: 0.8 }); for (const u of [-0.045, -0.01, 0.025]) s.box(x + u, y + 0.0015, 3.19, 0.016, 0.005, 0.46);
+    s.coat(RAIL).tube([[x + 0.106, y - 0.014, 2.91], [x + 0.106, y - 0.014, 3.47]], 0.015, 10);
+    s.coat(GREEN).box(nose(i) - 0.012, (y - 0.034 + under) / 2, 3.19, 0.012, y - 0.034 - under, 0.57);
   }
-  for (const z of [C + 0.02, D]) {
-    s.coat(GREEN).bar([0.93, STEP - 0.02, z], [-0.66, DECK - 0.03, z], 0.03, 0.2, 0.006);
-    s.coat(BRASS).tube([[0.98, STEP + 0.05, z], [0.97, STEP + 0.92, z], [0.8, STEP + 1.02, z], [-0.62, DECK + 0.92, z], [-0.97, DECK + 0.95, z]], 0.016, 8, 32);
-    for (const x of [0.5, 0.1, -0.3]) s.tube([[x, stair(x), z], [x, stair(x) + 0.96, z]], 0.01, 8);
+  // cut stringers: the steps show along the top edge, the lower edge runs straight
+  const saw: P[] = [[0.93, STEP - 0.02]];
+  for (let i = 0; i < n; i++) saw.push([nose(i), i ? tread(i - 1) - 0.034 : STEP - 0.02], [nose(i), tread(i) - 0.034]);
+  saw.push([-0.66, DECK - 0.034], [-0.66, DECK - 0.24], [0.77, STEP - 0.02]);
+  for (const z of [C + 0.03, D - 0.012]) {
+    s.coat(GREEN); plate(s, saw, z - 0.013, z + 0.013);
+    s.coat(gloss("#c9a04a")).bar([0.735, STEP + 0.075, z + (z > 3 ? 0.0135 : -0.0135)], [-0.645, DECK - 0.185, z + (z > 3 ? 0.0135 : -0.0135)], 0.004, 0.011);
+    s.coat(GREEN); for (let i = 0; i < n; i++) s.ball(nose(i) - 0.075, tread(i) - 0.075, z + (z > 3 ? 0.012 : -0.012), 0.012, 8);
   }
-  s.tube([[-W, DECK + 0.95, B], [-W, DECK + 0.95, D]], 0.016, 8);
-  s.tube([[-W, DECK + 0.5, B], [-W, DECK + 0.5, D]], 0.011, 8);
-  for (const z of [C, D]) s.tube([[-W, DECK - 0.03, z], [-W, DECK + 0.95, z]], 0.014, 8);
-  s.tube([[-0.3, DECK, C], [-0.3, DECK + 0.95, C], [-0.3, DECK + 0.95, B]], 0.014, 8, 20);
+  s.coat(RAIL);
+  pipe(s, [[0.93, STEP - 0.02, D], [0.93, tall(0.85), D], [-0.6, DECK + 0.95, D], [-W, DECK + 0.95, D], [-W, DECK + 0.95, B]], 0.021, 0.09);
+  pipe(s, [[0.45, tread(2) - 0.02, C + 0.03], [0.45, tall(0.45), C + 0.03], [-0.3, tall(-0.3), C + 0.03]], 0.021, 0.07);
+  for (const [x, y, z] of [[-0.3, tall(-0.3), C + 0.03], [-W, DECK + 0.95, D]]) s.ball(x, y, z, 0.027, 14);
+  for (const i of [1, 3, 5, 7]) { const x = (nose(i) + nose(i + 1)) / 2; s.tube([[x, tread(i), D], [x, tall(0.85) + ((0.93 - x) / 1.53) * (DECK + 0.95 - tall(0.85)), D]], 0.0135, 10); }
+  for (const i of [4, 6]) { const x = (nose(i) + nose(i + 1)) / 2; s.tube([[x, tread(i), C + 0.03], [x, tall(x), C + 0.03]], 0.0135, 10); }
+  for (const [x, y, z] of [[0.93, STEP, D], [0.45, tread(2), C + 0.03]]) s.turn([[0.042, 0], [0.042, 0.008], [0.028, 0.018], [0.022, 0.03]], [x, y, z], 14);
+  s.tube([[-W, DECK + 0.5, B], [-W, DECK + 0.5, D]], 0.014, 10);
+  for (const z of [C, D]) s.tube([[-W, DECK - 0.03, z], [-W, DECK + 0.95, z]], 0.017, 10);
+  pipe(s, [[-0.3, DECK, C], [-0.3, DECK + 0.95, C], [-0.3, DECK + 0.95, B]], 0.018, 0.08);
   s.coat(IRON).tube([[-0.95, STEP, D], [-0.95, DECK, D]], 0.025, 10);
-  s.box(0.12, STEP - 0.03, 3.18, 1.75, 0.04, 0.66, 0.008);
+  s.box(0, STEP - 0.03, 3.18, 1.99, 0.04, 0.68, 0.008); s.turn([[0.05, 0], [0.05, 0.008], [0.034, 0.02], [0.026, 0.035]], [-0.95, STEP - 0.01, D], 14);
 
   const hood = (z: number, k: number) => range(16, 0, Math.PI).map((a): V => [Math.cos(a) * 0.42 * k * (0.86 + 0.14 * Math.min(1, Math.abs(Math.sin(a)) * 3)), 0.8 + Math.sin(a) ** 0.55 * 0.48 * k, z]);
   const [h0, h1] = [hood(-2.64, 0.94), hood(-1.62, 1.06)], us = range(16, 0, 16);

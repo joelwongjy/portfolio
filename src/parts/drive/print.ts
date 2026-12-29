@@ -61,7 +61,7 @@ const resume = () => {
     <footer>${go("Open the résumé", ME.resume)}${go("GitHub", ME.github)}${shut}</footer>`;
 };
 
-const castle = (whole: boolean) => `<img class="view" src="drive/castle.avif" width="1200" height="725" alt="An engraving of the castle and its bridge"><p class="top">The Castle</p><h2>${ME.name}</h2><p class="role">${ME.role}</p>
+const castle = (whole: boolean) => `<img class="view" src="drive/castle.avif" width="1200" height="725" alt="An engraving of Larkmere Castle and its bridge"><p class="top">Larkmere Castle</p><h2>${ME.name}</h2><p class="role">${ME.role}</p>
     ${whole ? `<p class="all">You have seen the whole street.</p>` : ""}
     <footer>${go("GitHub", ME.github)}${go("YouTube", ME.youtube)}${go("Résumé", ME.resume)}${shut}</footer>`;
 

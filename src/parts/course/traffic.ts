@@ -9,6 +9,10 @@ export class Traffic {
   pedal = 0;
   wheel = 0;
   aboard = false;
+  /** the brake is held down */
+  brake = false;
+  /** left out on the road by itself: it goes round to the platform like the others */
+  home = false;
   bump = 0;
   knocks = 0;
   laps = 0;
@@ -52,9 +56,9 @@ export class Traffic {
     this.bump *= Math.exp(-dt * 7);
   }
   private drive(dt: number, gap: number) {
-    const c = this.mine, p = this.aboard ? this.pedal : 0, grade = Math.sin(slope(c.s));
+    const c = this.mine, p = this.aboard && !this.brake ? this.pedal : 0, grade = Math.sin(slope(c.s));
     if (!this.aboard) {
-      const d = span(BERTH, c.s), want = Math.abs(d) < 5 ? -d * 0.8 : 0;
+      const d = span(BERTH, c.s), out = Math.abs(d) >= 5, want = !out ? -d * 0.8 : this.home ? Math.min(2.7, Math.max(0, gap * 0.8), this.clear() ? 9 : 0) : 0;
       c.v += Math.max(-2 * dt, Math.min(2 * dt, want - c.v));
       if (Math.abs(d) < 0.01) c.v = 0;
       c.drift = 0;
@@ -62,12 +66,13 @@ export class Traffic {
       c.yaw *= Math.exp(-dt * 4);
       return;
     }
-    if (p > 0.03) c.v += (c.v < 0 ? 4 : 1.9 * p * (1 - c.v / (TOP * (0.35 + 0.65 * p)))) * dt;
+    if (this.brake) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 5.5 * dt);
+    else if (p > 0.03) c.v += (c.v < 0 ? 4 : 1.9 * p * (1 - c.v / (TOP * (0.35 + 0.65 * p)))) * dt;
     else if (p < -0.03) c.v += (c.v > 0.05 ? 4.2 * p : 1.2 * p * (1 + c.v / 1.3)) * dt;
     else c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (0.55 + Math.abs(c.v) * 0.16 + (Math.abs(c.v) < 0.5 ? 1 : 0)) * dt);
     const left = span(c.s, BERTH);
-    if (Math.abs(p) <= 0.03 && left > 0 && left < 20 && c.v < 1) c.v = Math.min(1, left * 0.8 + 0.01, c.v + 1.4 * dt);
-    if (Math.abs(c.v) > 0.3) c.v -= grade * 1.4 * dt;
+    if (!this.brake && Math.abs(p) <= 0.03 && left > 0 && left < 20 && c.v < 1) c.v = Math.min(1, left * 0.8 + 0.01, c.v + 1.4 * dt);
+    if (!this.brake && Math.abs(c.v) > 0.3) c.v -= grade * 1.4 * dt;
     if (c.v > 0) {
       const most = this.clear() ? Math.max(0, gap * 1.9) : 0;
       if (c.v > most) { if (gap < 0.25 && c.v > 0.5) this.knock(c.v * 0.3); c.v = Math.max(most, c.v - 7 * dt); }

@@ -3,6 +3,8 @@ import * as T from "three";
 import { FACADE_EAST, FACADE_WEST, TREES, type P } from "../../core/plan";
 import { random } from "../../core/tools";
 import type { Build } from "../../core/types";
+import { leaves } from "../hub/shade";
+import { drift } from "./drift";
 import * as G from "./ground";
 import { LINES } from "./layout";
 import { add, Drape, finish, lay, sheet, type Sheet } from "./mesh";
@@ -246,7 +248,7 @@ export const build: Build = (ctx) => {
   const roadSpot = (): P => { for (;;) { const p: P = [range(-5.4, 6.8), range(-62, 6)]; if (G.kerbDistance(p[0], p[1]) > 0.45) return p; } };
   const paveSpot = (): P => { for (;;) { const p: P = [r() < 0.5 ? range(-8, -4.9) : range(5.4, 8.6), range(-60, 1)], d = -G.kerbDistance(p[0], p[1]); if (d > 0.1 && d < 3.2) return p; } };
   for (let i = 0; i < 11; i++) { const [x, z] = roadSpot(), a = i % 3 ? range(-0.35, 0.35) : range(1.1, 1.9), l = range(1.6, 3.1); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.15, 0.24), TAR, 0, 2040 / l, [1, 1, 1, 0.85]); }
-  for (let i = 0; i < 16; i++) { const [x, z] = roadSpot(), a = range(0, 3.1), l = range(1.2, 3.4); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.1, 0.17), DRY, 0, 2040 / l, [1, 1, 1, range(0.45, 0.8)]); }
+  for (let i = 0; i < 16; i++) { const [x, z] = roadSpot(), a = range(0, 3.1), l = range(1.2, 3.4); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.13, 0.2), DRY, 0, 2040 / l, [1, 1, 1, range(0.45, 0.8)]); }
   for (let i = 0; i < 34; i++) { const [x, z] = roadSpot(), a = range(-0.12, 0.12), l = range(1.2, 3.4); strip([road, bed], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.05, 0.12), SCUFF, 0, 2040 / l, [1, 1, 1, range(0.3, 0.75)]); }
   for (const q of G.slots) for (let i = 0; i < 7; i++) { const w = range(-0.5, 0.5) * q.width, x = q.x + Math.cos(q.heading) * w, z = q.z - Math.sin(q.heading) * w, a = q.heading + range(-0.3, 0.3); strip([road, stone], [x - Math.sin(a) * 1, z - Math.cos(a) * 1], [x + Math.sin(a) * 1.1, z + Math.cos(a) * 1.1], 0.09, SCUFF, 0, 950, [1, 1, 1, range(0.3, 0.6)]); }
   for (const { q, place } of slabs) {
@@ -259,8 +261,8 @@ export const build: Build = (ctx) => {
     for (const q of l) { if (q.s < mark0 || q.z > 8 || q.z < -100) continue; mark0 = q.s + range(4.6, 5.6); strip([pave], at(q, G.KERB_WIDTH), at(q, 4.4), 0.06, SAND); strip([stone], at(q, -G.GUTTER), at(q, 0), 0.05, SEAM); }
   }
   const spot = (on: Sheet[], [x, z]: P, size: number, a: [number, number, number, number], o: Parameters<typeof stamp>[3] = {}, turn = range(0, 6.28), ratio = 1) => stamp(on, rect(x, z, Math.sin(turn), Math.cos(turn), size, size * ratio), a, o);
-  for (let i = 0; i < 280; i++) { const on = i % 5 < 3 ? paveSpot() : roadSpot(), k = Math.floor(r() * 4), x = 512 + (k % 2) * 256, y = 1536 + (k >> 1) * 256; spot([road, bed, pave], on, range(0.028, 0.06), [x, y, x + 256, y + 256], { tint: [1, 1, 1, range(0.45, 0.95)] }); }
-  for (let i = 0; i < 62; i++) { const k = Math.floor(r() * 4); spot([road, bed, pave, stone], i % 3 ? roadSpot() : paveSpot(), range(0.35, 1.1) * (k === 3 ? 2 : 1), [k * 512, 1024, k * 512 + 512, 1536], { tint: [1, 1, 1, range(0.3, 0.85)] }); }
+  for (let i = 0; i < 190; i++) { const on = i % 5 < 3 ? paveSpot() : roadSpot(), k = Math.floor(r() * 4), x = 512 + (k % 2) * 256, y = 1536 + (k >> 1) * 256; spot([road, bed, pave], on, range(0.028, 0.06), [x, y, x + 256, y + 256], { tint: [1, 1, 1, range(0.45, 0.95)] }); }
+  for (let i = 0; i < 44; i++) { const k = [0, 2, 3, 3][Math.floor(r() * 4)]; spot([road, bed, pave, stone], i % 3 ? roadSpot() : paveSpot(), range(0.35, 1.1) * (k === 3 ? 2 : 1), [k * 512, 1024, k * 512 + 512, 1536], { tint: [1, 1, 1, range(0.15, 0.45)] }); }
   const on = (l: Station[], z: number, x?: number) => l.reduce((a, q) => (Math.hypot(q.z - z, x === undefined ? 0 : q.x - x) < Math.hypot(a.z - z, x === undefined ? 0 : a.x - x) ? q : a));
   const drains = [on(west, -8.2), on(east, -7.6), on(west, -26.6), on(east, -25.4), on(west, -39), on(east, -36.9), on(west, -52), on(north, -55)];
   const iron = (sheets: Sheet[], [x, z]: P, l: number, w: number, dir: P, a: [number, number, number, number], tint = [1, 1, 1, 1]) => stamp(sheets, rect(x, z, dir[0], dir[1], l, w), a, { iron: true, tint });
@@ -301,13 +303,19 @@ export const build: Build = (ctx) => {
   for (let i = 0; i < 16; i++) { const p = i < 9 ? roadSpot() : paveSpot(); leaf(p[0], p[1], range(0.014, 0.022), 5 + (i % 2), 0.001, 0.25); }
   for (const [x, z] of [[2.9, -5.2], [3.02, -5.31], [-3.4, -12.6], [4.7, -18.9], [4.62, -18.8], [-4.2, -28.1], [6.3, -15.2]] as P[]) leaf(x, z, range(0.018, 0.026), 7, 0, 0);
 
+  // drifts along the gutter: by the drains, where the water leaves them, and here and there under the trees
+  const drifts = sheet();
+  for (const q of drains) { const l = [west, east, north].find((k) => k.includes(q))!; drift(drifts, l, q.s + range(-3, -1), range(2.4, 4.4), G.base, range(0.85, 1)); }
+  for (const l of edges) for (let s = l[0].s + range(3, 9); s < l[l.length - 1].s - 5; s += range(10, 21)) drift(drifts, l, s, range(2.4, 5.6), G.base, range(0.55, 0.9));
+
   const m = materials(ctx), group = new T.Group();
   group.name = "road";
-  const skirt = new T.Mesh(new T.PlaneGeometry(260, 246).rotateX(-Math.PI / 2).translate(0, -0.35, -8), new T.MeshStandardMaterial({ color: "#6d665f", roughness: 1 }));
+  const skirt = new T.Mesh(new T.PlaneGeometry(187.8, 246).rotateX(-Math.PI / 2).translate(36.1, -0.35, -8), new T.MeshStandardMaterial({ color: "#6d665f", roughness: 1 }));
   skirt.name = "road-skirt";
   group.add(finish(road, m.road, "asphalt"), finish(bed, m.bed, "bed"), finish(pave, m.pave, "pave"), finish(stone, m.stone, "stone"), finish(rail, m.rail, "rail"), finish(litter, m.litter, "litter"), skirt);
   const marks = finish(mark, m.mark, "marks");
-  marks.renderOrder = -1;
-  group.add(marks);
+  const swept = finish(drifts, leaves(ctx), "drift");
+  marks.renderOrder = swept.renderOrder = -1;
+  group.add(marks, swept);
   return { group, height: G.height, surface: G.surface, ramps: G.ramps, treePits: trees.map(({ p }) => p), kerbDistance: G.kerbDistance, solids: [] };
 };

@@ -42,10 +42,10 @@ const signFace = (k: Kit, L: number, flip: boolean, fine: boolean) => {
   const xt = (y: number) => s1 + ((y - 8.6) / 3.9) * 1.75;
   let y = 8.58; for (const [i, h] of [1.12, 0.92, 0.72, 1.15].entries()) { k.extrude("plaster", poly([[xt(y), y], [R - 0.12, y], [R - 0.12, y + h - 0.05], [xt(y + h), y + h - 0.05]]), [], -0.95, 0.05 - i * 0.02, C.white, { b: 0.02, back: true }); if (fine && i < 3) box("paint", xt(y) + 0.7, R + 0.12, y + h - 0.32, y + h - 0.16, 0, 0.32, C.white, 0.012); y += h; }
   k.extrude("plaster", poly([[xt(11.9), 11.9], [R - 0.1, 11.9], [R + 0.3, 12.55], [R + 1.02, 12.55], [R + 1.02, 13.32], [R + 0.2, 13.32]]), [], -0.45, 0.06, C.white, { b: 0.03, back: true });
-  if (!fine) { signText(k, "ASTRO BLASTERS", "ray", 1.0, X((s1 + R) / 2 - 0.1), 6.5, 0.16, 0.08, C.yellow, C.navy, { max: 3.9 }); return; }
+  if (!fine) { signText(k, "PHOTON GALLERY", "ray", 1.0, X((s1 + R) / 2 - 0.1), 6.5, 0.16, 0.08, C.yellow, C.navy, { max: 3.9 }); return; }
   const mid = X((s1 + R) / 2 - 0.42), c = C.cream;
-  k.box("paint", mid - 0.95, mid + 0.95, 7.36, 7.98, 0.16, 0.25, C.teal, { b: 0.05, skip: "b" }); signText(k, "ASTRO", "ray", 0.46, mid, 7.67, 0.25, 0.07, c, C.navy, { max: 1.7 });
-  k.at(mid, 6.28, 0.16, 0, () => { signText(k, "BLASTERS", "ray", 1.22, 0.045, -0.045, 0, 0.05, rgb("#e9edf2"), C.navy, { max: 3.72 }); signText(k, "BLASTERS", "ray", 1.16, 0, 0, 0.05, 0.12, C.yellow, rgb("#b8431c"), { max: 3.56 }); }, 0, 0.05);
+  k.box("paint", mid - 0.95, mid + 0.95, 7.36, 7.98, 0.16, 0.25, C.teal, { b: 0.05, skip: "b" }); signText(k, "PHOTON", "ray", 0.46, mid, 7.67, 0.25, 0.07, c, C.navy, { max: 1.7 });
+  k.at(mid, 6.28, 0.16, 0, () => { signText(k, "GALLERY", "ray", 1.22, 0.045, -0.045, 0, 0.05, rgb("#e9edf2"), C.navy, { max: 3.72 }); signText(k, "GALLERY", "ray", 1.16, 0, 0, 0.05, 0.12, C.yellow, rgb("#b8431c"), { max: 3.56 }); }, 0, 0.05);
   const curve: V3[] = Array.from({ length: 15 }, (_, i) => { const t = i / 14; return [mid - 2.1 + t * 4.0, 5.55 + Math.sin(t * Math.PI) * 0.12, 0.22]; }); k.tube("globe", curve, 0.028, 6, [0.2, 0.75, 1.0]);
   for (const h of [6.05, 7.55, 9.35, 10.75]) {
     k.at(X(R + 0.05), h, 0.12, 0, () => { const dir = flip ? -1 : 1; k.extrude("paint", ([[0, -0.1], [0.78, 0.02], [0.78, 0.15], [0, 0.17]] as V2[]).map(([a, b]) => [a * dir, b] as V2), [], -0.05, 0.05, C.orange, { b: 0.012, back: true }); for (let i = 0; i < 3; i++) k.at((0.18 + i * 0.2) * dir, 0.05, 0.05, 0, () => k.lathe("globe", 0, 0, 0, [[0.036, 0], [0.036, 0.012], [0, 0.016]], 8, [1, 0.88, 0.6]), Math.PI / 2); }, 0, flip ? -0.2 : 0.2);
@@ -143,7 +143,7 @@ export const north = async (k: Kit, fine: boolean, rest: () => Promise<void> | u
     const a = FRONT[1], b = FRONT[4]; place(k, a, b, (L) => {
       const z = 1.5; for (const x of [-0.35, L + 0.35]) lamppost(k, x, z);
       k.box("paint", 0, L, 3.3, 3.98, z - 0.16, z + 0.16, C.slate, { b: 0.025, skip: "lr" }); for (let i = 0; i < 12; i++) for (const y of [3.38, 3.9]) k.lathe("iron", 0.35 + (i * (L - 0.7)) / 11, y, z + 0.16, [[0.014, -0.008], [0.014, 0.008]], 5, C.silver);
-      k.extrude("paint", ([[-1.6, -0.3], [-1.35, 0.42], [-0.3, 0.52], [1.45, 0.42], [1.7, -0.22], [0.2, -0.44]] as V2[]).map(([x, y]) => [x + L / 2, y + 3.66] as V2), [], z + 0.1, z + 0.24, C.teal, { b: 0.03 }); signText(k, "ASTRO BLASTERS", "ray", 0.5, L / 2, 3.67, z + 0.24, 0.07, C.yellow, rgb("#b8431c"), { max: 2.55 });
+      k.extrude("paint", ([[-1.6, -0.3], [-1.35, 0.42], [-0.3, 0.52], [1.45, 0.42], [1.7, -0.22], [0.2, -0.44]] as V2[]).map(([x, y]) => [x + L / 2, y + 3.66] as V2), [], z + 0.1, z + 0.24, C.teal, { b: 0.03 }); signText(k, "PHOTON GALLERY", "ray", 0.5, L / 2, 3.67, z + 0.24, 0.07, C.yellow, rgb("#b8431c"), { max: 2.55 });
       k.box("paint", 0.05, L - 0.05, 2.82, 3.24, z - 0.09, z + 0.09, rgb("#5cb8cf"), { b: 0.015 }); art(k, "gilt", [L / 2 - 1.05, L / 2 + 1.05, 2.86, 3.2], [10, 502, 1942, 2044], z + 0.095, [0.9, 0.9, 0.9]); for (const x of [L * 0.2, L * 0.8]) k.box("print", x - 0.42, x + 0.42, 2.87, 3.19, z + 0.085, z + 0.094, C.navy, { b: 0, skip: "b" });
       for (const x of [-0.35, L + 0.35]) { const p = k.world(x, 0, z), r = 0.52; for (let i = 0; i < 6; i++) { const q = (n: number): V2 => [p[0] + Math.cos((n * Math.PI) / 3) * r, p[2] + Math.sin((n * Math.PI) / 3) * r]; k.solids.push({ a: q(i), b: q(i + 1) }); } }
     });

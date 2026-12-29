@@ -4,7 +4,7 @@ import { chromium } from "playwright-core";
 import { writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu"] });
+const browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--use-angle=metal", "--enable-gpu"] });
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
   page.on("pageerror", (e) => console.error(e.message));

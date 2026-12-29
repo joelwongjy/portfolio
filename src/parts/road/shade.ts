@@ -75,15 +75,15 @@ float joint = max(j.x, j.y) * flag;
 gN.xy += smoothstep(.03, .006, d) * sign(f - .5) * .3 * flag * (1. - joint) * clamp(1.5 - pw / .012, 0., 1.);
 col *= mix(vec3(1.), (.78 + q.g * .44) * mix(vec3(1.06, 1., .92), vec3(.95, 1., 1.06), q.b), flag);
 col = mix(col, vec3(.03, .028, .025), joint * .8); gRough += flag * (q.a - .5) * .2 + joint * .1;
-col = gritty(col * ${LOOK ? "vec3(.49, .52, .57)" : "vec3(.8, .83, .88)"}, vMetres, P, 1.12, 1.3 - worn * .4, .9, .37 + .26 * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a)${LOOK ? " + pools(P, small.r, mid.g)" : ""});`;
+col = gritty(col * ${LOOK ? "vec3(.49, .52, .57)" : "vec3(.86, .84, .81)"}, vMetres, P, 1.12, 1.3 - worn * .4, .9, ${LOOK ? ".37 + .26" : ".12 + .42"} * smoothstep(1.1, .0, vEdge.x) * smoothstep(.44, .66, big.a)${LOOK ? " + pools(P, small.r, mid.g)" : ""});`;
 
 // Mortar sits below the faces: a few steps along the view find where the eye really lands, and one towards the sun shades the joint.
 const relief = (size: string) => /* glsl */ `
-{ float near = 1. - smoothstep(4.5, 9.5, length(vViewPosition));
+{ float near = 1. - smoothstep(3.5, 7.5, length(vViewPosition));
   if (near > 0.) {
     vec3 N = normalize(vNormal), A = normalize(vAlong - N * dot(vAlong, N)), B = cross(N, A), V = normalize(vViewPosition), L = directionalLights[0].direction;
     vec2 gx = dFdx(vMetres) / ${size}, gy = dFdy(vMetres) / ${size}, slide = vec2(dot(V, A), dot(V, B)) / max(dot(V, N), .22) * .011 * near;
-    for (int i = 0; i < 5; i++) deep += .2 * step(deep + .1, textureGrad(uMap, (M - slide * deep) / ${size}, gx, gy).b);
+    for (int i = 0; i < 4; i++) deep += .25 * step(deep + .1, textureGrad(uMap, (M - slide * deep) / ${size}, gx, gy).b);
     M -= slide * deep;
     float over = textureGrad(uMap, (M + vec2(dot(L, A), dot(L, B)) / max(dot(L, N), .2) * .008 * deep) / ${size}, gx, gy).b;
     deep *= near; dusk = 1. - .5 * near * clamp((deep - over) * 1.6, 0., 1.) - .3 * deep;
@@ -120,7 +120,7 @@ vec3 face, joint;
 ${body}
 col = mix(face * lum * lum, joint * lum * lum, mask) * vTint.rgb * dusk;
 col = gritty(col, vMetres, P, .42, .5 * (1. - mask * .3), .0, .3);`;
-const brick = LOOK ? deep : plain;
+const brick = (body: string, long: string) => (low: boolean) => (low ? plain : deep)(body, long);
 
 const BED = brick(/* glsl */ `
 face = mix(vec3(.132, .05, .043), vec3(.132, .076, .08), q.g * .85);
@@ -187,7 +187,7 @@ export const materials = (ctx: Ctx) => {
   const marks = { map: load("marks_c", true, true), nor: load("marks_n", false, true), noise, pal };
   const flat = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6, transparent: true, depthWrite: false } as const;
   return {
-    road: make("road", ROAD, of("road")), bed: make("bed", BED, of("bed")), pave: make("pave", PAVE, of("pave")), stone: make("stone", STONE, of("stone")), rail: make("rail", RAIL, marks),
+    road: make("road", ROAD, of("road")), bed: make("bed", BED(ctx.low), of("bed")), pave: make("pave", PAVE(ctx.low), of("pave")), stone: make("stone", STONE, of("stone")), rail: make("rail", RAIL, marks),
     mark: make("mark", MARK, marks, flat), litter: make("litter", MARK, marks, { alphaTest: 0.45, side: T.DoubleSide }),
   };
 };

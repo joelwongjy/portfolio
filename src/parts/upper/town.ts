@@ -60,6 +60,26 @@ export const north = (t: Town) => {
   at(t, 36, -51.8, 35.6, -43.4, { p: P.blue, m: "clap", floors: 2, n: 3, win: W.ped, crown: rich, roof: "gable", sign: "bakery", D: 6, cheap: true });
 };
 
+// the fronts that turn the corner on to the plaza, and the bakery along its west side
+export const plaza = (t: Town) => {
+  t.chunk = "plaza";
+  const red = paint("#9c4a3a", "#f4ead6", "#7c1f26", "#efe5cf", "#d9c5a0"), milk = paint("#ece2cc", "#fbf7ec", "#8c2129", "#8c2129", "#d8c39c"), sea = paint("#9fb3a8", "#f5efe0", "#6c2f2c", "#33564b", "#86988c"), honey = paint("#dcbb84", "#f8f1df", "#2f4f55", "#2f4f55", "#bc9863"), rose = paint("#c4968a", "#f5ecdb", "#5a2a33", "#f0e6d2", "#dcc9a8");
+  const jolly = paint("#f1ebdd", "#fdfaf2", "#5f8397", "#5f8397", "#c9d6d8"), blue = rgb("#5c7384");
+  at(t, -10.7, -100.2, -17.4, -100.0, { p: milk, m: "paint", floors: 3, n: 3, win: W.arch, crown: rich, roof: "balustrade", sign: "soda", stock: "ices", awn: ["#a3202a", "#fbf3e2"], doors: [0, 2], D: 4 });
+  at(t, -17.4, -100.0, -23.4, -99.7, { p: red, m: "brick", floors: 2, n: 3, win: W.stone, crown: light, roof: "mansard", sign: "terrace", stock: "coffee", awn: ["#a3202a", "#fbf3e2"], quoin: true, D: 4, tone: rgb("#707b80") });
+  at(t, -23.4, -99.7, -28.9, -99.4, { p: honey, m: "clap", floors: 2, n: 2, win: { ...W.plain, pair: true, w: 0.66 }, crown: light, roof: "gable", sign: "candy", stock: "candy", awn: ["#2f4f55", "#f4ead4"], D: 4 });
+  at(t, 17.2, -99.9, 10.3, -100.7, { p: rose, m: "brick", floors: 3, n: 3, win: W.stone, crown: rich, roof: "mansard", sign: "bakery", stock: "bakery", awn: ["#5a2a33", "#f5ead6"], quoin: true, D: 4, tone: rgb("#6d7579") });
+  at(t, 23.4, -99.3, 17.2, -99.9, { p: sea, m: "clap", floors: 2, n: 3, win: W.ped, bay: 1, crown: rich, roof: "balustrade", sign: "market", stock: "flowers", awn: ["#33564b", "#f1e8d4"], D: 4 });
+  at(t, 29.2, -98.7, 23.4, -99.3, { p: honey, m: "brick", floors: 2, n: 3, win: W.arch, crown: light, roof: "pediment", sign: "clocks", stock: "clocks", D: 4, chimney: 0.7 });
+  at(t, 29.2, -90.6, 29.2, -98.7, { p: honey, m: "brick", floors: 2, n: 3, win: W.arch, crown: light, roof: "flat", stock: "glass", D: 4 });
+
+  at(t, -29.0, -99.6, -29.0, -107.4, { p: jolly, m: "clap", floors: 2, n: 3, win: W.tall, crown: rich, roof: "gable", sign: "jolly", stock: "bakery", awn: ["#5f8397", "#fbf6ea"], doors: [1], D: 4, tone: blue, chimney: 0.2 });
+  at(t, -29.0, -107.4, -29.0, -115.6, { p: jolly, m: "clap", floors: 2, n: 3, win: W.tall, bay: 1, crown: rich, roof: "mansard", stock: "bakery", awn: ["#5f8397", "#fbf6ea"], doors: [0, 2], D: 4, tone: blue });
+  drum(t, -28.2, -118.1, 2.5, 7.0, jolly);
+  at(t, -30.2, -120.6, -38.7, -129.1, { p: jolly, m: "clap", floors: 2, n: 4, win: W.tall, crown: rich, roof: "mansard", sign: "jolly", stock: "coffee", awn: ["#5f8397", "#fbf6ea"], doors: [1, 3], D: 4, tone: blue, chimney: 0.5 });
+  at(t, -38.7, -129.1, -41.6, -134.6, { p: jolly, m: "paint", floors: 2, n: 2, win: W.arch, crown: rich, roof: "gable", stock: "tea", doors: [0], D: 4, tone: blue });
+};
+
 const mass = (t: Town, x0: number, x1: number, z0: number, z1: number, h: number, c = rgb("#a99a86")) => { const f = new Frame(t, [x0, 0, z1], 1, 0); f.box("paint", 0, x1 - x0, 0, h, z0 - z1, 0, c, "td"); f.face("paint", [[0, h, 0], [x1 - x0, h, 0], [x1 - x0, h, z0 - z1], [0, h, z0 - z1]], TAR, { n: [0, 1, 0] }); f.box("paint", 0, x1 - x0, h, h + 0.35, -0.3, 0, c, ""); };
 const vents = (t: Town, x: number, z: number, h: number) => { const f = new Frame(t, [x, h, z], 1, 0); f.box("paint", -0.8, 0.8, 0, 1, -1.1, 0.4, rgb("#9a9a92"), "d"); f.lathe("iron", 1.7, 0, [[0.18, 0], [0.18, 0.7], [0.3, 0.75], [0.05, 1]], 9, rgb("#777b78")); };
 

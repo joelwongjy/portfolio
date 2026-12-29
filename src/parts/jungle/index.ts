@@ -11,7 +11,7 @@ import { buildBoat, buildLever, buildWheel, COLOURS, DOOR, EDGE, FLOOR, LEVER, T
 import { River } from "./motion";
 import { buildBeasts } from "./beasts";
 import { buildCliff, buildFalls, buildMist, buildRuin } from "./ruin";
-import { COVES, dockGap, FALL, ground, inward, near, REGION, TEMPLE, WATER, way } from "./plan";
+import { COVES, dockGap, FALL, ground, inward, near, REGION, TEMPLE, WATER, way, within } from "./plan";
 import { buildPlants } from "./plants";
 import { buildWater, clock, wakes } from "./water";
 
@@ -32,6 +32,19 @@ const land = () => {
   return g;
 };
 
+// Plain earth lying lower than anything built, wherever the west of the park would otherwise be bare sky between a back wall and a hedge. Left out where the launches run, and over the stream, which lies deeper.
+const earth = () => {
+  const p: number[] = [], n: number[] = [], t: number[] = [], S = 3;
+  for (const [x0, x1, z0, z1, y] of [[-157, -57.8, -218, 75, -0.62], [-73, -57.5, -346, -218, -0.62], [-157, -82, -346, -218, -0.62], [-58, -43.5, -131, 58, -0.3]]) for (let x = x0; x < x1; x += S) for (let z = z0; z < z1; z += S) {
+    if (within(x, z) && near(x + S / 2, z + S / 2).q < 3.6) continue;
+    const [u, v] = [Math.min(x1, x + S), Math.min(z1, z + S)];
+    for (const [a, b] of [[x, z], [x, v], [u, z], [u, z], [x, v], [u, v]]) { p.push(a, y, b); n.push(0, 1, 0); t.push(a / 2.6, b / 2.6); }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(t, 2));
+  return g;
+};
+
 export const build: Build = async (ctx) => {
   const group = new T.Group(), close = new T.Group(), far = new T.Group();
   await ctx.rest();
@@ -48,6 +61,9 @@ export const build: Build = async (ctx) => {
   });
   await ctx.rest();
   close.add(soil, buildWater(ctx), plants.mesh);
+  const under = new T.Mesh(earth(), new T.MeshStandardMaterial({ map: ctx.tex("grove/Grass001_color.webp", { srgb: true }), color: "#a9b377", roughness: 1 }));
+  under.name = "earth"; under.receiveShadow = true;
+  group.add(under);
 
   await ctx.rest();
   const river = new River(ctx.calm), solid = buildMaterial(ctx, true), wheels = buildWheel(), levers = buildLever();

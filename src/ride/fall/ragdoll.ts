@@ -41,7 +41,7 @@ export type World = {
   height: (x: number, z: number) => number;
   /** distance to the kerb; only near one does the slope of the ground matter */
   kerb: (x: number, z: number) => number;
-  /** upright posts and boxes: x, z, half width, half length, height */
+  /** upright posts and boxes: x, z, half width, half length, height, and for a wall, which may stand at any angle, the cosine and sine of its turn; the height of a wall is that of its top, since there is no ground known behind it */
   solids: number[][];
   mover: Mover | null;
 };
@@ -78,6 +78,8 @@ export class Ragdoll {
   rub = new Float64Array(0); touch = new Uint8Array(0);
   pairs: [number, number, number][] = [];
   /** when the trunk last came to ground; 0 while it is in the air */
+  /** what struck the ground since somebody last listened: [body, metres a second] */
+  blows: [number, number][] = [];
   landed = 0;
   age = 0; calm = 0; hitBy = 0; knock = 0; private left = 0; private freed = 0; private close: number[][] = []; private since = 0; private watch = 0; private last = new Float64Array(N * 3);
   constructor(public k: Skel, pack: boolean) {
@@ -142,7 +144,7 @@ export class Ragdoll {
     this.place(); this.was.set(this.at); this.rub.fill(0); this.touch.fill(0);
     for (const p of this.pairs) { const d = Math.hypot(this.at[p[0] * 3] - this.at[p[1] * 3], this.at[p[0] * 3 + 1] - this.at[p[1] * 3 + 1], this.at[p[0] * 3 + 2] - this.at[p[1] * 3 + 2]); p[2] = Math.min(d - 0.001, this.dots[p[0]].r + this.dots[p[1]].r); }
     // whatever the animation did that a real joint would not is allowed at first and taken back over a quarter of a second
-    this.slack.fill(1); this.landed = this.age = this.calm = this.left = this.hitBy = this.knock = 0; this.since = 9;
+    this.slack.fill(1); this.blows.length = 0; this.landed = this.age = this.calm = this.left = this.hitBy = this.knock = 0; this.since = 9;
   }
   /** Hands the pose back to the skeleton. The bones hang from the hips, so nothing can ever stretch. */
   give(f: Frame) {
@@ -267,13 +269,13 @@ export class Ragdoll {
       const o = i * 3, r = dots[i].r, deep = (floor[i] - at[o + 1]) * nrm[o + 1] + r;
       if (deep > 0) {
         this.contact(i, nrm[o], nrm[o + 1], nrm[o + 2], deep, 0, 0, dots[i].b === 12 || dots[i].b === 15 ? 0.85 : 0.6, deep > 0.03 ? 2.2 : 0.7);
-        this.rub[i] += SLID; if (!(this.touch[i] & 1)) { this.touch[i] |= 1; this.knock = Math.max(this.knock, (-INTO / H) * MASS[dots[i].b]); }
+        this.rub[i] += SLID; if (!(this.touch[i] & 1)) { this.touch[i] |= 1; if (-INTO > H && this.blows.length < 48) this.blows.push([dots[i].b, -INTO / H]); this.knock = Math.max(this.knock, (-INTO / H) * MASS[dots[i].b]); }
       }
       if (this.wall[i * 4 + 3]) { const nx = this.wall[i * 4], nz = this.wall[i * 4 + 1], gap = r - (at[o] * nx + at[o + 2] * nz - this.wall[i * 4 + 2]); if (gap > 0) this.contact(i, nx, 0, nz, gap, 0, 0, 0.5, 1.2); }
-      for (const [bx, bz, w, l, tall] of this.close) {
-        const dx = at[o] - bx, dz = at[o + 2] - bz, ox = Math.abs(dx) - w - r, oz = Math.abs(dz) - l - r;
-        if (ox > 0 || oz > 0 || at[o + 1] - r > floor[i] + tall) continue;
-        if (ox > oz) this.contact(i, Math.sign(dx) || 1, 0, 0, -ox, 0, 0, 0.4, 1.2); else this.contact(i, 0, 0, Math.sign(dz) || 1, -oz, 0, 0, 0.4, 1.2);
+      for (const [bx, bz, w, l, tall, c, n = 0] of this.close) {
+        const k = c ?? 1, px = at[o] - bx, pz = at[o + 2] - bz, dx = px * k - pz * n, dz = px * n + pz * k, ox = Math.abs(dx) - w - r, oz = Math.abs(dz) - l - r;
+        if (ox > 0 || oz > 0 || at[o + 1] - r > (c === undefined ? floor[i] : 0) + tall) continue;
+        const e = Math.sign(ox > oz ? dx : dz) || 1; if (ox > oz) this.contact(i, e * k, 0, -e * n, -ox, 0, 0, 0.4, 1.2); else this.contact(i, e * n, 0, e * k, -oz, 0, 0, 0.4, 1.2);
       }
     }
     if (!m || this.freed > 0) return;
@@ -327,7 +329,7 @@ export class Ragdoll {
   }
   /** Advances by dt. The remainder, at most one step, waits for the next frame. */
   run(dt: number, world: World) {
-    this.left = Math.min(this.left + dt, 0.07); this.close.length = 0; for (const s of world.solids) if (Math.abs(s[0] - this.x[0]) < s[2] + 1.7 && Math.abs(s[1] - this.x[2]) < s[3] + 1.7) this.close.push(s);
+    this.left = Math.min(this.left + dt, 0.07); this.close.length = 0; for (const s of world.solids) { const e = s.length > 5 ? s[2] + s[3] : 0; if (Math.abs(s[0] - this.x[0]) < (e || s[2]) + 1.7 && Math.abs(s[1] - this.x[2]) < (e || s[3]) + 1.7) this.close.push(s); }
     const m = world.mover, x0 = m ? m.x : 0, z0 = m ? m.z : 0, n = Math.floor(this.left / H);
     for (let i = 1; i < N; i++) this.slack[i] = Math.max(0, 1 - this.age / 0.22) * (this.age === 0 ? 1 : 0.98);
     for (let k = 0; k < n; k++) {

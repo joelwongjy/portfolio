@@ -24,7 +24,17 @@ export const at = (s: number): Mark => {
 };
 const ease = T.MathUtils.smoothstep;
 export const HALF = 14;
-export const outer = (s: number) => { const d = Math.abs(gone(s) + 2); return 9.2 + (HALF - 9.2) * ease(d, 17, 44); };
+// how far the water runs from the boat's line to the outer bank. By the promenade it reaches right to the walk, as the real river does, and on round the corner.
+const WALK = -139.6, SOUTH = -152.6;
+const plain = (s: number) => { const d = Math.abs(gone(s) + 2); return 9.2 + (HALF - 9.2) * ease(d, 17, 44); };
+const reachTo = marks.map((m, i) => {
+  const [dx, dz] = [Math.cos(m.h), -Math.sin(m.h)], s = i * step;
+  if (m.x < -182 || m.z < -187 || m.z > -160) return plain(s);
+  const a = dx < -0.05 ? (WALK - m.x) / -dx : 1e9, b = dz < -0.05 ? (SOUTH - m.z) / -dz : 1e9;
+  return Math.max(plain(s), Math.min(a, b, 27));
+});
+const eased = reachTo.map((_, i) => { let n = 0; for (let j = -3; j <= 3; j++) n += reachTo[(i + j + N) % N]; return n / 7; });
+export const outer = (s: number) => { const f = wrap(s) / step, i = Math.floor(f) % N, t = f - Math.floor(f); return eased[i] + (eased[(i + 1) % N] - eased[i]) * t; };
 export const beside = (s: number, off: number): P => { const m = at(s); return [m.x - Math.cos(m.h) * off, m.z + Math.sin(m.h) * off]; };
 export const near = (x: number, z: number) => {
   let best = 1e9, s = 0;

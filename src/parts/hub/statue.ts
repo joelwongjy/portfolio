@@ -1,53 +1,132 @@
 import * as T from "three";
 
 import type { Ctx } from "../../core/types";
+import { random } from "../../core/tools";
 import { picker } from "./lod";
-import { IRON, lit, type Kit } from "./kit";
+import { IRON, type Kit } from "./kit";
 import { BUFF, courses, Path, type Rock } from "./rock";
 import { Soup } from "./soup";
 
 export const CENTRE: [number, number] = [-0.25, -172];
 const HIGH = 1.36;
 
-const mend = (p: Float32Array, n: Int8Array, i: Uint16Array) => {
-  const sum = new Map<number, T.Vector3>(), [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
-  for (let j = 0; j < n.length; j += 3) if (Math.hypot(n[j], n[j + 1], n[j + 2]) < 40) sum.set(j / 3, new T.Vector3());
-  for (let j = 0; j < i.length; j += 3) {
-    if (!sum.has(i[j]) && !sum.has(i[j + 1]) && !sum.has(i[j + 2])) continue;
-    a.fromArray(p, i[j] * 3); b.fromArray(p, i[j + 1] * 3).sub(a); c.fromArray(p, i[j + 2] * 3).sub(a); b.cross(c);
-    for (const k of [0, 1, 2]) sum.get(i[j + k])?.add(b);
+type Kind = [number, number, number, number];
+const BROWN: Kind = [0.84, 0.04, 0, 0], WORN: Kind = [0.95, 0.72, 0, 0], DEEP: Kind = [0.6, 0, 0, 0];
+const mix = (a: Kind, b: Kind, t: number): Kind => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0, 0];
+const vec = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+
+// Larkmere's lark going up through the hour ring of a sundial, out of a bed of reeds. All of it bronze: [tarnish kept off, rubbed bright] is the paint
+const HOOP = { y: 1.52, r: 0.86, tilt: [-0.2, 0.34] as const };
+const lark = (s: Soup, fine: boolean) => {
+  const put = (p: T.Vector3, n: T.Vector3, k: Kind) => s.v(p, n, 0, 0, undefined, k);
+  /** Rings of an ellipse along the bird, each [z, y, half width, half height]. */
+  const loft = (rows: number[][], seg: number, tone: (j: number, a: number) => Kind) => {
+    let last: number[] = [];
+    rows.forEach(([z, y, w, h], j) => {
+      const [a, b] = [rows[Math.max(0, j - 1)], rows[Math.min(rows.length - 1, j + 1)]], run = Math.max(0.01, b[0] - a[0]), row: number[] = [];
+      for (let q = 0; q <= seg; q++) { const t = (q / seg) * Math.PI * 2, [c, d] = [Math.cos(t), Math.sin(t)]; row.push(put(vec(c * w, y + d * h, z), vec(c * h, d * w, 0).normalize().add(vec(0, 0, -((b[2] - a[2]) * c * c + (b[3] - a[3] + (b[1] - a[1]) * Math.sign(d)) * d * d) / run)).normalize(), tone(j, d))); }
+      if (j) for (let q = 0; q < seg; q++) s.quad(last[q], last[q + 1], row[q + 1], row[q]);
+      last = row;
+    });
+  };
+  const body = [[-0.44, 0.035, 0.03, 0.018], [-0.36, 0.03, 0.062, 0.04], [-0.24, 0.012, 0.108, 0.084], [-0.1, -0.006, 0.146, 0.13], [0.04, -0.006, 0.16, 0.152], [0.16, 0.012, 0.148, 0.146], [0.26, 0.048, 0.112, 0.114], [0.33, 0.088, 0.088, 0.09], [0.39, 0.122, 0.088, 0.088], [0.45, 0.138, 0.086, 0.084], [0.505, 0.136, 0.066, 0.063], [0.54, 0.128, 0.036, 0.034], [0.548, 0.126, 0.002, 0.002]];
+  loft(fine ? body : body.filter((_, i) => i % 2 === 0), fine ? 20 : 8, (j, d) => mix(BROWN, WORN, (j > 8 ? 0.5 : 0) + Math.max(0, d) * 0.3));
+  // the bill, open in song
+  for (const [y, tilt] of [[0.133, 0.16], [0.112, -0.2]]) loft([[0.52, y, 0.022, 0.014], [0.6, y + tilt * 0.08, 0.014, 0.009], [0.67, y + tilt * 0.15, 0.002, 0.002]], fine ? 7 : 4, () => WORN);
+  /** A feather: `at` lays (along, across) on the surface it belongs to. */
+  const feather = (at: (o: number, f: number) => T.Vector3, base: [number, number], dir: number, long: number, wide: number, lift: number, up: number, k: Kind = BROWN) => {
+    const [c, d] = [Math.cos(dir), Math.sin(dir)], rows = fine ? 6 : 2, e = 0.01;
+    const spot = (u: number, v: number) => at(base[0] + c * u - d * v, base[1] + d * u + c * v);
+    const norm = (u: number, v: number) => { const p = spot(u, v), n = spot(u + e, v).sub(p).cross(spot(u, v + e).sub(p)).normalize(); return n.multiplyScalar(up); };
+    for (const face of [1, -1]) {
+      let last: number[] = [];
+      for (let j = 0; j <= rows; j++) {
+        const t = j / rows, w = wide * (0.62 + 0.38 * Math.min(1, t * 2.4)) * (t > 0.7 ? Math.sqrt(Math.max(0, 1 - ((t - 0.7) / 0.3) ** 2)) : 1), row = [-1, 0, 1].map((q) => {
+          const v = q * w, n = norm(t * long, v), p = spot(t * long, v).addScaledVector(n, lift + (q ? -0.007 : 0.004) + face * (q ? 0.001 : 0.007));
+          const lean = spot(t * long, v + e).sub(spot(t * long, v)).normalize();
+          return put(p, n.clone().multiplyScalar(face).addScaledVector(lean, q * 0.42).normalize(), q ? mix(k, WORN, 0.35 + 0.5 * t) : mix(k, DEEP, 0.7 * (1 - t)));
+        });
+        if (j) for (const q of [0, 1]) s.quad(last[q], last[q + 1], row[q + 1], row[q]);
+        last = row;
+      }
+    }
+  };
+  for (const e of [-1, 1]) {
+    // the wing is a sheet that rises as it goes out; o runs along the arm, f towards the head
+    const wing = (o: number, f: number) => vec(e * (0.09 + o * 0.8), 0.07 + o * 0.42 + o * o * 0.34 - f * f * 0.12, 0.1 + f);
+    const joints: [number, number][] = [[0, 0.02], [0.24, -0.05], [0.47, 0.1], [0.6, 0.06]], along = (t: number): [number, number] => { const q = Math.min(2.999, t * 3), i = Math.floor(q), r = q - i; return [joints[i][0] + (joints[i + 1][0] - joints[i][0]) * r, joints[i][1] + (joints[i + 1][1] - joints[i][1]) * r]; };
+    const [far, near] = fine ? [10, 9] : [5, 4];
+    for (let i = 0; i < far; i++) { const t = i / (far - 1); feather(wing, along(0.66 + 0.34 * t), -1.35 + 1.28 * t ** 0.9, 0.44 + 0.2 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62), fine ? 0.036 : 0.062, 0.004 * (i % 2) + i * 0.0022, -e); }
+    for (let i = 0; i < near; i++) { const t = i / (near - 1); feather(wing, along(0.03 + 0.62 * t), -1.72 + 0.34 * t, 0.36 + 0.06 * t, fine ? 0.038 : 0.075, 0.004 * (i % 2) - i * 0.001, -e); }
+    if (fine) for (const [n, long, wide, lift] of [[13, 0.23, 0.032, 0.022], [15, 0.13, 0.026, 0.036]]) for (let i = 0; i < n; i++) { const t = i / (n - 1); feather(wing, along(0.02 + 0.96 * t), -1.66 + 1.05 * t ** 1.6, long * (1 - 0.2 * t), wide, lift + 0.003 * (i % 2), -e, WORN); }
+    s.tube([0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => wing(...along(t))), (t) => 0.05 - 0.034 * t, fine ? 8 : 4, fine ? 14 : 0);
+    // legs trailing, toes shut
+    if (fine) { s.tube([[e * 0.05, -0.11, -0.06], [e * 0.055, -0.19, -0.16], [e * 0.05, -0.23, -0.3]], (t) => 0.02 - 0.012 * t, 6, 6); for (const q of [-1, 0, 1]) s.tube([[e * 0.05, -0.23, -0.3], [e * 0.05 + q * 0.014, -0.255, -0.35], [e * 0.05 + q * 0.018, -0.29, -0.385]], 0.0055, 4, 4); }
+    s.ball(0.013, [e * 0.079, 0.15, 0.462], fine ? 8 : 4);
   }
-  for (const [j, v] of sum) n.set((v.lengthSq() > 0 ? v.normalize() : v.set(0, 1, 0)).toArray().map((e) => Math.round(e * 127)), j * 3);
+  const tail = (o: number, f: number) => vec(o, 0.045 + 0.25 * f * f - o * o * 0.5, -0.36 + f), many = fine ? 9 : 5;
+  for (let i = 0; i < many; i++) { const t = (i / (many - 1)) * 2 - 1; feather(tail, [t * 0.032, 0], -Math.PI / 2 + t * 0.46, 0.37 - 0.05 * (1 - Math.abs(t)), fine ? 0.03 : 0.05, 0.004 * (1 - Math.abs(t)) * many, -1); }
+  // the crest, which no other bird on the mere has
+  const comb = (o: number, f: number) => vec(o, 0.2 - 0.9 * f - 1.6 * f * f, 0.45 + f);
+  for (const [t, long] of [[-0.5, 0.11], [0.5, 0.11], [0, 0.15]]) feather(comb, [t * 0.045, 0], -Math.PI / 2 + t * 0.4, long, 0.02, 0.004, -1, WORN);
+};
+const sculpt = (fine: boolean) => {
+  const s = new Soup(), r = random(77), paint = (k: Kind) => s.paint({ c: "#ffffff", k });
+  // still water, with the rings going out from the reeds
+  const pool: [number, number][] = [[0.95, -0.03], [0.95, 0.05], [0.92, 0.064]];
+  for (let i = fine ? 22 : 2; i >= 0; i--) { const x = (i / (fine ? 22 : 2)) * 0.88 + 0.001; pool.push([x, 0.056 + 0.011 * Math.cos(x * 34) * (1 - x * 0.6)]); }
+  paint(BROWN).turn(pool, [0, 0, 0], fine ? 44 : 14);
+  // the hour ring: a flat band with a proud lip, a stud for every hour and a longer bar at each quarter
+  s.at(0, HOOP.y, 0, HOOP.tilt[1], () => {
+    const seg = fine ? 64 : 20, { r: R } = HOOP, edge: [number, number, number, number][] = fine ? [[0.0, -0.062, 0, -1], [0.034, -0.062, 0, -1], [0.034, -0.062, 1, 0], [0.034, -0.044, 1, 0], [0.024, -0.04, 1, 0], [0.024, 0.04, 1, 0], [0.034, 0.044, 1, 0], [0.034, 0.062, 1, 0], [0.034, 0.062, 0, 1], [0, 0.062, 0, 1], [0, 0.062, -1, 0], [0, -0.062, -1, 0]] : [[0, -0.062, -0.7, -0.7], [0.034, -0.062, 0.7, -0.7], [0.034, 0.062, 0.7, 0.7], [0, 0.062, -0.7, 0.7], [0, -0.062, -0.7, -0.7]];
+    let last: number[] = [];
+    for (let j = 0; j <= seg; j++) {
+      const a = (j / seg) * Math.PI * 2, [c, d] = [Math.cos(a), Math.sin(a)], row = edge.map(([o, z, nr, nz]) => s.v(vec(c * (R + o), d * (R + o), z), vec(c * nr, d * nr, nz), 0, 0, undefined, nr > 0.5 && Math.abs(z) < 0.041 ? DEEP : nz ? WORN : BROWN));
+      if (j) for (let q = 0; q < edge.length - 1; q++) if (!fine || ![1, 7, 9].includes(q)) s.quad(last[q], last[q + 1], row[q + 1], row[q]);
+      last = row;
+    }
+    paint(WORN);
+    if (fine) for (let h = 0; h < 24; h++) { const a = (h / 24) * Math.PI * 2, big = h % 6 === 0, l = big ? 0.13 : h % 2 ? 0.035 : 0.065; s.box([l, big ? 0.03 : 0.016, big ? 0.05 : 0.03], [Math.cos(a) * (R - l / 2), Math.sin(a) * (R - l / 2), 0], 0.004, [0, 0, a]); }
+    if (fine) for (const a of [0.5, 1, 1.5, 2].map((q) => q * Math.PI)) s.ball(0.034, [Math.cos(a) * (R + 0.06), Math.sin(a) * (R + 0.06), 0], 10);
+  }, 1, [HOOP.tilt[0], 0, 0]);
+  // two stems curl up from the pool to carry it
+  paint(BROWN);
+  for (const e of [-1, 1]) s.tube([[e * 0.12, 0.03, 0.1], [e * 0.3, 0.3, 0.03], [e * 0.62, 0.62, -0.08 - e * 0.14], [e * 0.86, 1.1, -0.08 - e * 0.27], [e * 0.96, 1.3, -0.02 - e * 0.32], [e * 1.0, 1.2, 0.03 - e * 0.33]], (t) => 0.036 - 0.024 * t, fine ? 9 : 4, fine ? 26 : 5);
+  // the reeds: stalks with a dark head, and long leaves that bend over
+  const stalks = fine ? 24 : 9, leaves = fine ? 30 : 9;
+  for (let i = 0; i < stalks; i++) {
+    const a = i * 2.399 + r() * 0.3, from = 0.07 + 0.36 * Math.sqrt(i / stalks), out = from + 0.1 + r() * 0.2, tall = (1.12 - from * 0.95) * (0.82 + r() * 0.3), [c, d] = [Math.cos(a), Math.sin(a)], top = vec(c * out, tall, d * out), low = vec(c * from, 0.03, d * from), bend = low.clone().lerp(top, 0.55).add(vec(-c * 0.05, 0.05, -d * 0.05)), way = top.clone().sub(bend).normalize();
+    paint(BROWN).tube([low, bend, top], (t) => 0.0125 - 0.004 * t, fine ? 6 : 3, fine ? 8 : 0);
+    if (i % 3) { paint(i % 2 ? WORN : BROWN).tube([0, 0.02, 0.05, 0.15, 0.18, 0.2].map((t) => top.clone().addScaledVector(way, t)), (t) => (t < 0.05 || t > 0.95 ? 0.012 : 0.03), fine ? 9 : 4); s.tube([top.clone().addScaledVector(way, 0.2), top.clone().addScaledVector(way, 0.29)], (t) => 0.006 - 0.004 * t, 4); }
+  }
+  for (let i = 0; i < leaves; i++) {
+    const a = i * 2.399 + 1.1, from = 0.1 + r() * 0.34, reach = 0.24 + r() * 0.24, tall = 0.5 + r() * 0.5, [c, d] = [Math.cos(a), Math.sin(a)], n = fine ? 8 : 3, side = vec(-d, 0, c);
+    const at = (t: number) => vec(c * (from + reach * t ** 2.1), 0.03 + tall * Math.sin(t * 2.25) / Math.sin(1.5708) * (1 - 0.12 * t), d * (from + reach * t ** 2.1));
+    for (const face of [1, -1]) {
+      let last: number[] = [];
+      for (let j = 0; j <= n; j++) {
+        const t = j / n, w = 0.026 * (0.6 + 0.4 * Math.min(1, t * 3)) * (1 - t ** 3) + 0.001, p = at(t), way = at(t + 0.02).sub(at(Math.max(0, t - 0.02))).normalize(), up = side.clone().cross(way).normalize().multiplyScalar(face);
+        const row = [-1, 0, 1].map((q) => s.v(p.clone().addScaledVector(side, q * w).addScaledVector(up, face * (q ? 0.006 : -0.004) + 0.002), up.clone().addScaledVector(side, -q * face * 0.4).normalize(), 0, 0, undefined, q ? mix(BROWN, WORN, 0.6 * t + 0.1) : DEEP));
+        if (j) for (const q of [0, 1]) s.quad(last[q], last[q + 1], row[q + 1], row[q]);
+        last = row;
+      }
+    }
+  }
+  // up, forward to the street, and a little to its own left
+  const old = s.m.clone(), z = vec(0.42, 0.62, 0.66).normalize(), x = vec(0, 1, 0).cross(z).normalize().applyAxisAngle(z, -0.16), y = z.clone().cross(x);
+  s.m = new T.Matrix4().makeBasis(x, y, z).scale(vec(1.12, 1.12, 1.12)).setPosition(-0.02, 1.56, 0.02);
+  paint(BROWN); lark(s, fine);
+  s.m = old;
+  return s;
 };
 
 export const buildStatue = async (ctx: Ctx, k: Kit, rock: Rock, material: T.Material, ground: number) => {
-  const [data, plain] = await Promise.all([ctx.bin("hub/statue.bin"), ctx.bin("hub/statue-far.bin")]), rough = new Uint16Array(plain), head = new DataView(data), [n, m] = [head.getUint32(0, true), head.getUint32(4, true)];
-  const at = new Int16Array(data, 8, n * 3), idx = new Uint16Array(data, 8 + n * 6, m), nor = new Int8Array(data, 8 + n * 6 + m * 2, n * 3), tone = new Uint8Array(data, 8 + n * 9 + m * 2, n * 2);
-  const s = new Soup(), brown = { c: "#ffffff", k: [0.82, 0, 0, 0] as [number, number, number, number] }, worn = { c: "#ffffff", k: [0.95, 0.7, 0, 0] as [number, number, number, number] };
-  s.paint(brown).turn([[0.92, -0.05], [0.92, 0.0], [0.9, 0.012], [0.001, 0.02]], [0, 0, 0], 40);
-  s.box([0.44, 0.36, 0.42], [0.14, 0.2, 0.2], 0.008);
-  for (const z of [-0.02, 0.42]) for (const y of [0.1, 0.2, 0.3]) s.box([0.45, 0.075, 0.012], [0.14, y + 0.02, z], 0.004);
-  s.paint(worn).box([0.47, 0.03, 0.45], [0.14, 0.405, 0.2], 0.008);
-  s.paint(brown).turn([[0.13, 0], [0.13, 0.05], [0.095, 0.08], [0.085, 0.3], [0.1, 0.32], [0.06, 0.38], [0.045, 0.42], [0.036, 1.55], [0.055, 1.57], [0.055, 1.6], [0.04, 1.62], [0.05, 1.68], [0.09, 1.73], [0.1, 1.76], [0.03, 1.77]], [0.6, 0.01, 0.12], 16);
-  const [lx, lz, b, q] = [0.6, 0.12, 1.77, Math.PI / 4];
-  for (let j = 0; j < 4; j++) { const a = (j * Math.PI) / 2 + q, [c, d] = [Math.cos(a), Math.sin(a)]; s.tube([[lx + c * 0.1, b, lz + d * 0.1], [lx + c * 0.165, b + 0.36, lz + d * 0.165]], 0.011, 5); s.ball(0.018, [lx + c * 0.19, b + 0.4, lz + d * 0.19], 6); }
-  s.turn([[0.15, b + 0.35], [0.2, b + 0.36], [0.2, b + 0.385], [0.13, b + 0.45], [0.07, b + 0.53], [0.04, b + 0.55], [0.045, b + 0.6], [0.02, b + 0.62], [0.03, b + 0.65], [0.001, b + 0.71]], [lx, 0, lz], 4, { phase: q, sharp: 0.3 });
-  s.tube([[-0.665, 0.02, 0.16], [-0.64, 1.2, 0.2], [-0.612, 2.62, 0.245]], 0.0135, 7);
-  s.tube([[-0.612, 2.6, 0.245], [-0.606, 2.7, 0.247], [-0.56, 2.76, 0.25], [-0.53, 2.7, 0.25]], 0.009, 5, 8);
-  s.paint(worn).tube([[0.245, 1.6, 0.215], [0.29, 1.745, 0.215], [0.36, 1.875, 0.2], [0.47, 1.965, 0.165]], 0.0085, 6, 10);
-  k.put(CENTRE[0], ground + HIGH, CENTRE[1], 0, () => {
-    k.ware.paint(lit("#e8c98c", 0.55)).turn([[0.085, b + 0.01], [0.145, b + 0.35]], [lx, 0, lz], 4, { phase: q, sharp: 0.2 });
-    k.ware.paint(lit("#ffd58c", 3)).turn([[0.001, b + 0.06], [0.024, b + 0.12], [0.018, b + 0.17], [0.001, b + 0.23]], [lx, 0, lz], 8);
-  });
-  const verts = n + s.p.length / 3, p = new Float32Array(verts * 3), nn = new Int8Array(verts * 3), t = new Uint8Array(verts * 2), i = new Uint16Array(m + s.i.length);
-  for (let j = 0; j < n * 3; j++) p[j] = at[j] / 8000 + (j % 3 === 1 ? 0.02 : 0);
-  p.set(s.p, n * 3); nn.set(nor); nn.set(s.n.map((v) => Math.round(v * 127)), n * 3); t.set(tone);
-  for (let j = 0; j < s.p.length / 3; j++) { t[(n + j) * 2] = s.k[j * 4] * 255; t[(n + j) * 2 + 1] = s.k[j * 4 + 1] * 255; }
-  i.set(idx); i.set(s.i.map((v) => v + n), m);
-  mend(p, nn, i);
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.BufferAttribute(p, 3)); g.setAttribute("normal", new T.BufferAttribute(nn, 3, true)); g.setAttribute("tone", new T.BufferAttribute(t, 2, true));
-  const list = [...i, ...rough], lod = picker(g, list, [{ x: 0, z: 0, r: 0, levels: [[0, m], [i.length, rough.length]] }, { x: 0, z: 0, r: 0, levels: [[m, s.i.length]] }], [17]);
+  const near = sculpt(true); await ctx.rest?.();
+  const far = sculpt(false), n = near.p.length / 3, all = [...near.i, ...far.i.map((v) => v + n)], g = new T.BufferGeometry(), both = (key: "p" | "n" | "k") => [...near[key], ...far[key]], kinds = both("k");
+  g.setAttribute("position", new T.Float32BufferAttribute(both("p"), 3));
+  g.setAttribute("normal", new T.BufferAttribute(Int8Array.from(both("n"), (v) => Math.round(v * 127)), 3, true));
+  g.setAttribute("tone", new T.BufferAttribute(Uint8Array.from({ length: kinds.length / 2 }, (_, i) => kinds[(i >> 1) * 4 + (i & 1)] * 255), 2, true));
+  const lod = picker(g, all, [{ x: 0, z: 0, r: 0, levels: [[0, near.i.length], [near.i.length, far.i.length]] }], [17]);
   const mesh = new T.Mesh(g, material);
   mesh.name = "bronze"; mesh.position.set(CENTRE[0], ground + HIGH, CENTRE[1]); mesh.castShadow = mesh.receiveShadow = true;
 

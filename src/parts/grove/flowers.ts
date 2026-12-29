@@ -2,6 +2,7 @@ import { random } from "../../core/tools";
 import { GROVE, hex, vary, Weave, type N3, type Shape, type Tint } from "./weave";
 
 const norm = (x: number, y: number, z: number): N3 => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const pick = <V>(a: V[], r: () => number) => a[Math.floor(r() * a.length)];
 const BOX = [4, 5], GERANIUM = [6, 7], IVY = [8, 9], BLADE = [10, 11], LAUREL = [12, 13], ELM = [0, 1, 2, 3], FERN = GROVE + 10, MOSS = GROVE + 11, BLOOM = GROVE + 12, SPIKE = GROVE + 13;
 
@@ -66,22 +67,33 @@ const cushion = (seed: number): Shape => {
   return w.build();
 };
 export const HEDGE = 1;
-const hedge = (seed: number, wide: number, high: number, count: number, size: number, greens: string[], leaf = 0): Shape => {
-  const r = random(seed), w = new Weave(random(seed + 1)), tints = greens.map(hex), h = wide / 2, l = HEDGE / 2 - 0.06, dark: Tint = leaf ? tints[1] : [0.055, 0.075, 0.022], i = 0.045, t = high - i;
-  w.slab([-l, 0, h - i], [l, 0, h - i], [l, t, h - i], [-l, t, h - i], [0, 0, 1], dark, leaf ? 0.45 : 0.6, leaf);
-  w.slab([l, 0, i - h], [-l, 0, i - h], [-l, t, i - h], [l, t, i - h], [0, 0, -1], dark, leaf ? 0.45 : 0.6, leaf);
-  w.slab([-l, t, h - i], [l, t, h - i], [l, t, i - h], [-l, t, i - h], [0, 1, 0], dark, leaf ? 0.45 : 0.6, leaf);
-  for (const e of [-1, 1]) w.slab([e * l, 0, h - i], [e * l, 0, i - h], [e * l, t, i - h], [e * l, t, h - i], [e, 0, 0], dark, leaf ? 0.45 : 0.6, leaf);
-  const top = wide / (wide + high * 2);
+// Clipped by hand and grown out a little since: the face swells and dips, the corners are round, and here and there it is thin and one sees into it. Every wave repeats each metre, so lengths join.
+const hedge = (seed: number, wide: number, high: number, count: number, size: number, greens: string[]): Shape => {
+  const r = random(seed), w = new Weave(random(seed + 1)), tints = greens.map(hex), h = wide / 2, turn = 6.2832 / HEDGE, small = Math.min(1, high / 0.8), round = Math.min(0.13, h * 0.5);
+  const swell = (x: number, y: number) => small * (0.022 * Math.sin(x * turn + y * 4.1 + seed) + 0.016 * Math.sin(2 * x * turn - y * 7.3 + seed * 2)), thin = (x: number, y: number) => smooth(0.45, 0.95, Math.sin(x * turn + y * 5.7 + seed * 1.7) * Math.sin(2 * x * turn - y * 3.9 + seed));
+  // once round the section from one foot over the top to the other: t 0…1
+  const edge = high - round, flat = wide - round * 2, arc = round * 1.5708, long = edge * 2 + flat + arc * 2;
+  const face = (t: number): { y: number; z: number; ny: number; nz: number } => {
+    let l = t * long; const s = l < long / 2 ? 1 : -1; if (s < 0) l = long - l;
+    if (l < edge) return { y: l, z: s * h, ny: 0, nz: s }; l -= edge;
+    if (l < arc) { const a = l / round; return { y: edge + Math.sin(a) * round, z: s * (h - round + Math.cos(a) * round), ny: Math.sin(a), nz: s * Math.cos(a) }; }
+    return { y: high, z: s * (h - round - (l - arc)), ny: 1, nz: 0 };
+  };
+  const mean = tints[0].map((v, i) => (v + tints[1][i]) / 2) as Tint, deep = size * 0.42;
+  w.hull(3, 11, mean, size * 2.6, (u, v) => { const q = face(v), x = (u - 0.5) * HEDGE, d = swell(x, q.y + q.z) - deep; return { p: [x, Math.max(0, q.y + q.ny * d), q.z + q.nz * d], n: [0, q.ny + 0.1, q.nz], ao: 0.32 + 0.3 * smooth(0, high, q.y) }; });
+  for (const e of [-1, 1]) w.hull(2, 2, mean, size * 2.6, (u, v) => ({ p: [e * (HEDGE / 2 - 0.05), v * (high - deep), (u - 0.5) * (wide - deep * 2)], n: [e, 0.1, 0], ao: 0.3 + 0.3 * v }));
+  const lay = (x: number, y: number, z: number, out: N3, shade: number, rank: number, t: number) => {
+    const long = r() < 0.035;     // a few new shoots stand proud of the cut
+    w.spray({ at: [x + out[0] * (long ? size * 0.35 : 0), y + out[1] * (long ? size * 0.35 : 0), z + out[2] * (long ? size * 0.35 : 0)], dir: norm(out[0] * 0.55 + (r() - 0.5) * 1.6, out[1] * 0.45 + 0.4 + (r() - 0.5) * 0.9, out[2] * 0.55 + (r() - 0.5) * 1.6), out, size: size * (0.65 + r() * 0.65), cell: pick(BOX, r), tint: vary(pick(tints, r), r, long ? 0.3 : 0.2).map((v) => v * t) as Tint, rank, ao: shade, flex: long ? 0.12 : 0.03, shine: 0.4, soft: 0.7, mid: true });
+  };
   for (let k = 0; k < count; k++) {
-    const x = (r() - 0.5) * (HEDGE + 0.06), up = r() < top * 1.15, s = r() < 0.5 ? 1 : -1, bump = (Math.sin(x * 6.283) * 0.012 + (r() - 0.5) * 0.045);
-    const p: N3 = up ? [x, high + bump, (r() - 0.5) * wide * 0.98] : [x, r() ** 0.85 * high, s * (h + bump)], out: N3 = up ? [0, 1, 0] : [0, 0.12, s];
-    if (up) p[1] -= Math.max(0, Math.abs(p[2]) / h - 0.82) * 0.12; else p[2] -= s * Math.max(0, p[1] / high - 0.88) * 0.25;
-    w.spray({ at: p, dir: norm((r() - 0.5) * 1.7, up ? 0.35 : 0.75, (up ? (r() - 0.5) * 1.7 : s * 0.5) + (r() - 0.5) * 0.5), out, size: size * (0.65 + r() * 0.65), cell: pick(BOX, r), tint: vary(pick(tints, r), r, 0.22), rank: r(), ao: up ? 0.85 + r() * 0.15 : 0.45 + 0.5 * (p[1] / high), flex: 0.03, shine: 0.5, soft: 0.6, mid: true });
+    const x = (r() - 0.5) * (HEDGE + 0.05), q = face(r()), d = swell(x, q.y + q.z), gap = thin(x, q.y + q.z), sunk = r() < 0.3 ? r() * deep * 0.9 : (r() - 0.5) * 0.02;
+    if (r() < gap * 0.62) continue;
+    lay(x, q.y + q.ny * (d - sunk), q.z + q.nz * (d - sunk), norm(0, q.ny + 0.18, q.nz), Math.max(0.3, (0.62 + 0.38 * smooth(0, high * 0.9, q.y)) * (1 - 0.5 * (sunk / Math.max(0.01, deep))) * (1 - 0.25 * gap) + d * 3), r(), 1 + d * 4);
   }
-  for (let k = 0; k < count * wide * 0.5; k++) {
-    const e = k % 2 ? 1 : -1, y = r() ** 0.85 * high, z = (r() - 0.5) * wide * 0.96;
-    w.spray({ at: [e * (HEDGE / 2 + (r() - 0.6) * 0.06), y, z], dir: norm(e * 0.5 + (r() - 0.5) * 0.5, 0.6, (r() - 0.5) * 1.7), out: [e, 0.12, 0], size: size * (0.75 + r() * 0.7), cell: pick(BOX, r), tint: vary(pick(tints, r), r, 0.22), rank: r() * 0.6, ao: 0.45 + 0.5 * (y / high), flex: 0.03, shine: 0.5, soft: 0.6, mid: true });
+  for (let k = 0; k < count * wide * 0.45; k++) {
+    const e = k % 2 ? 1 : -1, y = r() * high * 0.98, z = (r() - 0.5) * (wide - 0.04) * (1 - 0.14 * smooth(high - round, high, y));
+    lay(e * (HEDGE / 2 + (r() - 0.6) * 0.05), y, z, norm(e, 0.18, 0), 0.6 + 0.35 * (y / high), r() * 0.6, 1);
   }
   return w.build();
 };
@@ -113,7 +125,7 @@ export const nursery = (k: number): Record<string, Bed> => {
   add("pinks", mat({ seed: 24, wide: 0.32, high: 0.2, count: n(46), size: 0.12, cells: ELM, greens: ["#8d8a62", "#7f8558"], blooms: { count: n(110), tints: ["#d69aa8", "#c98395", "#e3b4bc", "#b9727f"], size: 0.05, quarter: 0 } }), 4.5, "#a57f82");
   add("aloe", blades({ seed: 25, count: n(46), wide: 0.24, high: 0.5, greens: ["#9fb096", "#8da187", "#b0bda0"], thin: 0.5, splay: 0.8 }), 5, "#66724c", true);
   add("hedge", hedge(19, 0.7, 0.82, n(900), 0.085, ["#8b9760", "#7c8955", "#98a069"]), 4.5, "#5f7434", true);
-  add("screen", hedge(27, 0.86, 1.72, n(1500), 0.12, ["#55624a", "#4a5742", "#5f6d52"], 0.26), 6.5, "#465a30", true);
+  add("screen", hedge(27, 0.86, 1.72, n(1500), 0.12, ["#66765a", "#5a6950", "#728365"]), 6.5, "#465a30", true);
   add("border", hedge(20, 0.36, 0.34, n(480), 0.07, ["#8b9760", "#7c8955", "#98a069"]), 4, "#5f7434");
   return out;
 };

@@ -50,14 +50,15 @@ export const buildWater = (ctx: Ctx) => {
         diffuseColor.a = smoothstep(-0.12, 1.0, vBank.x) * 0.97;`)
       .replace("#include <normal_fragment_maps>", "vec3 up = normalize(vec3(tilt.x, 1.0, tilt.y)); normal = normalize((viewMatrix * vec4(up, 0.0)).xyz);")
       .replace("#include <emissivemap_fragment>", /* glsl */ `
-        vec3 look = normalize(vWp - cameraPosition), ray = reflect(look, normalize(vec3(tilt.x * 2.2, 1.0, tilt.y * 2.2))); ray.y = abs(ray.y) + 0.01;
+        vec3 look = normalize(vWp - cameraPosition), ray = reflect(look, normalize(vec3(tilt.x * 1.9, 1.0, tilt.y * 1.9))); ray.y = abs(ray.y) + 0.01;
         vec2 run = normalize(ray.xz + 1e-4), off = vWp.xz - vBank.zw; float b = dot(off, run), room = vBank.y + 1.6, c = dot(off, off) - room * room, far = max(0.4, -b + sqrt(max(0.0, b * b - c)));
         vec3 hit = vWp + ray * (far / max(0.05, length(ray.xz)));
         float along = hit.x * run.y - hit.z * run.x, tall = hit.y;
-        vec3 leaf = texture2D(uLeaf, vec2(along, tall) * 0.16).rgb * texture2D(uLeaf, vec2(along, tall) * 0.043 + 0.3).g * 2.4;
-        float crown = 10.0 + 8.0 * texture2D(uRip, vec2(along * 0.021, 0.3)).r + 3.0 * texture2D(uRip, vec2(along * 0.11, tall * 0.05)).g;
-        vec3 seen = mix(vec3(0.075, 0.105, 0.04) * leaf * 6.5 * (0.35 + 0.65 * smoothstep(0.0, 7.0, tall)), vec3(0.30, 0.37, 0.40), smoothstep(crown - 0.8, crown + 0.8, tall));
-        float fres = 0.07 + 0.78 * pow(1.0 - clamp(-look.y, 0.0, 1.0), 3.6);
+        vec2 wall = vec2(along * 0.11, tall * 0.045);     // soft, and drawn out downwards: sharp leaves in it read as a lawn
+        vec3 leaf = texture2D(uLeaf, wall, 3.6).rgb * smoothstep(0.02, 0.34, texture2D(uLeaf, wall * 0.37 + 0.3, 3.2).g) * 2.0 * (0.45 + 1.1 * smoothstep(0.35, 0.68, texture2D(uRip, vec2(along * 0.045, tall * 0.016)).g));
+        float crown = 3.6 + 9.0 * texture2D(uRip, vec2(along * 0.021, 0.3)).r + 3.0 * texture2D(uRip, vec2(along * 0.11, tall * 0.05)).g;
+        vec3 seen = mix(vec3(0.052, 0.088, 0.062) * leaf * 3.1 * (0.35 + 0.65 * smoothstep(0.0, 7.0, tall)), vec3(0.42, 0.52, 0.58), smoothstep(crown - 0.8, crown + 0.8, tall));
+        float fres = 0.12 + 0.78 * pow(1.0 - clamp(-look.y, 0.0, 1.0), 2.7);     // more than real water at steep angles: it is seen from a railing right above
         totalEmissiveRadiance += (vec3(streetHour.x) + streetHour.y * vec3(0.12, 0.09, 0.1) + streetHour.z * vec3(0.006, 0.007, 0.01)) * seen * fres * (1.0 - foam) * smoothstep(-0.12, 0.5, vBank.x);`);
     s.fragmentShader = s.fragmentShader.replace("#include <aomap_fragment>", "#include <aomap_fragment>\n reflectedLight.indirectSpecular = vec3(0.0); reflectedLight.directSpecular *= 0.22;");
   };

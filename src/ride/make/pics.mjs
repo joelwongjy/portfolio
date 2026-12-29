@@ -4,13 +4,13 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
-const map = JSON.parse(readFileSync("src/ride/pack.json", "utf8")), names = Object.keys(map).filter((n) => n.endsWith(".webp"));
+const map = JSON.parse(readFileSync("src/ride/pack.json", "utf8")), names = Object.keys(map).filter((n) => n.endsWith(".webp") && n !== "light/sky.webp");
 const cast = readFileSync("src/ride/crowd.ts", "utf8").match(/NAMES = \[([^\]]+)\]/)[1].match(/\w+/g), OUT = "public/ride/pic";
 mkdirSync(OUT, { recursive: true });
 const most = (n, phone) => {
   if (n.startsWith("ride/") || n.startsWith("people/")) return 4096;
   const fine = /^road\/(bed_c|pave_c|road_c|grit|marks_c)|green\/leaves\.|print|clouds/.test(n), minor = /_arm|_o\.|_r\.|wear|moat|wood_chips|grass|trees/.test(n);
-  return phone ? (/^road\/(bed_c|grit)/.test(n) ? 2048 : /^road\/(road|pave|bed|marks_c)|green\/leaves\.|tex\/paint|clouds|displays/.test(n) ? 1024 : 512) : minor ? 1024 : fine || /^road|paint|goods|displays/.test(n) ? 4096 : 1024;
+  return phone ? (/^road\/(bed_c|grit)/.test(n) ? 2048 : /^road\/(road|pave|bed|marks_c)|green\/leaves\.|tex\/paint|clouds|(?:front|back)\./.test(n) ? 1024 : 512) : minor ? 1024 : fine || /^road|paint|goods|(?:front|back)\./.test(n) ? 4096 : 1024;
 };
 const four = (v) => Math.max(4, Math.round(v / 4) * 4), score = (a, b, n, c, ch) => { let e = 0; for (let i = 0; i < n; i++) { const d = a[i * c + ch] - b[i * c + ch]; e += d * d; } return e / n; };
 const raw = async (img) => { const { data, info } = await img.raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height, c: info.channels }; };
@@ -72,5 +72,6 @@ for (const [n, phone] of [["detail", false], ["detail-phone", true]]) {      // 
 let at = 0; await Promise.all(Array.from({ length: 6 }, async () => { while (at < jobs.length) await jobs[at++](); }));
 for (const [n, e] of Object.entries(table)) e.forEach((v, i) => { if (v) sum[i] += existsSync(`${OUT}/${v[0]}`) ? readFileSync(`${OUT}/${v[0]}`).length : 0; });
 for (const f of readdirSync(OUT)) if (!keep.has(f) && f !== "probe.webp") unlinkSync(`${OUT}/${f}`);
+table["light/sky.webp"] = [["../../light/sky.webp", 8192, 4096], ["../../light/sky-small.webp", 4096, 2048]];     // the park's own two files, not a second copy
 writeFileSync("src/ride/pics.json", JSON.stringify(Object.fromEntries(Object.entries(table).sort()), null, 0).replaceAll('],"', '],\n"'));
 console.log("desk", (sum[0] / 1e6).toFixed(2), "phone", (sum[1] / 1e6).toFixed(2));

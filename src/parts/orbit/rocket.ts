@@ -35,15 +35,15 @@ const cockpit = (s: Shape, prints: Prints) => {
   for (const e of [-1, 1]) for (let z = BACK + 0.05; z < FRONT; z += 0.042) s.bead(...around(0.385, e * (OPEN + 0.055), z), 0.0045, [-Math.sin(e * OPEN), -Math.cos(OPEN), 0]);
 
   s.coat({ c: "#2c2a28", rough: 0.7, grime: 0.7 });
-  s.sheet(range(28, 0, 2 * HALF), [FRONT, 0.72, 0.95, 1.1], (a, z) => around(0.386 - Math.max(0, z - 0.6) * 0.16, a, z), { ring: true, ao: (_, z) => 0.62 - (z - FRONT) * 0.7 });
-  s.sheet(range(20, 0, 2 * HALF), [0, 0.31], (a, r) => [Math.sin(a) * -r, MID + Math.cos(a) * r, 1.09], { ao: () => 0.25 });
+  s.sheet(range(28, 0, 2 * HALF), [FRONT, 0.62, 0.74, 0.84], (a, z) => around(0.386 - Math.max(0, z - FRONT) * 0.3, a, z), { ring: true, ao: (_, z) => 0.62 - (z - FRONT) * 0.7 });
+  s.sheet(range(20, 0, 2 * HALF), [0, 0.3], (a, r) => [Math.sin(a) * -r, MID + Math.cos(a) * r, 0.83], { ao: () => 0.25 });
   s.coat(SKIN).sheet(range(24, 0, 2 * HALF), [0, 0.388], (a, r) => [Math.sin(a) * r, MID + Math.cos(a) * r, BACK + 0.01], { ao: () => 0.5 });
 
-  s.coat({ c: "#3a3835", kind: RUBBER, rough: 0.9, grime: 1 }).box(0, 0.262, 0.28, 0.37, 0.016, 1.42);
-  for (let i = 0; i < 13; i++) s.box(-0.156 + i * 0.026, 0.272, 0.28, 0.009, 0.007, 1.4);
+  s.coat({ c: "#3a3835", kind: RUBBER, rough: 0.9, grime: 1 }).box(0, 0.262, 0.15, 0.37, 0.016, 1.16);
+  for (let i = 0; i < 13; i++) s.box(-0.156 + i * 0.026, 0.272, 0.15, 0.009, 0.007, 1.14);
   s.coat(STEEL);
-  for (const e of [-1, 1]) { s.box(e * 0.19, 0.272, 0.28, 0.022, 0.012, 1.42, 0.002); for (let i = 0; i < 9; i++) s.screw([e * 0.19, 0.278, -0.36 + i * 0.16], 0.005); }
-  s.put(0, 0.34, 0.94, 0, () => { s.coat(STEEL).box(0, 0, 0, 0.42, 0.012, 0.16, 0.002); s.coat({ c: "#1b1a19", kind: RUBBER, rough: 0.95 }); for (let i = 0; i < 6; i++) s.box(0, 0.008, -0.062 + i * 0.025, 0.38, 0.006, 0.01); }, -0.9);
+  for (const e of [-1, 1]) { s.box(e * 0.19, 0.272, 0.15, 0.022, 0.012, 1.16, 0.002); for (let i = 0; i < 7; i++) s.screw([e * 0.19, 0.278, -0.36 + i * 0.16], 0.005); }
+  s.put(0, 0.35, 0.74, 0, () => { s.coat(STEEL).box(0, 0, 0, 0.42, 0.012, 0.16, 0.002); s.coat({ c: "#1b1a19", kind: RUBBER, rough: 0.95 }); for (let i = 0; i < 6; i++) s.box(0, 0.008, -0.062 + i * 0.025, 0.38, 0.006, 0.01); }, -0.9);
 
   s.coat({ c: "#34302b", metal: 0.4, rough: 0.6, grime: 0.7 }).box(0, 0.42, -0.27, 0.5, 0.3, 0.6, 0.01);
   s.coat(STEEL).box(0, 0.56, 0.04, 0.5, 0.03, 0.02, 0.003);
@@ -71,7 +71,7 @@ const cockpit = (s: Shape, prints: Prints) => {
   });
 
   const hood = (u: number, z: number) => { const x = u * 0.25, base = MID + Math.sqrt(0.43 ** 2 - x * x), k = Math.max(0, 1 - u ** 4), t = (z - FACE.z) / 0.42; return base + k * (z < 0.43 ? 0.105 : 0.105 * (1 - T.MathUtils.smoothstep(t, 0.02, 1))); };
-  s.coat({ c: "#1f3a78", metal: 0.35, rough: 0.28, grime: 0.55 }).sheet(range(22, 1, -1), [0.385, 0.43, 0.49, 0.56, 0.64, 0.73, 0.82], (u, z) => [u * 0.25, hood(u, z) + (z > 0.8 ? -0.012 : 0), z]);
+  s.coat({ c: "#17545a", metal: 0.35, rough: 0.28, grime: 0.55 }).sheet(range(22, 1, -1), [0.385, 0.43, 0.49, 0.56, 0.64, 0.73, 0.82], (u, z) => [u * 0.25, hood(u, z) + (z > 0.8 ? -0.012 : 0), z]);
   s.coat(GOLD).tube(range(22, -1, 1).map((u): V => [u * 0.25, hood(u, 0.39) + 0.002, 0.385]), 0.0075, 8, 44);
   s.put(0, FACE.y, FACE.z, Math.PI, () => {
     const under = 0.13;

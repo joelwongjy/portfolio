@@ -1,15 +1,6 @@
-import { mkdirSync, writeFileSync, existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-const out = resolve("refs/upper/models");
-const get = async (u) => { const r = await fetch(u, { headers: { "user-agent": "asset-fetch/1.0" } }); if (!r.ok) throw new Error(`${r.status} ${u}`); return Buffer.from(await r.arrayBuffer()); };
-const put = async (path, url) => { if (existsSync(path)) return; mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, await get(url)); };
-for (const id of process.argv.slice(2)) {
-  try {
-    const j = JSON.parse(await get(`https://api.polyhaven.com/files/${id}`));
-    const g = j.gltf["1k"].gltf;
-    const dir = join(out, id);
-    await put(join(dir, "scene.gltf"), g.url);
-    await Promise.all(Object.entries(g.include).map(([p, f]) => put(join(dir, p), f.url)));
-    console.log(id, Object.keys(g.include).length);
-  } catch (e) { console.log("FAIL", id, e.message); }
-}
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs"; import { dirname, join, resolve } from "node:path";
+const out = resolve("shots/streets/bake/models"), ids=[...new Set(readFileSync("public/upper/CREDITS.tsv","utf8").split("\n").filter(l=>/^public\/upper\/(displays|front|back)/.test(l)).filter(l=>l.includes("Poly Haven")).map(l=>l.split("\t")[1]))];
+const get = async (u) => { for(let k=0;;k++) try { const r = await fetch(u, { headers: { "user-agent": "asset-fetch/1.0" } }); if (!r.ok) throw new Error(`${r.status} ${u}`); return Buffer.from(await r.arrayBuffer()); } catch(e){ if(k>2) throw e } };
+const put = async (path, url) => { if (existsSync(path)) return; if(!path.startsWith(out)) throw new Error("outside"); const d=await get(url); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, d); };
+const one = async id => { try { const j = JSON.parse(await get(`https://api.polyhaven.com/files/${id}`)); if(!j.gltf) return console.log("no gltf",id); const g = j.gltf["1k"].gltf, dir = join(out, id); await put(join(dir, "scene.gltf"), g.url); await Promise.all(Object.entries(g.include).map(([p, f]) => put(join(dir, p), f.url))); } catch (e) { console.log("FAIL", id, e.message); } };
+const q=[...ids]; await Promise.all(Array.from({length:6},async()=>{while(q.length) await one(q.shift())})); console.log("done",ids.length);

@@ -167,27 +167,27 @@ export const buildFalls = () => {
   return mesh;
 };
 
-const YELLOW = "#f0be08", TEAL = "#1f6f78";
+const HULL = "#e9dfc6", TEAL = "#1f6f78";
 const sub = (k: Soup, x: number, z: number, yaw: number) => k.put(x, WL, z, yaw, () => {
   const L = 12, zs = [0, 0.012, 0.04, 0.09, 0.17, 0.3, 0.5, 0.68, 0.8, 0.88, 0.93, 0.965, 0.988, 1], ring = Array.from({ length: 21 }, (_, i) => i / 20);
   const size = (v: number) => Math.min(1, Math.sin(Math.min(1, v / 0.2) * (Math.PI / 2)) ** 0.7) * (1 - T.MathUtils.smoothstep(v, 0.62, 1) * 0.6) * Math.sqrt(Math.max(0, 1 - Math.max(0, (v - 0.86) / 0.14) ** 2));
   const shell = (u: number, v: number): V => { const a = u * Math.PI * 2 - Math.PI / 2, s = size(v), c = Math.cos(a), n = Math.sin(a), y = n > 0 ? n ** 0.75 * 0.72 : n * 0.9; return [Math.sign(c) * Math.abs(c) ** 0.8 * 1.12 * s, y * (0.55 + 0.45 * s) + 0.02, (v - 0.5) * L]; };
-  k.paint({ c: YELLOW, kind: 2, vary: 0.02 }).sheet(ring, zs, shell, { ring: true, uv: () => PLAIN });
+  k.paint({ c: HULL, kind: 2, vary: 0.02 }).sheet(ring, zs, shell, { ring: true, uv: () => PLAIN });
   for (const side of [-1, 1]) {
     k.paint({ c: TEAL, kind: 2, vary: 0 }).sheet([0.12, 0.17, 0.3, 0.5, 0.68, 0.8, 0.9], [0, 1], (v, u) => [side * (1.135 * size(v) + 0.012), 0.06 + u * 0.1, (v - 0.5) * L], { uv: () => PLAIN });
     k.paint({ c: "#d8d3c2", kind: 1, rough: 0.4 }).tube([[side * 0.62, 1.12, -3.6], [side * 0.72, 1.16, -1.6]], 0.02, 5);
     k.tube([[side * 0.72, 1.16, 1.9], [side * 0.62, 1.06, 4]], 0.02, 5);
     for (const [zz, xx] of [[-3.6, 0.62], [-1.6, 0.72], [1.9, 0.72], [4, 0.62]]) k.tube([[side * xx, 0.6, zz], [side * xx, 1.12, zz]], 0.02, 5);
-    k.paint({ c: "#c99a08", kind: 1, rough: 0.6 }).box(side * 0.24, 0.765, 2.9, 0.36, 0.03, 2.6);
+    k.paint({ c: "#a87b32", kind: 1, rough: 0.6 }).box(side * 0.24, 0.765, 2.9, 0.36, 0.03, 2.6);
     k.box(side * 0.24, 0.765, -2.7, 0.36, 0.03, 2);
   }
   const tower = (y0: number, y1: number, a: number, b: number, c: string) => k.paint({ c, kind: 2, vary: 0.02 }).sheet(ring, [0, 0.12, 0.9, 1], (u, v) => { const t = u * Math.PI * 2, w = mix(a, b, v), cz = Math.sin(t), cx = Math.cos(t); return [Math.sign(cx) * Math.abs(cx) ** 0.75 * 0.46 * w, y0 + (y1 - y0) * v, Math.sign(cz) * Math.abs(cz) ** 0.85 * 1.32 * w + v * 0.16]; }, { ring: true, uv: () => PLAIN, flip: true });
-  tower(0.6, 1.95, 1.08, 0.92, YELLOW);
+  tower(0.6, 1.95, 1.08, 0.92, HULL);
   tower(1.95, 2.03, 1, 0.98, "#9fb9c4");
   tower(2.03, 2.05, 0.98, 0, "#8ea9b6");
   k.paint({ c: "#131a22", kind: 2 }).box(0, 1.62, -1.12, 0.42, 0.22, 0.24, 0.04);
   k.paint({ c: "#cdd3d4", kind: 1 }).tube([[0, 2, 0.5], [0, 3, 0.5]], 0.025, 5);
-  k.paint({ c: YELLOW, kind: 2 }).box(0, 0.72, 5.05, 0.08, 0.95, 0.85, 0.02);
+  k.paint({ c: HULL, kind: 2 }).box(0, 0.72, 5.05, 0.08, 0.95, 0.85, 0.02);
 });
 
 export const buildDock = (k: Soup) => {

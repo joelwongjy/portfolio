@@ -1,6 +1,7 @@
 import * as T from "three";
 
 import { random } from "../../core/tools";
+import { weld, type Limb } from "../grove/weave";
 import { Soup, v3, type V } from "./soup";
 
 export const CELL = { elm: [0, 1, 2, 3], box: [4, 5], geranium: [6, 7], ivy: [8, 9], grass: [10, 11], laurel: [12, 13], dry: [14], fallen: [15] };
@@ -82,7 +83,7 @@ export const grow = (o: TreeShape) => {
   wood.r = random(o.seed + 5);
   const child = nodes.map(() => [] as number[]);
   nodes.forEach((n, j) => { if (n.up >= 0) child[n.up].push(j); });
-  const queue: [number, number[]][] = [[0, [0]]];
+  const queue: [number, number[]][] = [[0, [0]]], limbs: Limb[] = [];
   while (queue.length) {
     const [, line] = queue.pop()!;
     let j = line[line.length - 1];
@@ -90,11 +91,16 @@ export const grow = (o: TreeShape) => {
     if (line.length < 2) continue;
     const first = nodes[line[1]].r, low = line[0] === 0;
     if (first < (o.thin ?? 0.0045)) continue;
-    wood.paint({ c: low ? "#a9a094" : "#978d7e", wash: 0.2 });
-    const sides = o.sides ?? (first > 0.045 ? 12 : first > 0.015 ? 7 : 4);
-    const n = line.length - 1;
-    wood.tube(line.map((x) => nodes[x].p), (f) => { const q = Math.round(f * n), y = nodes[line[q]].p.y; const base = q === 0 && !low ? Math.min(nodes[line[0]].r, first * 1.25) : nodes[line[q]].r; return low ? base * (1 + 0.75 * Math.exp(-y * 7)) : base; }, sides, 0, false);
+    wood.paint({ c: low ? "#a9a094" : "#978d7e", wash: 0.1 });
+    // a side limb sets out along its parent and bends away from it, so the skins can be drawn together where they part
+    const pts = line.map((x) => nodes[x].p.clone()), up = nodes[line[0]].up, n = line.length - 1, sides = o.sides ?? (first > 0.045 ? 12 : first > 0.015 ? 7 : 4);
+    if (!low && up >= 0 && pts.length > 1) pts.splice(0, 1, nodes[up].p.clone().lerp(pts[0], 0.35), pts[0].clone().lerp(pts[1], 0.22));
+    const more = pts.length - 1 - n, thick = pts.map((p, i) => { const own = nodes[line[Math.max(more ? 1 : 0, i - more)]].r; return low ? nodes[line[i]].r * (1 + 0.85 * Math.exp(-p.y * 5)) : i === 0 ? own * 0.7 : own; });
+    const at = wood.p.length / 3;
+    wood.tube(pts, (f) => thick[Math.round(f * (pts.length - 1))], sides, 0, false);
+    if (first > 0.012) limbs.push({ at, round: sides + 1, line: pts.flatMap((p, i) => [p.x, p.y, p.z, thick[i]]) });
   }
+  weld(wood.p, wood.n, limbs);
   const leaves = new Leaves();
   leaves.r = random(o.seed + 9);
   const ends = nodes.map((n, j) => ({ n, j })).filter(({ n, j }) => tips[j] <= Math.max(3, total * 0.02) && n.p.y > o.trunk * 0.9 && j > 3);
@@ -108,7 +114,7 @@ export const grow = (o: TreeShape) => {
     dir.copy(n.p).sub(from).normalize().multiplyScalar(0.55).addScaledVector(d, 0.25 + l * 0.4).add(new T.Vector3(q() - 0.5, q() - 0.4, q() - 0.5).multiplyScalar(1.2)).normalize();
     const size = o.size * (l < 0.6 ? 1.05 + q() * 0.4 : l > 0.95 ? 0.55 + q() * 0.35 : 0.72 + q() * 0.45);
     const deep = T.MathUtils.smoothstep(l, 0.1, 0.95), under = T.MathUtils.lerp(0.75, 1, T.MathUtils.smoothstep(d.y, -0.8, 0.5)), core = T.MathUtils.lerp(0.72, 1, T.MathUtils.smoothstep(depth(at), 0.2, 0.8));
-    leaves.add({ at, dir, out: out.clone().multiplyScalar(0.7).addScaledVector(dir, 0.4).normalize(), size, cell: o.cells[Math.floor(q() * o.cells.length)], tint: o.tints[Math.floor(q() * o.tints.length)], ao: (0.55 + 0.45 * deep) * under * core, flex: 0.35 + l * 0.6, steps: [1, 1], soft: 0.42 });
+    leaves.add({ at, dir, out: out.clone().multiplyScalar(0.7).addScaledVector(dir, 0.4).normalize(), size, cell: o.cells[Math.floor(q() * o.cells.length)], tint: o.tints[Math.floor(q() * o.tints.length)], ao: Math.max(0.5, (0.6 + 0.4 * deep) * under * core), flex: 0.35 + l * 0.6, steps: [1, 1], soft: 0.42 });
   }
   const rim = ends.filter(({ n }) => depth(n.p) > 0.7 && n.p.y < mid.y + half * 0.75);
   for (let t = 0; t < (o.twigs ?? 0) && rim.length; t++) {

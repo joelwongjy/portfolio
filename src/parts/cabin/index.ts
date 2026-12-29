@@ -77,7 +77,7 @@ const badge = () => {
   g.beginPath(); g.moveTo(186, 98); g.bezierCurveTo(212, 74, 244, 70, 262, 70); g.lineTo(256, 94); g.closePath(); g.fill();
   for (const x of [280, 314, 348]) g.fillRect(x, 70, 24, 22);
   g.fillRect(120, 126, 272, 6);
-  g.font = '800 44px "Libre Franklin", "Helvetica Neue", Arial, sans-serif'; g.textAlign = "center"; g.fillText("DISNEYLAND MONORAIL", 256, 184, 330);
+  g.font = '800 44px "Libre Franklin", "Helvetica Neue", Arial, sans-serif'; g.textAlign = "center"; g.fillText("PARK MONORAIL", 256, 184, 330);
   const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
   return map;
 };
@@ -165,12 +165,14 @@ export const build: Build = async (ctx: Ctx) => {
   };
   const handle = new T.Object3D(); await ctx.rest(); handle.position.set(0, 0.09, 0); await ctx.rest(); stem.add(handle);
   await ctx.rest();
-  const lever = control("lever", "lever", stick, (v) => { if (mono.mode !== "driver" && Math.abs(v) > 0.02) mono.setMode("driver"); mono.setLever(v); }, -1, 1);
+  let braked = false;
+  const lever = control("lever", "lever", stick, (v) => { if (mono.mode !== "driver" && Math.abs(v) > 0.02) mono.setMode("driver"); mono.setLever(braked ? -1 : v); }, -1, 1);
   await ctx.rest();
   lever.grip = handle;
   const controls: Control[] = [
     lever,
     control("stop", "button", stop, (v) => { push("stop", v > 0.5); if (v > 0.5) { mono.emergency(); touch.note("Stop button pressed"); } }),
+    control("brake", "button", stick, (v) => { braked = v > 0.5; if (braked && mono.mode !== "driver") mono.setMode("driver"); mono.setLever(braked ? -1 : lever.value); }),
     control("horn", "button", button.horn, (v) => { push("horn", v > 0.5); mono.setHorn(v > 0.5); sound(v > 0.5); }),
     control("open", "button", button.open, (v) => { push("open", v > 0.5); if (v > 0.5) touch.note(mono.setDoors(true) ? "Doors opening" : "Doors stay shut off the mark"); }),
     control("close", "button", button.close, (v) => { push("close", v > 0.5); if (v > 0.5) { mono.setDoors(false); touch.note("Doors closing"); } }),
@@ -179,7 +181,7 @@ export const build: Build = async (ctx: Ctx) => {
   await ctx.rest();
   const free = () => mono.doors > 0.5 || inside || within;
   const spots: Spot[] = [
-    { id: "monorail.driver", kind: "seat", frame: mono.cars[0], eye: EYE, yaw: -0.06, pitch: -0.13, chase: { up: 1.5, far: 11, low: -0.1, clear: () => { const n = beam?.length ?? 1, d = ((((mono.s - (mono.mark ?? 0)) % n) + n) % n); return d > 24 && d < n - 34; } }, swing: [2.2, 1.1], from: [-0.52, FLOOR, -1.7], reach: 1.3, axis: "lever", keys: { h: "horn", o: "open", c: "close", l: "light", x: "stop", " ": "stop" }, controls, hands, free, enter: () => { seated = true; mono.setMode("driver"); touch.note("Driver at the desk"); }, leave: () => { seated = false; mono.setHorn(false); sound(false); lever.value = 0; mono.setLever(0); mono.setMode("auto"); } },
+    { id: "monorail.driver", kind: "seat", frame: mono.cars[0], eye: EYE, yaw: -0.06, pitch: -0.13, chase: { up: 1.5, far: 11, low: -0.1, clear: () => { const n = beam?.length ?? 1, d = ((((mono.s - (mono.mark ?? 0)) % n) + n) % n); return d > 24 && d < n - 34; } }, swing: [2.2, 1.1], from: [-0.52, FLOOR, -1.7], reach: 1.3, axis: "lever", keys: { h: "horn", o: "open", c: "close", l: "light", x: "stop", " ": "brake" }, controls, hands, free, enter: () => { seated = true; mono.setMode("driver"); touch.note("Driver at the desk"); }, leave: () => { seated = false; mono.setHorn(false); sound(false); lever.value = 0; mono.setLever(0); mono.setMode("auto"); } },
     { id: "monorail.nose", kind: "seat", frame: mono.cars[0], eye: [-0.62, 1.29, -3.55], yaw: -0.35, pitch: -0.08, swing: [2.4, 1], from: [-0.48, FLOOR, -3.0], reach: 1.1, controls: [], free },
 { id: "monorail.rear", kind: "seat", frame: mono.cars[0], eye: [0.3, 1.29, 2.5], yaw: -1.35, pitch: -0.05, swing: [2.4, 1], from: [0.72, FLOOR, 2.5], reach: 1.1, controls: [], free },
     { id: "monorail.seat", kind: "seat", frame: mono.cars[1], eye: [-0.3, 1.29, 0.5], yaw: 1.2, pitch: -0.06, swing: [2.6, 1], from: [-0.72, FLOOR, 0.5], reach: 1.1, controls: [], free },

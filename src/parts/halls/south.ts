@@ -24,7 +24,7 @@ const gate = (k: Kit, L: number, fine: boolean) => {
   k.at(m, cy, front, 0, () => {
     k.extrude("iron", F(2.3, 0.98, 0.62), [F(1.86, 0.62, 0.42)], -0.32, 0.12, C.silver, { b: fine ? 0.09 : 0 }); k.extrude("paint", F(1.9, 0.66, 0.42), [], -0.3, -0.2, C.navy, { b: 0 });
     if (fine) { for (const y of [-0.36, 0.36]) k.box("paint", -1.7, 1.7, y - 0.014, y + 0.014, -0.2, -0.17, C.mid, { b: 0 }); for (const x of [-1.3, 1.3]) k.box("paint", x - 0.014, x + 0.014, -0.55, 0.55, -0.2, -0.17, C.mid, { b: 0 }); }
-    signText(k, "STAR TOURS", "wide", 0.5, 0, 0.02, -0.17, 0.2, rgb("#eef1f4"), C.steel, { max: 3.25, mat: "paint" });
+    signText(k, "COMET LINE", "wide", 0.5, 0, 0.02, -0.17, 0.2, rgb("#eef1f4"), C.steel, { max: 3.25, mat: "paint" });
     if (fine) for (const y of [0.5, -0.47]) k.tube("globe", [[-1.35, y, -0.12], [1.35, y, -0.12]], 0.022, 6, [0.25, 0.6, 1.0]);
   });
   const lo = cy - 0.98, hi = cy + 0.98, wing = (s: number) => {
@@ -95,8 +95,8 @@ const shop = (k: Kit, L: number, plan: string, from: number, fine: boolean, sign
   swoosh(k, L, 3.5, top, from, fine);
   eave(k, L, top, ends);
   k.box("plaster", 0, L, 3.22, 3.56, 0, 1.35, C.lavender, { b: 0.04, skip: "b" }); k.block([0, 3.2, 0], [L, 0, 0], [0, 0, 1.35]);
-  if (!fine) { clad(k, 0, L, 0, 3.4, C.navy, { mat: "paint", step: 6 }); if (sign !== null) signText(k, "THE STAR TRADER", "small", 0.6, sign, 6, 0, 0.1, C.slate, C.slate, { max: 4.4 }); return; }
-  if (sign !== null) { signText(k, "THE STAR", "small", 0.44, sign, 6.62, 0.1, 0.1, C.slate, C.silver, { mat: "iron" }); signText(k, "TRADER", "small", 0.44, sign + 0.34, 5.95, 0.1, 0.1, C.slate, C.silver, { mat: "iron" }); for (let i = 0; i < 3; i++) k.at(sign - 2.72 + i * 0.13, 6.25 - i * 0.05, 0.05, 0, () => k.extrude("iron", [[-0.05, -1.0 + i * 0.2], [0.05, -1.0 + i * 0.2], [0.09, 0.8 - i * 0.12], [0.0, 1.0 - i * 0.12]], [], 0, 0.12, C.slate, { b: 0.015 }), 0, -0.42); }
+  if (!fine) { clad(k, 0, L, 0, 3.4, C.navy, { mat: "paint", step: 6 }); if (sign !== null) signText(k, "THE NOVA TRADER", "small", 0.6, sign, 6, 0, 0.1, C.slate, C.slate, { max: 4.4 }); return; }
+  if (sign !== null) { signText(k, "THE NOVA", "small", 0.44, sign, 6.62, 0.1, 0.1, C.slate, C.silver, { mat: "iron" }); signText(k, "TRADER", "small", 0.44, sign + 0.34, 5.95, 0.1, 0.1, C.slate, C.silver, { mat: "iron" }); for (let i = 0; i < 3; i++) k.at(sign - 2.72 + i * 0.13, 6.25 - i * 0.05, 0.05, 0, () => k.extrude("iron", [[-0.05, -1.0 + i * 0.2], [0.05, -1.0 + i * 0.2], [0.09, 0.8 - i * 0.12], [0.0, 1.0 - i * 0.12]], [], 0, 0.12, C.slate, { b: 0.015 }), 0, -0.42); }
   for (let i = 0; i < plan.length; ) {
     const c = plan[i]; let j = i + 1; if (c !== "P") while (plan[j] === c) j++;
     const a = i * unit, b = j * unit;

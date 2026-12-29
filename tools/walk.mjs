@@ -1,0 +1,10 @@
+// what a rider sees all over the park: every nth junction of the visitors' map, looking down the ways and back. node tools/walk.mjs dir from count
+import {chromium} from 'playwright-core';import fs from 'fs';import sharp from 'sharp';
+const[,,dir,from,count]=process.argv;fs.mkdirSync(dir,{recursive:true});
+const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:1});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:5480/?'+(process.env.Q??''));await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(6000);
+const E=await p.evaluate(async()=>(await import('/src/parts/people/net.ts')).EDGES.map(e=>{const i=e.x.length>>1;return[e.a+'-'+e.b,e.x[i],e.z[i],Math.atan2(e.tx[i],-e.tz[i])]}));
+let k=0,sheet=[],n=0;const flush=async()=>{if(sheet.length)await sharp({create:{width:4*604,height:Math.ceil(sheet.length/4)*344,channels:3,background:'#fff'}}).composite(sheet).jpeg({quality:86}).toFile(`${dir}/sheet-${from}-${n++}.jpg`);sheet=[]};
+for(let j=+from;j<Math.min(E.length,+from+ +count);j++){const[name,x,z,h]=E[j];for(const[t,d]of[['a',0],['b',Math.PI/2],['c',Math.PI],['d',-Math.PI/2]]){await p.evaluate(([x,z,h])=>{Object.assign(window.game.ctx.ride,{x,z,heading:h,speed:0})},[x,z,h+d]);await p.waitForTimeout(t==='a'?1800:1100);
+const s=await p.screenshot();const l=Buffer.from(`<svg width="600" height="340"><text x="6" y="20" font-size="18" fill="#ff0" stroke="#000" stroke-width="3" paint-order="stroke">${j}${t} ${name} ${x.toFixed(0)},${z.toFixed(0)},${(h+d).toFixed(2)}</text></svg>`);sheet.push({input:await sharp(await sharp(s).resize(600,340).toBuffer()).composite([{input:l}]).toBuffer(),left:sheet.length%4*604,top:(sheet.length>>2)*344})}if(sheet.length>=24)await flush()}
+await flush();await b.close();

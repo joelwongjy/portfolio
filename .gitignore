@@ -6,3 +6,4 @@ data/osm.json
 .vercel
 .env*.local
 .DS_Store
+tmp/

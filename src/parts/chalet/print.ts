@@ -13,7 +13,7 @@ export const art = async () => {
   const base = (n: string, fill: string, line: string) => { const [x, y, w, h] = PLATES[n]; g.fillStyle = fill; g.fillRect(x, y, w, h); g.strokeStyle = line; g.lineWidth = 5; g.strokeRect(x + 10, y + 10, w - 20, h - 20); return [x, y]; };
   const petal = (x: number, y: number, s: number, ink: string, n: number) => { g.fillStyle = ink; for (let i = 0; i < n; i++) { g.save(); g.translate(x, y); g.rotate((i / n) * Math.PI * 2); g.beginPath(); g.ellipse(0, -s * 0.62, s * 0.2, s * 0.4, 0, 0, 7); g.fill(); g.restore(); } g.beginPath(); g.arc(x, y, s * 0.2, 0, 7); g.fill(); };
   base("sign", "#3a2417", "#c9a14e");
-  type("MATTERHORN", 512, 68, 82, "#ecd9a2", 700, 12); type("BOBSLEDS", 512, 144, 64, "#ecd9a2", 700, 14);
+  type("WINTERHORN", 512, 68, 82, "#ecd9a2", 700, 12); type("BOBSLEDS", 512, 144, 64, "#ecd9a2", 700, 14);
   for (const x of [92, 932]) { petal(x, 100, 58, "#b5372c", 8); petal(x, 100, 34, "#e9e0c8", 8); }
   let [x, y] = base("desk", "#d8cfb8", "#6a3f28");
   for (const [s, u] of [["DISPATCH", 72], ["BRAKES", 206], ["READY", 334], ["BELL", 444]] as [string, number][]) type(s, x + u, y + 200, 20, "#2c211a", 700);

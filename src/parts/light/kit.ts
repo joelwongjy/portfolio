@@ -73,14 +73,16 @@ export class Kit {
 
 const rough = /* glsl */ `
 varying vec4 vKind; varying vec3 vSpot; float farGold, farGlass, farHigh = 0.0, farVeil = 0.0;
+uniform sampler2D turfScan;
 float farHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float farNoise(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(farHash(i), farHash(i + vec2(1.0, 0.0)), f.x), mix(farHash(i + vec2(0.0, 1.0)), farHash(i + 1.0), f.x), f.y); }
 float farCloud(vec2 p) { return farNoise(p) * 0.5 + farNoise(p * 2.13 + 7.1) * 0.3 + farNoise(p * 4.37 + 3.7) * 0.2; }
 `;
 
-export const farMaterial = (pack: T.Texture) => {
+export const farMaterial = (pack: T.Texture, turf?: T.Texture) => {
   const m = new T.MeshStandardMaterial({ map: pack, vertexColors: true, roughness: 0.85 });
   m.onBeforeCompile = (s) => {
+    if (turf) s.uniforms.turfScan = { value: turf };
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 kind; varying vec4 vKind; varying vec3 vSpot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvKind = kind; vSpot = position;");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
@@ -113,14 +115,21 @@ ${rough}`)
           diffuseColor.rgb *= mix(vec3(0.7, 0.72, 0.62), vec3(1.0), smoothstep(1.0, 4.2, vSpot.y + farNoise(s * 0.8) * 1.6));
           farHigh = (scan.r * 0.035 - joint * 0.03) * seen;
         }
+        vec2 turfX = dFdx(vSpot.xz), turfY = dFdy(vSpot.xz);
         if (grass > 0.5) {
+          // a mown bank: scanned turf at two sizes, turned against each other so that no tile shows, with clover, dry patches and bare earth on the steep
           vec2 s = vSpot.xz;
-          float big = farCloud(s * 0.11), mid = farCloud(s * 0.7 + 5.0), fine = farNoise(mat2(0.8, 0.6, -0.6, 0.8) * s * 11.0) * 0.55 + farNoise(mat2(0.28, 0.96, -0.96, 0.28) * s * 27.0) * 0.45;
-          float near = clamp(1.5 - pix / 0.12, 0.0, 1.0), lawn = smoothstep(-0.03, 0.02, vColor.g - vColor.r);
-          vec3 turf = mix(vec3(0.66, 0.78, 0.7), vec3(1.16, 1.14, 0.95), smoothstep(0.3, 0.7, big)) * mix(0.74, 1.26, smoothstep(0.25, 0.75, mid));
-          turf *= mix(1.0, 0.6 + 0.8 * fine, near);
-          diffuseColor.rgb *= mix(vec3(mix(0.82, 1.16, mid) * mix(1.0, 0.75 + 0.5 * fine, near)), turf, lawn);
-          
+          float big = farCloud(s * 0.045), mid = farCloud(s * 0.31 + 5.0), tuft = farCloud(mat2(0.8, 0.6, -0.6, 0.8) * s * 2.3 + 9.0);
+          mat2 swing = mat2(0.829, 0.559, -0.559, 0.829);
+          vec3 a = textureGrad(turfScan, s / 1.9, turfX / 1.9, turfY / 1.9).rgb, b = textureGrad(turfScan, swing * s / 5.3, swing * turfX / 5.3, swing * turfY / 5.3).rgb;
+          vec3 blade = mix(a, b, 0.42) * vec3(3.74, 2.78, 6.36); blade *= blade;
+          float lawn = smoothstep(-0.03, 0.02, vColor.g - vColor.r), near = clamp(1.5 - pix / 0.12, 0.0, 1.0), hue = blade.g;
+          vec3 turf = blade * mix(vec3(0.72, 0.84, 0.66), vec3(1.18, 1.10, 0.92), smoothstep(0.32, 0.66, big)) * mix(0.74, 1.2, smoothstep(0.28, 0.72, mid)) * mix(0.8, 1.14, smoothstep(0.3, 0.7, tuft));
+          turf = mix(turf, turf * vec3(1.42, 1.12, 0.72), 0.75 * smoothstep(0.56, 0.74, farCloud(s * 0.17 + 21.0)));
+          float bare = smoothstep(0.60, 0.70, tuft * 0.55 + mid * 0.5 + (1.0 - hue) * 0.12);
+          vec3 earth = vec3(0.115, 0.082, 0.052) * mix(0.8, 1.35, hue * 0.7);
+          diffuseColor.rgb = mix(mix(vec3(mix(0.82, 1.16, mid)), turf * vec3(1.0, 0.92, 0.9), lawn), earth / max(vColor.rgb, vec3(0.02)), bare * lawn * 0.8);
+          farHigh = (hue * 0.030 + tuft * 0.16 * near) * lawn;
         }`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(roughness, 0.62, vKind.g), 0.12, farGlass); roughnessFactor = mix(roughnessFactor, 0.32, farGold);")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>

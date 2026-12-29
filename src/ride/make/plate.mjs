@@ -3,7 +3,7 @@
 import { chromium } from "playwright-core";
 import sharp from "sharp";
 
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu"] });
+const browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--use-angle=metal", "--enable-gpu"] });
 try {
   for (const [name, size, wide] of [["wide", { width: 1440, height: 810 }, 1600], ["tall", { width: 414, height: 896 }, 828]]) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: 2 });

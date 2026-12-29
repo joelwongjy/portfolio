@@ -28,6 +28,8 @@ export type Troupe = ReturnType<typeof populate>;
 export type Part = {
   group: T.Object3D;
   update?: (dt: number, ctx: Ctx) => void;
+  /** once the camera stands where the picture will be taken from */
+  late?(dt: number): void;
   after?: () => void | Promise<void>;
   solids?: Solid[] | (() => Solid[]);
   render?: (dt: number) => void;

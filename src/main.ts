@@ -9,6 +9,7 @@ import { pace } from "./core/pace";
 import { freshRide, SUN } from "./core/tools";
 import { ridesOf } from "./core/rides";
 import { stoke } from "./warm";
+import { rehearsal } from "./warm/rehearse";
 import type { Build, Ctx, Part, Ride } from "./core/types";
 
 const loaders: Record<string, () => Promise<{ build: Build }>> = {
@@ -252,6 +253,7 @@ const frame = (dt: number) => {
   own.turn.copy(camera.quaternion);
   own.set = true;
   if (!seated && !held) (ctx.parts.drive?.see as ((dt: number) => void) | undefined)?.(dt);
+  for (const p of Object.values(ctx.parts)) p.late?.(dt);
   zone();
   if (ctx.parts.light?.render) ctx.parts.light.render(dt);
   else renderer.render(scene, camera);
@@ -279,19 +281,26 @@ if (!query.has("still")) {
       frame(0);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     }
-    if ((performance.now() - began) / 4 > 19) quality.set(quality.get() + 1);
+    const cost = (performance.now() - began) / 4;
+    if (cost > 30) quality.set(quality.get() + 1);
   }
   await new Promise(requestAnimationFrame);
   await new Promise(requestAnimationFrame);
 }
-let last = performance.now();
+let last = performance.now(), woke = 0;
 let live = !query.has("still");
+const least = query.has("free") ? 0 : 12.4;     // ?free draws as fast as it can, for tools/live.mjs
 const loop = (now: number) => {
   requestAnimationFrame(loop);
-  if (now - last < 12.4) return;
+  if (now - woke < least) return;
+  woke = now;
+  const light = ctx.parts.light as unknown as { waiting?: boolean; finish(): void; split?(): void } | undefined;
+  if (live && light?.waiting) { light.finish(); return; }
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
-  if (live) frame(dt);
+  if (!live) return;
+  light?.split?.();
+  frame(dt);
 };
 requestAnimationFrame(loop);
 
@@ -302,6 +311,10 @@ const settle = async () => {
   slicing = true;
   await tick();
   await light.rouse(scene);
+  const last = rehearsal(ctx);
+  last.know(scene);
+  await last.run(scene);
+  await last.odd();
   for (const n of LATE) {
     if (!loaders[n]) continue;
     const part = await erect(n);
@@ -322,10 +335,12 @@ const settle = async () => {
     await ready;
     await ctx.rest();
     await light.greet(part.group);
+    last.know(part.group);
     scene.add(part.group);
     await ctx.rest();
   }
   for (const part of made) { await part.after?.(); await ctx.rest(); }
+  await last.run(scene);
   (ctx.parts.drive as Part & { recount?: () => void })?.recount?.();
   await ctx.rest();
   slicing = false;

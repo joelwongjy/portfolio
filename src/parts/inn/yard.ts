@@ -1,13 +1,16 @@
 import * as Q from "three";
 
 import { place } from "../halls/parts";
-import { dim, mix, type Kit, type Rgb, type V2, type V3 } from "../shops/kit";
+import { dim, mix, rgb, type Kit, type Rgb, type V2, type V3 } from "../shops/kit";
 import { C, chair, fringe, LAMP, spiral, table, quiet, umbrella, word } from "./bits";
 import { FRONT } from "./house";
 
-const T = Math.PI, GROUND = 0.08;
-export const TABLES: [number, number, number][] = [[45.0, -142.6, 0.2], [44.6, -136.3, 0.5], [41.2, -142.0, 0.9], [40.4, -137.3, 0.1], [41.6, -146.2, 0.6], [46.2, -147.8, 0.3], [37.2, -141.6, 0.4], [50.8, -148.8, 0.8], [55.6, -149.0, 0.2], [37.0, -145.6, 0.7], [34.6, -121.8, 0.3], [30.8, -122.6, 0.6], [27.6, -123.6, 0.1], [28.4, -118.6, 0.8], [26.2, -114.6, 0.4], [30.12, -106.48, 0.2]];
-export const CHAIRS = TABLES.flatMap(([x, z, a], i) => Array.from({ length: 3 + (i % 2) }, (_, q) => { const t = a * 3 + (q * T * 2) / (3 + (i % 2)) + ((i * 7 + q * 5) % 9) * 0.03, r = 0.78 + ((i + q * 2) % 4) * 0.05; return { x: x + Math.cos(t) * r, y: GROUND + 0.465, z: z + Math.sin(t) * r, yaw: Math.atan2(-Math.cos(t), -Math.sin(t)), table: i }; }));
+const T = Math.PI, GROUND = 0.08, SKY = rgb("#6f97ad");
+export const TABLES: [number, number, number][] = [[45.0, -142.6, 0.2], [44.6, -136.3, 0.5], [41.2, -142.0, 0.9], [40.4, -137.3, 0.1], [41.6, -146.2, 0.6], [46.2, -147.8, 0.3], [37.2, -141.6, 0.4], [50.8, -148.8, 0.8], [55.6, -149.0, 0.2], [37.0, -145.6, 0.7], [34.6, -121.8, 0.3], [30.8, -122.6, 0.6], [27.6, -123.6, 0.1], [28.4, -118.6, 0.8], [26.2, -114.6, 0.4], [30.12, -106.48, 0.2],
+  // and the bakery's terrace across the plaza, inside its hedge
+  [-20.6, -110.2, 0.7], [-19.2, -116.0, 0.1], [-24.6, -108.8, 0.5], [-23.6, -113.6, 0.9], [-22.4, -120.6, 0.2], [-25.4, -124.2, 0.4]];
+const lift = (x: number) => (x < 0 ? 0.13 : GROUND);
+export const CHAIRS = TABLES.flatMap(([x, z, a], i) => Array.from({ length: 3 + (i % 2) }, (_, q) => { const t = a * 3 + (q * T * 2) / (3 + (i % 2)) + ((i * 7 + q * 5) % 9) * 0.03, r = 0.78 + ((i + q * 2) % 4) * 0.05; return { x: x + Math.cos(t) * r, y: lift(x) + 0.465, z: z + Math.sin(t) * r, yaw: Math.atan2(-Math.cos(t), -Math.sin(t)), table: i }; }));
 export const GATE: [V2, V2] = [[34.85, -135.3], [32.0, -131.0]];
 
 export const canopy = (k: Kit, fine: boolean) => place(k, FRONT[0], FRONT[1], () => {
@@ -58,8 +61,8 @@ export const gate = (k: Kit, fine: boolean) => place(k, GATE[0], GATE[1], (L) =>
       k.extrude("paint", lens(1.62, 0.64, q), [], 0, 0.11, C.moss, { b: 0.02 }); k.extrude("paint", lens(1.5, 0.54, q), [], 0.11, 0.122, C.sign, { b: 0.004 });
       k.extrude("paint", spiral(0, -0.62, 0.44, 0.44, 0, T * 2, q / 2).slice(0, -1).map(([x, y]) => [x * 1.12, y] as V2), [], 0.01, 0.13, C.moss, { b: 0.02 }); if (!fine) return;
       k.extrude("paint", spiral(0, -0.62, 0.35, 0.35, 0, T * 2, 24).slice(0, -1).map(([x, y]) => [x * 1.12, y] as V2), [], 0.13, 0.142, C.cream, { b: 0.004 });
-      word(k, "THE PLAZA INN", "circus", 0.36, 0, 0.1, 0.122, 0.05, C.white, { max: 2.52, gap: 0.07, side: C.gold, keep: back ? 0.03 : 0.012 });
-      word(k, "P", "circus", 0.34, 0, -0.62, 0.142, 0.02, C.rose, { keep: 0.01 });
+      word(k, "THE LINDEN INN", "circus", 0.36, 0, 0.1, 0.122, 0.05, C.white, { max: 2.52, gap: 0.07, side: C.gold, keep: back ? 0.03 : 0.012 });
+      word(k, "L", "circus", 0.34, 0, -0.62, 0.142, 0.02, C.rose, { keep: 0.01 });
       for (const s of [-1, 1]) { const f = (p: V2[], r: number) => k.tube("paint", p.map(([x, y]) => [x, y, 0.126] as V3), r, 4, C.moss); f([[s * 0.42, -0.2], [s * 0.62, -0.26], ...spiral(s * 0.84, -0.22, 0.07, 0.025, T / 2, -s * T * 1.7, 8)], 0.014); f([[s * 0.5, -0.32], [s * 0.7, -0.33], [s * 0.95, -0.27], [s * 1.16, -0.16]], 0.011); f(spiral(s * 0.6, -0.17, 0.05, 0.02, -T / 2, s * T * 1.6, 7), 0.01); f(spiral(s * 0.27, -0.6, 0.06, 0.025, -T / 2, s * T * 1.6, 7).map(([x, y]) => [x, y] as V2), 0.02); }
     });
   });
@@ -68,8 +71,8 @@ export const gate = (k: Kit, fine: boolean) => place(k, GATE[0], GATE[1], (L) =>
 export const yard = (k: Kit, fine: boolean) => {
   k.outside = true;
   TABLES.forEach(([x, z, a], i) => {
-    umbrella(k, x, z, GROUND, 0.98 + (i % 3) * 0.02, a, fine); if (!fine) return;
-    table(k, x, z, GROUND, 0.52); for (const c of CHAIRS) if (c.table === i) chair(k, c.x, c.z, GROUND, c.yaw, C.white, mix(C.white, C.sage, 0.3));
+    umbrella(k, x, z, lift(x), 0.98 + (i % 3) * 0.02, a, fine, x < 0 ? SKY : undefined); if (!fine) return;
+    table(k, x, z, lift(x), 0.52); for (const c of CHAIRS) if (c.table === i) chair(k, c.x, c.z, lift(x), c.yaw, C.white, mix(C.white, C.sage, 0.3));
   });
   k.bake();
 };

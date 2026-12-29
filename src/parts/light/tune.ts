@@ -1,10 +1,11 @@
 import * as T from "three";
 
 import { LOOK } from "../../core/look";
+import { LOW, LOW_E } from "../../core/low";
 import { SUN } from "../../core/tools";
 
-export const SUN_COLOUR = new T.Color(...(LOOK?.sunColour ?? [1.17, 0.97, 0.7] as [number, number, number]));
-export const SUN_POWER = LOOK?.sunPower ?? 8.2;
+export const SUN_COLOUR = new T.Color(...(LOW ? LOW_E : LOOK?.sunColour ?? [1.17, 0.97, 0.7] as [number, number, number]));
+export const SUN_POWER = LOW ? 1 : LOOK?.sunPower ?? 8.2;
 export const SKY_GAIN = LOOK?.sky.gain ?? 0.8;
 export const HAZE = { density: LOOK?.haze.density ?? 0.00125, cool: new T.Vector3(...(LOOK?.haze.cool ?? [0.48, 0.58, 0.72])), warm: new T.Vector3(...(LOOK?.haze.warm ?? [1.04, 0.88, 0.68])) };
 export const STREET = { half: 7.9, top: 9.4, north: -78, south: 6 };

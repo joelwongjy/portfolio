@@ -13,7 +13,7 @@ export const buildDesk = (fit: Fittings, root: T.Object3D, ride: Motion) => {
     s.coat({ ...gold });
     for (const k of [-1, 1]) { s.box(k * 0.19, 0.52, 0.172, 0.022, 0.62, 0.02, 0.004); s.box(0, 0.52 + k * 0.3, 0.172, 0.4, 0.022, 0.02, 0.004); }
     s.box(0, 0.94, 0, 0.6, 0.04, 0.4, 0.012);
-    s.put(0, TOPY, 0, 0, () => { s.coat({ c: "#4a2716", rough: 0.35 }).box(0, 0, 0, 0.62, 0.05, 0.42, 0.012); s.coat({ ...gold, rough: 0.35 }).box(0, 0.027, 0, 0.54, 0.006, 0.34, 0.002); s.coat({ c: "#1b1714", rough: 0.6 }); for (const [x, w] of [[-0.19, 0.09], [-0.065, 0.08], [0.17, 0.13]]) s.box(x, 0.031, 0.13, w, 0.003, 0.026); for (let i = 0; i < 9; i++) { const a = -2.2 + i * 0.55; s.put(0.17 + Math.sin(a) * 0.082, 0.031, -0.02 - Math.cos(a) * 0.082, -a, () => s.box(0, 0, 0, 0.006, 0.003, 0.02)); } }, TILT);
+    s.put(0, TOPY, 0, 0, () => { s.coat({ c: "#4a2716", rough: 0.35 }).box(0, 0, 0, 0.62, 0.05, 0.42, 0.012); s.coat({ ...gold, rough: 0.35 }).box(0, 0.027, 0, 0.54, 0.006, 0.34, 0.002); s.coat({ c: "#1b1714", rough: 0.6 }); for (const [x, w] of [[-0.19, 0.09], [-0.065, 0.08], [0.17, 0.13]]) s.box(x, 0.031, 0.13, w, 0.003, 0.026); for (let i = 0; i < 9; i++) { const a = -2.2 + i * 0.55; s.put(0.17 + Math.sin(a) * 0.082, 0.031, -0.02 - Math.cos(a) * 0.082, -a, () => { if (i > 6) s.coat({ c: "#d1261c", rough: 0.4 }); s.box(0, 0, 0, i > 6 ? 0.012 : 0.006, 0.003, 0.02); }); } }, TILT);
     s.coat({ ...gold }).tube([[-0.24, 0.96, -0.16], [-0.24, 1.42, -0.18], [-0.12, 1.5, -0.18], [-0.02, 1.44, -0.18]], 0.014, 7, 14);
   }));
   const face = new T.Group();
@@ -42,7 +42,7 @@ export const buildDesk = (fit: Fittings, root: T.Object3D, ride: Motion) => {
   const hands = new T.Group();
   hands.name = "carousel.desk.hands"; hands.visible = false;
   root.add(hands);
-  const spot: Spot & { words: string } = { words: "to run the carousel", id: "carousel.desk", kind: "stand", frame: root, eye: [0, 1.6, 0.56], yaw: 0, pitch: -0.22, swing: [1.6, 0.8], from: [0, 0, 0.56], reach: 1.1, axis: "carousel.speed", keys: { " ": "carousel.start", x: "carousel.stop", b: "carousel.bell" }, controls: list, hands, free: () => true, enter: () => { ride.manual = true; }, leave: () => { ride.manual = false; } };
+  const spot: Spot & { words: string } = { words: "to run the carousel", id: "carousel.desk", kind: "stand", frame: root, eye: [0, 1.6, 0.56], yaw: 0, pitch: -0.22, swing: [1.6, 0.8], from: [0, 0, 0.56], reach: 1.1, axis: "carousel.speed", keys: { " ": "carousel.start", x: "carousel.stop", b: "carousel.bell" }, controls: list, hands, free: () => true, enter: () => { ride.manual = true; }, leave: () => { ride.manual = false; ride.dial = Math.min(0.75, ride.dial); } };
   return {
     spot,
     update(dt: number, time: number, calm: boolean) {

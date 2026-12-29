@@ -1,0 +1,12 @@
+// graphics time of the park itself and of every finishing pass. node tools/passes.mjs "<query>"
+import {chromium} from 'playwright-core';const[,,q='',pos='1.9,-24,0']=process.argv;const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:2});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:5480/?'+q);await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(6000);
+console.log(await p.evaluate(pos=>{const g=window.game,c=g.ctx,r=c.renderer,gl=r.getContext(),L=c.parts.light,px=new Uint8Array(4),out=[],T=g.T;Object.assign(c.ride,{x:pos[0],z:pos[1],heading:pos[2],speed:0});L.quality.set(1);g.step(2);
+const sync=()=>{const f=gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT),y=gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE);gl.getError();gl.readPixels(0,0,1,1,f||gl.RGBA,y||gl.UNSIGNED_BYTE,y===gl.FLOAT?new Float32Array(4):y===gl.HALF_FLOAT?new Uint16Array(4):y===gl.UNSIGNED_BYTE||!y?new Uint8Array(4):new Uint32Array(4));const e=gl.getError();if(e)(window.bad??=new Set()).add(e+" "+y)},med=x=>x.sort((a,b)=>a-b)[x.length>>1];
+const t=(name,f,n=15,k=1)=>{f();sync();const A=[];for(let i=0;i<n;i++){const a=performance.now();for(let j=0;j<k;j++)f();sync();A.push((performance.now()-a)/k)}out.push(name.padEnd(34)+med(A).toFixed(2))};
+t('empty sync',()=>{});t('whole frame',()=>g.step(.001),30);t('finishing only',()=>L.postOnly(.016));
+for(const n of['ao','wake','finish','gather','show'])t('  '+n+' x4',()=>L.gauge(n),10,4);
+const s=c.scene,cam=c.camera,rt=(w,h)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples:0});const auto=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false;
+for(const[w,h]of[[32,18],[720,405],[1440,810],[2160,1215]]){const o=rt(w,h);t(`park ${w}x${h}`,()=>{r.setRenderTarget(o);r.render(s,cam)});o.dispose()}
+const o=rt(1440,810);const flat=new T.MeshBasicMaterial();s.overrideMaterial=flat;t('park 1440 flat paint',()=>{r.setRenderTarget(o);r.render(s,cam)});s.overrideMaterial=null;
+r.shadowMap.autoUpdate=auto;t('park 1440 with shadows drawn',()=>{r.setRenderTarget(o);r.render(s,cam)});r.setRenderTarget(null);out.push('bad '+[...(window.bad??[])]);return out.join('\n')},pos.split(',').map(Number)));await b.close();

@@ -5,7 +5,7 @@ import type { Floor, Spot } from "../../core/rides";
 
 const TRAIN: Hull = [[-1.9, -1, -12], [1.9, 3.2, 12]], WHEELS: Hull = [[-1.4, 0.12, -4.2], [1.4, 4.6, 4.2]], STEAMER: Hull = [[-6, 0.25, -24], [6, 16, 24]], SMALL: Hull = [[-1.9, 0.2, -7], [1.9, 3.8, 7]];
 const KNOWN: [RegExp, Hull][] = [[/^launch\.seat/, [[-1.05, -0.3, -3.2], [1.05, 1.75, 2]]], [/^monorail/, TRAIN], [/^wheels/, WHEELS], [/^river/, STEAMER], [/^(subs|jungle)/, SMALL], [/^course/, [[-0.9, 0.1, -2], [0.9, 1.7, 1.7]]], [/^rails/, [[-1.7, 0.2, -9], [1.7, 4.2, 9]]], [/^mover/, [[-1, -0.1, -3.4], [1, 2.6, 3.4]]]];
-export const SCOOTER: Hull = [[-0.5, 0.05, -0.8], [0.5, 1.6, 0.95]];
+export const SCOOTER: Hull = [[-0.5, 0.05, -0.8], [0.5, 1.85, 0.95]];
 const made = new Map<string, Hull>();
 export const hullOf = (o: Spot | Floor): { frame: T.Object3D; hull: Hull } | null => {
   if (!o.frame) return null;

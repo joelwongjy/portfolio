@@ -75,10 +75,11 @@ export const build: Build = async (ctx: Ctx) => {
     const steer: Control = { id: `wheels.${kind.id}.wheel`, kind: "dial", object: rim, grip: tilt, min: -1, max: 1, rest: 0, value: 0, live: true, set: set((v) => { motion.wheel = v; }) };
     const gas: Control = { id: `wheels.${kind.id}.lever`, kind: "lever", object: stick, grip: top, min: -1, max: 1, rest: 0, value: 0, live: true, set: set((v) => { motion.pedal = v; }) };
     const horn: Control = { id: `wheels.${kind.id}.horn`, kind: "button", object: squeeze, grip: squeeze, min: 0, max: 1, rest: 0, value: 0, live: true, set: set((v) => { if (v > 0.5 && pressed < 0.5) { honk(kind.low); shove = 2.4; } pressed = v; }) };
+    const stop: Control = { id: `wheels.${kind.id}.brake`, kind: "button", object: stick, grip: top, min: 0, max: 1, rest: 0, value: 0, live: true, set: set((v) => { motion.brake = v > 0.5; }) };
     let shove = 0;
     const spot: Spot & { from: V3 } = {
       id: `wheels.${kind.id}`, words: kind.words, kind: "seat", frame: body, eye: make.eye, yaw: 0, pitch: kind.low ? -0.3 : -0.16, far: kind.low ? 9.5 : undefined, swing: [2.6, 1], from: [make.from, 0, make.fromZ], reach: 1.1,
-      axis: gas.id, turn: steer.id, keys: { " ": horn.id, h: horn.id }, controls: [steer, gas, horn], hands,
+      axis: gas.id, turn: steer.id, keys: { " ": stop.id, h: horn.id }, controls: [steer, gas, stop, horn], hands,
       free: () => Math.abs(motion.v) < 0.06,
       brake(dt) { motion.pedal = 0; motion.v -= Math.sign(motion.v) * Math.min(Math.abs(motion.v), dt * 2.6); },
       leave() { motion.pedal = motion.wheel = 0; motion.v = 0; if (kind.low) tour.resume(motion); },
@@ -129,6 +130,8 @@ export const build: Build = async (ctx: Ctx) => {
     return (ground = { near: sort(list, 1.75), height: w.height });
   };
   const agents = () => ((ctx.parts.people?.groups ?? []) as { agents: Agent[]; parked: boolean; fade: number }[]).flatMap((g) => (g.parked || g.fade < 0.2 ? [] : g.agents));
+  // with the player at the wheel it brakes by itself for nobody but a child
+  const young = (a: Agent) => Boolean((ctx.parts.people?.young as ((a: Agent) => boolean) | undefined)?.(a));
   const parked = (): Solid[] => { const { x, z, heading: h } = ctx.ride; return [-0.38, 0, 0.38].map((k) => ({ x: x - Math.sin(h) * k, z: z - Math.cos(h) * k, r: 0.3 })); };
   const seated = (c: Car) => c.hands.visible || eye.distanceToSquared(up.set(...c.make.eye).applyMatrix4(c.body.matrixWorld)) < 0.02;
 
@@ -156,7 +159,7 @@ export const build: Build = async (ctx: Ctx) => {
   };
 
   const yieldTo = (c: Car, crowd: Agent[], dt: number) => {
-    const { motion: m, make } = c, [cx, cz] = m.centre(), fx = -Math.sin(m.heading), fz = -Math.cos(m.heading), far = 5 + m.v * 2.2;
+    const { motion: m, make } = c, [cx, cz] = m.centre(), way = m.v < -0.05 || (m.v < 0.05 && m.pedal < 0) ? -1 : 1, fx = -Math.sin(m.heading) * way, fz = -Math.cos(m.heading) * way, far = 5 + Math.abs(m.v) * 2.2;
     for (const a of crowd) {
       if (a.fixed || Math.abs(a.x - cx) + Math.abs(a.z - cz) > 20) continue;
       const along = (a.x - cx) * fx + (a.z - cz) * fz, lat = (a.x - cx) * -fz + (a.z - cz) * fx, need = make.wide + a.r + 0.45;
@@ -190,7 +193,7 @@ export const build: Build = async (ctx: Ctx) => {
     c.body.position.y = hum + (Math.abs(m.v) > 0.2 && soft ? Math.sin(m.gone * 3.1) * Math.sin(m.gone * 1.7) * 0.004 : 0);
     c.body.rotation.set(s.pitch, 0, s.roll);
     s.spun += (m.wheel * 1.2 - s.spun) * Math.min(1, dt * 7);
-    s.pushed += (m.pedal - s.pushed) * Math.min(1, dt * 12);
+    s.pushed += ((m.brake ? -1 : m.pedal) - s.pushed) * Math.min(1, dt * 12);
     s.pinch += (c.pressed - s.pinch) * Math.min(1, dt * 24);
     c.rim.rotation.y = s.spun;
     c.stick.rotation.x = -0.25 * s.pushed;
@@ -237,7 +240,7 @@ export const build: Build = async (ctx: Ctx) => {
           if (tour.honk) { const d = eye.distanceTo(c.root.position); if (d < 40) honk(true, 0.35 / (1 + d / 8)); c.shove = 2.4; }
         }
         if (dt > 0 && (c.hands.visible || m.v || (auto && !tour.stopped))) {
-          const others = cars.filter((o) => o !== c).flatMap((o) => o.solids), people: Body[] = crowd.filter((a) => Math.abs(a.x - m.x) + Math.abs(a.z - m.z) < 18), f = foot(), n = Math.max(1, Math.ceil(dt / 0.02));
+          const others = cars.filter((o) => o !== c).flatMap((o) => o.solids), people: Body[] = crowd.filter((a) => (!c.hands.visible || young(a)) && Math.abs(a.x - m.x) + Math.abs(a.z - m.z) < 18), f = foot(), n = Math.max(1, Math.ceil(dt / 0.02));
           if (auto && f && !riding()) { const [x, , z] = f.here(); people.push({ x, z, r: f.s.mode === "ride" ? 0.75 : 0.35 }); }
           if (!c.hands.visible && !auto) m.pedal = 0;
           for (let i = 0; i < n; i++) m.step(dt / n, ground!.near, [...others, ...parked()], people);
@@ -253,8 +256,8 @@ export const build: Build = async (ctx: Ctx) => {
           });
           if (free) c.spot.from[0] = free * c.make.from;
         }
-        if (auto && !tour.stopped) yieldTo(c, crowd, dt);
-        if (dt > 0) part(c, crowd, dt);
+        if (auto && !tour.stopped) yieldTo(c, crowd, dt); else if (c.hands.visible && (m.v || m.pedal)) yieldTo(c, crowd.filter(young), dt);     // it brakes for children, so they get out of its way
+        if (dt > 0) part(c, c.hands.visible ? crowd.filter(young) : crowd, dt);
         pose(c, dt);
       }
       person.group.visible = Boolean(driver);

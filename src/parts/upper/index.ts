@@ -3,9 +3,10 @@ import * as T from "three";
 import type { Build } from "../../core/types";
 import { Town, type Mat } from "./kit";
 import { lots } from "./lots";
-import { clock, materials } from "./mats";
+import { mirror } from "../shops/mirror";
+import { clock, materials, NEAR, seen } from "./mats";
 import { atlas, fonts } from "./print";
-import { north, square } from "./town";
+import { north, plaza, square } from "./town";
 
 const bulb = () => {
   const glass = new T.IcosahedronGeometry(0.03, 1).toNonIndexed(), cap = new T.CylinderGeometry(0.014, 0.022, 0.03, 6).toNonIndexed();
@@ -24,7 +25,7 @@ export const build: Build = async (ctx) => {
   await fonts();
   const { texture, at } = atlas(), town = new Town(), group = new T.Group(), mats = materials(ctx, texture);
   town.words = at;
-  lots(town); north(town); square(town);
+  lots(town); north(town); plaza(town); square(town);
   for (const [key, soup] of town.soups) {
     if (!soup.n) continue;
     const kind = key.split("/")[1] as Mat, mesh = new T.Mesh(soup.geometry(kind), mats[kind]);
@@ -42,5 +43,6 @@ export const build: Build = async (ctx) => {
     group.add(mesh);
   }
   town.soups.clear(); town.bulbs.clear();
-  return { group, solids: town.solids, update: (dt) => { if (!ctx.calm) clock.value += dt; } };
+  const reflect = mirror(ctx, group, NEAR, seen, ctx.low ? 512 : 1024, T.UnsignedByteType);
+  return { group, solids: town.solids, after: reflect.after, update: (dt) => { if (!ctx.calm) clock.value += dt; reflect.update(); } };
 };

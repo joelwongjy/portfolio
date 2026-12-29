@@ -16,7 +16,7 @@ export const build: Build = async (ctx) => {
   group.name = "beds"; near.name = "near"; far.name = "far";
   group.add(near, far);
   await ctx.rest();
-  const look = looks(ctx, { full, palm: "beds/palm.webp" }), stock = await trees(ctx.low ? 0.6 : 1, ctx.rest), bloom = flowers(ctx.low ? 0.6 : 0.85), goal = ctx.low ? 90000 : 190000, away = ctx.low ? 14000 : 27000;
+  const look = looks(ctx, { full, palm: "beds/palm.webp" }), stock = await trees(ctx.low ? 0.6 : 1, ctx.rest), bloom = flowers(ctx.low ? 0.6 : 0.85), goal = ctx.low ? 90000 : 190000, away = ctx.low ? 14000 : 40000;
   await ctx.rest();
   let crowns: Thicket | undefined, floor: Thicket | undefined, echo = 0, last = 0, hidden: number[] = [], cleared: object[] = [];
   const follow = (g: T.Group, on: boolean) => { let seen = on; Object.defineProperty(g, "visible", { get: () => seen, set: (v: boolean) => { seen = v; if (v && crowns && crowns.parent !== g) { g.add(crowns); for (const i of hidden) crowns.setVisibleAt(i, g === near); } } }); };

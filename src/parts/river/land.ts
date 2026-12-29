@@ -4,9 +4,9 @@ import * as T from "three";
 import type { P } from "../../core/plan";
 import { random } from "../../core/tools";
 import type { Ctx, Solid } from "../../core/types";
-import { ficus } from "../beds/trees";
+import { type Card, FIG, GUM, OAK, PEPPER, screen, SPRUCE, STONE, THICK } from "../beds/screen";
 import { looks } from "../grove/look";
-import { bush, LEAFY, tiered } from "../grove/trees";
+import { bush, LEAFY } from "../grove/trees";
 import { Thicket, type Plant, type Shape } from "../grove/weave";
 import { rough, Soup, type V } from "../moat/kit";
 import { bankMaterial, stoneMaterial, woodMaterial } from "../moat/mats";
@@ -44,12 +44,12 @@ export const buildLand = async (ctx: Ctx) => {
     if (pace.due()) await pace.rest();
     const s = r() * LENGTH, inner = r() < 0.55, big = r() ** 3, size = 0.22 + big * 1.15, off = inner ? -HALF - 0.2 - r() * 1.3 + big * 0.3 : outer(s) + 0.2 + r() * 1.1 - big * 0.2;
     if (!inner && Math.abs(gone(s)) < 19) continue;
-    const [x, z] = beside(s, off); rock(stone, x, WL + 0.08 + r() * 0.35, z, size);
+    const [x, z] = beside(s, off); if (x > -142.4) continue; rock(stone, x, WL + 0.08 + r() * 0.35, z, size);
   }
   if (pace.due()) await pace.rest(); 
   wood.put(0, 0.12, 0, 0, () => dock(wood, solids));
   const line: P[] = [], fence: P[] = [];
-  for (let i = 0; i <= 220; i++) { const s = (i / 220) * LENGTH, [x, z] = beside(s, outer(s) + 1.25); if (x > -142.5 && z > DOCK.z0 - 0.2 && z < DOCK.z1 + 0.2) { if (line.length > 1) solids.push(...chain(line.splice(0))); line.length = 0; continue; } line.push([x, z]); if (x > -168 && z > -243) fence.push([x, z]); }
+  for (let i = 0; i <= 220; i++) { const s = (i / 220) * LENGTH, [x, z] = beside(s, outer(s) + 1.25); if (x > -142.5 && z > DOCK.z0 - 0.2 && z < DOCK.z1 + 0.2) { if (line.length > 1) solids.push(...chain(line.splice(0))); line.length = 0; continue; } line.push([x, z]); if (x > -168 && z > -243 && x < -142.4) fence.push([x, z]); }
   solids.push(...chain(line));
   fence.sort((a, b) => a[1] - b[1]);
   wood.paint({ c: "#6f5c47", kind: 1, rough: 0.9, vary: 0.2 });
@@ -83,31 +83,36 @@ const dock = (s: Soup, solids: Solid[]) => {
 
 export const buildTrees = async (ctx: Ctx, isle: (s: number, t: number) => V) => {
   const full = { value: 1 }, want = { value: 0.4 }, look = looks(ctx, { full, palm: "beds/palm.webp" }), shapes: Shape[] = [], k = ctx.low ? 0.5 : 1, n = (v: number) => Math.round(v * k), r = random(77);
-  const crown = { notch: false, rough: 0.5, core: [16, 9] as [number, number], limbs: 5, bark: "#7d7264" };
-  if (pace.due()) await pace.rest(); shapes.push(await ficus({ ...crown, seed: 12, mid: 5.5, wide: 4.4, up: 4.3, down: 4.2, girth: 0.3, puffs: 90, count: n(6500), size: 0.42, tints: ["#77855a", "#69774d", "#859264"] }));
-  if (pace.due()) await pace.rest(); shapes.push(await ficus({ ...crown, seed: 41, mid: 4.7, wide: 4.9, up: 3.4, down: 4.2, girth: 0.34, puffs: 90, count: n(6500), size: 0.42, tints: ["#64734c", "#586742", "#707e55"] }));
-  if (pace.due()) await pace.rest(); shapes.push(await ficus({ ...crown, seed: 19, mid: 6.3, wide: 3.3, up: 5.2, down: 5.6, girth: 0.27, puffs: 80, count: n(6000), size: 0.4, tints: ["#87935c", "#78854f", "#949f69"] }));
-  if (pace.due()) await pace.rest(); shapes.push(tiered({ seed: 66, high: 15.5, wide: 3.8, girth: 0.27, bare: 0.16, tiers: n(10), arms: 5, size: 0.62, tints: ["#8fa07f", "#7f9074", "#9caa86"], bark: "#66503f", sway: 0.3 }));
   if (pace.due()) await pace.rest(); shapes.push(bush({ seed: 25, high: 3.0, wide: 2.0, count: n(1000), size: 0.42, cells: LEAFY.LAUREL, tints: ["#808d58", "#707e4c", "#8f9a64"] }));
   if (pace.due()) await pace.rest(); shapes.push(bush({ seed: 5, high: 1.3, wide: 1.3, count: n(500), size: 0.32, cells: LEAFY.ELM, tints: ["#95a262", "#85935a", "#a3ad6c"] }));
-  const plants: Plant[] = [], tint = () => { const v = 0.82 + r() * 0.34; return [v * (0.95 + r() * 0.12), v, v * 0.95] as [number, number, number]; };
-  const put = (shape: number, x: number, y: number, z: number, size: number, close: number) => plants.push({ shape, x, y: y - 0.12, z, yaw: r() * 6.3, size, tint: tint(), near: shape === 3 ? 44 : close });
-  const tall = () => (r() < 0.36 ? 0 : r() < 0.5 ? 1 : r() < 0.75 ? 2 : 3);
-  for (let s = 0; s < LENGTH; s += 6.4) {
-    const low = flank(s), [px, pz] = beside(s, outer(s) + 6);
-    if (low === 0 && !(px > -150)) for (const [d, j] of [[4.2, 3], [9.5, 4], [15.5, 3]]) { const u = s + (r() - 0.5) * j, e = d + (r() - 0.5) * 2, [x, z] = beside(u, outer(u) + e); if (near(x, z).off > outer(u) + 2.4) put(tall(), x, bankAt(u, e), z, 0.8 + r() * 0.45, 24); }
-    void pz;
-    const u = s + r() * 4, [x, , z] = isle(u, 4 + r() * 3), y = isle(u, 5)[1]; put(tall(), x, y, z, 0.75 + r() * 0.4, 24);
-    if (r() < 0.75) { const q = isle(u + 3, 11 + r() * 8); put(tall(), q[0], q[1], q[2], 0.8 + r() * 0.45, 24); }
+  const plants: Plant[] = [], cards: Card[] = [], tint = () => { const v = 0.82 + r() * 0.34; return [v * (0.95 + r() * 0.12), v, v * 0.95] as [number, number, number]; };
+  const put = (shape: number, x: number, y: number, z: number, size: number) => plants.push({ shape, x, y: y - 0.12, z, yaw: r() * 6.3, size, tint: tint(), near: 30 });
+  // the woods are pictures of real trees, three and four deep: scrub at the water, oaks behind it, and firs and gums standing over them
+  const card = (cell: number, x: number, y: number, z: number, high: number) => cards.push({ x, y: y - 0.3, z, cell, high, tone: (0.78 + r() * 0.4) * (cell === PEPPER ? 0.74 : cell === THICK ? 0.86 : 1) });
+  const pick = (l: number[]) => l[Math.floor(r() * l.length)], broad = [OAK, FIG, OAK, FIG, PEPPER], high = [GUM, SPRUCE, STONE, SPRUCE];
+  for (let s = 0; s < LENGTH; s += 2.3) {
+    const u = s + r() * 1.6, wild = flank(u) === 0 && !(beside(u, outer(u) + 6)[0] > -150);
+    { const q = isle(u, 2.4 + r() * 1.4); card(THICK, q[0], q[1], q[2], 1.9 + r() * 1.7); }
+    if (r() < 0.62) { const q = isle(u, 4.6 + r() * 2.6); card(pick(broad), q[0], q[1], q[2], 6 + r() * 4); }
+    if (r() < 0.4) { const q = isle(u, 9 + r() * 6); card(r() < 0.5 ? pick(broad) : pick(high), q[0], q[1], q[2], 9 + r() * 6); }
+    const [ex, ez] = beside(u, outer(u) + 4), thunder = ex > -183 && ex < -140 && ez < -206;
+    if (!wild && !thunder) continue;
+    const out = (d: number, cell: number, tall: number) => { const [x, z] = beside(u, outer(u) + d); if (near(x, z).off > outer(u) + 1.4) card(cell, x, bankAt(u, d), z, tall); };
+    if (thunder) { if (ez > -240) continue; out(1.9 + r() * 1.2, THICK, 1.3 + r() * 1.2); if (r() < 0.8) out(4 + r() * 3.4, THICK, 1.5 + r() * 1.5); if (r() < 0.3) out(3.5 + r() * 3, pick([SPRUCE, STONE, OAK]), 4.5 + r() * 4); continue; }
+    out(2.6 + r() * 1.4, THICK, 1.9 + r() * 1.9);
+    if (r() < 0.66) out(5 + r() * 3, pick(broad), 6 + r() * 4);
+    if (r() < 0.6) out(10 + r() * 4, pick(broad), 8 + r() * 4);
+    if (r() < 0.55) out(14 + r() * 7, pick(high), 11 + r() * 6);
   }
-  for (let s = 0; s < LENGTH; s += 2.6) {
-    const u = s + r() * 2; { const q = isle(u, 1.5 + r() * 1.6); put(r() < 0.4 ? 4 : 5, q[0], q[1], q[2], 0.7 + r() * 0.6, 16); }
-    const low = flank(u), e = 1.9 + r() * (low ? 0.6 : 2.2); if (Math.abs(gone(u)) < 19 || low === 1) continue;
-    const [x, z] = beside(u, outer(u) + e); put(r() < 0.45 ? 4 : 5, x, bankAt(u, e), z, 0.7 + r() * 0.6, 16);
+  for (let s = 0; s < LENGTH; s += 1.9) {
+    const u = s + r() * 1.5; { const q = isle(u, 1.2 + r() * 1.4); put(r() < 0.35 ? 0 : 1, q[0], q[1], q[2], 0.55 + r() * 0.6); }
+    const low = flank(u), e = 1.5 + r() * (low ? 0.6 : 1.7), [x, z] = beside(u, outer(u) + e), corner = z > -158 && x < -143.2; if (!corner && (Math.abs(gone(u)) < 19 || low === 1)) continue;
+    put(r() < 0.4 ? 0 : 1, x, bankAt(u, e), z, 0.55 + r() * 0.6);
   }
   const skin = look.plant(0.1, [2.7, 3.2]), mesh = new Thicket(shapes, plants, skin.body, skin.depth, full, want, ctx.camera, skin.shade, 0.02), goal = ctx.low ? 50000 : 120000;
   mesh.name = "river-trees";
   const update = () => { if (mesh.seen > 0) { const next = Math.min(2.5, want.value * (goal / mesh.seen)); want.value += (Math.max(0.03, next) - want.value) * (next < want.value ? 0.6 : 0.2); } };
-  return { mesh, update };
+  const wood = screen(ctx, cards); wood.name = "river-wood";
+  return { mesh, wood, update };
 };
 void at;

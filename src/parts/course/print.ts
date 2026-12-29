@@ -13,13 +13,13 @@ export const prints = async () => {
   area("sign", 4, 4, 1010, 120, () => {
     g.fillStyle = "#1f5f66"; g.fillRect(0, 0, 1010, 120);
     g.fillStyle = "#e9b13a"; g.fillRect(0, 98, 1010, 7);
-    say("AUTOPIA", 92, 505, 52, "#f5eedb", "League Gothic", 14);
+    say("THE LITTLE MOTORWAY", 86, 505, 52, "#f5eedb", "League Gothic", 9);
   });
   area("board", 4, 132, 300, 400, () => {
     g.fillStyle = "#f2ead6"; g.fillRect(0, 0, 300, 400);
     g.fillStyle = "#a8322a"; g.fillRect(0, 0, 300, 84);
     say("DRIVERS", 62, 150, 44, "#f5eedb", "League Gothic", 5);
-    ["Press the pedal to go.", "Let go to slow down.", "Mind the car in front.", "The rail keeps you", "on the road.", "Stop at the platform", "to get out."].forEach((t, i) => say(t, 25, 150, 122 + i * 38, "#2a2a28", "Jost", 0.2));
+    ["Press the pedal to go.", "Let go to slow down.", "Mind the car in front.", "The rail keeps you", "on the road.", "Stop the car before", "you get out."].forEach((t, i) => say(t, 25, 150, 122 + i * 38, "#2a2a28", "Jost", 0.2));
   });
   area("rules", 312, 132, 360, 108, () => {
     g.fillStyle = "#dcd6c4"; g.fillRect(0, 0, 360, 108); g.strokeStyle = "#2a2a28"; g.lineWidth = 3; g.strokeRect(5, 5, 350, 98);

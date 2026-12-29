@@ -36,7 +36,7 @@ export const lining = async (step: number, cut: number) => {
       const d = under * (Math.max(0, noise(q[0] * 0.55, q[1] * 0.55, q[2] * 0.55) - 0.25) * 0.75 + (rough(q[0] * 1.6, q[1] * 1.6, q[2] * 1.6) + 0.5) * 0.28), ox = off, oy = up - 1.2, l = Math.hypot(ox, oy) || 1;
       row.push(side(s, off + (ox / l) * d, up + (oy / l) * d));
       const outer = off > 0.6 ? Math.min(1, (off - 0.6) / 2) * openness(s) : 0;
-      shade.push(Math.min(1, 0.1 + lit * 0.42 + outer * 0.5) * (up < 0 ? 0.8 : 1));
+      shade.push(Math.min(1, 0.24 + lit * 0.42 + outer * 0.5) * (up < 0 ? 0.8 : 1));
     }
     pts.push(row); tone.push(shade);
   }
@@ -61,7 +61,7 @@ export const lining = async (step: number, cut: number) => {
   }
   const g = new T.BufferGeometry(), count = p.length / 3;
   g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(nrm, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
-  g.setAttribute("aMat", new T.Float32BufferAttribute(new Float32Array(count * 3), 3)); g.setAttribute("uv", new T.Float32BufferAttribute(Float32Array.from({ length: count * 2 }, (_, i) => i % 2), 2));
+  g.setAttribute("aMat", new T.Float32BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => (i % 3 ? 0 : 1)), 3)); g.setAttribute("uv", new T.Float32BufferAttribute(Float32Array.from({ length: count * 2 }, (_, i) => i % 2), 2));
   return g;
 };
 

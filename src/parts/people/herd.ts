@@ -6,6 +6,8 @@ import type { Mesh } from "./rig";
 import type { Ctx } from "../../core/types";
 
 export const TEXELS = 11;
+/** patches of dust a person can carry at once */
+export const MARKS = TEXELS;
 export type Range = { start: number; count: number };
 export type Item = { person: number; row: number; lods: Range[] };
 
@@ -82,21 +84,28 @@ void posed(int raw) {
     p.z -= mouth * grin * .003;
     p.y -= front * yell * .013 * smoothstep(-.066, -.088, e.y) * smoothstep(-.2, -.13, e.y);
   }
+  float collar = 1. - smoothstep(.79, .86, p.y / max(crown.y, .1)) * smoothstep(.115, .08, abs(p.x));     // a full figure stops at the collar: pushed out, its folded edges come apart
   if (tag == 4) p = p * fit.w + fit.xyz;
   else if (lay > 0) {
     float cutx = step(cut.x, .98), cuty = step(cut.y, .98);
 #ifdef CLOTH
     vGone = lay == 1 ? cuty * (extra.z - cut.y) : lay == 2 ? cutx * (extra.y - cut.x) : 0.;
 #endif
-    if (a.z > 0.) p += nap.xyz * a.z * extra.x * mix(.8, 1.35, smoothstep(-.35, .5, nap.z) * smoothstep(.06, .0, extra.y));
+    if (a.z > 0.) p += nap.xyz * a.z * collar * extra.x * mix(.8, 1.35, smoothstep(-.35, .5, nap.z) * smoothstep(.06, .0, extra.y));
     if (a.z > 0. && lay == 1) p.y -= a.z * extra.x * abs(nap.w) * step(extra.z, .02) * .6;
     if (lay == 1) p += nap.xyz * cuty * .009 * smoothstep(.0, cut.y, extra.z);
     if (lay == 2) p += nap.xyz * cutx * .012 * smoothstep(cut.x * .4, cut.x, extra.y);
   } else {
-    if (a.z > 0. && tag == 0) p += n * a.z * extra.x * (n.z > 0. && extra.y == 0. ? 1.35 : .8);
+    if (a.z > 0. && tag == 0) p += n * a.z * collar * extra.x * (n.z > 0. && extra.y == 0. ? 1.35 : .8);
     float leg = smoothstep(cut.x - .01, cut.x + .05, extra.y) * step(cut.x, .98);
     float arm = smoothstep(cut.y - .01, cut.y + .05, extra.z) * step(cut.y, .98);
-    if (tag == 0) p -= n * (extra.w * .08 * max(leg, arm) + .013 * arm * smoothstep(.72, .92, extra.z));
+    if (tag == 0) {
+      vec3 skin = mix(n, nap.xyz, .9 * step(.01, dot(nap.xyz, nap.xyz)));
+      float palm = dot(load, step(abs(bone - vec4(10.)), vec4(.5)) + step(abs(bone - vec4(14.)), vec4(.5)));     // a hand was never inside the sleeve: thinning it makes claws
+      p -= skin * (extra.w * .08 * max(leg, arm) + .013 * arm * smoothstep(.72, .92, extra.z)) * (1. - smoothstep(.15, .85, palm));
+      float own = extra.y + extra.z > .05 ? step(max(textureLod(uMask, vec3(seat, a.y), 0.).r, textureLod(uMask, vec3(seat, a.y), 0.).g), .25) : 0.;
+      n = normalize(mix(n, skin, max(max(leg, arm), own * .85)));
+    }
     if (tag == 0 && leg > 0.) { float w = texelFetch(uWho, ivec2(10, id), 0).w; vec2 shin = vec2(floor(w) * .005 * (p.x > 0. ? 1. : -1.), fract(w) - .25); p.xz = mix(p.xz, shin + (p.xz - shin) * .64, smoothstep(.86, .955, extra.y)); }
     if (crown.w > 0. && tag > 0 && tag < 3) {
       vec3 r = vec3(.088, .092, .112) * crown.w;
@@ -107,8 +116,8 @@ void posed(int raw) {
       if (l > .96) p = mix(p, o + q / l * r * .96, over);
     }
   }
-  if (tag == 2) { vec4 face = texelFetch(uWho, ivec2(9, id), 0); vec3 o = p - vec3(0., face.x + .01, face.y - .095); n = normalize(n * .35 + normalize(o + vec3(0., .02, 0.)) * .8); }
-  if (tag == 4 && extra.x > 0.) p += n * (a.z * extra.x * (n.z > 0. ? 1.35 : .8) + max(0., a.z) * .62 + .008);
+  if (tag == 2) { vec4 face = texelFetch(uWho, ivec2(9, id), 0); vec3 o = p - vec3(0., face.x + .01, face.y - .095); n = normalize(n * (texelFetch(uWho, ivec2(7, id), 0).z < 0. ? .06 : .35) + normalize(o + vec3(0., .02, 0.)) * .8); }
+  if (tag == 4 && extra.x > 0.) p += nap.xyz * (a.z * extra.x * mix(.8, 1.35, smoothstep(-.35, .5, nap.z)) + .002);     // a strap moves out as a whole: its corners once went each their own way, which tore its edges
   vec4 r0 = vec4(0.), r1 = vec4(0.), r2 = vec4(0.);
   int row = int(a.x);
   for (int i = 0; i < 4; i++) {
@@ -219,10 +228,25 @@ float gRough = .88, gBump = 1.;
 vec4 who(int i) { return texelFetch(uWho, ivec2(i, vId), 0); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float blot(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+// a tuft of curls on a strip of its own (tools/people-curls.mts): six coiled strands, dark where they turn away and at the root. Cover, tone
+vec2 tuft(vec2 u) {
+  float id = floor(u.x * 16.), x = (fract(u.x * 16.) - .5) / .47, v = u.y, cover = 0., tone = 0., high = -9.;
+  for (int k = 0; k < 6; k++) {
+    float h = hash(vec2(id, k)), g = hash(vec2(k * 3 + 7, id + 2.)), q = hash(vec2(id * 1.7 + 4., k + 11)), size = .12 + .12 * g, a = 6.283 * ((1.9 + 1.5 * q) * v + h), slope = size * 11.9 * cos(a) * .32;
+    float mid = (float(k) - 2.5) * .29 + (g - .5) * .22 + (q - .5) * v * v * .7, wide = .1 * (1. - .6 * v * v), d = abs(x - mid - size * sin(a)) / (wide * sqrt(1. + slope * slope)), turn = cos(a);
+    float c = smoothstep(1., .62, d) * smoothstep(0., .08, .72 + .28 * h - v);
+    if (c > .3 && turn > high) { high = turn; tone = (.42 + .58 * smoothstep(-.9, .8, turn)) * (1. - .45 * d * d) * (.75 + .5 * h); }
+    cover = max(cover, c);
+  }
+  // where a strand is no wider than a dot of the picture a tuft is one piece with a ragged end
+  float whole = smoothstep(5., 8.5, length(vViewPosition)), end = smoothstep(0., .12, .8 + .1 * sin(x * 8. + id * 5.) + .06 * sin(x * 19. + id) - v);
+  return vec2(mix(cover, end, whole), mix(tone, .36 + .2 * sin(x * 9. + id * 3.) * sin(v * 7. + id), whole) * (.3 + .85 * smoothstep(0., .75, v)));
+}
 vec3 cloth(vec3 tint, float kind, float seed) {
-  float a = vExtra.z > 0. ? vExtra.z * .55 + 3. : vRest.y;
+  bool sleeve = vExtra.z > .1;     // the pattern may only break at the shoulder seam
+  float a = sleeve ? vExtra.z * .55 + 3. : vRest.y;
   float b = vRest.x;
-  float w = fwidth(a) * 1.5;
+  float w0 = fwidth(vExtra.z) * .55, w1 = fwidth(vRest.y), w = (sleeve ? w0 : w1) * 1.5;
   if (kind == 1.) { float s = abs(fract(a * 14. + seed) - .5); return mix(tint, vec3(.62, .6, .55), smoothstep(.25 - w * 7., .25 + w * 7., s)); }
   if (kind == 2.) { float s = abs(fract(a * 32. + seed) - .5); return mix(tint, tint * .32 + .02, smoothstep(.33 - w * 16., .33 + w * 16., s) * .85); }
   if (kind == 3.) { vec2 g = abs(fract(vec2(a, b + vRest.z * .6) * 17. + seed) - .5); float wx = fwidth(b + vRest.z * .6) * 17.; float s = smoothstep(.28 - w * 9., .28 + w * 9., g.x) + smoothstep(.28 - wx, .28 + wx, g.y); return mix(tint, vec3(.5, .48, .43), s * .38); }
@@ -267,12 +291,28 @@ vec3 thing(int i) {
   if (i == 5) return vec3(.62, .61, .58);
   if (i == 6) return vec3(.42, .24, .16);
   if (i == 7) return vec3(.008, .009, .012);
-  if (i == 8) return vec3(.5, .37, .2);
+  if (i == 8) { float k = who(1).a; vec3 straw = vec3(.5, .37, .2); return k > 0. ? mix(straw, vec3(.62, .56, .45), k) : mix(straw, vec3(.17, .095, .05), -k); }
   if (i == 9) return vec3(.13, .07, .04);
+  if (i == 11) return vec3(.5, .29, .11);
   return vec3(.6, .43, .2);
 }
+// dark glasses: a tinted lens, and behind it, moved as the view moves, the shade of the lids and the whites
+vec4 lens() {
+  vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), view = normalize(vViewPosition), n = normalize(cross(px, py)), rx = dFdx(vRest), ry = dFdy(vRest);
+  float c = max(.35, abs(dot(view, n))); vec3 slide = -(view - n * dot(view, n)) / c * .02;     // the eye lies two centimetres back
+  float xx = dot(px, px), xy = dot(px, py), yy = dot(py, py), det = max(1e-12, xx * yy - xy * xy), u = dot(slide, px), v = dot(slide, py);
+  vec2 at = vRest.xy + ((yy * u - xy * v) * rx.xy + (xx * v - xy * u) * ry.xy) / det;
+  vec2 q = vec2(abs(at.x) - .032, at.y); float inner = smoothstep(.004, -.004, abs(q.y) - .0052 * (1. - q.x * q.x * 4200.)), iris = smoothstep(.0072, .0042, length(q)), brow = smoothstep(.0045, .0015, abs(q.y - .0195 + q.x * q.x * 9.)) * smoothstep(.021, .015, abs(q.x));
+  vec3 skin = who(2).rgb * (.62 + .38 * smoothstep(-.02, -.008, q.y) * smoothstep(.03, .012, q.y)), seen = mix(skin * (1. - .5 * smoothstep(.009, .002, abs(q.y - .0065))), skin * .5 + vec3(.2, .19, .18), inner * smoothstep(.0165, .012, abs(q.x)));
+  seen = mix(seen, vec3(.03, .02, .014), max(iris * inner * .85, brow * .6));
+  vec3 tint = who(3).rgb; float grey = dot(seen, vec3(.33)); seen = mix(vec3(grey), seen, .55);
+  gRough = .09;
+  return vec4(tint * .05 + seen * tint * mix(.72, .3, smoothstep(-.014, .012, vRest.y)), 1.);
+}
 vec3 tame(vec3 c, float s) { float l = dot(c, vec3(.2126, .7152, .0722)); return mix(vec3(l), c, s) * .93 + .008; }
-float gSkin = 0., gBare = 0.;
+float gSkin = 0., gBare = 0., gDull = 1.;
+// skin in open shade: how much more of the light thrown about a dark skin gives back, and the sheen of the sky on brow, nose and cheek
+const vec2 SKIN_SHADE = vec2(1.6, .14);
 vec3 worn(vec3 c, float seed) {
   vec2 q = vec2(vRest.x + vRest.z * .7, vRest.y);
   float a = blot(q * 9. + seed * 31.) * .6 + blot(q * 23. + seed * 17.) * .4;
@@ -304,7 +344,7 @@ float ruck(vec3 p, vec2 e, vec2 seed, out float amp) {
   return amp * (1. - pow(1. - w, 1.7));
 }
 vec4 paint() {
-  if (vFade < .995 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= vFade) discard;
+  if (vFade < .995 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFlick, vec2(.06711056, .00583715)))) >= vFade) discard;
   vec4 a = who(0), cut = who(6);
 #ifdef CLOTH
   if (vSwap != 0. && vSwap < .999) { float s = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFlick, vec2(.06711056, .00583715)))); if (vSwap > 0. ? s >= vSwap : s < -vSwap) discard; }
@@ -318,9 +358,16 @@ vec4 paint() {
   if (vTag == 4) {
     int i = int(vExtra.y * 255. + .5);
     vec3 c = thing(i);
+    if (i == 7 && who(3).a > .5) return lens();
     gRough = i == 7 ? .12 : i == 3 || i == 4 || i == 5 ? .45 : .86;
     if (i == 8) { float s = sin(vRest.y * 900.) * .5 + sin(atan(vRest.x, vRest.z) * 190.) * .5; c *= .86 + .22 * s * (1. - far) + .1 * blot(vRest.xz * 60.); }
+    else if (i == 11) { float r = max(length(vRest.xz), .004), turn = atan(vRest.x, vRest.z) * 2.4; vec2 g = abs(fract(vec2(turn + vRest.y * 95., turn - vRest.y * 95.)) - .5); float e = min(.45, fwidth(vRest.y) * 95. + .02); c *= .74 + .4 * smoothstep(.5, .34 - e, max(g.x, g.y)); c *= .85 + .3 * blot(vRest.xy * 140.); }
     else if (i < 3) { float s = blot(vRest.xy * 45. + vRest.z * 31.); vec2 k = vec2(vRest.x + vRest.z, vRest.y - vRest.z * .6) * 1700., f = 1. - smoothstep(vec2(.5), vec2(1.5), fwidth(k)); c *= .9 + .16 * s + .16 * sin(k.x) * sin(k.y) * f.x * f.y;
+      if (vExtra.w > .3 && vExtra.w < .5) {     // webbing: a ribbed weave, a row of stitches down either edge
+        float across = abs(vAt.x - .5) * 2., along = vAt.y * 4., far1 = fwidth(along), rib = sin(along * 2100.) * (1. - smoothstep(.0009, .0022, far1)), e = fwidth(across) + .02;
+        c *= .95 + .1 * rib; c *= 1. - .28 * smoothstep(.9 - e, 1., across);
+        float seam = smoothstep(.055 + e, .02, abs(across - .74)); c = mix(c, c * mix(.62, 1.5, step(.4, fract(along * 210.)) * (1. - smoothstep(.001, .003, far1))), seam * .55); gRough = .8;
+      }
       if (vExtra.w > .5) {
         float w = length(vRest.xz), a0 = atan(vRest.x, vRest.z) / 1.0472, d = abs(a0 - floor(a0 + .5)) * 1.0472 * w, e = fwidth(vRest.y) + fwidth(vRest.x) + .0004;
         c *= 1. - .5 * smoothstep(e + .0009, .0, d) - .22 * smoothstep(e + .0006, .0, abs(d - .0055)) * step(.35, fract(vRest.y * 260.));
@@ -329,7 +376,7 @@ vec4 paint() {
       } }
     return vec4(c * (1. - .75 * vExtra.z), 1.);
   }
-  if (vTag == 2 || vTag == 3) { float bar = uCarry > 0. ? .2 + .5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFlick, vec2(.06711056, .00583715)))) : .42; if (t.a < bar) discard; }
+  if (vTag == 2 || vTag == 3) { float bar = uCarry > 0. ? .2 + .5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFlick, vec2(.06711056, .00583715)))) : .42; vec2 lock = vTag == 2 && vExtra.w > .4 ? tuft(vAt) : vec2(t.a, 0.); if (lock.x < bar) discard; if (vExtra.w > .4 && vTag == 2) { gRough = .9; gDull = .45; return vec4(who(4).rgb * lock.y * (.25 + vExtra.w) * 1.15, 1.); } }
   if (vTag == 1 && uSharp > 0.) {
     vec2 q = (vec2((vAt.x * 1280. - 768.) / 512., vAt.y * 1.5) - vec2(.18, .05)) / vec2(.64, .512), e = smoothstep(vec2(0.), vec2(.03), q) * smoothstep(vec2(1.), vec2(.97), q);
     t.rgb = mix(t.rgb, texture(uFine, vec3(q, a.y)).rgb, e.x * e.y * uSharp);
@@ -340,7 +387,7 @@ vec4 paint() {
   }
   vec3 c = t.rgb;
   float L = dot(c, vec3(.2126, .7152, .0722));
-  vec4 lum = who(7), skin = who(5), hair = who(4);
+  vec4 lum = who(7), skin = who(5), hair = who(4); bool curly = lum.z < 0.; lum.z = abs(lum.z);
   if (vTag == 2) { c = tame(mix(c, hair.rgb * clamp(L / max(.012, lum.z), .25, 2.2), hair.a), .68); gRough = .82; return vec4(c, 1.); }
   if (vTag == 3) { gRough = .1; return vec4(c * .92, 1.); }
   if (vTag == 1) {
@@ -349,6 +396,8 @@ vec4 paint() {
     { float down = who(9).x - vRest.y, fore = vRest.z - who(9).y; m.b *= 1. - smoothstep(.1, .115, down) * max(smoothstep(-.125, -.1, fore), smoothstep(.15, .17, down)); }
     vec3 s = tame(c * skin.rgb, .86);
     vec3 h = tame(mix(c, hair.rgb * clamp(L / max(.012, lum.z), .25, 2.2), hair.a), .68);
+    if (curly) { vec3 q = vRest - vec3(0., who(9).x, who(9).y); m.b = max(m.b, max(smoothstep(-.075, -.095, q.z) * smoothstep(-.115, -.085, q.y), smoothstep(.075, .095, q.y))); }
+    if (curly) h = hair.rgb * mix(.1, .3, smoothstep(5., 8.5, length(vViewPosition))) * (.8 + .4 * blot(vRest.xy * 90. + vRest.z * 70.));     // under the tufts only a dark, matt ground
     vec4 face = who(9);
     vec3 e = vRest - vec3(0., face.x, face.y);
     float front = smoothstep(-.06, .0, e.z) * (1. - m.b);
@@ -363,12 +412,14 @@ vec4 paint() {
     gSkin = 1. - m.b;
     float shine = smoothstep(.03, .0, abs(e.x)) * smoothstep(-.05, .06, e.y);
     gBump = mix(.3, .8, m.b);
-    gRough = mix(.52 - .12 * shine * front + .1 * (blot(vRest.xy * 180.) - .5), .8, m.b);
-    gRough = mix(gRough, .84, scalp);
+    gRough = mix(.6 - .1 * shine * front + .14 * (blot(vRest.xy * 180.) - .5), .8, m.b);
+    gRough = mix(gRough, curly ? .98 : .84, curly ? m.b : scalp);
+    if (!curly) gRough = mix(gRough, .56 + .3 * blot(vec2(atan(e.x, -e.z) * 60., e.y * 7.)), m.b * near);     // hair shines in strands, not as one shell
     gShut = 1. - .45 * smoothstep(-.1, -.15, e.y) * smoothstep(-.02, -.09, e.z - .02) * (1. - smoothstep(.17, .24, -e.y));
+    gDull = curly ? mix(1., .1, m.b) : 1.; gDull *= mix(.15, 1., max(smoothstep(.06, .22, L / max(.05, a.w)), m.b));
     return vec4(mix(s, h, m.b), 1.);
   }
-  vec4 top = who(1), low = who(2), shoe = who(3);
+  vec4 top = who(1), low = who(2), shoe = who(3); bool sockless = shoe.a > 1.5; if (sockless) shoe.a -= 2.;
   float dt = pow(clamp(L / lum.x, .14, 2.4), lum.x < .035 ? .46 : lum.x < .06 ? .58 : 1.08);
   float db = pow(clamp(L / lum.y, .06, 2.4), lum.y < .06 ? .62 : 1.);
   if (dt > 1.) dt = 1. + (dt - 1.) / (1. + .55 * (dt - 1.) + .8 * dot(top.rgb, vec3(.33)));
@@ -387,7 +438,7 @@ vec4 paint() {
   float arm = step(cut.y, .98) * smoothstep(cut.y, cut.y + .015, vExtra.z);
   float hem = step(cut.x, .98) * smoothstep(.09, 0., vExtra.y - cut.x) * leg + step(cut.y, .98) * smoothstep(.1, 0., vExtra.z - cut.y) * arm;
   if (vLay > 0) { leg = vLay == 4 ? m.g : 0.; arm = vLay == 4 ? m.r : 0.; hem = vLay == 4 ? .7 * max(leg * step(cut.x, .98) * smoothstep(.07, .0, vExtra.y - cut.x), arm * step(cut.y, .98) * smoothstep(.07, .0, vExtra.z - cut.y)) : 0.; }
-  float ankle = smoothstep(.93, .95, vExtra.y) * step(cut.x, .98);
+  float ankle = sockless ? 0. : smoothstep(.93, .95, vExtra.y) * step(cut.x, .98);
   vec3 sock = mix(vec3(.55, .54, .52), vec3(.05), step(.6, fract(cut.z * 5.)));
   cb = mix(cb, mix(bare, sock, ankle), leg);
   ct = worn(ct, cut.z);
@@ -411,7 +462,7 @@ vec4 paint() {
     else gShut = 1. - .4 * outward * smoothstep(.52, .6, tall) * smoothstep(.86, .76, tall) - .4 * m.g * smoothstep(.485, .56, tall);
   }
   if (vLay > 0 && vLay < 3) gShut *= 1. - .6 * vExtra.w;
-  gRough = mix(.62, .92, min(1., (m.r * (1. - arm) + m.g * (1. - leg)))) - .12 * gSkin;
+  gRough = mix(.62, .92, min(1., (m.r * (1. - arm) + m.g * (1. - leg)))) - .06 * gSkin;
   gBump *= .7 * (1. - max(leg, arm));
   return vec4(c, 1.);
 }
@@ -429,7 +480,7 @@ const BUMP = /* glsl */ `
       float cloth = (1. - gSkin) * (1. - gBare), dent = length(d);
       diffuseColor.rgb *= 1. - (1. - gSlot.y) * cloth * (.5 * smoothstep(.1, .75, dent) - .1 * smoothstep(.12, .0, dent));
       d *= mix(2.2 - gSlot.y * .85 * smoothstep(4.5, 1.5, reach), .95, gSkin);
-    } else d *= .85;
+    } else d *= who(7).z < 0. ? .0 : .85;     // curls are drawn, not pressed in: the partings of the picture lay across them
     vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), a0 = cross(q1, normal), a1 = cross(normal, q0);
     vec2 s0 = dFdx(vAt) * vec2(1280., 768.), s1 = dFdy(vAt) * vec2(1280., 768.);
     vec3 T = a0 * s0.x + a1 * s1.x, U = a0 * s0.y + a1 * s1.y;
@@ -464,26 +515,17 @@ const BUMP = /* glsl */ `
 }
 `;
 
-// What the street leaves on somebody who has met it. w: 0 nothing, 0..1 dust, 1..2 a scuff on bare skin, 2..3 a plaster.
+// What the street leaves on somebody who has met it: dust. w: 0 nothing, up to 1 thick.
 const SCUFF = /* glsl */ `
-uniform highp sampler2D uMarks;
 void scuff(inout vec3 c) {
   if (vTag > 1) return;
-  for (int i = 0; i < 6; i++) {
-    vec4 m = texelFetch(uMarks, ivec2(i, vId), 0);
+  for (int i = 0; i < ${MARKS}; i++) {
+    vec4 m = texelFetch(uWho, ivec2(i, vId + textureSize(uWho, 0).y / 2), 0);
     if (m.w <= 0.) return;
     float k = fract(m.w) / .99; vec3 d = vRest - m.xyz; float r = length(d);
-    if (m.w < 1.) {
-      if (r > .24) continue;
-      float n = blot(vec2(vRest.x + vRest.z, vRest.y) * 31.) * .5 + blot(vec2(vRest.x - vRest.z, vRest.y * 1.6) * 88.) * .5, a = k * smoothstep(.24, .05, r + (n - .5) * .2) * (.35 + .65 * smoothstep(.28, .62, n));
-      c = mix(c, vec3(.43, .385, .32) * (.75 + .5 * n), a * .8); gRough = mix(gRough, .97, a);
-    } else if (m.w < 2.) {
-      if (r > .07) continue;
-      float n = blot(vec2(vRest.x + vRest.z, vRest.y) * vec2(210., 60.)); c *= mix(vec3(1.), vec3(.94, .84, .78), k * gSkin * smoothstep(.062, .015, r + (n - .5) * .03));
-    } else {
-      vec2 q = abs(mat2(.93, -.36, .36, .93) * d.xy); if (abs(d.z) > .05) continue; float e = .0012, f = length(max(q - vec2(.0195, .0035), 0.)) - .005;
-      if (f < e) { float on = smoothstep(e, -e, f) * k; vec3 p = vec3(.62, .4, .25) * (.94 + .06 * sin(q.x * 3000.)); p = mix(p, vec3(.72, .55, .39), step(q.x, .0075) * .7); c = mix(c * mix(1., .75, smoothstep(.004, .0, f)), p, on); }
-    }
+    if (r > .24) continue;
+    float n = blot(vec2(vRest.x + vRest.z, vRest.y) * 31.) * .5 + blot(vec2(vRest.x - vRest.z, vRest.y * 1.6) * 88.) * .5, a = k * smoothstep(.24, .05, r + (n - .5) * .2) * (.35 + .65 * smoothstep(.28, .62, n));
+    c = mix(c, vec3(.43, .385, .32) * (.75 + .5 * n), a * .8); gRough = mix(gRough, .97, a);
   }
 }
 `;
@@ -510,8 +552,8 @@ export class Herd extends T.BatchedMesh {
   slots = Array.from({ length: 32 }, () => new T.Vector2());
   worn = new Map<number, number>();
 
-  /** scuffs, grazes and plasters: six places a person, [x, y, z] as they stand at rest and kind + strength; only made when asked for */
-  marks: T.DataTexture | null = null;
+  /** scuffs: ten places a person, [x, y, z] as they stand at rest and kind + strength; only made when asked for */
+  marks: { image: { data: Float32Array }; needsUpdate: boolean } | null = null;
 
   constructor(max: number, people: number, atlas: T.Texture, mask: T.Texture, cloth = false, scuffed = false) {
     const material = new T.MeshStandardMaterial({ side: T.DoubleSide });
@@ -524,17 +566,19 @@ export class Herd extends T.BatchedMesh {
     this.castShadow = this.receiveShadow = true;
     this.seen = new Int8Array(max);
     this.shade = new Int8Array(max);
-    this.rows = new Float32Array(max * TEXELS * 4);
-    this.who = new T.DataTexture(this.rows, TEXELS, max, T.RGBAFormat, T.FloatType);
+    this.rows = new Float32Array(max * TEXELS * 4 * (scuffed ? 2 : 1));
+    this.who = new T.DataTexture(this.rows, TEXELS, max * (scuffed ? 2 : 1), T.RGBAFormat, T.FloatType);
     const tall = people + (cloth ? Math.ceil(people / 11) : 0);
     this.joints = new Float32Array(tall * BONES * 12);
     this.pose = new T.DataTexture(this.joints, BONES * 3, tall, T.RGBAFormat, T.FloatType);
     this.past = new T.DataTexture(this.joints.slice(), BONES * 3, tall, T.RGBAFormat, T.FloatType);
     this.who.needsUpdate = this.pose.needsUpdate = this.past.needsUpdate = true;
+    // the scuffs lie in the lower half of the same texture: the people already use every texture unit there is
+    if (scuffed) { const { who } = this; this.marks = { image: { data: this.rows.subarray(max * TEXELS * 4) }, get needsUpdate() { return false; }, set needsUpdate(on: boolean) { who.needsUpdate = on; } }; }
     const self = this as unknown as { _indirectTexture: T.DataTexture; _multiDrawBytesPerElement: number };
     self._multiDrawBytesPerElement = 4;
     this.ids = self._indirectTexture;
-    const uniforms = { uPose: { value: this.pose }, uWho: { value: this.who }, uAtlas: { value: atlas }, uMask: { value: mask }, uFine: this.fine, uFold: this.fold, uNear: this.near, uBump: this.bump, uSlot: { value: this.slots }, uSharp: this.sharp, uFlick: this.flick, uPast: { value: this.past }, uSeen: motion.seen, uWide: motion.size, uCarry: motion.on, ...(scuffed ? { uMarks: { value: (this.marks = new T.DataTexture(new Float32Array(max * 24), 6, max, T.RGBAFormat, T.FloatType)) } } : {}) }, pre = cloth ? "#define CLOTH\n" : "";
+    const uniforms = { uPose: { value: this.pose }, uWho: { value: this.who }, uAtlas: { value: atlas }, uMask: { value: mask }, uFine: this.fine, uFold: this.fold, uNear: this.near, uBump: this.bump, uSlot: { value: this.slots }, uSharp: this.sharp, uFlick: this.flick, uPast: { value: this.past }, uSeen: motion.seen, uWide: motion.size, uCarry: motion.on }, pre = cloth ? "#define CLOTH\n" : "";
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
@@ -548,10 +592,37 @@ export class Herd extends T.BatchedMesh {
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gRough;")
         .replace("#include <normal_fragment_maps>", BUMP)
         .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+ reflectedLight.directSpecular *= gDull; reflectedLight.indirectSpecular *= gDull;     // nostrils and the ground of thick hair are holes: no sky shines in them
 #if NUM_DIR_LIGHTS > 0
- if (gSkin > 0.) { float turn = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse *= 1. + vec3(.34, .07, 0.) * gSkin * smoothstep(0., .22, turn) * (1. - smoothstep(.22, .62, turn)); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.05, .985, .96), gSkin); }
- { float rim = pow(1. - saturate(dot(normal, geometryViewDir)), 3.); reflectedLight.directDiffuse *= 1. + rim * mix(vec3(vLay == 1 || vLay == 2 ? .35 : 1.4), vec3(.9, .4, .25), gSkin); reflectedLight.indirectDiffuse *= 1. + .5 * rim; }
- reflectedLight.indirectDiffuse *= gShut; reflectedLight.indirectSpecular *= gShut; reflectedLight.directDiffuse *= .5 + .5 * gShut;
+ { vec3 sun = directionalLights[0].direction; float turn = dot(normal, sun), back = pow(saturate(.5 - .5 * dot(geometryViewDir, sun)), 2.), rim = pow(1. - saturate(dot(normal, geometryViewDir)), 3.);
+   // red light goes furthest round the edge of a shade on skin
+   reflectedLight.directDiffuse *= 1. + vec3(.34, .07, 0.) * gSkin * smoothstep(0., .22, turn) * (1. - smoothstep(.22, .62, turn));
+   // skin and cloth take part of the light in: neither gets as bright in full sun as paint of its colour
+   reflectedLight.directDiffuse *= 1. - mix(.24, .38, gSkin) * saturate(turn);
+   // fuzz and down catch the sun from behind: wide, faint and broken, never a line
+   { float lit = 1.;
+#ifdef DAYLIT
+     lit = smoothstep(.15, .7, daySun);
+#endif
+     float worn_ = smoothstep(.25, .8, blot(vRest.xy * 38. + vRest.z * 23.)) * .7 + .3;
+     reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * mix(vec3(.16), vec3(.2, .11, .07), gSkin) * rim * worn_ * back * smoothstep(-.5, .1, turn) * lit * (vTag == 4 ? .3 : 1.); }
+   // matt stuff does not turn to varnish when it is seen along its surface, against the light
+   reflectedLight.directSpecular *= 1. - .8 * saturate(-dot(geometryViewDir, sun) * 1.3) * (vTag == 4 ? 0. : 1.);
+   // in shade skin keeps its warmth
+   reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.2, 1.05, .9), gSkin) * (1. + .5 * rim * back);
+#ifdef DAYLIT
+   // what faces the bright side of a place stands out from what turns away: that gives a body its round shape where no sun gets to
+   float push = length(dayLean); if (push > 0.) { float to = dot(normalize((vec4(normal, 0.) * viewMatrix).xyz), dayLean / push); reflectedLight.indirectDiffuse *= mix(1., mix(.58, 1.38, saturate(to * .62 + .38)), smoothstep(.04, .3, push)); }
+#endif
+ }
+ { vec3 al = diffuseColor.rgb; reflectedLight.indirectDiffuse *= max(vec3(gShut), ((gShut * (2.0404 * al - .3324) - (4.7951 * al - .6417)) * gShut + (2.7552 * al + .6903)) * gShut); }     // light goes to and fro in a fold and takes on its colour
+ reflectedLight.indirectSpecular *= gShut; reflectedLight.directDiffuse *= .5 + .5 * gShut;
+ if (gSkin > 0.) {     // open shade: what the sun does not reach. Dark skin shows its shape by the sky lying on it more than by its own colour
+   vec3 W = vec3(.2126, .7152, .0722), up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float own = max(.004, dot(diffuseColor.rgb, W)), round = dot(reflectedLight.indirectDiffuse, W) / own, sun = dot(reflectedLight.directDiffuse, W) / own, shade = gSkin * round / (round + sun + .0001);
+   float brow = pow(saturate(dot(normal, normalize(geometryViewDir + normalize(up + geometryViewDir * .55)))), 9.), edge = pow(1. - saturate(dot(normal, geometryViewDir)), 4.) * saturate(.5 + .5 * dot(normal, up));
+   reflectedLight.indirectDiffuse *= 1. + SKIN_SHADE.x * shade * smoothstep(.3, .03, own);
+   reflectedLight.indirectSpecular += vec3(.93, .98, 1.06) * round * SKIN_SHADE.y * shade * gDull * (brow + .5 * edge);
+ }
 #endif`)
         .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n if (uCarry > 0.) gl_FragColor.a = carry(vNow, vWas, uWide);");
     };
@@ -595,6 +666,45 @@ export class Herd extends T.BatchedMesh {
     for (const m of list) { if (m.nap) nap.set(m.nap, v); v += m.verts; }
   }
 
+  // Many arms and legs were scanned inside a sleeve or a trouser leg and carry its creases. Where they go bare the creases must go: smooth the push direction and the depth to the limb along the surface.
+  private limbs(list: Mesh[], position: Uint32Array, nap: Uint32Array, extra: Uint32Array, index: Uint32Array) {
+    const way = new Int8Array(nap.buffer), ex = new Uint8Array(extra.buffer), tags = this.tagged(list);
+    let [v, i] = [0, 0];
+    for (const m of list) {
+      const n = m.verts, of = new Int32Array(n), seen = new Map<number, number>(), own: number[] = [];
+      const limb = (k: number) => tags[k] === 0 && ((ex[k * 4 + 2] > 12 && ex[k * 4 + 2] < 228) || (ex[k * 4 + 1] > 12 && ex[k * 4 + 1] < 238));
+      if (!m.nap) for (let k = 0; k < n; k++) {
+        of[k] = -1;
+        if (!limb(v + k)) continue;
+        const a = position[(v + k) * 2], key = a * 65536 + (position[(v + k) * 2 + 1] & 0xffff), at = seen.get(key);
+        if (at === undefined) { seen.set(key, own.length); of[k] = own.length; own.push(v + k); } else of[k] = at;
+      }
+      if (own.length) {
+        let a = new Float32Array(own.length * 5);
+        own.forEach((k, q) => { for (let c = 0; c < 3; c++) a[q * 5 + c] = way[k * 4 + c] / 127; a[q * 5 + 3] = ex[k * 4 + 3]; a[q * 5 + 4] = 1; });
+        for (let turn = 0; turn < 5; turn++) {
+          const b = a.slice();
+          for (let t = i; t < i + m.index.length; t += 3) for (let e = 0; e < 3; e++) {
+            const p = of[index[t + e] - v], q = of[index[t + ((e + 1) % 3)] - v];
+            if (p < 0 || q < 0 || p === q) continue;
+            for (let c = 0; c < 5; c++) { b[p * 5 + c] += a[q * 5 + c] * 0.5; b[q * 5 + c] += a[p * 5 + c] * 0.5; }
+          }
+          for (let q = 0; q < own.length; q++) { const w = b[q * 5 + 4], l = Math.hypot(b[q * 5], b[q * 5 + 1], b[q * 5 + 2]) || 1; for (let c = 0; c < 3; c++) b[q * 5 + c] /= l; b[q * 5 + 3] /= w; b[q * 5 + 4] = 1; }
+          a = b;
+        }
+        for (let k = 0; k < n; k++) if (of[k] >= 0) { const q = of[k] * 5; for (let c = 0; c < 3; c++) way[(v + k) * 4 + c] = Math.round(a[q + c] * 127); ex[(v + k) * 4 + 3] = Math.round(a[q + 3]); }
+      }
+      v += n;
+      i += m.index.length;
+    }
+  }
+  private tagged(list: Mesh[]) {
+    const out = new Uint8Array(list.reduce((n, m) => n + m.verts, 0));
+    let v = 0;
+    for (const m of list) { const b = new Int8Array(m.words.buffer, m.words.byteOffset); for (let k = 0; k < m.verts; k++) out[v + k] = b[k * 28 + 11]; v += m.verts; }
+    return out;
+  }
+
   shape(list: Mesh[]): Range[] {
     const verts = list.reduce((n, m) => n + m.verts, 0);
     const total = list.reduce((n, m) => n + m.index.length, 0);
@@ -616,6 +726,7 @@ export class Herd extends T.BatchedMesh {
     }
     const seat = rest[1].slice(), nap = rest[0].slice();
     this.weld(list, position, seat, nap);
+    this.limbs(list, position, nap, rest[4], index);
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(new Int16Array(position.buffer), 4, true));
     g.setAttribute("seat", new T.BufferAttribute(new Uint16Array(seat.buffer), 2, true));

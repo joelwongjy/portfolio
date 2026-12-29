@@ -25,32 +25,37 @@ export const ficus = async (o: Ficus): Promise<Shape> => {
   const floor = (x: number) => (o.notch ? 8.05 * smooth(0.2, 1.4, x) : 0);
   const lift = (p: N3, k = 0): N3 => [p[0], Math.max(p[1], floor(p[0]) + k), p[2]];
   const limbs = o.limbs ?? 7, fine = o.fine ?? 0.8;
-  const trunk: number[] = [];
-  for (let i = 0; i <= 7; i++) { const f = i / 7, y = f * 1.7; trunk.push(Math.sin(f * 3) * 0.06, y - 0.15, Math.cos(f * 2) * 0.05, o.girth * (0.94 - 0.1 * f + 0.75 * Math.exp(-y * 3.2))); }
-  w.tube(trunk, o.core ? 6 : 16, bark, 0, 0, 0.85);
-  if (!o.core) for (let i = 0; i < 9; i++) { const a = i * 0.7 + r() * 0.3, l = o.girth * (1.02 + r() * 0.24); w.tube([Math.cos(a) * o.girth * 0.5, 0.85, Math.sin(a) * o.girth * 0.5, o.girth * 0.34, Math.cos(a) * o.girth * 0.95, 0.25, Math.sin(a) * o.girth * 0.95, o.girth * 0.27, Math.cos(a) * l, -0.22, Math.sin(a) * l, o.girth * 0.1], 6, vary(bark, r, 0.08), 0.01, 0, 0.7); }
-  const boughs: { p: N3; d: N3; t: number }[] = [];
+  // Smooth grey wood, as these figs have it: a short fluted foot running out into roots, then boughs that peel away from it one after another and stay round to the tips.
+  const boughs: { p: N3; d: N3; t: number }[] = [], trunk: number[] = [], top = 1.9, whole = !o.core;
+  for (let i = 0; i <= 7; i++) { const f = i / 7, y = f ** 1.3 * top; trunk.push(Math.sin(f * 3) * 0.06, y - 0.15, Math.cos(f * 2) * 0.05, o.girth * (0.98 - 0.12 * f + 0.7 * Math.exp(-y * 3))); }
+  if (whole) for (let i = 0, a = r() * 6; i < 7; i++) {
+    a += 0.9 + (r() - 0.5) * 0.5; const c = Math.cos(a), v = Math.sin(a), g = o.girth, l = g * (1.9 + r() * 1.1), bow = (r() - 0.5) * 0.5;
+    w.tube([c * g * 0.45, 0.95 + r() * 0.3, v * g * 0.45, g * 0.36, c * g * 0.8, 0.42, v * g * 0.8, g * 0.33, c * g * 1.25 - v * bow * 0.3, 0.1, v * g * 1.25 + c * bow * 0.3, g * 0.24, c * l * 0.85 - v * bow * 0.6, -0.04, v * l * 0.85 + c * bow * 0.6, g * 0.16, c * l * 1.15 - v * bow, -0.2, v * l * 1.15 + c * bow, g * 0.07], 7, vary(bark, r, 0.05), 0.01, 0, 0.72, { joint: true });
+  }
   for (let i = 0; i < limbs; i++) {
-    const az = (i / limbs) * 6.283 + (r() - 0.5) * 0.5, inner = i === limbs - 1, out = inner ? 0.12 : 0.42 + r() * 0.3, line: number[] = [], m = 13, long = 8.2 + r() * 1.1, wob = r() * 6;
-    let p: N3 = [Math.cos(az) * o.girth * 0.42, 1.2 + r() * 0.35, Math.sin(az) * o.girth * 0.42], d = norm(Math.cos(az) * out, 1, Math.sin(az) * out);
-    for (let q = 0; q <= m; q++) {
-      const f = q / m, t = o.girth * (0.56 - 0.42 * f) * (0.85 + 0.3 * r()); line.push(...p, t);
-      if (q > 2) boughs.push({ p: [...p], d: [...d], t });
-      const low = o.notch && p[0] > 0.5 && p[1] < 7.2;
-      d = norm(d[0] + (low ? -0.16 : Math.cos(az) * 0.05) + Math.sin(f * 9 + wob) * 0.09, d[1] + 0.02, d[2] + Math.sin(az) * 0.05 + Math.cos(f * 8 + wob) * 0.09);
-      p = [p[0] + (d[0] * long) / m, p[1] + (d[1] * long) / m, p[2] + (d[2] * long) / m];
+    const lead = i === 0, az = (i / limbs) * 6.283 + (r() - 0.5) * 0.5, out = lead ? 0.12 : 0.5 + r() * 0.34, foot = lead ? 7 : 3 + Math.floor(r() * 4), line: number[] = lead ? trunk.slice() : [], long = 9.4 - trunk[foot * 4 + 1] + r() * 0.8, wob = r() * 6, thick = lead ? trunk[31] : o.girth * (0.5 + r() * 0.16), goal = norm(Math.cos(az) * out, 1, Math.sin(az) * out);
+    let p: N3 = [trunk[foot * 4], trunk[foot * 4 + 1], trunk[foot * 4 + 2]], d: N3 = lead ? [0, 1, 0] : norm(goal[0] * 0.35, 1, goal[2] * 0.35), s = 0;
+    for (;;) {
+      const f = Math.min(1, s / long), t = Math.max(0.02, thick * ((1 - f) ** 0.7 * 0.86 + 0.14 * (1 - f) + 0.02) * (lead ? 1 : 0.65 + 0.35 * smooth(0, thick * 2.2, s)));
+      if (!lead || s) line.push(...p, t);
+      if (s > 1.6) boughs.push({ p: [...p], d: [...d], t });
+      if (f >= 1) break;
+      const step = Math.min(long - s, s < thick * 6 && whole ? Math.max(0.16, thick * 0.9) : 0.78), low = o.notch && p[0] > 0.5 && p[1] < 7.2, e = smooth(thick, thick * 7, s) * 0.32 * (step / 0.4), k = step / 0.65;
+      d = norm(d[0] + (goal[0] * (low ? 0.2 : 1.1) - d[0]) * e * smooth(3.2, 1.6, s) + (Math.sin(f * 9 + wob) * 0.1 + (low ? -0.16 : 0)) * k, d[1] + 0.03 * k, d[2] + (goal[2] * 1.1 - d[2]) * e * smooth(3.2, 1.6, s) + Math.cos(f * 8 + wob) * 0.1 * k);
+      s = Math.min(long, s + step); p = [p[0] + d[0] * step, p[1] + d[1] * step, p[2] + d[2] * step];
     }
-    w.tube(line, o.core ? 5 : 9, vary(bark, r, 0.12), o.core ? 0.06 : 0.004, 0, 0.8);
+    w.tube(line, o.core ? (lead ? 7 : 5) : lead ? 16 : 10, lead ? bark : vary(bark, r, 0.06), lead ? 0 : o.core ? 0.06 : 0.004, 0, lead ? 1 : 0.88, { flare: lead ? 0.9 : 0, joint: whole });
   }
   for (let i = 0; i < (o.core ? 8 : 46); i++) {
     const b = pick(boughs, r), az = Math.atan2(b.p[2], b.p[0]) + (r() - 0.5) * 1.8, l = 1.6 + r() * 3.2, d = norm(Math.cos(az), 0.55 + r() * 0.5, Math.sin(az)), e: N3 = [b.p[0] + d[0] * l, b.p[1] + d[1] * l, b.p[2] + d[2] * l];
     const off = norm(e[0], e[1] - o.mid, e[2]), far = Math.hypot(e[0], e[1] - o.mid, e[2]);
     if ((o.notch && e[0] > 0.9 && b.p[1] < 7.2) || far > reach(off) * 0.84) continue;
-    w.tube([...b.p, b.t * 0.6, (b.p[0] + e[0]) / 2 + (r() - 0.5) * 0.3, (b.p[1] + e[1]) / 2 - 0.15, (b.p[2] + e[2]) / 2 + (r() - 0.5) * 0.3, b.t * 0.42, ...e, 0.03], 5, vary(bark, r, 0.12), 0.03 + r() * 0.08, 0, 0.62);
+    w.tube([...b.p, b.t * 0.6, b.p[0] + b.d[0] * 0.25 + d[0] * 0.1, b.p[1] + b.d[1] * 0.25 + d[1] * 0.1, b.p[2] + b.d[2] * 0.25 + d[2] * 0.1, b.t * 0.55, (b.p[0] + e[0]) / 2 + (r() - 0.5) * 0.3, (b.p[1] + e[1]) / 2 - 0.15, (b.p[2] + e[2]) / 2 + (r() - 0.5) * 0.3, b.t * 0.42, ...e, 0.03], 5, vary(bark, r, 0.08), 0.03 + r() * 0.08, 0, 0.7);
   }
+  w.knit();
   for (let i = 0; i < w.count; i++) {
     const p: N3 = [w.p[i * 3], w.p[i * 3 + 1] - o.mid, w.p[i * 3 + 2]], l = Math.hypot(...p) || 1, deep = smooth(1.22, 0.9, l / reach([p[0] / l, p[1] / l, p[2] / l]));
-    w.k[i * 4] *= 1 - 0.94 * deep; for (let q = 0; q < 3; q++) w.c[i * 3 + q] *= 1 - 0.86 * deep;
+    w.k[i * 4] *= 1 - 0.8 * deep; for (let q = 0; q < 3; q++) w.c[i * 3 + q] *= 1 - 0.6 * deep;
   }
   const puffs = [...Array(o.puffs)].map((_, i) => {
     const y = 1 - (2 * (i + 0.5)) / o.puffs, a = i * 2.39996 + (r() - 0.5) * 0.35, l = Math.sqrt(1 - y * y), d = norm(Math.cos(a) * l + (r() - 0.5) * 0.1, y + (r() - 0.5) * 0.1, Math.sin(a) * l + (r() - 0.5) * 0.1), wide = 0.5 + r() * 0.42, e = reach(d) - wide * (o.core ? 0.55 + r() * 0.4 : 0.42 + r() * 0.5);
@@ -66,7 +71,7 @@ export const ficus = async (o: Ficus): Promise<Shape> => {
       const l = along + Math.sqrt(gap); if (l > e) { e = l; n = norm(d[0] * l - c[0], d[1] * l - c[1], d[2] * l - c[2]); }
     }
     const p = lift([d[0] * e, o.mid + d[1] * e, d[2] * e], 0.2), under = p[1] > o.mid + d[1] * e + 0.02 ? 1 : smooth(-0.2, -0.6, d[1]);
-    return { p, n: norm((n[0] * 0.75 + d[0] * 0.5) * (1 - 0.8 * under), (n[1] * 0.75 + d[1] * 0.5) * (1 - under) - 1.2 * under, (n[2] * 0.75 + d[2] * 0.5) * (1 - 0.8 * under)), ao: (0.2 + 0.7 * smooth(0, 0.13, e / base - 1)) * (0.5 + 0.5 * smooth(-0.75, 0.25, d[1])) * (1 - 0.2 * under), dim: 1 + 0.5 * under };
+    return { p, n: norm((n[0] * 0.75 + d[0] * 0.5) * (1 - 0.8 * under), (n[1] * 0.75 + d[1] * 0.5) * (1 - under) - 1.2 * under, (n[2] * 0.75 + d[2] * 0.5) * (1 - 0.8 * under)), ao: (0.32 + 0.58 * smooth(0, 0.13, e / base - 1)) * (0.5 + 0.5 * smooth(-0.75, 0.25, d[1])) * (1 - 0.2 * under), dim: 1 + 0.5 * under };
   });
   const area = puffs.map((p) => p.wide ** 1.7), sum = area.reduce((a, b) => a + b, 0);
   for (const [i, q] of puffs.entries()) {
@@ -77,7 +82,7 @@ export const ficus = async (o: Ficus): Promise<Shape> => {
       const face = Math.abs(s), deep = r() < 0.2 ? 0.45 + r() * 0.4 : 0.9 + r() * 0.16, sprig = !o.core && q.y > -0.1 && face > 0.75 && r() < 0.05, l = q.wide * deep * (sprig ? 1.22 : 1), at: N3 = [q.p[0] + v[0] * l, q.p[1] + v[1] * l, q.p[2] + v[2] * l];
       if (at[1] < floor(at[0]) - 0.2) continue;
       const out = norm(v[0] * 0.62 + q.d[0] * 0.7, v[1] * 0.62 + q.d[1] * 0.7, v[2] * 0.62 + q.d[2] * 0.7), tone = pick(sprig ? fresh : tints, r), t = vary([tone[0] * q.tint[0], tone[1] * q.tint[1], tone[2] * q.tint[2]], r, 0.13);
-      const ao = Math.max(0.16 + 0.34 * smooth(-0.2, -0.6, q.y), (0.1 + 0.9 * smooth(0.12, 0.92, face * deep)) * (0.5 + 0.5 * smooth(-0.75, 0.25, q.y)));
+      const ao = Math.max(0.3 + 0.2 * smooth(-0.2, -0.6, q.y), (0.24 + 0.76 * smooth(0.12, 0.92, face * deep)) * (0.5 + 0.5 * smooth(-0.75, 0.25, q.y)));
       w.spray({ at, dir: norm(out[0] * 0.75 + (r() - 0.5) * 1.5, out[1] * 0.6 + 0.4 + (r() - 0.5) * 1.3, out[2] * 0.75 + (r() - 0.5) * 1.5), out, size: o.size * (0.7 + r() * 0.55), cell: r() < fine ? pick(BOX, r) : pick(LAUREL, r), tint: t, rank: r(), ao, flex: 0.1 + (sprig ? 0.2 : 0), shine: 0.55, soft: 0.7, mid: true });
     }
   }
@@ -150,11 +155,11 @@ export const cloud = (o: Cloud): Shape => {
   for (let s = 0; s < o.stems; s++) {
     const turn = (s / o.stems) * 6.283 + r(), line: number[] = [], m = 12, high = o.high * (s ? 0.62 + r() * 0.3 : 0.92), tilt = o.stems > 1 ? 0.35 : 0.14;
     for (let i = 0; i <= m; i++) { const f = i / m; line.push(Math.cos(turn) * (tilt * o.wide * f + 0.1) + Math.sin(f * 6 + s) * 0.13, f * high - 0.1, Math.sin(turn) * (tilt * o.wide * f + 0.1) + Math.cos(f * 5 + s) * 0.13, (o.girth / Math.sqrt(o.stems)) * (1 - 0.65 * f) * (1 + 0.5 * Math.exp(-f * 9))); }
-    w.tube(line, 8, bark, 0, 0, 0.85);
+    w.tube(line, 9, bark, 0, 0, 0.85, { flare: 0.8, joint: true });
     const mine = Math.round(o.pads / o.stems);
     for (let k = 0; k < mine; k++) {
       const f = k === mine - 1 ? 1 : o.bare + (0.95 - o.bare) * (k / mine), j = Math.round(f * m) * 4, a = k * 2.4 + turn + r() * 0.5, l = k === mine - 1 ? 0 : o.wide * (0.5 + r() * 0.5) * (1.15 - f * 0.6), from: N3 = [line[j], line[j + 1], line[j + 2]], e: N3 = [from[0] + Math.cos(a) * l, Math.min(o.high, from[1] + l * 0.22 + 0.08), from[2] + Math.sin(a) * l];
-      if (l) w.tube([...from, line[j + 3] * 0.6, (from[0] + e[0]) / 2, (from[1] + e[1]) / 2 - 0.08, (from[2] + e[2]) / 2, line[j + 3] * 0.42, ...e, 0.02], 5, bark, 0.02, 0, 0.7);
+      if (l) w.tube([...from, line[j + 3] * 0.55, from[0] + Math.cos(a) * line[j + 3] * 1.1, from[1] + line[j + 3] * 1.7, from[2] + Math.sin(a) * line[j + 3] * 1.1, line[j + 3] * 0.55, (from[0] + e[0]) / 2, (from[1] + e[1]) / 2 - 0.08, (from[2] + e[2]) / 2, line[j + 3] * 0.42, ...e, 0.02], 6, bark, 0.02, 0, 0.75, { joint: true });
       pads.push({ p: e, wide: o.pad[0] + (o.pad[1] - o.pad[0]) * r() * (1.2 - f * 0.4) });
     }
   }
@@ -174,7 +179,7 @@ export const conifer = (o: Conifer): Shape => {
   const r = random(o.seed), w = new Weave(random(o.seed + 3)), tints = o.tints.map(hex), bark = hex(o.bark), line: number[] = [], turn = r() * 6;
   const at = (f: number): N3 => [Math.sin(f * 3 + turn) * 0.2 * f, f * o.high - 0.1, Math.cos(f * 2.5 + turn) * 0.2 * f], reach = (f: number) => { const h = (f - o.bare) / (1 - o.bare); return o.wide * Math.max(0.02, 1 - h) ** o.shape * (0.55 + 0.45 * smooth(0, 0.16, h)); };
   for (let i = 0; i <= 12; i++) { const f = i / 12; line.push(...at(f), Math.max(0.015, o.girth * (1 - f) ** 0.85 * (1 + 0.6 * Math.exp(-f * o.high * 1.5)))); }
-  w.tube(line, 8, bark, 0, 0, 0.7);
+  w.tube(line, 10, bark, 0, 0, 0.8, { flare: 0.8 });
   const side = [...Array(8)].map(() => 0.74 + r() * 0.42), sector = (a: number) => side[Math.floor((((a % 6.2832) + 6.2832) % 6.2832) / 0.7855) % 8], bumps = [...Array(30)].map(() => r() * 0.6 + 0.6);
   const rows = Math.round(o.high * 0.9) + 5;
   shell(w, rows, 13, tints[1], NEEDLE, 0.85, (d) => { const t = Math.acos(Math.max(-1, Math.min(1, d[1]))) / Math.PI, j = Math.round(t * rows), f = o.bare + (0.97 - o.bare) * (1 - t), p = at(f), k = Math.hypot(d[0], d[2]) || 1, a = Math.atan2(d[2], d[0]), b = bumps[(Math.abs(Math.round(a * 2.07)) * 7 + j * 11) % 30], l = j === 0 ? 0 : reach(f) * sector(a) * b * (j % 2 ? 0.8 + 0.16 * r() : 0.42) * (j === rows ? 0 : 1); return { p: [p[0] + (d[0] / k) * l, p[1] - l * (j % 2 ? 0.3 : 0.05), p[2] + (d[2] / k) * l], n: norm(d[0], j % 2 ? 0.75 : 0.2, d[2]), ao: j % 2 ? 0.8 : 0.3 }; });
@@ -219,9 +224,9 @@ const pole = (): Shape => { const w = new Weave(random(5)); w.tube([0, -0.1, 0, 
 
 export const nursery = async (k: number, rest: () => Promise<void> | undefined) => {
   const name: Record<string, number> = {}, shapes: Shape[] = [], near: number[] = [], add = (n: string, s: Shape, d: number) => { name[n] = shapes.length; shapes.push(s); near.push(d); };
-  const n = (v: number) => Math.round(v * k), wax = ["#6c7f66", "#5e725a", "#788a6f", "#536650"];
-  await rest(); add("ficus", await ficus({ seed: 71, mid: 9.7, wide: 8.2, up: 6.7, down: 6.6, girth: 0.62, puffs: 430, count: n(52000), size: 0.33, notch: true, tints: wax, bark: "#857d72" }), 24);
-  await rest(); add("ficusB", await ficus({ seed: 29, mid: 8.0, wide: 6.4, up: 5.4, down: 5.4, girth: 0.46, puffs: 300, count: n(26000), size: 0.33, notch: false, tints: ["#687a62", "#5b6d56", "#74856b"], bark: "#857d72" }), 22);
+  const n = (v: number) => Math.round(v * k), wax = ["#84946e", "#768762", "#92a07a", "#6b7c59"];
+  await rest(); add("ficus", await ficus({ seed: 71, mid: 9.7, wide: 8.2, up: 6.7, down: 6.6, girth: 0.62, puffs: 430, count: n(52000), size: 0.33, notch: true, tints: wax, bark: "#857d72" }), 36);
+  await rest(); add("ficusB", await ficus({ seed: 29, mid: 8.0, wide: 6.4, up: 5.4, down: 5.4, girth: 0.46, puffs: 300, count: n(26000), size: 0.33, notch: false, tints: ["#80906b", "#72835f", "#8d9b76"], bark: "#857d72" }), 32);
   const date = { bark: 0, barkTint: "#a99a88", cell: 0, tints: ["#8f9779", "#7f896c", "#9ca182", "#87896c"] };
   await rest(); add("date", palm({ ...date, seed: 3, high: 10.6, lean: 1.7, foot: 0.36, neck: 0.31, head: 0.58, per: 5, fronds: 96, long: 4.7, wide: 1.2, up: [1.45, -0.6], sag: 1.0, vee: 0.5, dead: 9, fruit: true }), 19);
   await rest(); add("queen", palm({ seed: 12, high: 8.6, lean: 0.9, foot: 0.17, neck: 0.12, head: 0.17, bark: 1, barkTint: "#a59b8c", per: 5, fronds: 25, long: 3.5, wide: 1.15, cell: 1, up: [1.4, -0.35], sag: 2.1, vee: 0.28, tints: ["#7f8f62", "#728257", "#8b9a6d"], dead: 3 }), 19);

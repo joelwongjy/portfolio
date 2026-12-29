@@ -5,7 +5,7 @@ import type { Build, Ctx, Part, Solid } from "../../core/types";
 import { plan } from "./beds";
 import { prune } from "./clear";
 import { nursery as flowers } from "./flowers";
-import { full, looks, want, wind } from "./look";
+import { full, looks, pile, want, wind } from "./look";
 import { smooth } from "./space";
 import { nursery as trees } from "./trees";
 import { Thicket } from "./weave";
@@ -40,7 +40,8 @@ export const build: Build = (ctx) => {
     const crowns = new Thicket(stock.shapes, tall, high.body, high.depth, full, want, ctx.camera, high.shade, 0.034), beds = new Thicket(list, low, under.body, under.depth, full, want, ctx.camera, under.shade, 0.065);
     crowns.name = "crowns"; beds.name = "beds";
     far.add(crowns); near.add(beds); thickets.push(crowns, beds);
-    for (const [name, turf] of Object.entries({ lawn, mulch })) { const m = new T.Mesh(turf.build(), ground[name as "lawn"]); m.name = name; m.receiveShadow = true; near.add(m); }
+    for (const [name, turf] of Object.entries({ lawn, mulch })) { const m = new T.Mesh(turf.build(), ground[name as "lawn"]); m.name = name; m.receiveShadow = true; near.add(m);
+      if (name === "lawn" && !ctx.low) near.add(pile(m.geometry, look.ground("grove/Grass001_color.webp", "grove/Grass001_normal.webp", 1.3, [68, 92, 40], "#4c6230", true, true))); }
   };
   let last = 0, echo = 0;
   return {

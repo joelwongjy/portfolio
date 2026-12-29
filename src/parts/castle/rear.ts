@@ -1,8 +1,8 @@
 import { FLOOR } from "../../core/castle-plan";
 import { along, arch, blend, dim, door, Frame, type Kit, rgb, type V2, type V3 } from "./kit";
 import { back, east, face, HALL, wall, west } from "./gate";
-import { DUSK, GOLD, IRON, OAK, OCHRE, PALE, PINK, PLANK, ROSE, STONE, TE, TRIM, TW } from "./plan";
-import { band, gilt, grow, hang, lantern, light, merlons, ogee, pane, pinnacle, shield, timberDoor } from "./trim";
+import { CORAL, DECK, DUSK, GOLD, IRON, IVORY, LIME, OAK, OCHRE, PALE, PLANK, STONE, TE, TEAL, TRIM, TW } from "./plan";
+import { band, emblem, grow, hang, lantern, light, merlons, ogee, pane, pinnacle, shield, timberDoor } from "./trim";
 
 const Z = -252.6, Z1 = -252.08, SPRING = 3.35, BAYS = [{ c: -2.45, h: 0.95, r: 1.76 }, { c: 0.35, h: 1.43, r: 2.38 }, { c: 3.065, h: 0.885, r: 1.76 }];
 export const COLUMNS: V2[] = [[1.3, Z + 0.26], [-1.98, Z + 0.26]];
@@ -63,16 +63,16 @@ export const porch = (k: Kit) => {
   merlons([...along(k, [5.0, Z], [0.95, Z], 5, 7.52, 0.02), ...along(k, [-1.5, Z], [-5.4, Z], 5, 7.52, 0.02), ...along(k, rim[0], [5.45, -252.2], 3, 7.52, 0.02), ...along(k, [-5.85, -252.2], rim[3], 3, 7.52, 0.02)], { h: 0.28, wide: 0.62, d: 0.21, cap: PALE });
 
   const B = R.at(0.29, 0, 0.36), wide = 1.08;
-  R.box("paint", 0.29 - wide, 0.29 + wide, 7.12, 7.9, 0, 0.36, PINK, { skip: "b" });
+  R.box("paint", 0.29 - wide, 0.29 + wide, 7.12, 7.9, 0, 0.36, LIME, { skip: "b" });
   R.box("paint", 0.29 - wide - 0.06, 0.29 + wide + 0.06, 7.88, 7.98, -0.1, 0.42, PALE, { skip: "b", worn: 0.02 });
   R.box("paint", 0.29 - wide - 0.07, 0.29 + wide + 0.07, 7.0, 7.14, -0.1, 0.45, TRIM, { skip: "b", worn: 0.02 });
   if (k.fine) band(B, "paint", [[-0.98, 7.24], [0.98, 7.24], [0.98, 7.8], [-0.98, 7.8]], 0.05, 0, 0.035, PALE);
-  const shades = [rgb(46, 66, 120), rgb(228, 220, 200), rgb(60, 58, 74)];
-  shades.forEach((c, i) => shield(B, (i - 1) * 0.6, 7.53, 0.4, 0.01, c, i === 1 ? rgb(70, 84, 120) : rgb(222, 206, 160), PALE, i, "paint"));
+  const shades = [TEAL, IVORY, CORAL];
+  shades.forEach((c, i) => shield(B, (i - 1) * 0.6, 7.53, 0.4, 0.01, c, i === 1 ? TEAL : IVORY, PALE, i, "paint"));
   for (const u of [-0.72, 0, 0.72]) for (const [y0, y1, d] of [[6.78, 7.0, 0.4], [6.58, 6.78, 0.29], [6.4, 6.58, 0.18]]) R.box("paint", 0.29 + u - 0.14, 0.29 + u + 0.14, y0, y1, 0, d, dim(TRIM, 0.96 + k.rnd() * 0.08), { worn: 0.025 });
   for (const u of [-1.32, 2.0]) {
     R.slab("paint", [[u - 0.27, 5.42], [u + 0.27, 5.42], [u + 0.27, 6.12], [u - 0.27, 6.12]], -0.02, 0.045, PALE);
-    gilt(R, u, 5.78, 0.19, 0.27, 0.05);
+if (k.fine) for (const p of emblem(0.24)) R.slab("gold", p.map(([a, b]): V2 => [u + a, 5.78 + b]), 0.04, 0.08, GOLD);
   }
   for (const u of [-4.55, 5.0]) lantern(R, u, 3.7, 1.75, 0.5);
   for (const u of [-2.45, 3.1]) lantern(R, u, 6.1, 0.95, 0.24);
@@ -102,7 +102,7 @@ export const porch = (k: Kit) => {
   const E = back(k, -252.05);
   light(E, -7.2, 2.0, 0.38, 3.0, 0.62, { trim: 0.16, kind: 1, mull: 1, bars: [0.5], w: 0.03 });
   const rake = back(k, -251.7), slope = (x: number) => 7.35 - (x - 5.5) * 0.5;
-  rake.slab("paint", [[-8.75, 5.3], [-5.5, 5.3], [-5.5, slope(5.5)], [-8.75, slope(8.75)]], -0.2, 0, PINK);
+  rake.slab("paint", [[-8.75, 5.3], [-5.5, 5.3], [-5.5, slope(5.5)], [-8.75, slope(8.75)]], -0.2, 0, LIME);
   rake.slab("paint", [[-8.8, slope(8.8) - 0.03], [-5.45, slope(5.45) - 0.03], [-5.45, slope(5.45) + 0.12], [-8.8, slope(8.8) + 0.12]], -0.26, 0.07, PALE);
   if (k.fine) for (let i = 0; i < 5; i++) { const x = 5.85 + i * 0.6; rake.box("paint", -x - 0.045, -x + 0.045, 5.3, slope(x), 0, 0.06, TRIM); const q = door(-x - 0.3, 5.75, slope(x + 0.3) - 0.55, 0.19, 0.24, 4); band(rake, "paint", q, 0.04, 0, 0.045, TRIM); }
   for (const x of [6.4, 7.5, 8.6]) { const q = rake.world(-x, 0, -0.1); pinnacle(k, q[0], q[2], slope(x), slope(x) + 0.22, slope(x) + 0.95, 0.075, PALE); }
@@ -111,5 +111,5 @@ export const porch = (k: Kit) => {
   band(D, "paint", [[0.52, 0], [0.52, 1.72], ...ogee(0, 1.72, 0.52, 0.5).slice(1, -1), [-0.52, 1.72], [-0.52, 0]], 0.24, -0.02, 0.1, (i) => dim(TRIM, 0.92 + ((i * 3) % 5) * 0.03), false);
   timberDoor(D, 0, 0.5, 1.7, 0.24, 0.04, PLANK);
   lantern(D, -0.98, 1.75, 1.05, 0.3);
-  k.lid("paint", [[-5.85, -249.3], [5.45, -249.3], [5.45, Z], [-5.85, Z]], 6.6, ROSE);
+  k.lid("paint", [[-5.85, -249.3], [5.45, -249.3], [5.45, Z], [-5.85, Z]], 6.6, DECK);
 };

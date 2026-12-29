@@ -1,7 +1,7 @@
 import { chromium } from "playwright-core";
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
-const b = await chromium.launch({ channel: "chrome", headless: true }), p = await b.newPage();
+const b = await chromium.launch({ channel: "chromium", headless: true }), p = await b.newPage();
 const face = (n, f) => `@font-face{font-family:${n};src:url(data:font/ttf;base64,${readFileSync(`refs/halls/fonts/${f}.ttf`).toString("base64")})}`;
 await p.setContent(`<style>${face("Righteous", "Righteous-Regular")}${face("Audiowide", "Audiowide-Regular")}${face("Bangers", "Bangers-Regular")}</style>`);
 p.on("pageerror", (e) => console.log("ERR", e.message));

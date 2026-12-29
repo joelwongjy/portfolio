@@ -1,4 +1,5 @@
 {
+ "light/sky.webp": "light/sky.webp",
  "road/bed_c.webp": "ride/road-bed_c.avif",
  "road/bed_n.webp": "ride/road-bed_n.avif",
  "road/grit.webp": "ride/road-grit.avif",
@@ -49,7 +50,6 @@
  "green/tex/short_bricks_floor_normal.webp": "ride/green-tex-short_bricks_floor_normal.avif",
  "green/tex/wood_chips_color.webp": "ride/green-tex-wood_chips_color.avif",
  "green/tex/wood_chips_normal.webp": "ride/green-tex-wood_chips_normal.avif",
- "upper/displays.webp": "ride/upper-displays.avif",
  "upper/tex/WoodSiding009_color.webp": "ride/upper-tex-WoodSiding009_color.avif",
  "upper/tex/WoodSiding009_normal.webp": "ride/upper-tex-WoodSiding009_normal.avif",
  "upper/tex/WoodSiding009_arm.webp": "ride/upper-tex-WoodSiding009_arm.avif",
@@ -94,5 +94,8 @@
  "ride/rider/rider.bin": "ride/rider-rider.pack",
  "ride/rider/rider-phone.bin": "ride/rider-rider-phone.pack",
  "shops/goods/goods.bin": "ride/shops-goods-goods.pack",
- "shops/shade.bin": "ride/shops-shade.pack"
+ "shops/shade.bin": "ride/shops-shade.pack",
+ "upper/front.webp": "ride/upper-front.avif",
+ "upper/back.webp": "ride/upper-back.avif",
+ "road/leaves.webp": "ride/road-leaves.avif"
 }

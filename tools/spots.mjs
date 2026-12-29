@@ -1,0 +1,5 @@
+// as played, at any places. node tools/spots.mjs prefix "<query>" x,z,h x,z,h …
+import {chromium} from 'playwright-core';const[,,pre,q,...at]=process.argv;const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:2});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,500)));
+await p.goto('http://localhost:5480/?'+q);await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(12000);
+for(const[i,a]of at.entries()){await p.evaluate(([x,z,h])=>{const r=window.game.ctx.ride;Object.assign(r,{x,z,heading:h,speed:0});r.dial=1},a.split(',').map(Number));await p.waitForTimeout(3500);await p.screenshot({path:`shots/${pre}-${i}.png`})}
+console.log(await p.evaluate(()=>window.game.ctx.scene.children.flatMap(g=>g.children).filter(o=>/near|far/.test(o.name)).map(o=>o.parent.name+'/'+o.name+':'+o.visible).join(' ')));await b.close();

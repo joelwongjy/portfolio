@@ -36,6 +36,7 @@ export const WORDS: Record<string, Word> = {
   drums: credit(["DRUMS", "HIP-HOP"], ["Practised", "Upstairs"]),
   openjio: credit(["OPEN", "JIO"], ["Supper", "Clubs"]),
   postgres: credit(["POST", "GRES"], ["Records", "Kept"]),
+  soda: board("LEMONADE CORNER", "#a3202a", "#fbf0dc"), jolly: board("BRIGHT MORNING BAKERY", "#f3ecdc", "#35566b"), market: board("MARKET HALL", "#28473f", "#f0dfb0"), terrace: board("MARIGOLD TERRACE", "#8d2f38", "#fbeedd"),
   tea: board("TEA ROOMS", "#2c4a44", "#ecd9a4"), hats: board("HATS & GLOVES", "#6e2429", "#f0dfb4"), candy: board("CONFECTIONS", "#f0dcc0", "#8d2f38"), books: board("BOOKBINDER", "#27385a", "#e8d4a0"), photo: board("PORTRAIT STUDIO", "#3b2c24", "#e6c98c", LIGHT), music: board("SHEET MUSIC", "#dfe3d2", "#2e4a3c"), clocks: board("CLOCKS MENDED", "#2f3b34", "#e8d6a6"), flowers: board("FLOWERS", "#7a8f74", "#f6efd9"), ices: board("ICES & SODAS", "#e9b9ad", "#6d2530", LIGHT), toys: board("TOYS & KITES", "#8c3a2c", "#f3e2b6"), glass: board("GLASS BLOWER", "#456a78", "#f3ead2"), coffee: board("COFFEE ROASTER", "#4a2f22", "#ebcf98"), bakery: board("BAKERY", "#efe3c4", "#4a3a6a"), bank: board("SAVINGS BANK", "#d9cfb8", "#3a332a", GOUDY), tailor: board("TAILOR", "#3a2a44", "#e6d0a0"), chemist: board("CHEMIST", "#2d5246", "#f0e4c0"),
   station: board("STATION", "#5b2a22", "#f1dfb0"), hall: board("CITY HALL", "#d8ccb2", "#40362b", GOUDY), fire: board("FIRE STATION No. 1", "#8a231f", "#f1dca6"), opera: board("OPERA HOUSE", "#e8dcc0", "#6a2a2c", LIGHT),
   clock,

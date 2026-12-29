@@ -15,9 +15,9 @@ export const prints = async () => {
     g.fillStyle = ink; g.fillText(text, x, y);
   };
   const GILT = "#d8a63c", lined = (w: number, h: number, paper: string, ink = GILT) => { g.fillStyle = paper; g.fillRect(0, 0, w, h); g.strokeStyle = ink; g.lineWidth = 4; g.strokeRect(9, 9, w - 18, h - 18); g.lineWidth = 1.5; g.strokeRect(17, 17, w - 34, h - 34); };
-  area("tender", 4, 4, 700, 190, () => { lined(700, 190, "#16402c"); say("DISNEYLAND", 88, 350, 78, GILT, "League Gothic", 9, "#5b1a14"); say("RAILROAD", 40, 350, 145, GILT, "League Gothic", 14); });
+  area("tender", 4, 4, 700, 190, () => { lined(700, 190, "#16402c"); say("LONGFIELD", 88, 350, 78, GILT, "League Gothic", 9, "#5b1a14"); say("RAILROAD", 40, 350, 145, GILT, "League Gothic", 14); });
   area("number", 712, 4, 190, 190, () => { g.fillStyle = "#6d1c16"; g.fillRect(0, 0, 190, 190); g.strokeStyle = GILT; g.lineWidth = 12; g.beginPath(); g.arc(95, 95, 80, 0, 7); g.stroke(); say("9", 150, 95, 100, GILT); });
-  area("name", 4, 202, 500, 90, () => { g.fillStyle = "#6d1c16"; g.fillRect(0, 0, 500, 90); g.strokeStyle = GILT; g.lineWidth = 5; g.strokeRect(6, 6, 488, 78); say("C.K. HOLLIDAY", 66, 250, 47, GILT, "League Gothic", 10); });
+  area("name", 4, 202, 500, 90, () => { g.fillStyle = "#6d1c16"; g.fillRect(0, 0, 500, 90); g.strokeStyle = GILT; g.lineWidth = 5; g.strokeRect(6, 6, 488, 78); say("A.B. HARTLEY", 66, 250, 47, GILT, "League Gothic", 10); });
   area("station", 4, 300, 1010, 110, () => { lined(1010, 110, "#1f3d33", "#efe3c4"); say("TOWN SQUARE", 78, 505, 58, "#f3e8cc", "League Gothic", 22); });
   area("board", 512, 202, 400, 90, () => { lined(400, 90, "#f0e7d0", "#5b2a22"); say("TRAINS EVERY FEW MINUTES", 34, 200, 47, "#3a2119", "League Gothic", 2); });
   const dial = (name: string, x: number, title: string, marks: string[], red = 0) => area(name, x, 420, 300, 300, () => {

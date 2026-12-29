@@ -198,3 +198,10 @@ cloth/m027.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided an
 cloth/m110.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
 cloth/m204.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
 cloth/m300.bin	Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+motion.bin	Microsoft Rocketbox Avatar Library, animations (starts, stops, turns, sitting down, standing up, hurt walks; reduced)	Microsoft	MIT	https://github.com/microsoft/Microsoft-Rocketbox
+motion.bin	100STYLE dataset, walks (single steps, moved onto another skeleton)	Ian Mason, Sebastian Starke, Taku Komura	CC BY 4.0	https://zenodo.org/records/8127870
+goods.bin	Baseball Cap (reduced, back strap added)	Scott VanArsdale	CC BY 4.0	https://sketchfab.com/3d-models/1c1d34d73fd94e6b9e8f82b1eb7194a0
+goods.bin	Fedora (reduced, recoloured)	Marko Korbun	CC BY 4.0	https://sketchfab.com/3d-models/eb46b3407c67491f98a13df1b86950fa
+goods.bin	straw boater hat w/ black silk ribbon (reduced, recoloured)	clairenicole22	CC BY 4.0	https://sketchfab.com/3d-models/cd78d72dca1748048c7badfbb2f4e06c
+goods.bin	CROCHET TOTE BAG (reduced, recoloured)	eeelabvisual	CC BY 4.0	https://sketchfab.com/3d-models/0f00fbad821d4c05b4a49b80fce3c46d
+goods.bin	Rattan Tote Bag (EMP (SBH) 27E) (reduced, recoloured)	eeelabvisual	CC BY 4.0	https://sketchfab.com/3d-models/961d44f110fb4aa8bc9b912edf32b176

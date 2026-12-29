@@ -15,7 +15,7 @@ for (;;) {
 let b;
 try {
   mkdirSync(resolve(out), { recursive: true });
-  b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
+  b = await chromium.launch({ channel: "chromium", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: 1440, height: 810 } });
   const seen = new Set();
   p.on("console", (m) => { const t = m.text().slice(0, 900); if (["error", "warning"].includes(m.type()) && !seen.has(t)) { seen.add(t); console.log(m.type(), t); } });

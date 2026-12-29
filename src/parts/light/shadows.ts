@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { LOW } from "../../core/low";
 import { SUN } from "../../core/tools";
 import type { Ctx } from "../../core/types";
 import type { LightSpace } from "./chunks";
@@ -21,7 +22,7 @@ const fit = (min: [number, number, number], max: [number, number, number], depth
   const space: LightSpace = { span: [s.x, s.y], depth, right, up, back };
   return { centre, space };
 };
-export const fineFit = fit([-9.5, 0, -50], [9.5, 11, 9], 110);
+export const fineFit = LOW ? fit([-27, 0, -47.5], [27, 9, 6.5], 260) : fit([-9.5, 0, -50], [9.5, 11, 9], 110);
 export const stillFit = { centre: fineFit.centre, space: { ...fineFit.space, span: [fineFit.space.span[0], fineFit.space.span[1] * 2] as [number, number] } };
 export const wideFit = fit([-75, 0, -190], [75, 14, 95], 420);
 export const parkFit = fit([-85, 0, -360], [132, 30, -60], 420);
@@ -97,10 +98,10 @@ export const buildShadows = (ctx: Ctx, group: T.Object3D) => {
     follow(p: T.Vector3) {
       const east = p.x > 30, ahead = 8 * T.MathUtils.smoothstep(p.x, 30, 45) * ctx.camera.getWorldDirection(view).x;
       away = east || p.z < (away ? -41 : -44) || p.z > (away ? 1 : 3) || Math.abs(p.x) > (away ? 11 : 13);
-      if (away) goal.set(east || p.z < -100 || p.z > 0 || Math.abs(p.x) > 10 ? p.x : 0, p.z + 20.5); else goal.set(0, 0);
+      if (LOW) { away = true; ctx.camera.getWorldDirection(view); goal.set(p.x + view.x * 13, p.z + view.z * 13 + 20.5); } else if (away) goal.set(east || p.z < -100 || p.z > 0 || Math.abs(p.x) > 10 ? p.x : 0, p.z + 20.5); else goal.set(0, 0);
       const turned = away ? goal.distanceTo(spot) >= 9 : spot.lengthSq() !== 0;
       if (turned) { spot.copy(goal); aim(still, spot.x, spot.y); }
-      if (turned || Math.abs(ahead - lean) > 0.25) { lean = ahead; aim(moving, spot.x + lean, spot.y); }
+      if (turned || Math.abs(ahead - lean) > 0.25) { lean = LOW ? 0 : ahead; aim(moving, spot.x + lean, spot.y); }
       return turned;
     },
     refresh(all = true) {

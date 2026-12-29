@@ -134,11 +134,11 @@ const tower = (s: Soup, lit: Soup) => {
   s.use({ c: "#ff2a45", rough: 0.4, glow: 3.2 });
   for (const d of [0.5, -0.5]) { const p = at(mid, d); for (const [i, j, k] of [[0, 1, -0.07], [1, 2, -0.07], [3, 4, 0.07], [4, 5, 0.07]]) s.bar([p[i][0], p[i][1] + k, p[i][2]], [p[j][0], p[j][1] + k, p[j][2]], 0.045); }
   s.use({ c: WHITE, rough: 0.5 }); s.hull([f(-0.8, 6.2, 0.3), f(0, 5.98, 0.3), f(0.8, 6.2, 0.3), f(0.8, 6.4, 0.3), f(-0.8, 6.4, 0.3)], [f(-0.8, 6.2, -0.3), f(0, 5.98, -0.3), f(0.8, 6.2, -0.3), f(0.8, 6.4, -0.3), f(-0.8, 6.4, -0.3)]);
-  s.use({ c: WHITE, rough: 0.5, mode: 2 });
-  for (const [x, w, top, cut, d, left] of [[0.33, 0.42, 16.6, 0.45, -0.05, 1], [-0.27, 0.3, 14.95, 0.35, -0.1, 0], [-0.42, 0.34, 13.7, 0.45, -0.4, 0]]) {
-    const q = (z: number): V[] => [f(x - w / 2, 7.3, d + z), f(x + w / 2, 7.3, d + z), f(x + w * 0.34, top - cut * left, d + z * 0.6), f(x - w * 0.36, top - cut * (1 - left), d + z * 0.6)];
-    s.hull(q(0.2), q(-0.2));
-  }
+  // a ring dial over the sign: hour ring, polar rod and a bead for the sun
+  const dial = (tilt: number, k: number): V => { const a = (k / 28) * Math.PI * 2; return f(Math.cos(a) * 1.15, 8.75 + Math.sin(a) * 1.15 * Math.cos(tilt), Math.sin(a) * 1.15 * Math.sin(tilt)); }, turn = Array.from({ length: 29 }, (_, k) => k);
+  s.use({ c: "#a4623c", rough: 0.5, mode: 7 }); s.pipe([f(0, 6.4, 0), f(0, 7.62, 0)], 0.13, 8);
+  s.use({ c: "#b98f45", rough: 0.35, mode: 7 }); s.pipe(turn.map((k) => dial(0, k)), 0.075, 6); s.pipe(turn.map((k) => dial(1.25, k)), 0.06, 6);
+  s.pipe([f(-0.95, 7.8, 0), f(0.95, 9.7, 0)], 0.045, 6); s.hull([f(-0.17, 8.75, 0.17), f(0, 8.58, 0.17), f(0.17, 8.75, 0.17), f(0, 8.92, 0.17)], [f(-0.17, 8.75, -0.17), f(0, 8.58, -0.17), f(0.17, 8.75, -0.17), f(0, 8.92, -0.17)]);
 };
 
 const gate = (s: Soup) => {
@@ -196,18 +196,15 @@ const fold = (s: Soup, f: Frame, count: number, w: number, deep: number, way: nu
     s.bar(p(0.5, 0.6, -0.04), f(x + way * w * 0.56, -1.6, -deep * 0.1), 0.16);
   }
 };
+// the meridian mark: a stone needle that the transit instrument in the dome is set by
 export const pylon = (s: Soup) => {
-  const f = spun([159.4, 0, -147.2], 31), blade = (rows: number[][]) => {
-    const ring = ([y, a, b, d, skew = 0]: number[]): V[] => [f(a, y - skew, d), f(b, y, d), f(b, y, -d), f(a, y - skew, -d)];
-    for (let i = 0; i < rows.length - 1; i++) { const [p, q] = [ring(rows[i]), ring(rows[i + 1])]; for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; s.quad(p[k], p[j], q[j], q[k]); } }
-    s.poly(ring(rows[rows.length - 1]));
-  };
-  s.use({ c: WHITE, rough: 0.5, mode: 2 });
-  blade([[0, -1.4, -0.72, 0.28], [2, -1.12, -0.5, 0.27], [4, -0.92, -0.32, 0.26], [6, -0.72, -0.17, 0.24], [8, -0.65, -0.09, 0.22], [13, -0.6, -0.1, 0.19], [17.4, -0.55, -0.12, 0.16, 0.45]]);
-  blade([[16.9, -0.34, -0.12, 0.1], [21, -0.26, -0.14, 0.05, 0.3]]);
-  blade([[0, 0.72, 1.4, 0.28], [2, 0.54, 1.18, 0.27], [4, 0.4, 1.0, 0.26], [6, 0.3, 0.84, 0.24], [8, 0.28, 0.78, 0.22], [12, 0.3, 0.66, 0.18], [14.5, 0.34, 0.62, 0.14, -0.4]]);
-  slab(s, f, -0.14, 0.34, 12.15, 12.8, -0.09, 0.09); slab(s, f, -0.3, 0.42, 5.1, 5.3, -0.09, 0.09);
-  s.use({ c: "#d7d5ce", rough: 0.4 }); s.pipe([f(0.08, 0, 0), f(0.08, 7.1, 0)], 0.045, 8);
+  const f = spun([159.4, 0, -147.2], 31), square = (rows: [number, number][]) => { for (let i = 0; i < rows.length - 1; i++) { const at = ([w, y]: [number, number]): V[] => [f(-w, y, w), f(w, y, w), f(w, y, -w), f(-w, y, -w)], [p, q] = [at(rows[i]), at(rows[i + 1])]; for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; s.quad(p[k], p[j], q[j], q[k]); } } };
+  s.use({ c: "#a99f8f", rough: 0.85, mode: 2 }); square([[1.12, 0], [1.12, 0.5], [0.94, 0.56], [0.94, 1.05], [0.78, 1.15]]);
+  s.use({ c: "#e9dcc2", rough: 0.75, mode: 2 }); square([[0.7, 1.12], [0.62, 4.2]]); square([[0.6, 4.9], [0.42, 11.6]]);
+  s.use({ c: "#223763", rough: 0.3, mode: 8 }); square([[0.64, 4.24], [0.63, 4.86]]);
+  s.use({ c: "#a4623c", rough: 0.5, mode: 7 }); square([[0.62, 4.16], [0.7, 4.18], [0.7, 4.26], [0.6, 4.28]]); square([[0.6, 4.84], [0.69, 4.86], [0.69, 4.94], [0.58, 4.98]]); square([[0.42, 11.55], [0.52, 11.6], [0.52, 11.74], [0.02, 12.9]]);
+  s.use({ c: "#b98f45", rough: 0.35, mode: 7 }); s.bar(f(0, 1.15, 0.7), f(0, 4.15, 0.625), 0.07, 0.05); s.bar(f(0, 4.95, 0.6), f(0, 11.55, 0.425), 0.07, 0.05);
+  s.pipe(Array.from({ length: 17 }, (_, k): V => { const a = (k / 16) * Math.PI * 2; return f(Math.cos(a) * 0.4, 13.3 + Math.sin(a) * 0.4, 0); }), 0.05, 5); s.pipe([f(0, 12.8, 0), f(0, 14.1, 0)], 0.035, 5);
 };
 
 const HIGH = 7.35, PASS: Q[] = [[141.2, -117.4], [139.8, -114.2], [138, -110.8], [131, -102.6], [124, -96.2], [115.6, -87.6], [114, -83], [115.6, -78.2], [117.4, -75.2]];

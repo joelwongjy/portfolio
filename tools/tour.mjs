@@ -1,0 +1,8 @@
+// real-time look at the awkward cases: evening, night, on foot, monorail. node tools/tour.mjs prefix "<query>"
+import {chromium} from 'playwright-core';const[,,pre,q='']=process.argv;
+const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:2});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:5480/?'+q);await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(8000);
+const fps=()=>p.evaluate(()=>new Promise(d=>{const a=[];let l=performance.now(),s=l;const f=n=>{a.push(n-l);l=n;n-s<4000?requestAnimationFrame(f):(a.shift(),a.sort((x,y)=>x-y),d(`fps ${(1000*a.length/a.reduce((x,y)=>x+y)).toFixed(0)} p95 ${a[Math.floor(a.length*.95)].toFixed(1)} worst ${a.at(-1).toFixed(0)} scale ${window.game.ctx.parts.light.stats().scale.toFixed(2)}`))};requestAnimationFrame(f)}));
+const put=(x,z,h)=>p.evaluate(([x,z,h])=>{Object.assign(window.game.ctx.ride,{x,z,heading:h,speed:0})},[x,z,h]);
+for(const[n,at,hour]of [['castle',[0,-196,0],null],['fantasy',[0,-292,0],null],['west',[-30,-170,-1.57],null],['dusk',[1.9,-8,0],1],['night',[1.9,-8,0],2]]){await put(...at);if(hour)await p.evaluate(h=>window.game.ctx.parts.light.hour(h),hour);await p.waitForTimeout(hour?9000:3000);await p.keyboard.down('w');console.log(n,await fps());await p.screenshot({path:`shots/${pre}-${n}.png`});await p.keyboard.up('w')}
+await b.close();

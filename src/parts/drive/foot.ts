@@ -10,6 +10,7 @@ import { makeLeap } from "./leap";
 import type { Relief } from "./relief";
 
 export const BODY = 0.24;
+export const LET = 0.4;
 const EYE = 1.6, STEP = 0.35, REACH = 0.62, WALK = 1.5, RUN = 3, SPRINT = 4.7;
 type P = [number, number];
 type Stand = { floor: Floor | null; x: number; y: number; z: number };
@@ -19,11 +20,13 @@ type Stance = { hip: P3; feet: [P3, P3]; yaw: number; hands: Pair };
 export type Pull = { go: number; turn: number; run: boolean; strafe: boolean; dx: number; dy: number };
 
 const WORDS: Record<string, string> = {
-  "monorail.driver": "Drive", "monorail.desk": "Run the platform", "mover.desk": "Run the PeopleMover", "orbit.desk": "Run the rockets", "carousel.desk": "Run the carousel", "spins.desk": "Run Dumbo", "spins.cups": "Run the cups", "sled.desk": "Run the sleds", "mine.desk": "Run the mine train",
+  "monorail.driver": "Drive", "monorail.desk": "Run the platform", "mover.desk": "Run the moving seats", "orbit.desk": "Run the Planet Wheel", "carousel.desk": "Run the carousel", "spins.desk": "Run the herons", "spins.cups": "Run the cups", "sled.desk": "Run the sleds", "mine.desk": "Run the mine train",
   "course.car": "Drive", "wheels.carriage": "Drive", "wheels.omnibus": "Drive", "river.wheel": "Take the wheel", "rails.cab": "Drive", "subs.helm": "Take the helm", "jungle.boat": "Take the boat", "carousel.horse": "Ride", "launch.desk": "Run the launch desk",
 };
 const OUT = ["course.car", "wheels.carriage", "wheels.omnibus", "carousel.horse"];
 const SEAT = [0.672, 0.365, 0.212, -0.17], TILLER = [0.178, 0.997, -0.522];
+// time, then where the hand is from the hip: right, up, ahead
+const TOSS = [[0, 0.26, 0.12, 0.16], [0.1, 0.34, 0.36, 0.02], [0.26, 0.32, 0.8, -0.3], [0.32, 0.3, 0.92, -0.08], [0.4, 0.14, 0.82, 0.44], [0.54, -0.04, 0.34, 0.5], [0.7, -0.02, 0.08, 0.34], [0.95, 0.24, -0.04, 0.12]];
 const HIDE = ["legs", "sleeveL", "sleeveR", "shirt", "watch", "band", "handL", "handR", "ghost"];
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -67,7 +70,7 @@ const press = (x: number, z: number, list: Solid[]): P => {
   return [x, z];
 };
 
-export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number, z: number, reach: number) => string | null; relief: Relief; solid: (x: number, y: number, z: number) => boolean; heard: (what: "jump" | "land" | "grab" | "splash", hard: number) => void }) => {
+export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number, z: number, reach: number) => string | null; relief: Relief; solid: (x: number, y: number, z: number) => boolean; heard: (what: "jump" | "land" | "grab" | "splash", hard: number) => void; lying?: () => "" | "up" | "over"; lift?: () => number; bars?: () => [P3, P3] }) => {
   const pushed = new Map<Control, number>();
   const rig = new T.Object3D(), view = new T.Object3D(), v = new T.Vector3(), back = new T.Matrix4(), dir = new T.Vector3();
   rig.name = "feet";
@@ -79,6 +82,9 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
   let goal: { a: Act; at: V3; t: number; best: number; stuck: number; done: (a: Act) => void } | null = null;
   let fallen: { t: number; long: number; from: P3 } | null = null;
   let shiftOver: { t: number; long: number; from: Stance; high: number } | null = null, press0: { t: number; at: V3; push: () => void; a: Act; done: (a: Act) => void } | null = null;
+  /** the throw: the arm goes back over the shoulder, comes through, and lets go at `LET` */
+  let tossing: number | null = null;
+  let righting: { t: number; long: number; a: Act; done: (a: Act) => void } | null = null;
   let grips: { c: Control; o: T.Object3D; at: T.Vector3; own: boolean }[] = [], lens = 0, worn: boolean | null = null, touching: { c: Control; t: number } | null = null;
   const tipQ = new T.Quaternion(), tipY = new T.Quaternion(), tipM = new T.Matrix4(), UPWARD = new T.Vector3(0, 1, 0), UPWARD2 = new T.Vector3();
   const slip = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -391,6 +397,29 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     s.mode = "ride";
     return false;
   };
+  type Hurt = { mine: { x: number; z: number; yaw: number; f: { p: Float32Array }; hurry: number; state: string } | null; limp: () => number; tumble: (blow: { fx: number; fz: number; speed: number; off: number }, dt: number) => unknown };
+  const hurt = () => (ctx.parts.people as unknown as { hurt?: Hurt | null } | undefined)?.hurt ?? null;
+  /** Thrown off at speed. The body falls by itself; whoever plays gets it back once it stands. */
+  const crash = (speed: number, off: number, dt: number) => {
+    const h = hurt(), { ride } = ctx, way = Math.sign(ride.speed) || 1;
+    if (s.mode !== "ride" || !h || h.mine) return false;
+    const from = stance().hip, was = pose(), y = world().height(ride.x, ride.z), [fx, fz] = ahead(ride.heading);
+    if (!h.tumble({ fx: fx * way, fz: fz * way, speed, off }, dt)) return false;
+    s.mode = "foot"; s.at = { floor: null, x: ride.x, y, z: ride.z }; ctx.scene.add(rig);
+    Object.assign(s, { yaw: was.yaw, pitch: 0, feet: y, tall: EYE, pace: 0, wish: 0, real: 0, spin: 0, face: ride.heading });
+    glide(was, null, s.at.x, y + s.tall, s.at.z, s.yaw, 0);
+    shiftOver = null; fallen = { t: 0, long: 1e9, from };
+    Object.assign(ride, { on: false, speed: 0, throttle: 0, horn: 0 });
+    if (ctx.parts.scooter?.eye !== view) home = ctx.parts.scooter?.eye ?? null;
+    if (ctx.parts.scooter) ctx.parts.scooter.eye = view;
+    return true;
+  };
+  const tumbling = (pull: Pull) => {
+    const v = hurt()?.mine;
+    if (v) { const y = world().height(v.x, v.z); s.at = { floor: null, x: v.x, y, z: v.z }; s.feet = y; if (v.state === "steady") s.face = wrap(v.yaw - Math.PI); if (Math.abs(pull.go) + Math.abs(pull.turn) > 0.3 || pull.run) v.hurry = 2; return; }
+    fallen = null; const on = land(s.at.x, s.at.y, s.at.z, null, true);
+    if (on) shift(on, [s.at.x, s.at.y, s.at.z]);
+  };
   const spill = () => {
     if (s.mode !== "ride") return false;
     const from = stance().hip;
@@ -433,7 +462,9 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
   const leave = () => {
     const { spot } = s;
     if (!spot || !spot.free()) return false;
-    const from = pose(), was = stance(), [x, y, z] = out(spot.frame, ...spot.from), on = land(x, y, z, null, true);
+    const from = pose(), was = stance(), [x, y, z] = out(spot.frame, ...spot.from); let on = land(x, y, z, null, true), drops = false;
+    if (!on && spot.kind === "seat") on = land(...out(spot.frame, -spot.from[0], spot.from[1], spot.from[2]), null, true);
+    if (!on && spot.kind === "seat" && world().height(x, z) > -0.3 && y > world().height(x, z)) { on = { floor: null, x, y, z }; drops = true; }     // no footing beside it: over the edge and down
     if (!on) return false;
     quit();
     s.mode = "foot";
@@ -445,6 +476,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     Object.assign(s, { yaw: wrap(from.yaw - turnOf(frame)), pitch: 0, feet: on.y, tall: on.floor?.eye ?? EYE, face: (spot.kind === "seat" ? away : was.yaw) - turnOf(frame) });
     settleInto(was, spot.kind === "seat" ? 1.05 : 0.4, spot.kind === "seat" ? 0.1 : 0);
     glide(from, frame, on.x, on.y + s.tall, on.z, s.yaw, 0);
+    if (drops) { up.safe = [x, world().height(x, z), z]; up.loft = { vy: 0, vx: 0, vz: 0, down: false, peak: on.y, t: 0.1, dip: 0, wet: 0 }; }
     return true;
   };
 
@@ -476,7 +508,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
   };
   const choose = (): Act | null => {
     const { ride } = ctx;
-    if (goal || shiftOver || press0 || fallen || up.feat || up.climb || (up.loft && !up.loft.down)) return null;
+    if (goal || shiftOver || press0 || fallen || righting || up.feat || up.climb || (up.loft && !up.loft.down)) return null;
     if (s.mode === "spot") return s.spot!.free() ? { kind: "leave", words: s.spot!.kind === "seat" ? "Get up" : "Step away" } : { kind: "wait", words: "Still moving" };
     const at = here();
     if (s.mode === "ride") {
@@ -494,7 +526,8 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     if (gate) return { kind: "gate", words: "Open", gate };
     const deed = deedNear();
     if (deed) return { kind: "do", words: deed.words()!, deed };
-    if (Math.hypot(ride.x - at[0], ride.z - at[2]) < 2 && Math.abs(world().height(ride.x, ride.z) - at[1]) < 0.8) return { kind: "on", words: "Ride" };
+    // after a fall it may lie a few steps off: it is still offered, and one walks over to it
+    if (Math.hypot(ride.x - at[0], ride.z - at[2]) < (hands.lying?.() ? 5 : 2) && Math.abs(world().height(ride.x, ride.z) - at[1]) < 0.8) return { kind: "on", words: hands.lying?.() === "over" ? "Pick up the scooter" : "Ride" };
     const id = s.at.floor ? null : hands.door(at[0], at[2], 0.62);
     return id ? { kind: "look", words: "Look in", id } : null;
   };
@@ -505,7 +538,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
   const at0 = (l: Ladder) => Math.abs(here()[1] - l.at[1]) > 1.5;
   const act = (a: Act | null, done: (a: Act) => void) => {
     s.crouch = false;
-    if (!a || goal || shiftOver || press0 || fallen) return;
+    if (!a || goal || shiftOver || press0 || righting || fallen) return;
     if (a.kind === "off") return void (getOff(a.lot) && done(a));
     if (a.kind === "leave") return void (leave() && done(a));
     if (a.kind === "look") return done(a);
@@ -528,7 +561,8 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     if (a.kind === "take") {
       if (!a.spot!.free()) return;
       take(a.spot!);
-    } else getOn();
+    } else if (hands.lying?.()) return void (righting = { t: 0, long: hands.lift!(), a, done });
+    else getOn();
     done(a);
   };
 
@@ -545,14 +579,14 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     }
     const out3 = lens > 0.5, free = pull.strafe || out3;
     if (!free) s.yaw = wrap(s.yaw + pull.turn * dt * 1.9);
-    const side = free ? -pull.turn : 0, size = Math.max(1, Math.hypot(pull.go, side)), want = s.crouch && !goal ? 1.05 : pull.run && !goal ? RUN + (SPRINT - RUN) * s.burst * s.burst * (3 - 2 * s.burst) : WALK, aloft = Boolean(up.loft && !up.loft.down) || Boolean(up.feat);
+    const side = free ? -pull.turn : 0, size = Math.max(1, Math.hypot(pull.go, side)), want = s.crouch && !goal ? 1.05 : pull.run && !goal ? RUN + (SPRINT - RUN) * s.burst * s.burst * (3 - 2 * s.burst) : WALK, sore = 1 - 0.4 * (hurt()?.limp() ?? 0), aloft = Boolean(up.loft && !up.loft.down) || Boolean(up.feat);
     let go = (pull.go * (pull.go < 0 && !out3 ? 0.7 : 1)) / size, by = (side * (out3 ? 1 : 0.85)) / size, aim: P | null = null;
     if (goal) {
       const [tx, , tz] = into(frameOf(s.at.floor), ...goal.at), [ex, ez] = [tx - s.at.x, tz - s.at.z], far = Math.hypot(ex, ez);
       goal.t += dt;
       goal.stuck = far < goal.best - 0.01 ? 0 : goal.stuck + dt;
       goal.best = Math.min(goal.best, far);
-      if (far < 0.09 || goal.t > 2.4 || goal.stuck > 0.4) {
+      if (far < 0.09 || goal.t > (goal.a.kind === "on" && hands.lying?.() ? 5 : 2.4) || goal.stuck > 0.4) {
         commit();
         s.pace = s.real = s.wish = s.spin = 0;
         return;
@@ -560,7 +594,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
       aim = [ex / far, ez / far];
       go = Math.min(1, 0.35 + far * 1.4);
       by = 0;
-    } else if (shiftOver || press0 || fallen || up.feat) go = by = 0;
+    } else if (shiftOver || press0 || righting || fallen || up.feat) go = by = 0;
     const push = Math.hypot(go, by), arc = out3 && !goal, still = s.pace < 0.35;
     const [sn, cs] = [Math.sin(s.yaw), Math.cos(s.yaw)], way: P | null = push ? aim ?? [(-sn * go + cs * by) / push, (-cs * go - sn * by) / push] : null;
     const off0 = way ? wrap(Math.atan2(-way[0], -way[1]) - s.face) : 0, gap = Math.abs(off0);
@@ -572,7 +606,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     const turnBy = s.spin * dt;
     s.face = wrap(s.face + (way && Math.abs(turnBy) > Math.abs(off0) && turnBy * off0 > 0 ? off0 : turnBy));
     const lined = arc && way ? clamp(1.35 - Math.abs(off0) / 1.25, still ? 0 : s.pivot ? 0.1 : 0.25, 1) : 1, rise = goal ? 30 : s.pivot ? 18 : push ? 13 : 14 - 7 * s.burst;
-    s.wish += (want * push * lined - s.wish) * (1 - Math.exp(-dt * rise));
+    s.wish += (want * sore * push * lined - s.wish) * (1 - Math.exp(-dt * rise));
     s.pace += (s.wish - s.pace) * (1 - Math.exp(-dt * (goal ? 9 : s.pivot ? 16 : push ? 11 : 13 - 6 * s.burst)));
     s.run = pull.run && push > 0.5;
     if (s.pace > 0.02 && (way || arc)) {
@@ -600,9 +634,12 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     s.tall += ((s.at.floor?.eye ?? EYE) - s.tall) * (1 - Math.exp(-dt * 6));
   };
   const update = (dt: number, pull: Pull, moving: Solid[]) => {
+    if (tossing !== null && (tossing += dt) > 0.95) tossing = null;
     if (touching && (touching.t -= dt) <= 0) touching = null;
     if (shiftOver && (shiftOver.t += dt) >= shiftOver.long) shiftOver = null;
     if (fallen && (fallen.t += dt) >= fallen.long) fallen = null;
+    if (fallen && fallen.long > 1e8) tumbling(pull);
+    if (righting && (righting.t += dt) >= righting.long + 0.25) { const { a, done } = righting; righting = null; getOn(); done(a); }
     if (press0) {
       const was = press0.t;
       press0.t += dt;
@@ -690,7 +727,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     dir.set(0, 0, -1).transformDirection(view.matrixWorld);
     return { x: v.x, y: v.y, z: v.z, yaw: Math.atan2(-dir.x, -dir.z) };
   };
-  const pivot = new T.Vector3();
+  const pivot = new T.Vector3(), near = new T.Vector3(), follow = new T.Vector3();
   const embody = (weight: number, seen: boolean) => {
     lens = weight;
     const hero = ctx.parts.people?.hero as Hero | undefined, m = mixed(), bare = weight <= 0.35 && s.mode !== "foot", show = Boolean(hero) && (seen || bare);
@@ -705,6 +742,7 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     if (act0) Object.assign(hero, { seat: { hip: act0.hip, back: act0.back, feet: act0.feet }, hands: act0.hands });
     hero.low = walks && s.mode === "foot" ? Math.min(1, s.low + (up.loft?.dip ?? 0) * 0.8) : 0;
     hero.spill = fallen;
+    hero.ride = s.mode === "ride" && !m.moving && !ctx.calm ? { v: ctx.ride.speed, bump: ctx.ride.bump } : null;
     hero.nod = hero.seat && hero.hands[0]?.fist === "open" && !hero.hands[0].lap ? -0.24 : 0;
     hero.tip = null;
     if (hero.seat && s.mode === "spot" && s.spot?.frame && !m.moving) {
@@ -719,6 +757,13 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
         hero.tip = tipM.makeRotationFromQuaternion(tipQ).setPosition(v.set(-a[0], -a[1], -a[2]).applyQuaternion(tipQ).add(UPWARD2.set(...a)));
       }
     }
+    const v0 = fallen && fallen.long > 1e8 ? hurt()?.mine : null;
+    if (v0) { // the camera stays with the body, not with where the scooter was
+      const p = v0.f.p; hero.spill = null; hero.x = v0.x; hero.z = v0.z; hero.yaw = v0.yaw; if (v0.state === "steady") hero.pace = 0;
+      follow.set(p[0], Math.max(p[1] + 0.35, s.feet + 0.62), p[2]); near.lerp(follow, near.distanceTo(follow) > 4 ? 1 : 0.16); pivot.copy(near); hero.look = 0; hero.hands = [null, null];
+      return { pivot, k: 1, moving: false };
+    }
+    near.copy(pivot);
     if (fallen) {
       const soft = (q: number) => { const t = clamp(q, 0, 1); return t * t * (3 - 2 * t); }, k = soft(fallen.t / 0.46), low = soft(fallen.t / 0.6) * (1 - soft((fallen.t - fallen.long + 1.25) / 1.15));
       hero.x = fallen.from[0] + (hero.x - fallen.from[0]) * k;
@@ -728,6 +773,21 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
     if (walks && s.mode === "foot") {
       const { floor, y } = s.at, w = world();
       hero.ground = up.loft ? (x, z) => { const h = hands.relief.top(x, z, 0.06, y + 0.4); return h > y - 0.4 ? h : hero.y; } : floor ? (x, z) => { const [lx, , lz] = into(floor.frame, x, y, z); return inside(lx, lz, floor.edge) ? out(floor.frame, lx, top(floor, lx, lz), lz)[1] : hero.y; } : (x, z) => { const h = w.height(x, z); return Math.abs(h - y) < STEP ? h : hero.y; };
+    }
+    if (righting) { // bends down, takes the bars and the seat, and heaves it back onto its wheels
+      const w = Math.sin(Math.PI * clamp(righting.t / righting.long, 0, 1)), at = hands.bars!();
+      s.face = wrap(s.face + wrap(Math.atan2(m.hip[0] - ctx.ride.x, m.hip[2] - ctx.ride.z) - s.face) * 0.16);
+      hero.low = Math.max(hero.low, 0.75 * Math.min(1, w * 1.4) * (1 - 0.6 * clamp(righting.t / righting.long, 0, 1)));
+      hero.hands = at.map((p) => ({ at: p, fist: "grip" })) as Pair;
+    }
+    if (tossing !== null && !fallen && !m.moving && !righting && !press0) {
+      ctx.camera.getWorldDirection(dir);
+      const t = tossing, to = Math.atan2(-dir.x, -dir.z), turned = s.mode === "foot" ? turnOf(frameOf(s.at.floor)) : 0;
+      if (s.mode === "foot" && t < LET + 0.15) s.face = wrap(s.face + wrap(to - turned - s.face) * 0.22);
+      const d = clamp(wrap(to - m.yaw), -1.2, 1.2), [ax, az] = ahead(m.yaw + d), key = TOSS.findIndex((k) => k[0] > t), a = TOSS[Math.max(0, key - 1)], b = TOSS[key < 0 ? TOSS.length - 1 : key], q = clamp((t - a[0]) / (b[0] - a[0] || 1), 0, 1), e = q * q * (3 - 2 * q), [, r, h, f] = a.map((n, i) => n + (b[i] - n) * e);
+      const high = m.hip[1] + (hero.seat ? 0 : -0.3 * s.low), end: P3 = [m.hip[0] - az * r + ax * f, high + h, m.hip[2] + ax * r + az * f];
+      hero.hands[1] = { at: end, bar: [az, 0, -ax], fwd: t < 0.24 ? [ax * -0.5, 0.86, az * -0.5] : t < LET ? [ax * 0.5, 0.86, az * 0.5] : [ax * 0.86, -0.5, az * 0.86], aim: 0.7, cock: 0, fist: t < LET ? "grip" : "open" };
+      hero.rush += t < 0.26 ? -1.6 : t < 0.6 ? 2.6 : 0;
     }
     if (press0 && press0.t < 0.7) {
       const g = press0.at;
@@ -743,6 +803,6 @@ export const makeFoot = (ctx: Ctx, world: () => World, hands: { door: (x: number
   };
   const point = (a: Act): V3 | null => (a.kind === "gate" ? a.gate!.at : a.kind === "do" ? a.deed!.at : a.kind === "climb" ? [a.ladder!.at[0], here()[1] + 1.1, a.ladder!.at[2]] : a.kind === "on" ? [ctx.ride.x, here()[1] + 0.95, ctx.ride.z] : a.kind === "take" ? ((p) => [p[0], p[1] - 0.45, p[2]] as V3)(out(a.spot!.frame, ...a.spot!.eye)) : null);
   const under = (x: number, z: number) => (s.mode === "ride" || !s.at.floor ? world().height(x, z) : -9);
-  return { s, embody, under, point, outside: (p: Spot) => Boolean(p.chase && !p.chase.seat) || p.view === "out" || OUT.includes(p.id), spill, jump, scan: (x: number, y: number, z: number, yaw: number) => leap.scan(x, y, z, yaw, flat), crouch: () => { if (s.mode === "foot" && !up.feat && !up.climb) s.crouch = !s.crouch; }, leap: up, get rise() { return up.loft || s.at.floor ? s.at.y - world().height(...(out(frameOf(s.at.floor), s.at.x, 0, s.at.z).filter((_, i) => i !== 1) as [number, number])) : 0; }, busy: () => Boolean(goal || shiftOver || press0 || fallen || up.feat || up.climb), world: place, view, support, reach, out, land: (to: Stand) => { up.loft = up.feat = up.climb = null; shift(to, null); }, update, choose, act, here, home: goHome, steer, named, work, pick, pushed, aimed, spotNear, get height() { return s.at.y; } };
+  return { s, embody, under, point, outside: (p: Spot) => Boolean(p.chase && !p.chase.seat) || p.view === "out" || OUT.includes(p.id) || /\.(desk|cups)$/.test(p.id), spill, crash, jump, toss: () => { if (fallen || shiftOver || press0 || righting || up.feat || up.climb) return false; tossing = 0; return true; }, scan: (x: number, y: number, z: number, yaw: number) => leap.scan(x, y, z, yaw, flat), crouch: () => { if (s.mode === "foot" && !up.feat && !up.climb) s.crouch = !s.crouch; }, leap: up, get rise() { return up.loft || s.at.floor ? s.at.y - world().height(...(out(frameOf(s.at.floor), s.at.x, 0, s.at.z).filter((_, i) => i !== 1) as [number, number])) : 0; }, busy: () => Boolean(goal || shiftOver || press0 || righting || fallen || up.feat || up.climb), world: place, view, support, reach, out, land: (to: Stand) => { up.loft = up.feat = up.climb = null; shift(to, null); }, update, choose, act, here, home: goHome, steer, named, work, pick, pushed, aimed, spotNear, get height() { return s.at.y; } };
 };
 export type Foot = ReturnType<typeof makeFoot>;

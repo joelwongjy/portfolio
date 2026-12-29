@@ -3,7 +3,7 @@ import * as T from "three";
 import { Soup, type V } from "../moat/kit";
 
 const PLAIN: [number, number] = [0, 0], TAU = Math.PI * 2, step = T.MathUtils.smoothstep, mix = T.MathUtils.lerp;
-const YELLOW = "#f0be08", TEAL = "#1f6f78", RAIL = "#d8d3c2", METAL = 1, STEEL = 2, RUBBER = 5;
+const HULL = "#e9dfc6", TEAL = "#1f6f78", RAIL = "#d8d3c2", METAL = 1, STEEL = 2, RUBBER = 5;
 const range = (n: number, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 export const PORTS = [-2.7, -1.7, -0.7, 0.3], PORT_Y = -0.4, PORT_R = 0.3, FLOOR = -1.2, DECK = 0.74, HATCH: [number, number] = [1.1, 3.15];
 const L = 12;
@@ -22,18 +22,18 @@ export const buildHull = (k: Soup, glass: Soup) => {
     if ((mid > 0.43 && mid < 0.57 && z > HATCH[0] && z < HATCH[1]) || (mid > 0.46 && mid < 0.54 && z > -1.7 && z < 0.2)) continue;
     tris.push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
   }
-  k.paint({ c: YELLOW, kind: STEEL, rough: 0.32, vary: 0 }).mesh(pts, pts.map(() => PLAIN), tris, pts.map((_, i) => (i % w === w - 1 ? i - w + 1 : i)));
+  k.paint({ c: HULL, kind: STEEL, rough: 0.32, vary: 0 }).mesh(pts, pts.map(() => PLAIN), tris, pts.map((_, i) => (i % w === w - 1 ? i - w + 1 : i)));
   for (const side of [-1, 1]) {
     k.paint({ c: TEAL, kind: STEEL, rough: 0.35, vary: 0 }).sheet([-4.9, -4, -3, -2.05, -1.2, -0.3, 0.6, 1.1, 1.6, 2.1, 2.6, 3.15, 3.6, 4.2, 4.6], [0, 1], (z, u) => [side * (1.15 * size(z / L + 0.5) + 0.02), 0.08 + u * 0.1, z], { uv: () => PLAIN });
     k.paint({ c: RAIL, kind: METAL, rough: 0.4 }).tube([[side * 0.62, 1.22, -4.1], [side * 0.8, 1.26, -2.3]], 0.02, 6);
     for (const [z, x] of [[-4.1, 0.62], [-3.2, 0.71], [-2.3, 0.8]]) k.tube([[side * x, 0.55, z], [side * x, 1.24, z]], 0.018, 6);
-    k.paint({ c: "#c99a08", kind: METAL, rough: 0.7 }).box(side * 0.24, 0.765, -3, 0.34, 0.03, 1.7, 0.006);
+    k.paint({ c: "#a87b32", kind: METAL, rough: 0.7 }).box(side * 0.24, 0.765, -3, 0.34, 0.03, 1.7, 0.006);
     k.paint({ c: "#3a3f42", kind: STEEL, vary: 0 }); for (const z of [-4.5, 4.7]) k.turn([[0, 0.12], [0.07, 0.11], [0.06, 0.03], [0.05, 0]], [side * 0.35, 0.6, z], 10);
-    k.paint({ c: "#8d7a26", kind: METAL, vary: 0 }); for (let z = -4.2; z < 4.4; z += 0.36) { const s = size(z / L + 0.5); k.turn([[0.012, 0.006], [0.008, 0.014], [0, 0.016]], [side * 0.93 * s, 0.56 * s, z], 6); }
+    k.paint({ c: "#9a8f78", kind: METAL, vary: 0 }); for (let z = -4.2; z < 4.4; z += 0.36) { const s = size(z / L + 0.5); k.turn([[0.012, 0.006], [0.008, 0.014], [0, 0.016]], [side * 0.93 * s, 0.56 * s, z], 6); }
   }
   k.paint({ c: "#22272b", kind: RUBBER, rough: 0.6, vary: 0 }).box(-0.27, DECK - 0.03, 3.67, 1.46, 0.06, 1.0, 0.01);
-  k.paint({ c: "#6b5a14", kind: METAL, vary: 0 }).box(-0.5, DECK - 0.2, 3.67, 0.9, 0.3, 0.86, 0.02);
-  k.paint({ c: "#d9b21a", kind: METAL, rough: 0.5, vary: 0 });
+  k.paint({ c: "#5f4a2c", kind: METAL, vary: 0 }).box(-0.5, DECK - 0.2, 3.67, 0.9, 0.3, 0.86, 0.02);
+  k.paint({ c: "#b5552f", kind: METAL, rough: 0.5, vary: 0 });
   for (const x of [-0.46, 0.46]) k.box(x, 0.72, (HATCH[0] + HATCH[1]) / 2, 0.07, 0.3, HATCH[1] - HATCH[0] + 0.1, 0.01);
   k.box(0, 0.7, HATCH[0] - 0.02, 0.98, 0.3, 0.07, 0.01);
   k.paint({ c: "#2b2f31", kind: RUBBER, vary: 0 }); for (const x of [-0.46, 0.46]) k.box(x, 0.878, (HATCH[0] + HATCH[1]) / 2, 0.05, 0.02, HATCH[1] - HATCH[0], 0.006);
@@ -43,11 +43,11 @@ export const buildHull = (k: Soup, glass: Soup) => {
 
   const ts = range(48);
   const wall = (y0: number, y1: number, a: number, b: number, c: string, kind = STEEL) => k.paint({ c, kind, rough: 0.35, vary: 0 }).sheet(ts, [0, 0.5, 1], (t, v) => { const [x, z] = ring(t, mix(a, b, v)); return [x, mix(y0, y1, v), z]; }, { ring: true, uv: () => PLAIN, flip: true });
-  wall(0.55, SILL_Y, 1.05, 1, YELLOW); wall(SILL_Y, SILL_Y + 0.001, 1.03, 0.93, "#2b2f31", RUBBER); wall(HEAD, HEAD + 0.1, 0.98, 1, YELLOW); wall(HEAD + 0.1, HEAD + 0.17, 1, 0.9, YELLOW); wall(HEAD + 0.17, HEAD + 0.19, 0.9, 0.01, "#9fb9c4");
-  for (const t of POSTS) { const [x, z] = ring(t, 0.98); k.paint({ c: "#c99a08", kind: METAL, rough: 0.4, vary: 0 }).box(x, (SILL_Y + HEAD) / 2, z, 0.045, HEAD - SILL_Y + 0.03, 0.045, 0.008); }
+  wall(0.55, SILL_Y, 1.05, 1, HULL); wall(SILL_Y, SILL_Y + 0.001, 1.03, 0.93, "#2b2f31", RUBBER); wall(HEAD, HEAD + 0.1, 0.98, 1, HULL); wall(HEAD + 0.1, HEAD + 0.17, 1, 0.9, HULL); wall(HEAD + 0.17, HEAD + 0.19, 0.9, 0.01, "#9fb9c4");
+  for (const t of POSTS) { const [x, z] = ring(t, 0.98); k.paint({ c: "#a87b32", kind: METAL, rough: 0.4, vary: 0 }).box(x, (SILL_Y + HEAD) / 2, z, 0.045, HEAD - SILL_Y + 0.03, 0.045, 0.008); }
   glass.paint({ c: "#cfe6ea", vary: 0 }).sheet(ts, [0, 1], (t, v) => { const [x, z] = ring(t, 0.965); return [x, mix(SILL_Y, HEAD, v), z]; }, { ring: true });
   k.paint({ c: "#cdd3d4", kind: METAL, vary: 0 }).tube([[0.3, HEAD + 0.15, 0.1], [0.3, HEAD + 0.95, 0.1]], 0.02, 6);
-  k.paint({ c: YELLOW, kind: STEEL, rough: 0.35 }).box(0, 0.75, 5.15, 0.08, 1.0, 0.85, 0.02);
+  k.paint({ c: HULL, kind: STEEL, rough: 0.35 }).box(0, 0.75, 5.15, 0.08, 1.0, 0.85, 0.02);
 };
 
 const wallX = (y: number) => 1.05 * (1 - Math.abs((y + 0.25) / 1.15) ** 3) ** (1 / 3);

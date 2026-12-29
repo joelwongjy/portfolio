@@ -120,7 +120,7 @@ const porch = (k: Kit, fine: boolean) => place(k, FRONT[0], FRONT[1], (W) => {
     k.front = D - 0.02;
     for (const x of [1.45, 10.65]) {
       const o = (r: number): V2[] => spiral(x, 1.98, r, r, 0, Math.PI * 2, 24).slice(0, -1).map(([u, v]) => [x + (u - x) * 1.45, v]); k.extrude("paint", o(0.4), [], 0, 0.05, C.sage, { b: 0.015 }); k.extrude("paint", o(0.34), [], 0.05, 0.062, C.cream, { b: 0.004 });
-      quiet(k, () => { word(k, "THE", "goudy", 0.075, x, 2.2, 0.062, 0.012, C.drape, { keep: 0.05 }); word(k, "PLAZA INN", "circus", 0.13, x, 2.02, 0.062, 0.014, C.drape, { max: 0.82, keep: 0.05 }); word(k, "SUPPERS DAILY", "goudy", 0.055, x, 1.82, 0.062, 0.008, tintOf(C.sage), { keep: 0.06 }); });
+      quiet(k, () => { word(k, "THE", "goudy", 0.075, x, 2.2, 0.062, 0.012, C.drape, { keep: 0.05 }); word(k, "LINDEN INN", "circus", 0.13, x, 2.02, 0.062, 0.014, C.drape, { max: 0.82, keep: 0.05 }); word(k, "SUPPERS DAILY", "goudy", 0.055, x, 1.82, 0.062, 0.008, tintOf(C.sage), { keep: 0.06 }); });
     }
     for (const x of [0.55, 2.55, 9.55, 11.55]) { k.box("iron", x - 0.05, x + 0.05, 2.42, 2.66, 0, 0.03, C.black, { b: 0.01, skip: "b" }); k.tube("iron", [[x, 2.6, 0.02], [x, 2.72, 0.14], [x, 2.62, 0.24], [x, 2.6, 0.24]], 0.012, 4, C.black); lantern(k, x, 2.18, 0.24, 0); k.lamp(x, 2.2, 0.36, [1.2, 0.85, 0.5], 0.8); }
   });

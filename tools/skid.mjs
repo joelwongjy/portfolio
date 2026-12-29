@@ -1,0 +1,8 @@
+// tyre marks, dust and the specks in the sun. node tools/skid.mjs out "<query>"
+import {chromium} from 'playwright-core';const[,,out='skid',q='']=process.argv;
+const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:2});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,900)));p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:5480/?cold&'+q);await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(1000);
+const put=(x,z,h)=>p.evaluate(([x,z,h])=>{const g=window.game,r=g.ctx.ride;Object.assign(r,{x,z,heading:h,speed:0});r.dial=1;for(const q of g.ctx.parts.people.groups)if(Math.hypot(q.x-x,q.z-z)<30){q.x+=200}g.step(.5)},[x,z,h]);
+const step=s=>p.evaluate(s=>{window.game.step(s);const r=window.game.ctx.ride;return[r.speed.toFixed(2),r.x.toFixed(1),r.z.toFixed(1),r.heading.toFixed(2)].join(' ')},s);
+await put(34,-172,Math.PI/2);await p.keyboard.down('w');await p.keyboard.down('Shift');console.log(await step(2.2));await p.keyboard.down('a');console.log(await step(.5));await p.screenshot({path:`shots/${out}-turn.png`});await p.keyboard.up('a');await p.keyboard.up('w');await p.keyboard.up('Shift');await p.keyboard.down('s');console.log(await step(.5));await p.screenshot({path:`shots/${out}-brake.png`});console.log(await step(1.6));await p.keyboard.up('s');await p.screenshot({path:`shots/${out}-after.png`});
+await put(1.9,-60,Math.PI-.5);console.log(await step(1));await p.screenshot({path:`shots/${out}-sun.png`});await b.close();

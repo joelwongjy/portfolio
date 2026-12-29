@@ -1,6 +1,8 @@
 import * as T from "three";
 
 import { LOOK } from "../../core/look";
+import { LOW } from "../../core/low";
+import { lowSkyShader } from "./low";
 import { SUN } from "../../core/tools";
 import { HOUR, hour } from "../../core/hour";
 import type { Ctx } from "../../core/types";
@@ -12,14 +14,15 @@ export const buildSky = async (ctx: Ctx) => {
   base.minFilter = base.magFilter = T.LinearFilter;
   base.wrapS = T.RepeatWrapping;
   base.needsUpdate = true;
-  const detail = ctx.tex("light/clouds.webp");
+  const detail = ctx.tex(LOW ? "light/clouds.webp" : ctx.low ? "light/sky-small.webp" : "light/sky.webp");
   detail.generateMipmaps = false;
   detail.minFilter = T.LinearFilter;
   detail.wrapT = T.ClampToEdgeWrapping;
+  if (!LOW) detail.format = T.RedFormat;     // two grey pictures one above the other: how bright, how much is covered
   const material = new T.ShaderMaterial({
     uniforms: { base: { value: base }, detail: { value: detail }, disc: { value: 1 }, streetHour: { value: hour.state } },
     vertexShader: /* glsl */ `varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: /* glsl */ `${HOUR}
+    fragmentShader: LOW ? lowSkyShader("") : /* glsl */ `${HOUR}
       float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       uniform sampler2D base, detail; uniform float disc; varying vec3 vWay;
       void main() {
@@ -30,23 +33,23 @@ export const buildSky = async (ctx: Ctx) => {
         vec3 c = vec3(0.0); float most = 0.0;
         for (int i = 0; i < 6; i++) { vec3 q = texture2D(base, vec2((i < 3 ? 1.0 : -1.0) * (abs(uv.x) + 0.055 * float(i < 3 ? i : i - 3) - 0.04), uv.y)).rgb; float g = pow(max(q.b / max(q.r, 1e-4) - 0.8, 0.02), 6.0); c += q * g; most += g; }
         c /= most;
-        vec2 puff = textureLod(detail, uv, 0.0).rg;
+        float half_ = clamp(uv.y, 0.0006, 0.9994) * 0.5; vec2 puff = vec2(textureLod(detail, vec2(uv.x, 0.5 + half_), 0.0).r, textureLod(detail, vec2(uv.x, half_), 0.0).r);
         float away = 0.5 - 0.5 * dot(normalize(d.xz + 1e-5), normalize(s.xz));
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         float park = max(smoothstep(-72.0, -128.0, cameraPosition.z), smoothstep(30.0, 50.0, cameraPosition.x));
         c = max(mix(vec3(l), c, 0.74 + 0.42 * park * smoothstep(0.0, 0.5, away)), 0.0) * ${f(SKY_GAIN)} * mix(1.0, 3.1 - 0.35 * park, smoothstep(0.05, 0.75, away));
         float rise = smoothstep(0.0, 0.52, d.y), near = 1.0 - smoothstep(0.0, 0.62, away);
-        vec3 clear = mix(vec3(0.60, 0.73, 0.90), vec3(0.11, 0.27, 0.62), rise) * 0.62;
-        ${LOOK ? `c = mix(c, mix(${glsl(LOOK.sky.horizon)}, ${glsl(LOOK.sky.zenith)}, pow(smoothstep(-0.02, 0.62, d.y), 0.7)), ${f(LOOK.sky.clear)});` : "c = mix(c, clear, 0.86 * near);"}
+        vec3 clear = mix(vec3(0.40, 0.62, 0.95), vec3(0.07, 0.22, 0.62), pow(rise, 0.7)) * (0.66 + 0.3 * near);
+        ${LOOK ? `c = mix(c, mix(${glsl(LOOK.sky.horizon)}, ${glsl(LOOK.sky.zenith)}, pow(smoothstep(-0.02, 0.62, d.y), 0.7)), ${f(LOOK.sky.clear)});` : "c = mix(c, clear, max(0.86 * near, 0.62));"}
         float court = smoothstep(-255.0, -266.0, cameraPosition.z) * smoothstep(60.0, 40.0, cameraPosition.x) * smoothstep(-0.15, 0.35, d.z);
         c = mix(c, mix(vec3(0.14, 0.35, 0.76), vec3(0.05, 0.16, 0.56), smoothstep(0.05, 0.75, d.y)), 0.92 * court);
         c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.84) * 1.16;
-        c = mix(c, mix(${LOOK ? `${glsl(LOOK.sky.cloudShade)}, ${glsl(LOOK.sky.cloud)}` : "vec3(0.56, 0.62, 0.72), vec3(2.05, 1.86, 1.6)"}, pow(puff.x, 1.7)), smoothstep(0.0, 0.92, puff.y));
+        c = mix(c, mix(${LOOK ? `${glsl(LOOK.sky.cloudShade)}, ${glsl(LOOK.sky.cloud)}` : "vec3(0.86, 0.95, 1.10), vec3(2.0, 1.88, 1.68)"}, pow(puff.x, ${LOOK ? "1.7" : "1.25"})), smoothstep(0.04, 1.0, puff.y) * 0.97);
         float low = exp(-max(d.y, 0.0) * 9.0);
         vec3 haze = mix(${glsl(HAZE.cool.toArray())}, ${glsl(HAZE.warm.toArray())}, pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), s), 0.0), 3.0));
-        c = mix(c, haze * 1.12, low * 0.75);
+        c = mix(c, haze * 1.12, low * ${LOOK ? "0.75" : "0.6"});
         float a = max(dot(d, s), 0.0);
-        c += ${LOOK ? `vec3(${f(LOOK.sky.glow)})` : "vec3(1.0, 0.86, 0.62)"} * (0.3 * pow(a, 7.0) + 0.6 * pow(a, 60.0) + 1.4 * pow(a, 900.0));
+        c += ${LOOK ? `vec3(${f(LOOK.sky.glow)})` : "mix(vec3(0.50, 0.72, 1.0), vec3(1.0, 0.86, 0.62), pow(a, 40.0))"} * (0.3 * pow(a, 7.0) + 0.6 * pow(a, 60.0) + 1.4 * pow(a, 900.0));
         c += disc * vec3(1.0, 0.9, 0.72) * 60.0 * smoothstep(0.99993, 0.99997, a);
         if (streetHour.x < 1.0) {
           float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(s.xz)), y = max(d.y, 0.0), ember = pow(to, 2.2);

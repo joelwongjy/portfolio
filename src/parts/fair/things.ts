@@ -1,4 +1,4 @@
-import { Shape } from "three";
+import * as T from "three";
 
 import { rails } from "../avenue/things";
 import { BRASS, dye, lit, type Kit } from "../hub/kit";
@@ -23,22 +23,22 @@ export const fence = (k: Kit, pts: V[], kind: "canal" | "iron" | "mint") => {
 
 export const globes = (k: Kit) => {
   const s = k.ware, top = 3.35;
-  s.paint(SKY).turn([[0.2, -0.05], [0.2, 0.08], [0.17, 0.12], [0.15, 0.3], [0.17, 0.33], [0.12, 0.38], [0.085, 0.62], [0.1, 0.65], [0.06, 0.7], [0.048, top - 0.3], [0.07, top - 0.26], [0.05, top - 0.2], [0.04, top + 0.1]], [0, 0, 0], 12, { sharp: 0.5 });
-  s.paint(GOLD).turn([[0.045, top + 0.08], [0.09, top + 0.14], [0.05, top + 0.2], [0.075, top + 0.3], [0.035, top + 0.38], [0.055, top + 0.5], [0.022, top + 0.58], [0.034, top + 0.68], [0.004, top + 0.86]], [0, 0, 0], 10);
+  s.paint(SKY).turn([[0.2, -0.05], [0.2, 0.08], [0.17, 0.12], [0.15, 0.3], [0.17, 0.33], [0.12, 0.38], [0.085, 0.62], [0.1, 0.65], [0.06, 0.7], [0.048, top - 0.3], [0.07, top - 0.26], [0.05, top - 0.2], [0.04, top + 0.1]], [0, 0, 0], 24, { sharp: 0.5 });
+  s.paint(GOLD).turn([[0.045, top + 0.08], [0.09, top + 0.14], [0.05, top + 0.2], [0.075, top + 0.3], [0.035, top + 0.38], [0.055, top + 0.5], [0.022, top + 0.58], [0.034, top + 0.68], [0.004, top + 0.86]], [0, 0, 0], 16);
   for (const e of [-1, 1]) {
-    s.paint(GOLD).tube([[0, top - 0.12, 0], [e * 0.16, top - 0.2, 0], [e * 0.33, top - 0.14, 0], [e * 0.36, top - 0.02, 0]], 0.017, 5, 6);
-    s.turn([[0.03, top - 0.05], [0.09, top], [0.095, top + 0.03], [0.05, top + 0.045]], [e * 0.36, 0, 0], 10);
-    s.paint(lit("#f1ece0", 0.3)).ball(0.165, [e * 0.36, top + 0.19, 0], 14);
+    s.paint(GOLD).tube([[0, top - 0.12, 0], [e * 0.16, top - 0.2, 0], [e * 0.33, top - 0.14, 0], [e * 0.36, top - 0.02, 0]], 0.017, 8, 12);
+    s.turn([[0.03, top - 0.05], [0.09, top], [0.095, top + 0.03], [0.05, top + 0.045]], [e * 0.36, 0, 0], 18);
+    s.paint(lit("#f1ece0", 0.3)).ball(0.165, [e * 0.36, top + 0.19, 0], 20);
     s.paint(GOLD).tube([[0, top - 0.42, 0.03], [e * 0.36, top - 0.42, 0.03]], 0.011, 4);
     s.paint(dye(e > 0 ? "#dfe3e6" : "#2c5b95", 0.7, 0, 0.3)).slab(pennant(), 0.006, [e * 0.2, top - 1.5, 0.03], [0, 0, 0], 2);
   }
 };
-const pennant = () => { const p = new Shape(); p.moveTo(-0.13, 1.07); p.lineTo(-0.13, 0.12); p.lineTo(0, 0); p.lineTo(0.13, 0.12); p.lineTo(0.13, 1.07); return p; };
+const pennant = () => { const p = new T.Shape(); p.moveTo(-0.13, 1.07); p.lineTo(-0.13, 0.12); p.lineTo(0, 0); p.lineTo(0.13, 0.12); p.lineTo(0.13, 1.07); return p; };
 
 export const hook = (k: Kit) => {
   const s = k.ware, top = 3.3, b = 2.5, t = b + 0.36, x = 0.42;
-  s.paint(MINT).turn([[0.16, -0.05], [0.16, 0.1], [0.12, 0.16], [0.11, 0.5], [0.075, 0.56], [0.06, 0.6], [0.045, top - 0.4]], [0, 0, 0], 12, { sharp: 0.5 });
-  s.tube([[0, top - 0.42, 0], [0, top - 0.1, 0], [0.12, top + 0.06, 0], [0.32, top + 0.04, 0], [x, top - 0.12, 0], [x, t + 0.22, 0]], 0.022, 6, 12);
+  s.paint(MINT).turn([[0.16, -0.05], [0.16, 0.1], [0.12, 0.16], [0.11, 0.5], [0.075, 0.56], [0.06, 0.6], [0.045, top - 0.4]], [0, 0, 0], 22, { sharp: 0.5 });
+  s.tube([[0, top - 0.42, 0], [0, top - 0.1, 0], [0.12, top + 0.06, 0], [0.32, top + 0.04, 0], [x, top - 0.12, 0], [x, t + 0.22, 0]], 0.022, 9, 18);
   s.tube([[0.03, 2.72, 0], [0.2, 2.86, 0], [0.12, 2.98, 0], [0.05, 2.9, 0]], 0.012, 4, 8);
   s.paint(BLACK).turn([[0.03, b - 0.05], [0.13, b - 0.02], [0.13, b + 0.01], [0.1, b + 0.02]], [x, 0, 0], 4, { sharp: 0.3, whole: true, phase: Math.PI / 4 });
   s.paint(lit("#e9e4d4", 0.3)).turn([[0.11, b], [0.19, t]], [x, 0, 0], 4, { sharp: 0.2, whole: true, phase: Math.PI / 4 });
@@ -46,16 +46,37 @@ export const hook = (k: Kit) => {
   s.turn([[0.18, t - 0.01], [0.24, t], [0.24, t + 0.025], [0.09, t + 0.14], [0.05, t + 0.16], [0.045, t + 0.21], [0.02, t + 0.24]], [x, 0, 0], 4, { sharp: 0.3, whole: true, phase: Math.PI / 4 });
 };
 
+// a pressed-metal body, square with round corners: each step is [half width, height, how far the corner is rounded]
+const pressed = (s: Kit["ware"], steps: [number, number, number][]) => {
+  const n = s.fine === 1 ? 6 : s.fine > 0.2 ? 2 : 1, ring = Array.from({ length: 4 }, (_, q) => Array.from({ length: n + 1 }, (_, i) => ({ q, a: ((q + i / n) * Math.PI) / 2 }))).flat(), at = ([w, y, r]: [number, number, number], e: (typeof ring)[number]) => { const c = Math.PI / 4 + (e.q * Math.PI) / 2, m = (w - r) * Math.SQRT2; return new T.Vector3(Math.cos(c) * m + Math.cos(e.a) * r, y, Math.sin(c) * m + Math.sin(e.a) * r); };
+  const lean = (j: number) => { const [p, q] = [steps[Math.max(0, j)], steps[Math.min(steps.length - 1, j + 1)]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l, (p[0] - q[0]) / l]; };
+  for (let j = 0; j < steps.length - 1; j++) {
+    const own = lean(j), ends = [j ? lean(j - 1) : own, j < steps.length - 2 ? lean(j + 1) : own].map((o) => (o[0] * own[0] + o[1] * own[1] > 0.6 ? [o[0] + own[0], o[1] + own[1]] : own));
+    let last: number[] = [], run = 0;
+    for (let i = 0; i <= ring.length; i++) {
+      const e = ring[i % ring.length], p = [at(steps[j], e), at(steps[j + 1], e)]; if (i) run += p[0].distanceTo(at(steps[j], ring[i - 1]));
+      const row = p.map((v, h) => s.v(v, new T.Vector3(Math.cos(e.a) * ends[h][0], ends[h][1], Math.sin(e.a) * ends[h][0]).normalize(), run + s.ou, v.y + (steps[j][0] - steps[j + h][0]) + s.ov));
+      if (i) s.quad(last[0], row[0], row[1], last[1]); last = row;
+    }
+  }
+};
 export const bin = (k: Kit) => {
-  const s = k.ware, BROWN = dye("#5a4136", 0.5, 0.2, 0.5), LEAF = dye("#6f9a88", 0.6, 0.1, 0.4), PALE = dye("#cfc4ac", 0.6, 0.1, 0.4);
-  s.paint(dye("#2e221d", 0.7, 0.2, 0.7)).box([0.64, 0.07, 0.64], [0, 0.035, 0], 0.006);
-  s.paint(BROWN).box([0.66, 0.92, 0.66], [0, 0.53, 0], 0.014); s.box([0.72, 0.05, 0.72], [0, 1.005, 0], 0.012); s.box([0.58, 0.05, 0.58], [0, 1.05, 0], 0.014);
+  const s = k.ware, BROWN = dye("#5a4136", 0.46, 0.45, 0.6), LID = dye("#4a352c", 0.36, 0.55, 0.45), LEAF = dye("#6f9a88", 0.6, 0.35, 0.4), PALE = dye("#cfc4ac", 0.6, 0.3, 0.4);
+  s.paint(dye("#2e221d", 0.75, 0.3, 0.9)); pressed(s, [[0.3, 0, 0.05], [0.3, 0.07, 0.05]]);
+  s.paint(BROWN); pressed(s, [[0.29, 0.055, 0.06], [0.322, 0.062, 0.07], [0.33, 0.08, 0.075], [0.33, 0.97, 0.075], [0.322, 0.99, 0.07]]);
+  s.paint(LID); pressed(s, [[0.325, 0.975, 0.07], [0.352, 0.98, 0.085], [0.36, 0.992, 0.09], [0.36, 1.018, 0.09], [0.35, 1.034, 0.09], [0.325, 1.046, 0.1], [0.27, 1.068, 0.11], [0.19, 1.086, 0.1], [0.1, 1.096, 0.06], [0.012, 1.1, 0.008]]);
+  if (s.fine > 0.2) s.turn([[0.045, 1.09], [0.045, 1.098], [0.018, 1.104], [0.018, 1.118], [0.034, 1.128], [0.034, 1.142], [0.02, 1.152], [0.001, 1.154]], [0, 0, 0], 16);
   for (const f of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) k.put(0, 0, 0, f, () => {
-    s.paint(dye("#1b1512", 0.8, 0, 0)).box([0.36, 0.13, 0.006], [0, 0.87, 0.332], 0);
+    s.paint(dye("#1b1512", 0.8, 0, 0)).box([0.36, 0.14, 0.006], [0, 0.872, 0.329], 0);
     if (s.fine < 0.2) return;
-    s.paint(BROWN).box([0.35, 0.12, 0.012], [0, 0.872, 0.34], 0.004, [0.12, 0, 0]);
-    for (const e of [-1, 1]) { s.paint(LEAF).tube([[0, 0.24, 0.334], [e * 0.1, 0.34, 0.334], [e * 0.17, 0.5, 0.334], [e * 0.09, 0.62, 0.334], [e * 0.03, 0.53, 0.334]], 0.0085, 3, s.fine === 1 ? 10 : 5); for (const [u, v] of [[0.14, 0.38], [0.19, 0.56], [0.06, 0.3]]) s.ball(0.022, [e * u, v, 0.33], 5); }
-    s.paint(PALE); for (let j = 0; j < 6; j++) { const a = (j / 6) * Math.PI * 2; s.ball(0.017, [Math.cos(a) * 0.045, 0.5 + Math.sin(a) * 0.045, 0.332], 4); }
+    s.paint(LID).box([0.342, 0.122, 0.014], [0, 0.872, 0.341], 0.005, [0.12, 0, 0]);
+    s.paint(BROWN); s.tube([[-0.19, 0.8, 0.331], [-0.19, 0.93, 0.331], [-0.175, 0.946, 0.331], [0.175, 0.946, 0.331], [0.19, 0.93, 0.331], [0.19, 0.8, 0.331], [0.175, 0.786, 0.331], [-0.175, 0.786, 0.331], [-0.19, 0.8, 0.331]], 0.009, 6);
+    // a painted sprig: one stem, paired leaves, a six-petalled flower
+    const leaf = (x: number, y: number, a: number, l: number, w: number) => s.tube([[x, y, 0.331], [x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5, 0.332], [x + Math.cos(a) * l, y + Math.sin(a) * l, 0.331]], (f) => 0.003 + w * Math.sin(Math.PI * f ** 0.8), 8, s.fine === 1 ? 8 : 2);
+    s.paint(LEAF).tube([[0, 0.2, 0.331], [0.012, 0.32, 0.332], [0, 0.5, 0.331]], 0.007, 6, 6);
+    for (const e of [-1, 1]) for (const [y, l] of [[0.24, 0.13], [0.32, 0.12], [0.4, 0.09]]) leaf(0, y, Math.PI / 2 - e * 0.95, l, 0.02);
+    s.paint(PALE); for (let j = 0; j < 6; j++) { const a = (j / 6) * Math.PI * 2 + 0.3; leaf(Math.cos(a) * 0.018, 0.56 + Math.sin(a) * 0.018, a, 0.075, 0.02); }
+    s.paint(GOLD).ball(0.02, [0, 0.56, 0.338], 14);
   });
 };
 

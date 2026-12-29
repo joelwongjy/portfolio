@@ -59,7 +59,7 @@ export const gate = (k: Kit, fine: boolean) => {
     for (const s of [0, 1]) { const x = s ? L - 0.15 : 0.15, d = s ? -1 : 1; log(k, [x + d * 0.1, 3.1, 0], [x + d * 1.15, 4.2, 0], 0.11, C.old, { seg: 7 }); }
     k.box("floor", 0.65, L - 0.65, 4.52, 5.26, -0.09, 0.09, rgb("#6b4a30"), { b: 0.02 });
     for (const s of [0, 1]) k.at(L / 2, 0, 0, s * Math.PI, () => {
-      word(k, "FRONTIERLAND", "circus", fine ? 0.44 : 0.4, 0, 4.9, 0.09, 0.03, rgb("#f0d9a2"), { max: L - 1.7, keep: fine ? 0.02 : 0.07 });
+      word(k, "SADDLE CREEK", "circus", fine ? 0.44 : 0.4, 0, 4.9, 0.09, 0.03, rgb("#f0d9a2"), { max: L - 1.7, keep: fine ? 0.02 : 0.07 });
       if (!fine) return;
       for (const y of [4.55, 5.2]) k.box("paint", -L / 2 + 0.72, L / 2 - 0.72, y, y + 0.025, 0.09, 0.1, C.gold, { b: 0 });
     });

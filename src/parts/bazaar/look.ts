@@ -24,19 +24,26 @@ const TIN = `
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.21, 0.085, 0.034), vec3(0.34, 0.16, 0.07), n2.g) * mix(1.0, 0.82 + 0.2 * wave, fade), rust * 0.72);
   diffuseColor.rgb *= 1.0 - 0.4 * exp(-row * 60.0) - 0.22 * exp(-(0.42 - sheet) * 130.0) * fade; rough = 0.46 + 0.4 * rust; }`;
 
+// Under the roof of the river launches' dock: what the water and the sunlit paving throw back up at posts, beams and boards. Turn it down here; 0 is none.
+const DOCK_GLOW = 0.2;
+const DOCK = `
+{ vec2 d = vAt.xz - vec2(-114.01, -87.74); float u = dot(d, vec2(0.957, -0.29)), v = dot(d, vec2(0.29, 0.957));     // along the dock, and out over the water
+  float under = smoothstep(-6.22, -6.12, v) * smoothstep(max(0.5, 3.4 * step(abs(u - 15.0), 4.0)), 0.1, v) * step(0.02, u) * step(u, 29.98) * step(vAt.y, 3.46);
+  if (under > 0.0) totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.95, 0.88, 0.74), vec3(0.78, 0.92, 0.8), smoothstep(-4.5, 0.0, v)) * (${DOCK_GLOW.toFixed(3)} * under * (0.75 - 0.35 * normalize(vUp).y) * (0.7 + 0.5 * smoothstep(-6.0, 0.0, v))); }`;
+
 export const looks = (ctx: Ctx) => {
   shared.uNoise.value ??= noise();
   const std = (name: string, look: Parameters<typeof dress>[2], extra: T.MeshStandardMaterialParameters = {}) => dress(new T.MeshStandardMaterial({ roughness: 0.6, metalness: 0, ...extra }), `bazaar-${name}`, { edges: true, ...look });
   const scan = (url: string, metres: number, srgb = false) => ctx.tex(url, { srgb, metres });
   const set = "roughnessFactor = clamp(rough, 0.15, 1.0);", dim = "diffuseColor.rgb *= tint * mix(0.8, 1.08, n1.r) * mix(0.9, 1.05, n2.g);", two = { side: T.DoubleSide };
   const M: Partial<Record<Mat, T.Material>> = {
-    paint: std("paint", { colour: PAINT, rough: set }),
+    paint: std("paint", { colour: PAINT, rough: set, after: DOCK }),
     plaster: std("plaster", { colour: `{ float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = tint * mix(0.72, 1.2, smoothstep(0.15, 0.85, g)) * mix(0.82, 1.06, n0.r) * mix(0.93, 1.04, n1.b); ${wear(0.95)} }`, rough: "roughnessFactor = 0.88;" }, { map: scan("upper/tex/painted_plaster_wall_color.webp", 1.7, true), normalMap: scan("upper/tex/painted_plaster_wall_normal.webp", 1.7), normalScale: new T.Vector2(0.9, 0.9) }),
     stone: std("thatch", { colour: THATCH, rough: "roughnessFactor = 0.95;" }, two),
-    tile: std("tin", { colour: TIN, rough: set }, two),
+    tile: std("tin", { colour: TIN, rough: set, after: DOCK }, two),
     gloss: std("bamboo", { colour: BAMBOO, rough: set }),
-    brick: std("boards", { colour: `{ float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = tint * mix(0.45, 1.45, smoothstep(0.05, 0.95, g)) * mix(0.84, 1.08, n0.r); ${wear(0.8)} }`, rough: "roughnessFactor = 0.8;" }, { map: scan("upper/tex/WoodSiding009_color.webp", 1.6, true), normalMap: scan("upper/tex/WoodSiding009_normal.webp", 1.6), normalScale: new T.Vector2(1, 1) }),
-    wood: std("timber", { colour: `{ float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = tint * mix(0.5, 1.5, smoothstep(0.02, 0.45, g)) * mix(0.8, 1.08, n1.r); ${wear(0.6)} }`, rough: "roughnessFactor = 0.78;" }, { map: scan("green/tex/wood_table_001_color.webp", 1.4, true) }),
+    brick: std("boards", { colour: `{ float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = tint * mix(0.45, 1.45, smoothstep(0.05, 0.95, g)) * mix(0.84, 1.08, n0.r); ${wear(0.8)} }`, rough: "roughnessFactor = 0.8;", after: DOCK }, { map: scan("upper/tex/WoodSiding009_color.webp", 1.6, true), normalMap: scan("upper/tex/WoodSiding009_normal.webp", 1.6), normalScale: new T.Vector2(1, 1) }),
+    wood: std("timber", { colour: `{ float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = tint * mix(0.5, 1.5, smoothstep(0.02, 0.45, g)) * mix(0.8, 1.08, n1.r); ${wear(0.6)} }`, rough: "roughnessFactor = 0.78;", after: DOCK }, { map: scan("green/tex/wood_table_001_color.webp", 1.4, true) }),
     soft: std("soft", { colour: dim }, { roughness: 0.85 }),
     iron: std("iron", { colour: "diffuseColor.rgb *= tint * mix(0.75, 1.1, n1.r);", rough: "roughnessFactor = 0.45 + 0.24 * n1.g;" }, { metalness: 0.4 }),
     globe: std("globe", { after: "totalEmissiveRadiance = tint * (0.45 + 0.4 * max(dot(geometryNormal, geometryViewDir), 0.0));" }, { roughness: 0.4 }),

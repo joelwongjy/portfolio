@@ -118,6 +118,23 @@ if (!only || only === "stone") await flatten("Asphalt031", 1024, "stone", 0.4, 7
 if (!only || only === "bed") await bricks("bed", 0.013, 0.012, 0.005, 0.12, 2048, 70);
 if (!only || only === "pave") await bricks("pave", 0.005, 0.005, 0.0022, 0.05, 2048, 66);
 
+// The poured seam and the open crack: both wander like a real crack, thin, never one width for long. Own noise, so `node bake.mjs seams` can redraw them alone.
+const seams = (N) => {
+  const nA = noise(16), nB = noise(48), nC = noise(150), nD = noise(420), nE = noise(6);
+  const wander = (X, k, a) => a * (nE(X, k) - 0.5) * 2.2 + a * (nA(X, k * 1.7) - 0.5) * 1.1 + a * 0.5 * (nB(X, k * 0.7) - 0.5) + a * 0.16 * (nC(X, k) - 0.5) + a * 0.07 * (nD(X, k) - 0.5);
+  const ends = (x, n) => step(0, n, x) * step(0, n, N - x);
+  const tar = (x, y) => {
+    const X = x / N, Y = y / N, v = y - 128, c = wander(X, 0.17, 44), slope = (wander(X + 0.002, 0.17, 44) - c) / (0.002 * N), d = Math.abs(v - c) / Math.hypot(1, slope), pinch = step(0.3, 0.5, nA(X, 0.62)), w = (1.6 + 5.2 * nB(X, 0.2) ** 1.5 + (nC(X, 0.83) - 0.5) * 2.4) * (0.45 + 0.55 * pinch) + (nD(X, Y) - 0.5) * 1.6;
+    const a = 1 - step(w - 1, w + 1.3, d), hair = (1 - step(0.6, 1.8, d)) * 0.55, soft = (1 - step(2, 11, d)) * 0.12;
+    return [0.05 + nC(X * 3, Y * 3) * 0.035, Math.max(a * (0.42 + 0.45 * pinch), hair, soft) * ends(x, 150), a * pinch * 0.5, 0.36 + nC(X, Y) * 0.22];
+  };
+  const dry = (x, y) => {
+    const X = x / N, Y = y / N, v = y - 256, c = wander(X, 0.41, 40), slope = (wander(X + 0.002, 0.41, 40) - c) / (0.002 * N), d = Math.abs(v - c) / Math.hypot(1, slope), w = 0.5 + 1.7 * nB(X, 0.6) * step(0.25, 0.6, nA(X, 0.3)), a = 1 - step(w - 0.6, w + 1.1, d);
+    const e = Math.abs(v - c - (nB(X, 0.8) - 0.5) * 46), br = nA(X, 0.31) > 0.66 ? 1 - step(0.4, 1.7, e) : 0, soft = (1 - step(1, 9, d)) * 0.12;
+    return [0.07 + nD(X, Y) * 0.05, Math.max(a * 0.7, br * 0.42, soft) * ends(x, 220), -Math.max(a, br * 0.6) * 1.1, 0.95];
+  };
+  return { tar, dry };
+};
 const marks = async () => {
   const N = 2048, C = new Float32Array(N * N * 4), H = new Float32Array(N * N), R = new Float32Array(N * N).fill(0.85);
   const nA = noise(16), nB = noise(48), nC = noise(150), nD = noise(420), nE = noise(6);
@@ -125,7 +142,7 @@ const marks = async () => {
   const put = (x, y, r, g, b, a, h = 0, rough = 0.85) => { const i = y * N + x; C[i * 4] = r; C[i * 4 + 1] = g; C[i * 4 + 2] = b; C[i * 4 + 3] = clamp(a); H[i] = h; R[i] = rough; };
   const sand = await grey("Concrete049_color.webp", 1024);
   const G = (x, y) => sand[(y % 1024) * 1024 + (x % 1024)];
-  const wave = (x, s, a) => a * (Math.sin((x / N) * 6.2832 * 3 + s) * 0.4 + Math.sin((x / N) * 6.2832 * 7 + s * 2.3) * 0.25) + a * 1.5 * (nA(x / N, s * 0.137) - 0.5) + a * 0.5 * (nB(x / N, s * 0.33) - 0.5);
+  const { tar, dry } = seams(N);
   for (let y = 0; y < 512; y++) for (let x = 0; x < N; x++) {
     const X = x / N, Y = y / N;
     if (y < 64) {
@@ -133,14 +150,9 @@ const marks = async () => {
       const s = 0.055 + G(x, y) * 0.05 + (nB(X, 0.9) > 0.7 ? 0.12 : 0);
       put(x, y, s, s, s * 1.02, Math.max(a * 0.93, dirt), -a * 0.9, 0.62);
     } else if (y < 192) {
-      const v = y - 128, d = Math.abs(v - (wave(x, 1.7, 14) + 26 * Math.sin((x / N) * 9.4 + 0.6) * (0.6 + nE(x / N, 0.2)))), w = 12 + (nB(X, 0.2) - 0.5) * 9 + (nC(X, Y) - 0.5) * 3, a = 1 - step(w - 2, w + 2, d);
-      const s = 0.05 + nC(X, Y) * 0.03 + G(x, y) * 0.025;
-      put(x, y, s, s, s * 1.05, a * 0.9 * step(0, 90, x) * step(0, 90, N - x), a * 0.7, 0.62 + nC(X, Y) * 0.2);
+      const [s, a, h, rough] = tar(x, y); put(x, y, s, s, s * 1.05, a, h, rough);
     } else if (y < 320) {
-      const v = y - 256, c = wave(x, 4.1, 24) + (nC(X, 0.5) - 0.5) * 9, d = Math.abs(v - c), w = 2.2 + nB(X, 0.6) * 3.4, a = 1 - step(w - 1, w + 1.4, d);
-      const br = nA(X, 0.31) > 0.62 ? 1 - step(1.2, 2.8, Math.abs(v - c - (nB(X, 0.8) - 0.35) * 70)) : 0, soft = (1 - step(3, 16, d)) * 0.2;
-      const s = 0.06 + G(x, y) * 0.06;
-      put(x, y, s, s * 0.96, s * 0.9, Math.max(a * 0.85, br * 0.6, soft) * step(0, 160, x) * step(0, 160, N - x), -Math.max(a, br * 0.6) * 1.2, 0.95);
+      const [s, a, h, rough] = dry(x, y); put(x, y, s, s * 0.96, s * 0.9, a, h, rough);
     } else if (y < 448) {
       const v = (y - 384) / 64, st = nD(X * 0.06, Y * 3) * 0.6 + nC(X * 0.12, Y * 2) * 0.5, a = (1 - step(0.35, 0.95, Math.abs(v))) * step(0.42, 0.85, st + nA(X, Y) * 0.35 - 0.08) * step(0, 300, x) * step(0, 500, N - x);
       put(x, y, 0.045, 0.045, 0.05, a * 0.55, 0, 0.7);
@@ -230,3 +242,10 @@ const marks = async () => {
   await save(nm, N, N, "marks_n", 74, 1024);
 };
 if (!only || only === "marks") await marks();
+if (only === "seams") {
+  const N = 2048, { tar, dry } = seams(N), px = await sharp("public/road/marks_c.webp").ensureAlpha().raw().toBuffer(), nor = await sharp("public/road/marks_n.webp").resize(N, N).removeAlpha().raw().toBuffer(), H = new Float32Array(N * N), R = new Float32Array(N * N);
+  for (let y = 64; y < 320; y++) for (let x = 0; x < N; x++) { const i = y * N + x, [s, a, h, rough] = (y < 192 ? tar : dry)(x, y); H[i] = h; R[i] = rough; [s, s * 0.98, s * 0.97, a].forEach((v, c) => { px[i * 4 + c] = clamp(v) * 255; }); }
+  const nm = normalFrom(H, N, N, 0.5);
+  for (let i = 64 * N; i < 320 * N; i++) { nor[i * 3] = nm[i * 3]; nor[i * 3 + 1] = nm[i * 3 + 1]; nor[i * 3 + 2] = R[i] * 255; }
+  await save(px, N, N, "marks_c", 84); await save(nor, N, N, "marks_n", 80, 1024);
+}

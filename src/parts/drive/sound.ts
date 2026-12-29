@@ -9,12 +9,12 @@ export type Bit = "stone" | "wood" | "grass" | "hoof" | "wings" | "laugh" | "bir
 export const TUNES: Record<string, string | [number, number]> = { arcade: "skills", toys: "tiktok", cafe: [11, -45.2] };
 const DIR = `${import.meta.env.BASE_URL}sound/`;
 export type Sound = {
-  prepare: () => void; wake: () => void; hear: (h: Heard, dt: number) => void; horn: (on: boolean) => void; volume: number; muted: boolean; set: (volume: number, muted?: boolean) => void; bit: (name: Bit, loud?: number, side?: number, far?: number, pace?: number) => boolean; step: (on: "stone" | "wood" | "grass", pace: number) => void; level: () => number; tap: () => MediaStream | null;
+  bus: () => { ac: AudioContext; out: AudioNode; hiss: AudioBuffer; dip: (k: number) => void } | null; prepare: () => void; wake: () => void; hear: (h: Heard, dt: number) => void; horn: (on: boolean) => void; volume: number; muted: boolean; set: (volume: number, muted?: boolean) => void; bit: (name: Bit, loud?: number, side?: number, far?: number, pace?: number) => boolean; step: (on: "stone" | "wood" | "grass", pace: number) => void; level: () => number; tap: () => MediaStream | null;
   play: (name: "key" | "beep" | "relay" | "clunk" | "bump" | "rail" | "paper" | "stamp" | "tick" | "peep" | "gush" | "spill" | "thud" | "edge" | "plank" | "swell" | "grand" | "flap" | "bell" | "snow" | "chime" | "step" | "tread" | "tin" | "wood" | "brass" | "clay", loud?: number) => void;
 };
 
 export const makeSound = (): Sound => {
-  let ac: AudioContext | null = null, master: GainNode, dry: GainNode, hall: ConvolverNode, arch: GainNode;
+  let ac: AudioContext | null = null, master: GainNode, dry: GainNode, bed!: GainNode, hall: ConvolverNode, arch: GainNode;
   const water: { gain: GainNode; pan: StereoPannerNode }[] = [], tunes: Record<string, AudioBuffer> = {};
   let motor: { a: OscillatorNode; b: OscillatorNode; c: OscillatorNode; gain: GainNode; tone: BiquadFilterNode }, tyre: { gain: GainNode; tone: BiquadFilterNode }, crowd: GainNode, piano: { gain: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode } | null = null;
   type Hum = { gain: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode; voices: OscillatorNode[] };
@@ -51,6 +51,8 @@ export const makeSound = (): Sound => {
     o.stop(t + long + 0.02);
   };
 
+  // music and chatter make room for a hard blow, and come back
+  const dip = (k: number) => { const t = ac!.currentTime, g = bed.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - 0.5 * Math.min(1, k), t, 0.03); g.setTargetAtTime(1, t + 0.25, 0.35); };
   const ring = (hz: number, loud: number, long: number, at: number) => {
     const t = ac!.currentTime + at, o = new OscillatorNode(ac!, { type: "sine", frequency: hz }), g = gain(0);
     g.gain.setValueAtTime(0, t);
@@ -110,7 +112,7 @@ export const makeSound = (): Sound => {
     const [a, b] = await Promise.all([pull("street.m4a", 32000, 2), pull("parade.m4a", 32000, 2)]);
     beds.street = gain(0);
     const horn = filter("highpass", 190), roof = filter("lowpass", 5200);
-    tie(beds.street, horn, roof, dry);
+    tie(beds.street, horn, roof, bed);
     tie(roof, gain(0.3), hall);
     let next = ac!.currentTime + 1.5, i = 0;
     const queue = () => {
@@ -128,7 +130,7 @@ export const makeSound = (): Sound => {
     const s: Shop = (shops[id] = { gain: gain(0), pan: pan(0), tone: filter("lowpass", 900), state: 1 });
     try {
       const buffer = await pull(`${id}.m4a`, 24000), own = new AudioBufferSourceNode(ac!, { buffer, loop: true });
-      tie(own, s.tone, s.pan, s.gain, dry);
+      tie(own, s.tone, s.pan, s.gain, bed);
       tie(s.gain, gain(0.35), hall);
       own.start(0, Math.random() * buffer.duration * 0.6);
       s.state = 2;
@@ -169,11 +171,14 @@ export const makeSound = (): Sound => {
       meter.getFloatTimeDomainData(d);
       return 10 * Math.log10(d.reduce((a, v) => a + v * v, 0) / d.length + 1e-10);
     },
+    bus: () => (ac && ac.state === "running" ? { ac, out: dry, hiss, dip } : null),
     prepare() {
       if (ac) return;
       ac = new AudioContext({ latencyHint: "interactive" });
       master = gain(sound.muted ? 0 : sound.volume * LOUD);
       dry = gain(1);
+      bed = gain(1);
+      bed.connect(dry);
       const r = random(5);
       hiss = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       hiss.getChannelData(0).forEach((_, i, d) => (d[i] = r() * 2 - 1));
@@ -183,7 +188,7 @@ export const makeSound = (): Sound => {
       tie(hall, gain(0.35), dry);
       const press = new DynamicsCompressorNode(ac, { threshold: -14, ratio: 5 });
       meter = new AnalyserNode(ac, { fftSize: 32768 });
-      tie(dry, press, master, ac.destination);
+      tie(dry, press, new DynamicsCompressorNode(ac, { threshold: -5, knee: 0, ratio: 20, attack: 0.002, release: 0.09 }), master, ac.destination);
       master.connect(meter);
       const stone = ac.createBuffer(2, ac.sampleRate * 1.9, ac.sampleRate);
       for (const c of [0, 1]) {
@@ -250,7 +255,7 @@ export const makeSound = (): Sound => {
       tie(toot, dry);
       tie(toot, gain(0.5), hall);
       crowd = gain(0);
-      tie(crowd, dry);
+      tie(crowd, bed);
       birdAt = duckAt = laughAt = ac.currentTime + 3;
       hootAt = ac.currentTime + 14;
       record().catch((e) => console.warn("recordings skipped", String(e)));

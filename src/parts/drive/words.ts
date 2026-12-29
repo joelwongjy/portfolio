@@ -51,11 +51,11 @@ export const STOPS: Record<string, { sign: string; name: string }> = {
   skills: { sign: "The Arcade", name: "Skills" },
   kisi: { sign: "Locksmith", name: "Kisi" },
   shopee: { sign: "Parcel Office", name: "Shopee" },
-  castle: { sign: "The Castle", name: "Links" },
-  peerprep: { sign: "Star Tours", name: "PeerPrep" },
-  openjio: { sign: "Tomorrowland Terrace", name: "OpenJio" },
-  youtube: { sign: "Magic Eye Theater", name: "YouTube" },
-  wadio: { sign: "Space Mountain", name: "Wadio" },
+  castle: { sign: "Larkmere Castle", name: "Links" },
+  peerprep: { sign: "Comet Line", name: "PeerPrep" },
+  openjio: { sign: "Meridian Terrace", name: "OpenJio" },
+  youtube: { sign: "Wide Lens Theater", name: "YouTube" },
+  wadio: { sign: "Starlight Dome", name: "Wadio" },
 };
 export const ROUND = ["about", "propel", "projects", "school", "resume", "shopee", "kisi", "skills", "tiktok"];
 export const LATER = ["peerprep", "openjio", "youtube", "wadio"];

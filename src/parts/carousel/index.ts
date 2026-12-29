@@ -5,6 +5,7 @@ import type { Build, Part, Solid } from "../../core/types";
 import { Fittings, shape } from "../orbit/kit";
 import { Person } from "../orbit/person";
 import { buildDesk } from "./desk";
+import type { Party } from "../havoc/riders";
 import { herd, horses, RISE, SADDLE } from "./herd";
 import { Motion } from "./motion";
 import { paint } from "./paint";
@@ -127,8 +128,14 @@ export const build: Build = async (ctx) => {
   fit.mesh.userData.moves = true;
   tick(0);
   await ctx.rest();
+  const taken = Array.from({ length: 12 }, (_, i) => Math.floor(((i + 0.4) * horses.length) / 12)), on1 = new T.Matrix4(), tip = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), whole = new T.Vector3(1, 1, 1);
+  const party: Party = {
+    id: "carousel", out: EDGE, x: X, z: Z, n: taken.length, high: () => ride.speed, limit: 0.85, still: () => ride.still && !ride.running, free: (i) => !(ride.seated && taken[i] === mine),
+    seat(i, m) { const h = horses[taken[i]]; m.multiplyMatrices(turn.matrixWorld, on1.compose(eye.set(h.x, SADDLE + RISE * ride.lift(h.offset), h.z), tip.setFromAxisAngle(UP, h.yaw), whole)); },
+    rider: { hip: [0, 0.03, 0.36], feet: [[0.25, -0.42, 0.1], [-0.25, -0.42, 0.1]], hands: [[0.02, 0.52, 0.03], [-0.02, 0.42, 0.03]], yaw: Math.PI, back: 0.02 },
+  };
   return {
-    group, rides, solids, ride,
+    group, rides, solids, ride, party: [party],
     after() { person.dress(ctx); settle(); },
     update(dt: number) {
       const steps = Math.max(1, Math.ceil(dt / 0.05));

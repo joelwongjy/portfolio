@@ -15,13 +15,14 @@ const DOORS = lengths.map((l, i) => { const mid = i === 0 ? 8.9 : i === 4 ? END 
 
 const FULL: P[] = [[0, 2.36], [0.35, 2.35], [0.68, 2.29], [0.93, 2.18], [1.1, 2.03], [1.19, 1.86], [1.27, 1.62], [1.34, 1.36], [1.385, 1.16], [1.4, 1.08], [1.455, 1.06], [1.475, 0.98], [1.455, 0.905], [1.4, 0.885], [1.395, 0.7], [1.375, 0.46], [1.34, 0.22], [1.332, 0.17], [1.292, 0.14], [1.262, -0.1], [1.235, -0.28], [1.19, -0.6], [1.15, -0.92], [1.12, -1.06], [1.06, -1.09], [0.98, -1.06], [0.93, -0.6], [0.9, 0], [0.85, 0.13], [0, 0.13]];
 const step = T.MathUtils.smoothstep, mix = T.MathUtils.lerp;
+// a loaf-fronted car: the face is nearly upright and turns the corner quickly
 export const section = (u: number): P[] => {
   const bulge = (a: number, p: number, q: number) => (u >= a ? 1 : (1 - (1 - u / a) ** p) ** q);
-  const wide = bulge(4.5, 2.5, 0.52), high = bulge(5, 2.1, 0.6), deep = 0.8 * bulge(2.7, 2, 0.5), round = 1 - step(u, 1.6, 5), leg = step(u, 2.5, 4), drop = mix(0.42, 1, step(u, 2.7, 4.6));
+  const wide = bulge(1.7, 2.2, 0.36), high = bulge(1.9, 2.3, 0.36), deep = 0.82 * (0.6 + 0.4 * bulge(0.5, 2, 0.4)), round = 0.75 * (1 - step(u, 0.3, 2.4)), leg = step(u, 1.7, 2.9), drop = mix(0.42, 1, step(u, 1.9, 3.3));
   return FULL.map(([x, y], i) => {
     if (i < 10) { const f = (y - 1.08) / 1.28, e = 1.4 * Math.sqrt(Math.max(0, 1 - f * f)) ** 0.9; return [mix(x, e, round) * wide, 1.08 + f * 1.28 * high]; }
     if (i < 14) return [x - 1.4 + 1.4 * wide - (u < 0.3 ? (x - 1.4) * (1 - u / 0.3) : 0), y + (u < 0.4 ? (1 - y) * 0.35 * (1 - u / 0.4) : 0)];
-    const a = ((i - 13) / 16) * (Math.PI / 2), bx = 1.4 * wide * Math.cos(a) ** 0.85, by = 0.885 - deep * Math.sin(a) ** 1.05;
+    const a = ((i - 13) / 16) * (Math.PI / 2), bx = 1.4 * wide * Math.cos(a) ** 0.42, by = 0.885 - deep * Math.sin(a) ** 0.72;
     return [mix(bx, x * wide, leg), mix(by, 0.885 - (0.885 - y) * drop, leg)];
   });
 };
@@ -135,7 +136,7 @@ ${PLACES}
           return c;
         }`)
       .replace("#include <color_fragment>", /* glsl */ `
-        vec3 red = vec3(0.31, 0.010, 0.012), white = vec3(0.53, 0.59, 0.555), navy = vec3(0.010, 0.012, 0.034);
+        vec3 teal = vec3(0.010, 0.150, 0.158), ivory = vec3(0.640, 0.585, 0.455), seal = vec3(0.010, 0.022, 0.024);
         float y = vAt.y, S = min(vAt.z, ${f(LONG)} - vAt.z), m = along(vAt.z), nose = step(m, -0.5), rough1 = 0.2, pane = 0.0, N = S / 0.9;
         float wy = max(fwidth(y), 1e-5), wz = max(fwidth(S), 1e-5);
         float rear = nose > 0.5 ? ${f(END)} - S : min(m, ${f(MID)} - m);
@@ -147,43 +148,44 @@ ${PLACES}
         float win = 0.11 - length(corner);
         if (inX < 0.0 || inY < 0.0) win = min(inX, inY);
         float q = abs(nose > 0.5 ? S - 8.9 : m - 4.35), post = min(q, min(abs(q - 1.2), abs(q - 2.15)));
-        vec3 c = red;
-        float back = 3.72 - 1.0 * pow(clamp((y - 1.1) / 1.2, 0.0, 1.0), 1.5);
-        float hood = min((back - N) * 0.9, y - 1.165), hoodW = max(wy, wz);
-        float whiteBand = min(N - back - 0.09, back + mix(1.08, 0.9, t1) - N) * 0.9 * step(1.0, y);
-        c = mix(c, white, past(whiteBand, hoodW) * nose);
-        float ribs = min(min(rear - 0.13, mix(nose > 0.5 ? 0.86 : 1.04, 0.36, clamp((y - 1.24) / 0.62, 0.0, 1.0)) - rear), min(y - 1.24, 1.86 - y));
-        if (nose > 0.5) { float g = S - 4.75, w = mix(1.05, 0.48, clamp((y - 1.24) / 0.62, 0.0, 1.0)); ribs = max(ribs, min(min(g - 0.12, w - g), min(y - 1.24, 1.86 - y))); }
-        float slot = min(abs(fract(y / 0.0885) - 0.5) * 0.0885 - 0.026, ribs - 0.05);
-        c *= 1.0 - 0.45 * past(0.008 - abs(ribs), wy) - 0.72 * past(slot, wy * 1.2) * step(0.0, ribs);
-        float framed = past(win, hoodW);
-        c = mix(c, navy, framed);
-        pane = max(past(win - 0.055, hoodW) * past(post - 0.04, wz), past(hood, hoodW) * nose);
-        float cap = 1.0 - 0.8 * past(0.01 - abs(vAt.x), fwidth(vAt.x)) * step(N, 3.6);
+        float back = 3.72 - 1.0 * pow(clamp((y - 1.1) / 1.2, 0.0, 1.0), 1.5), hoodW = max(wy, wz);
+        // openings of the room within, which its own glazing fills; only looked through from inside
+        float open1 = max(past(win - 0.055, hoodW) * past(post - 0.04, wz), past(min((back - N) * 0.9, y - 1.165), hoodW) * nose);
+        // seen from outside: one round-cornered window to a bay, a split windscreen and a quarter light
+        vec2 bay = abs(vec2(q < 1.2 ? q - 0.6 : q < 2.15 ? q - 1.675 : q - 2.7, y - 1.6)) - vec2(q < 1.2 ? 0.47 : q < 2.15 ? 0.3 : 0.38, 0.37) + 0.17;
+        float glass1 = 0.17 - length(max(bay, 0.0)) - min(max(bay.x, bay.y), 0.0);
+        if (nose > 0.5 && S < 5.0) glass1 = -1.0;
+        vec2 side1 = abs(vec2((N - 2.1) * 0.9, y - 1.62)) - vec2(0.66, 0.35) + 0.17;
+        float quarter = 0.17 - length(max(side1, 0.0)) - min(max(side1.x, side1.y), 0.0);
+        float screen1 = min(min(y - 1.27, 2.02 - 0.10 * vAt.x * vAt.x - y), min((1.12 - N) * 0.9, abs(vAt.x) - 0.035));
+        float front1 = max(quarter, screen1);
+        glass1 = mix(glass1, front1, nose * step(S, 5.0));
+        vec3 c = mix(ivory, teal, past(y - 2.1 + 0.05 * smoothstep(3.0, 0.5, N) * nose, hoodW));
+        c *= 1.0 - 0.55 * past(0.007 - abs(y - 2.1), wy) * step(3.0, nose > 0.5 ? N : 9.0);
+        c = mix(c, seal, past(glass1 + 0.035, hoodW));
+        pane = past(glass1, hoodW);
+        float cap = 1.0;
         if (y < 1.075) {
-          float hi = mix(0.9, 0.25, nose > 0.5 ? smoothstep(3.2, 5.6, N) : 1.0), lo = mix(0.84, -0.46, nose > 0.5 ? smoothstep(1.6, 5.1, N) : 1.0);
-          if (nose > 0.5) lo = min(lo, hi - 0.05);
-          float deep = past(y - mix(lo, hi, 0.5), 0.05);
-          vec3 low = mix(white, red * mix(1.0, 0.42, deep * (nose > 0.5 ? smoothstep(4.2, 5.6, N) : 1.0)), past(hi - y, wy) * past(y - lo, wy));
-          low *= 1.0 - 0.85 * past(0.022 - abs(y - hi + 0.09), wy) * past(2.7 - q, wz);
-          low = mix(low, red * 0.8, past(-0.95 - (nose > 0.5 ? 0.16 * (1.0 - smoothstep(4.4, 6.2, N)) : 0.0) - y, wy));
+          vec3 low = mix(teal, teal * 0.55, past(-0.42 - y, wy));
+          low = mix(low, ivory, past(0.022 - abs(y - 0.70), wy) + past(0.011 - abs(y - 0.63), wy));
           float seam = min(abs(q - 1.2), abs(q - 2.15)), wide1 = q < 1.6 ? 0.016 : 0.007;
           low *= 1.0 - 0.6 * past(wide1 - seam, wz) * step(4.9, nose > 0.5 ? N : 9.0);
           low *= 1.0 - 0.4 * past(0.006 - abs(y - 0.155), wy) * step(5.6, nose > 0.5 ? N : 9.0);
-          float eye1 = length(vec2(abs(vAt.x) - 0.52, y - 0.62));
-          if (S < 1.6) low = mix(low, vec3(0.03), past(0.045 - eye1, wy));
-          c = mix(low, vec3(0.006, 0.006, 0.008), past(y - 0.893, wy));
+          float eye1 = length(vec2(abs(vAt.x) - 0.60, y - 0.66)), lamp1 = step(S, 1.3) * nose;
+          low = mix(low, ivory, past(0.165 - eye1, wy) * lamp1); low = mix(low, seal, past(0.135 - eye1, wy) * lamp1); low = mix(low, vec3(0.62, 0.60, 0.50) * (0.7 + 0.3 * sin(vAt.x * 190.0)), past(0.112 - eye1, wy) * lamp1);
+          float grille = min(0.32 - abs(vAt.x), 0.10 - abs(y - 0.55)); low = mix(low, seal, past(grille, wy) * step(0.42, fract(y * 15.0)) * lamp1);
+          c = mix(low, vec3(0.045, 0.040, 0.030), past(y - 0.893, wy)); c = mix(c, vec3(0.30, 0.20, 0.085), past(0.022 - abs(y - 0.985), wy));
           pane = 0.0; rough1 = 0.24;
-          if (vPart.y > 0.5 && vPart.y < 2.0) { c = N > 3.1 ? vec3(0.02) : white; rough1 = N > 3.1 ? 0.9 : 0.24; }
+          if (vPart.y > 0.5 && vPart.y < 2.0) { c = N > 2.2 ? vec3(0.02) : teal; rough1 = N > 2.2 ? 0.9 : 0.24; }
         }
         float door = abs((nose > 0.5 ? S : -9.0) - 4.55);
         c *= 1.0 - 0.8 * past(0.014 - door, wz) * step(-0.95, y);
-        if (vPart.x > 0.5) { c = vPart.x < 1.5 ? vec3(0.013) : vPart.x < 2.5 ? red * 0.75 : vec3(0.02); rough1 = vPart.x < 1.5 ? 0.62 : vPart.x < 2.5 ? 0.4 : 0.85; pane = 0.0; }
+        if (vPart.x > 0.5) { c = vPart.x < 1.5 ? vec3(0.013) : vPart.x < 2.5 ? teal * 0.8 : vec3(0.02); rough1 = vPart.x < 1.5 ? 0.62 : vPart.x < 2.5 ? 0.4 : 0.85; pane = 0.0; }
         bool leaf = vPart.y > 3.0;
         float way1 = leaf ? -1.0 : doorway(vAt, q);
         if (leaf && uDoors < 0.002) discard;
         if (vPart.x < 0.5 && way1 > 0.0 && uDoors >= 0.002) { if (shown() > 0.5) discard; pane = 1.0; }
-        if (shown() > 0.5 && pane > 0.5) discard;
+        if (shown() > 0.5 && (gl_FrontFacing ? pane : max(open1 * step(1.075, y), way1 > 0.0 && uDoors >= 0.002 ? 1.0 : 0.0)) > 0.5) discard;
         if (leaf) { float rim = min(0.475 - abs(q - 1.675), min(y - ${f(DOOR_LOW)}, ${f(DOOR_TOP)} - y)); c *= 1.0 - 0.7 * past(0.026 - rim, wz); }
         if (!gl_FrontFacing) { c = vec3(0.01); rough1 = 0.9; pane = 0.0; }
         vec3 inside1 = vec3(0.0);
@@ -194,7 +196,7 @@ ${PLACES}
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += inside1 * pane;")
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(0.05, 0.055, 0.07), pane);");
   };
-  m.customProgramCacheKey = () => "track-train";
+  m.customProgramCacheKey = () => "track-train-teal";
   return m;
 };
 

@@ -29,7 +29,7 @@ export class Cycle {
   get open() { return this.gate > 0.6; }
   push() { this.held = 6; }
   get ready() { return this.still && this.power && !this.stopped && this.gate < 0.02; }
-  get cruise() { const { normal, fast } = this.pace; return this.dial < 0.5 ? mix(normal * 0.45, normal, this.dial * 2) : mix(normal, fast, this.dial * 2 - 1); }
+  get cruise() { const { normal, fast } = this.pace, wild = Math.max(0, this.dial - 0.85) / 0.15; if (wild) return mix(fast, fast * 2.3, wild); return this.dial < 0.5 ? mix(normal * 0.45, normal, this.dial * 2) : mix(normal, fast, this.dial * 2 - 1); }
   begin() { if (this.ready) Object.assign(this, { phase: "run", clock: 0, asked: false }); }
   finish() { if (this.phase === "run") { this.phase = "settle"; this.clock = 0; } }
   stop(on: boolean) {
@@ -52,7 +52,7 @@ export class Cycle {
     const { brake } = this.pace;
     if (this.phase === "load") return;
     if (this.phase === "halt") { this.speed = Math.max(0, this.speed - HARD * dt); }
-    else if (this.phase === "run") this.speed += clamp((this.cruise - this.speed) * 0.7, -0.12, 0.1) * dt;
+    else if (this.phase === "run") this.speed += clamp((this.cruise - this.speed) * 0.7, -0.12, this.dial > 0.85 ? 0.24 : 0.1) * dt;
     else {
       const lap = ((this.turned % TAU) + TAU) % TAU;
       if (this.turned === 0 && this.speed === 0) { if (this.home) { this.phase = "load"; this.clock = 0; } return; }

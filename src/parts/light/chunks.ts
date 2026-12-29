@@ -6,17 +6,23 @@ import { LOOK } from "../../core/look";
 import { motion } from "../../core/motion";
 import { SUN } from "../../core/tools";
 import { GLOW } from "./lamps";
+import { LOW } from "../../core/low";
+import { block, DAYLIGHT, LOW_FOG, STREAK, TRACED } from "./low";
 import { AMBIENT, f, FLAT, glsl, HAZE, STREET, SUN_GLSL } from "./tune";
+
+// ?cut=sun,fill,worn,wet,bounce,oldsun leaves a piece of the shading out, to see what it costs (tools/cuts.mjs)
+const CUT = typeof location === "undefined" ? [] : (new URLSearchParams(location.search).get("cut") ?? "").split(",");
 
 // A page with its own look is one street at one hour, so the caves, halls, lamps and evenings are left out of its shaders: they compile and run much faster.
 const lean = (text: string) => {
+  if (LOW) return text.replace("uniform sampler2D streetGlow;", "").replace(/vec3 lampLight\(vec3 p, vec3 n\) \{[\s\S]*?\n\}/, "vec3 lampLight(vec3 p, vec3 n) { return vec3(0.0); }");
   if (!LOOK) return text;
   const body = (name: string, by: string) => { const at = text.indexOf(name), open = text.indexOf("{", at); if (at < 0) return; let depth = 1, i = open + 1; for (; depth; i++) { if (text[i] === "{") depth++; else if (text[i] === "}") depth--; } text = `${text.slice(0, open)}{ ${by} }${text.slice(i)}`; };
   body("float caveIn(", "return 0.0;"); body("vec3 caveLight(", "return vec3(0.0);"); body("float streetHall(", "return 1.0;"); body("vec3 lampLight(", "return vec3(0.0);"); body("float streetVault(", "return 1.0;"); body("vec3 streetIrradiance(", "return streetOpen(p, n);"); body("if (streetHour.x < 1.0)", "");
   return text.replace("if (streetHour.x < 1.0) {  }", "").replace(/\n  if \(streetHour\.w > 0\.0\) sum \+=.*\n/, "\n").replace(/\n  float court = .*\n  sum \+= court.*\n/, "\n");
 };
 
-const world = lean(/* glsl */ `
+const plainWorld = lean(/* glsl */ `
 #ifndef STREET_LIGHT
 #define STREET_LIGHT
 #ifndef STREET_HOUR
@@ -82,7 +88,7 @@ float streetVault(vec3 p) {
 #endif
 `);
 
-const ambient = lean(/* glsl */ `
+const plainAmbient = lean(/* glsl */ `
 vec4 streetTan(vec4 y, vec4 x) {
   vec4 a = abs(y), b = abs(x), r = min(a, b) / max(max(a, b), vec4(1e-6)), q = r * r;
   vec4 t = r * (0.9998660 + q * (-0.3302995 + q * (0.1801410 + q * (-0.0851330 + q * 0.0208351))));
@@ -117,6 +123,7 @@ vec3 streetOpen(vec3 p, vec3 n) {
     float open = s.w + t.x, west = 0.5 + 0.5 * dot(n, ${FLAT});
     vec3 dusk = open * mix(vec3(0.085, 0.10, 0.19), vec3(0.42, 0.235, 0.19), smoothstep(0.25, 1.0, west) * (1.0 - 0.45 * max(n.y, 0.0))) + (1.0 - open) * vec3(0.05, 0.042, 0.05);
     vec3 dark = open * vec3(0.026, 0.033, 0.060) + (1.0 - open) * vec3(0.020, 0.017, 0.018);
+    dark *= mix(2.2, 1.0, smoothstep(0.0, 4.0, top));     // out of the street the whole night sky looks down
     sum = sum * streetHour.x + dusk * streetHour.y + dark * streetHour.z;
   }
   float inside = max(abs(p.x) - ${f(STREET.half + 0.15)}, 0.0) * step(p.y, 3.6) * step(p.x, 45.0) * smoothstep(-2.0, -4.0, p.z) * smoothstep(-47.0, -45.0, p.z);
@@ -127,10 +134,11 @@ vec3 streetOpen(vec3 p, vec3 n) {
   if (streetHour.w > 0.0) sum += lampLight(p, n) * mix(0.35, 1.0, vault) + streetHour.w * (1.0 - exp(-inside * 2.5)) * vec3(0.42, 0.29, 0.155) * (0.7 + 0.3 * n.y);
   return sum;
 }
+${LOW ? TRACED : ""}
 vec3 streetIrradiance(vec3 p, vec3 n) {
   float c = caveIn(p);
   if (c > 0.99) return caveLight(p, n);
-  vec3 open = streetOpen(p, n);
+  vec3 open = ${LOW ? "traced(p, n).rgb * streetHall(p)" : "streetOpen(p, n)"};
   return c > 0.0 ? mix(open, caveLight(p, n), c) : open;
 }
 `);
@@ -152,11 +160,75 @@ mat2 streetSpin() { float a = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCo
 float streetInside(vec3 c) { vec2 e = smoothstep(vec2(0.0), vec2(0.02), c.xy) * smoothstep(vec2(1.0), vec2(0.98), c.xy); return e.x * e.y * step(c.z, 1.0); }
 `;
 
+// Wet-looking glare off flat ground: held to a band toward the sun and never white, so that driving into the light does not dazzle.
+const CALM = `
+  { float flat1 = smoothstep(0.85, 0.97, dot(nonPerturbedNormal, viewMatrix[1].xyz)); vec3 d = reflectedLight.directSpecular; float l = dot(d, vec3(0.2126, 0.7152, 0.0722));
+    reflectedLight.directSpecular *= mix(1.0, 0.62 / (1.0 + 0.55 * l), flat1); }`;
+
 export type LightSpace = { span: [number, number]; depth: number; right: T.Vector3; up: T.Vector3; back: T.Vector3 };
 
 export type Spaces = { still: LightSpace; moving: LightSpace; wide: LightSpace; park: LightSpace; step: T.Vector3; next: LightSpace; nextStep: T.Vector3 };
 
 const cell = (from: LightSpace, to: LightSpace, by: T.Vector3) => `vec3((c.xy - 0.5) * vec2(${f(from.span[0] / to.span[0])}, ${f(from.span[1] / to.span[1])}) + vec2(${f(by.x / to.span[0])}, ${f(by.y / to.span[1])}) + 0.5, 0.5 - ((0.5 - c.z) * ${f(from.depth)} + ${f(by.z)}) / ${f(to.depth)})`;
+
+// The same sunlight for the ordinary park, with about a third of the lookups: each frame takes a few turned samples and the picture is gathered over several frames.
+const quickSun = (fine: LightSpace, moving: LightSpace, wide: LightSpace, park: LightSpace, step: T.Vector3, next: LightSpace, nextStep: T.Vector3) => /* glsl */ `
+vec4 streetFour(sampler2D map, vec2 at, mat2 turn, float r, vec2 metres) {
+  vec2 a = turn * vec2(0.3536, 0.0) * r * metres, b = turn * vec2(-0.4515, 0.4137) * r * metres, c = turn * vec2(0.0691, -0.7875) * r * metres, d = turn * vec2(0.5692, 0.7423) * r * metres;
+  return vec4(textureLod(map, at + a, 0.0).r, textureLod(map, at + b, 0.0).r, textureLod(map, at + c, 0.0).r, textureLod(map, at + d, 0.0).r);
+}
+vec4 streetTilt(mat2 turn, float r, vec2 slope) { vec2 s = slope * turn * r; return vec4(0.3536 * s.x, dot(vec2(-0.4515, 0.4137), s), dot(vec2(0.0691, -0.7875), s), dot(vec2(0.5692, 0.7423), s)); }
+float streetSun(vec3 normalView) {
+  vec3 n = (vec4(normalView, 0.0) * viewMatrix).xyz, spot = streetWorld(-vViewPosition);
+  vec3 l = vec3(dot(n, ${glsl(fine.right.toArray())}), dot(n, ${glsl(fine.up.toArray())}), dot(n, ${glsl(fine.back.toArray())}));
+  vec2 slope = clamp(l.xy / max(l.z, 0.12), vec2(-4.0), vec2(4.0));
+  vec3 a = (directionalShadowMatrix[0] * vec4(spot + n * 0.016, 1.0)).xyz;
+  float in0 = streetInside(a), sun = 1.0;
+  mat2 spin = streetSpin();
+  if (in0 > 0.0) {
+    const vec2 metres = 1.0 / vec2(${f(fine.span[0])}, ${f(fine.span[1])});
+    const float deep = 1.0 / ${f(fine.depth)};
+    bool afar = gl_FragCoord.w < 0.062;
+    float z = a.z - 0.006 * deep, wide_ = afar ? 0.022 : 0.13;
+    mat2 set_ = afar ? mat2(1.0) : spin;     // far off a steady pattern, close by a turning one
+    vec4 d = streetFour(directionalShadowMap[0], a.xy, set_, wide_, metres), hit = step(d, z + (streetTilt(set_, wide_, slope) - 0.012) * deep);
+    float blocked = dot(hit, vec4(1.0));
+    if (afar) sun = 1.0 - blocked * 0.25;
+    else if (blocked > 3.5) sun = 0.0;
+    else {
+      float r = blocked < 0.5 ? 0.009 : clamp((a.z - dot(d, hit) / blocked) * ${f(fine.depth * 0.0072)}, 0.009, 0.15);
+      if (blocked < 0.5) sun = step(z, textureLod(directionalShadowMap[0], a.xy + spin * vec2(0.006, 0.0) * metres, 0.0).r);
+      else {     // only the thin edge of a shadow gets here: blended lookups, no speckle on clothes
+        sun = 0.0; vec2 size = directionalLightShadows[0].shadowMapSize;
+        for (int i = 0; i < 4; i++) { vec2 o = spin * streetDisk4(i) * r; sun += 0.25 * streetTap(directionalShadowMap[0], a.xy + o * metres, z + dot(o, slope) * deep, size, 0); }
+      }
+    }
+    if (sun > 0.0) {
+      vec3 c = (directionalShadowMatrix[1] * vec4(spot + n * 0.012, 1.0)).xyz;
+      if (streetInside(c) > 0.5) {
+        const vec2 metres1 = 1.0 / vec2(${f(moving.span[0])}, ${f(moving.span[1])});
+        float z1 = c.z - 0.006 * deep, near;
+        if (afar) near = step(textureLod(directionalShadowMap[1], c.xy, 0.0).r, z1);
+        else near = dot(step(streetFour(directionalShadowMap[1], c.xy, spin, 0.026, metres1), vec4(z1) + streetTilt(spin, 0.026, slope) * deep), vec4(0.25));
+        sun *= 1.0 - near;
+      }
+    }
+  }
+  if (in0 < 1.0) {
+    vec3 c = (directionalShadowMatrix[2] * vec4(spot + n * 0.12, 1.0)).xyz;
+    vec3 p = ${cell(wide, park, step)}, q = ${cell(wide, next, nextStep)};
+    float cellAt = -1.0; vec3 at = c; vec2 span = vec2(${f(wide.span[0])}, ${f(wide.span[1])}); float deep = ${f(1 / wide.depth)}, lit = streetInside(c);
+    float pick = fract(52.9829189 * fract(dot(gl_FragCoord.yx + streetTurn.x, vec2(0.06711056, 0.00583715))));
+    if (lit > pick) cellAt = 0.0;
+    else if (streetInside(p) > pick) { cellAt = 1.0; at = p; span = vec2(${f(park.span[0])}, ${f(park.span[1])}); deep = ${f(1 / park.depth)}; }
+    else if (streetInside(q) > pick) { cellAt = 2.0; at = q; span = vec2(${f(next.span[0])}, ${f(next.span[1])}); deep = ${f(1 / next.depth)}; }
+    float away = 1.0;
+    if (cellAt >= 0.0) { vec2 o = gl_FragCoord.w < 0.036 ? vec2(0.0) : spin * vec2(0.055, 0.0); away = streetTap(directionalShadowMap[2], at.xy + o / span, at.z - 0.06 * deep + dot(o, slope) * deep, directionalLightShadows[2].shadowMapSize, int(cellAt)); }
+    sun = mix(away, sun, in0);
+  }
+  return sun;
+}
+`;
 
 const sunlight = ({ still: fine, moving, wide, park, step, next, nextStep }: Spaces, low: boolean) => /* glsl */ `
 float streetFar(vec3 c, vec2 slope, vec2 span, float depth, int cell) {
@@ -169,10 +241,11 @@ float streetFar(vec3 c, vec2 slope, vec2 span, float depth, int cell) {
   for (int i = 0; i < 4; i++) { vec2 o = streetDisk4(i) * 0.08; s += streetTap(directionalShadowMap[2], c.xy + o * metres, z + dot(o, slope) * deep, directionalLightShadows[2].shadowMapSize, cell); }
   return s * 0.25;
 }
-float streetSun(vec3 normalView) {
+${low || LOW || LOOK || CUT.includes("oldsun") ? "" : quickSun(fine, moving, wide, park, step, next, nextStep)}
+${low || LOW || LOOK || CUT.includes("oldsun") ? `float streetSun(vec3 normalView) {
   vec3 n = (vec4(normalView, 0.0) * viewMatrix).xyz;
   vec3 l = vec3(dot(n, ${glsl(fine.right.toArray())}), dot(n, ${glsl(fine.up.toArray())}), dot(n, ${glsl(fine.back.toArray())}));
-  vec2 slope = clamp(l.xy / max(l.z, 0.12), vec2(-4.0), vec2(4.0));
+  vec2 slope = clamp(l.xy / max(l.z, 0.12), vec2(${LOW ? "-8.0" : "-4.0"}), vec2(${LOW ? "8.0" : "4.0"}));
   vec3 spot = streetWorld(-vViewPosition);
   vec3 a = (directionalShadowMatrix[0] * vec4(spot + n * 0.016, 1.0)).xyz;
   float in0 = streetInside(a);
@@ -190,7 +263,7 @@ float streetSun(vec3 normalView) {
       sun = 1.0 - blocked * 0.25;
     } else {
         for (int i = 0; i < 5; i++) {
-      vec2 o = ${low ? "" : "spin * "}streetDisk5(i) * 0.085;
+      vec2 o = ${low ? "" : "spin * "}streetDisk5(i) * ${LOW ? "0.28" : "0.085"};
       float d = texture2D(directionalShadowMap[0], a.xy + o * metres).r;
       float hit = step(d, z + (dot(o, slope) - 0.012) * deep);
       blocked += hit; depth += d * hit;
@@ -198,10 +271,10 @@ float streetSun(vec3 normalView) {
     if (blocked > 4.5) sun = 0.0;
     else ${low ? "" : "if (blocked > 0.5) "}{
       float gap = blocked > 0.0 ? (a.z - depth / blocked) * ${f(fine.depth)} : 0.0;
-      float r = clamp(gap * ${LOOK ? f(0.0065 * LOOK.penumbra) : "0.0065"}, 0.009, ${LOOK ? f(0.075 * LOOK.penumbra) : "0.075"});
+      float r = clamp(gap * ${LOW ? "0.0088" : LOOK ? f(0.0065 * LOOK.penumbra) : "0.0065"}, 0.009, ${LOW ? "0.34" : LOOK ? f(0.075 * LOOK.penumbra) : "0.075"});
       if (blocked < 0.5) r = 0.009;
-      float s = 0.0; int count = blocked < 0.5 ? 1 : r < 0.02 ? 4 : ${low ? 6 : LOOK ? 9 : 4};
-      for (int i = 0; i < count; i++) { vec2 o = count == 1 ? vec2(0.0) : ${low ? "" : "spin * "}${low || LOOK ? "streetDisk(i, float(count))" : "streetDisk4(i)"} * r; s += streetTap(directionalShadowMap[0], a.xy + o * metres, z + dot(o, slope) * deep, size, 0); }
+      float s = 0.0; int count = blocked < 0.5 ? 1 : r < 0.02 ? 4 : ${low ? 6 : LOW || LOOK ? 9 : 4};
+      for (int i = 0; i < count; i++) { vec2 o = count == 1 ? vec2(0.0) : ${low ? "" : "spin * "}${low || LOW || LOOK ? "streetDisk(i, float(count))" : "streetDisk4(i)"} * r; s += streetTap(directionalShadowMap[0], a.xy + o * metres, z + dot(o, slope) * deep, size, 0); }
       sun = s / float(count);
     }
     }
@@ -237,13 +310,34 @@ float streetSun(vec3 normalView) {
     sun = mix(away, sun, in0);
   }
   return sun;
-}
+}` : ""}
 #endif
 `;
 
+// the same lookup for other passes: is a place in the sun, by the wide maps only
+export const sunAt = ({ wide, park, step, next, nextStep }: Spaces) => /* glsl */ `
+float lowCell(vec3 c, int cell) { if (c.x < 0.004 || c.y < 0.004 || c.x > 0.996 || c.y > 0.996 || c.z > 1.0) return -1.0; ivec2 z = ivec2(textureSize(shade, 0)); z.x /= 3; return step(c.z - 0.0012, texelFetch(shade, ivec2(c.xy * vec2(z)) + ivec2(cell * z.x, 0), 0).r); }
+float lowSunAt(vec3 p3) { vec3 c = (sunAt * vec4(p3, 1.0)).xyz; float s = lowCell(c, 0); if (s < 0.0) s = lowCell(${cell(wide, park, step)}, 1); if (s < 0.0) s = lowCell(${cell(wide, next, nextStep)}, 2); return s < 0.0 ? 1.0 : s; }`;
 export const duct = { x: 0, y: 0, z: 0, w: 0 }, mouth = { x: 1, y: 0, z: 0, w: 0 }, turning = { x: 0, y: 0, z: 0, w: 0 };
 
-export const patchChunks = (spaces: Spaces, low: boolean, glow: T.Texture) => {
+// With the light traced ahead of time the formula for the street is only asked in the evening.
+const traced = (text: string) => {
+  const swap = (a: string, b: string) => { if (!text.includes(a)) throw new Error(`light: ${a} changed`); text = text.replace(a, () => b); };
+  if (text.includes("uniform sampler2D streetGlow;")) {
+    swap("uniform sampler2D streetGlow;", DAYLIGHT);
+    const at = text.indexOf("vec4 g = textureLod(streetGlow"); text = text.slice(0, at) + "vec4 g = blockLamp(p.xz);" + text.slice(text.indexOf("\n", at));
+  }
+  if (text.includes("vec3 streetOpen(vec3 p, vec3 n) {")) {
+    swap("vec3 streetOpen(vec3 p, vec3 n) {", "vec3 streetOpen(vec3 p, vec3 n) {\n  vec3 day = streetHour.x > 0.0 ? daylight(p, n) : vec3(0.0);\n  if (streetHour.x >= 1.0) return day;");
+    const at = text.indexOf("  sum = s.x * "); text = text.slice(0, at) + "  sum = vec3(0.0);" + text.slice(text.indexOf("\n", at));
+    const court = text.indexOf("  float court = "); text = text.slice(0, court) + text.slice(text.indexOf("streetHour.x;\n", court) + 14);
+    const end = text.indexOf("  return sum;", at); text = text.slice(0, end) + "  return sum + day * streetHour.x;" + text.slice(end + 13);
+  }
+  return text;
+};
+
+export const patchChunks = (spaces: Spaces, low: boolean, glow: T.Texture, baked = false) => {
+  const world = baked ? traced(plainWorld) : plainWorld, ambient = baked ? traced(plainAmbient) : plainAmbient;
   const C = T.ShaderChunk as Record<string, string>;
   const swap = (name: string, from: string, to: string) => {
     if (!C[name].includes(from)) throw new Error(`light: ${name} changed`);
@@ -254,7 +348,7 @@ export const patchChunks = (spaces: Spaces, low: boolean, glow: T.Texture) => {
     if (a < 0 || b < 0) throw new Error(`light: ${name} changed`);
     C[name] = C[name].slice(0, a) + by + C[name].slice(b);
   };
-  for (const name of ["standard", "physical", "lambert", "phong", "toon"] as const) Object.assign(T.ShaderLib[name].uniforms, { streetDuct: { value: duct }, streetMouth: { value: mouth }, streetTurn: { value: turning }, streetHour: { value: hour.state }, streetGlow: { value: glow }, floodAt: { value: hour.floodAt }, floodHue: { value: hour.floodHue }, ...(low ? {} : { streetMirror: { value: motion.mirror.map }, streetMirrorOn: { value: motion.mirror.on }, streetMirrorSeen: { value: motion.mirror.seen } }), caveState: { value: cave.state }, caveAt: { value: cave.flat.at }, caveHue: { value: cave.flat.hue } });
+  for (const name of ["standard", "physical", "lambert", "phong", "toon"] as const) Object.assign(T.ShaderLib[name].uniforms, { ...(LOW || baked ? block : {}), streetDuct: { value: duct }, streetMouth: { value: mouth }, streetTurn: { value: turning }, streetHour: { value: hour.state }, ...(baked ? {} : { streetGlow: { value: glow } }), floodAt: { value: hour.floodAt }, floodHue: { value: hour.floodHue }, ...(low ? {} : { streetMirror: { value: motion.mirror.map }, streetMirrorOn: { value: motion.mirror.on }, streetMirrorSeen: { value: motion.mirror.seen } }), caveState: { value: cave.state }, caveAt: { value: cave.flat.at }, caveHue: { value: cave.flat.hue } });
   for (const name of ["basic", "matcap", "points", "dashed", "sprite"] as const) Object.assign(T.ShaderLib[name].uniforms, { streetHour: { value: hour.state } });
   Object.assign(T.UniformsLib.fog, { streetHour: { value: hour.state } });
   C.lights_pars_begin = world + ambient + C.lights_pars_begin;
@@ -269,7 +363,7 @@ export const patchChunks = (spaces: Spaces, low: boolean, glow: T.Texture) => {
     if ( receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) directLight.color *= streetSun( nonPerturbedNormal );
   #endif
   directLight.color *= streetHall( streetWorld( geometryPosition ) );
-  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );${LOW ? STREAK : CALM}
 #endif
 `);
   swap("lights_fragment_begin", "vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );", /* glsl */ `
@@ -333,14 +427,24 @@ vec3 streetBounce(vec3 d) {
   C.fog_pars_fragment = C.fog_pars_fragment.replace("varying float vFogDepth;", "varying float vFogDepth;\n varying vec3 vFogWay;\n#ifndef STREET_HOUR\n#define STREET_HOUR\nuniform vec4 streetHour;\n#endif");
   C.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
+${LOW ? LOW_FOG + "#endif\n#if 0" : ""}
   float fogReach = length( vFogWay );
   float fogLong = 0.001 * max( fogReach - 260.0, 0.0 );
   float fogStreet = min( fogReach * ${f(HAZE.density)}, 0.1087 + 0.00015 * ( fogReach - 87.0 ) ) + fogLong;
-  float fogPark = 0.0004 * ( fogReach - 90.0 + sqrt( ( fogReach - 90.0 ) * ( fogReach - 90.0 ) + 400.0 ) ) + fogLong;
+  float fogPark = max( 0.0004 * ( fogReach - 90.0 + sqrt( ( fogReach - 90.0 ) * ( fogReach - 90.0 ) + 400.0 ) ) + fogLong, 0.00045 * max( fogReach - 18.0, 0.0 ) );
   float fogFactor = 1.0 - exp( - ${LOOK ? `( ${f(HAZE.density)} * max( fogReach - 12.0, 0.0 ) * exp( - 0.012 * max( vFogWay.y + cameraPosition.y, 0.0 ) ) )` : "mix( fogStreet, fogPark, max( smoothstep( -72.0, -120.0, cameraPosition.z ), smoothstep( 30.0, 50.0, cameraPosition.x ) ) )"} );
   vec3 fogTint = mix( ${glsl(HAZE.cool.toArray())}, ${glsl(HAZE.warm.toArray())}, pow( max( dot( vFogWay / max( fogReach, 1e-3 ), ${SUN_GLSL} ), 0.0 ), 5.0 ) );
   if ( streetHour.x < 1.0 ) fogTint = fogTint * streetHour.x + streetHour.y * mix( vec3( 0.12, 0.125, 0.21 ), vec3( 0.62, 0.30, 0.18 ), pow( 0.5 + 0.5 * dot( vFogWay / max( fogReach, 1e-3 ), ${FLAT} ), 2.5 ) ) + streetHour.z * vec3( 0.011, 0.0135, 0.024 );
 ${LOOK ? `  gl_FragColor.rgb = mix( vec3( dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), gl_FragColor.rgb, 1.0 - ${f(LOOK.quiet)} * smoothstep( 5.0, 24.0, fogReach ) );\n` : ""}  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint, fogFactor );
 #endif
 `;
+  const body = (name: string, by: string) => { if (CUT.length) for (const k of Object.keys(C)) for (let at = C[k].indexOf(name); at >= 0; at = C[k].indexOf(name, at + name.length)) { const open = C[k].indexOf("{", at); if (open < 0 || C[k].slice(at, open).includes(";")) continue; C[k] = `${C[k].slice(0, open + 1)} ${by}${C[k].slice(open + 1)}`; } };
+  if (CUT.includes("sun")) body("float streetSun(", "return 1.0;");
+  if (CUT.includes("fill")) body("vec3 streetIrradiance(", "return vec3(0.3);");
+  if (CUT.includes("worn")) body("vec3 wornBy(", "return vec3(1.0);");
+  if (CUT.includes("wet")) body("vec3 streetSeen(", "return c;");
+  if (CUT.includes("bounce")) body("vec3 streetBounce(", "return d;");
+  if (CUT.includes("env")) body("vec3 getIBLRadiance(", "return vec3(0.2);");
+  if (CUT.includes("bumps")) C.normal_fragment_maps = "";
+  if (CUT.includes("night")) { body("float caveIn(", "return 0.0;"); body("vec3 lampLight(", "return vec3(0.0);"); body("vec3 caveLight(", "return vec3(0.0);"); for (const k of Object.keys(C)) C[k] = C[k].replaceAll("streetHour.x < 1.0", "false").replaceAll("streetHour.w > 0.0", "false"); }
 };

@@ -1,7 +1,9 @@
 import { FLOOR } from "../../core/castle-plan";
-import { along, arch, blend, dim, door, Frame, type Kit, rgb, type V2, type V3 } from "./kit";
-import { BASE, DECK, DUSK, GOLD, IRON, OAK, OCHRE, PALE, PLANK, STONE, TRIM, WALLS } from "./plan";
-import { arrow, band, crested, dome, grow, hang, hole, lantern, loopSlit, merlons, plaque, timberDoor } from "./trim";
+import { along, arch, blend, dim, door, Frame, type Kit, rect, rgb, type V2, type V3 } from "./kit";
+import { BASE, DUSK, GOLD, hip, IRON, IVORY, LIME, OAK, oct, PALE, PLANK, RIDGE, RUSSET, STONE, TRIM, WALLS } from "./plan";
+import { band, crested, dome, finial, grow, hang, lantern, light, loopSlit, merlons, plaque, timberDoor } from "./trim";
+
+const CLAY = rgb(178, 92, 62);
 
 export const GATE = { z: -240.35, x0: -3.02, x1: 3.06, cx: -0.1, r: 1.72, spring: 2.4 };
 export const HALL = { x0: -1.92, x1: 1.72, south: -241.35, north: -249.43, spring: 2.75, crown: 4.72 };
@@ -36,45 +38,50 @@ export const wall = (k: Kit, path: V2[], y: number, o: Wall = {}) => {
 };
 
 export const gate = (k: Kit) => {
-  const { z, x0, x1, cx, r, spring } = GATE, f = face(k, z), n = k.fine ? 20 : 6, p = door(cx, FLOOR - 0.03, spring, r, r, n);
-  const slots: V2[][] = [[-1.99, -1.71], [1.65, 1.93]].map(([a, b]) => [[a, 3.82], [b, 3.82], [b, 7.08], [a, 7.08]]);
-  const cut = 5.55, foot = slots.map((s) => s.map(([x, y]): V2 => [x, Math.min(y, cut)]));
-  f.flat("stone", [[x0, BASE], [x1, BASE], [x1, cut], foot[1][2], foot[1][1], foot[1][0], foot[1][3], foot[0][2], foot[0][1], foot[0][0], foot[0][3], [x0, cut]], [p], 0, STONE);
-  for (const [a, b] of [[x0, slots[0][0][0]], [slots[0][1][0], slots[1][0][0]], [slots[1][1][0], x1]]) { f.flat("stone", [[a, cut], [b, cut], [b, 6.76], [a, 6.76]], [], 0, STONE, (_, v) => (v > 6 ? 0.3 : 1)); f.flat("stone", [[a, 6.76], [b, 6.76], [b, 7.14], [a, 7.14]], [], 0, STONE); }
-  for (const s of slots) { f.rim("stone", s, -0.42, 0, STONE, { inward: true, a: 0.3 }); hole(f, s, -0.42); }
-  for (const [w, a, b] of [[west(k, x0), -243.2, z], [east(k, x1), -z, 243.2]] as const) { w.flat("stone", [[a, BASE], [b, BASE], [b, 7.14], [a, 7.14]], [], 0, STONE); w.box("paint", a, b, 6.76, 7.08, -0.01, 0.07, TRIM, { worn: 0.02 }); merlons([w.at(a + (b - a) * 0.3, 7.14, 0, 1.1), w.at(a + (b - a) * 0.78, 7.14, 0, 1.1)], { h: 0.42, wide: 0.72, d: 0.24, cap: PALE }); }
+  const { z, x0, x1, cx, r, spring } = GATE, f = face(k, z), n = k.fine ? 20 : 6, p = door(cx, FLOOR - 0.03, spring, r, r, n), TOP = 5.9;
+  f.flat("stone", [[x0, BASE], [x1, BASE], [x1, TOP], [x0, TOP]], [p], 0, STONE, (_, v) => (v > 5.8 ? 0.4 : 1));
+  for (const [w, a, b] of [[west(k, x0), -243.4, z], [east(k, x1), -z, 243.4]] as const) w.flat("stone", [[a, BASE], [b, BASE], [b, TOP], [a, TOP]], [], 0, STONE);
   f.rim("stone", [...p.slice(1), p[0]], -1, -0.27, STONE, { closed: false, inward: true, a: 0.75 });
-  stones(f, p, { wide: 0.5, short: 0.34, w: 0.055, n: 20, low: FLOOR, tones: [OCHRE, blend(OCHRE, TRIM, 0.6)], back: -0.28 });
+  // the arch: honey and ivory blocks turn about, inside a plain moulding
+  stones(f, p, { wide: 0.5, short: 0.5, w: 0.055, n: 22, low: FLOOR, tones: [IVORY, blend(IVORY, TRIM, 0.4)], back: -0.28 });
+  if (k.fine) { const a = p.slice(2), out = grow(a, 0.5, false), inn = grow(a, 0.002, false), step = Math.max(1, Math.round((a.length - 1) / 22)); for (let i = 0, j = 0; i < a.length - 1; i += step, j++) if (j % 2) f.slab("paint", [...inn.slice(i, i + step + 1), ...out.slice(i, i + step + 1).reverse()].reverse(), 0, 0.074, dim(CLAY, 0.9 + k.rnd() * 0.2)); }
+  band(f, "paint", grow(p.slice(2), 0.52, false), 0.12, 0, 0.15, TRIM, false);
 
-  for (const [a, b] of [[x0, -2.0], [-1.7, 1.64], [1.94, x1]]) f.at(0, 0, 0).box("paint", a, b, 6.76, 7.08, -0.01, 0.075, TRIM, { worn: 0.025 });
-  f.box("stone", x0, x1, 6.9, 7.14, -0.3, -0.29, STONE, { skip: "lr" });
-  k.poly("stone", [f.world(x0, 7.14, 0), f.world(x1, 7.14, 0), f.world(x1, 7.14, -0.3), f.world(x0, 7.14, -0.3)], STONE);
-  merlons([f.at(-1.36, 7.14, 0, 0.6), f.at(1.29, 7.14, 0, 0.6)], { h: 0.42, wide: 0.9, d: 0.28, cap: PALE });
-
-  const b0 = -0.93, b1 = 0.87, B = f.at(0, 0, 0.33);
-  f.box("stone", b0, b1, 6.0, 7.34, 0, 0.33, STONE, { skip: "bt", worn: 0.02 });
-  for (const [a, b, t] of [[b0, -0.42, 7.6], [0.36, b1, 7.6], [-0.42, 0.36, 7.34]]) { if (t > 7.4) f.box("stone", a, b, 7.32, t, -0.28, 0.33, STONE, { skip: "d", worn: 0.015 }); f.box("paint", a - 0.03, b + 0.03, t, t + 0.075, -0.3, 0.37, PALE, { skip: "", worn: 0.016 }); }
-  f.box("paint", b0, b1, 5.95, 6.03, 0, 0.34, TRIM, { skip: "b", worn: 0.01 });
-  for (const u of [b0 + 0.14, b1 - 0.14]) for (const [y0, y1, d] of [[5.74, 5.96, 0.32], [5.56, 5.75, 0.23], [5.4, 5.57, 0.13]]) f.box("paint", u - 0.13, u + 0.13, y0, y1, 0, d, dim(TRIM, 0.96 + k.rnd() * 0.08), { worn: 0.02 });
-  arrow(B, 6.45, 0.66, 0.006, -0.03);
-  const c = -0.05;
-  f.slab("paint", [[c - 0.35, 5.14], [c + 0.35, 5.14], [c + 0.35, 5.9], [c - 0.35, 5.9]], -0.02, 0.05, blend(PALE, TRIM, 0.35));
-  band(f, "paint", [[c - 0.3, 5.19], [c + 0.3, 5.19], [c + 0.3, 5.85], [c - 0.3, 5.85]], 0.045, 0.04, 0.085, TRIM, true, 0.04);
-  crested(f, c, 5.52, 0.62, 0.05);
-  band(f, "paint", arch(-0.03, 5.7, 0.63, 0.2, 8), 0.075, 0, 0.13, TRIM, false);
-
-  for (const [x, s] of [[-2.55, -1], [2.58, 1]]) {
-    const q: V2 = [x, z - 0.05];
-    k.lathe("paint", ...q, [[0.06, 5.36], [0.12, 5.42], [0.14, 5.55], [0.26, 5.6], [0.28, 5.76], [0.41, 5.82], [0.43, 5.97], [0.57, 6.04], [0.6, 6.12], [0.56, 6.19]], TRIM, { seg: 20 });
-    k.lathe("stone", ...q, [[0.55, 6.17], [0.55, 7.56], [0, 7.56]], STONE, { seg: 20 });
-    k.lathe("paint", ...q, [[0.55, 7.52], [0.6, 7.55], [0.6, 7.62], [0.56, 7.66], [0, 7.67]], PALE, { seg: 20 });
-    arrow(Frame.out(k, ...q, 0.556, Math.PI / 2 - s * 0.1), 6.5, 0.7);
-    k.tube("wood", [[x > 0 ? 1.78 : -1.86, 3.96, z - 0.4], [s * 2.22, 4.02, -238.86]], 0.1, OAK, 4);
-    const tip: V3 = [s * 2.22, 4.02, -238.98];
+  // eight-sided piers hold the corners and end in stone caps
+  for (const x of [x0 + 0.12, x1 - 0.12]) {
+    const q: V2 = [x, z + 0.02], o = oct(q, 0.56);
+    k.sweep("stone", o, [[0.14, BASE], [0.12, 0.5], [0.12, 1.5], [0, 1.75], [0, 5.3]], STONE, true);
+    k.sweep("paint", o, [[0, 1.68], [0.05, 1.72], [0.02, 1.86]], TRIM, true); k.sweep("paint", o, [[0, 3.9], [0.06, 3.96], [0.06, 4.06], [0, 4.14]], TRIM, true);
+    k.sweep("paint", o, [[0, 5.22], [0.07, 5.3], [0.07, 5.42], [-0.2, 5.8], [-0.5, 6.05]], PALE, true);
+    const s = Math.sign(x), tip: V3 = [s * 2.22, 4.02, -238.98];
+    k.tube("wood", [[x > 0 ? 1.78 : -1.86, 3.96, z - 0.4], [s * 2.22, 4.02, -238.86]], 0.1, OAK, 6);
     k.tube("paint", [[tip[0], tip[1] + 0.12, tip[2]], [tip[0], tip[1] - 0.13, tip[2]]], 0.022, IRON, 6);
     if (k.fine) for (const dz of [0.05, 0.5, 1]) k.lathe("paint", s * (2.22 - dz * 0.22), tip[2] - dz, [[0.105, 3.9], [0.115, 3.92], [0.115, 3.96], [0.105, 3.98]], IRON, { seg: 10 });
     hang(k, [s * 2.22 + s * 0.02, 3.92, -238.86], 0.92);
   }
+  crested(f, cx, 5.24, 0.78, 0.06);
+
+  // the watch gallery: oak and limewash jettied out over the gate, under a steep hipped roof
+  const y0 = 6.1, y1 = 8.0, J = 0.5, deep = -243.75, w0 = x0 - 0.28, w1 = x1 + 0.28, mid = (w0 + w1) / 2, hw = (w1 - w0) / 2, box = rect(mid, (z + J + deep) / 2, hw, (z + J - deep) / 2), dark = dim(OAK, 0.72);
+  k.lid("wood", box, TOP, dim(PLANK, 0.6), true);
+  k.sweep("wood", box, [[-0.02, TOP - 0.02], [0.05, TOP], [0.05, y0 + 0.02], [0, y0 + 0.05]], dark, true);
+  k.sweep("paint", box, [[0, y0], [0, y1, 0.6]], LIME, true);
+  if (k.fine) for (let i = 0; i < 9; i++) f.at(w0 + 0.3 + (i * (w1 - w0 - 0.6)) / 8, TOP, 0).side("wood", [[0, -0.52], [0.07, -0.52], [J - 0.08, -0.1], [J, 0], [0, 0]], -0.075, 0.075, dim(OAK, 0.66 + k.rnd() * 0.2));
+  box.forEach((q, i) => {
+    if (i === 2) return;
+    const g = Frame.between(k, q, box[(i + 1) % 4]), m = i ? 4 : 7, w = g.len / m;
+    for (let j = 0; j < m; j++) {
+      const open = i ? j === 1 : j % 2 === 1, a = j * w, c = a + w / 2;
+      if (open) light(g, c, y0 + 0.62, w * 0.34, y1 - 0.42, 0.001, { trim: 0.05, kind: 1, mull: 1, bars: [0.5], c: OAK, frame: OAK, out: 0.05 });
+      else if (k.fine) band(g, "wood", [[c, y0 + 0.5], [c + w * 0.3, y0 + 0.98], [c, y0 + 1.46], [c - w * 0.3, y0 + 0.98]], 0.075, 0, 0.045, dark);
+    }
+    if (k.fine) for (let j = 0; j <= m; j++) g.box("wood", Math.max(0, j * w - 0.075), Math.min(g.len, j * w + 0.075), y0, y1, -0.02, 0.06, dim(dark, 0.85 + k.rnd() * 0.3), { skip: "btd", worn: 0.012 });
+    for (const v of [y0 + 0.02, y0 + 0.42, y1 - 0.2]) g.box("wood", 0, g.len, v, v + 0.13, -0.02, 0.07, dark, { worn: 0.012 });
+  });
+  k.sweep("wood", box, [[0, y1 - 0.1, 0.5], [0.16, y1 - 0.02, 0.5], [0.32, y1 + 0.06, 0.7]], dark, true);
+  for (const l of hip(k, mid, (z + J + deep) / 2, hw + 0.36, (z + J - deep) / 2 + 0.36, y1 + 0.05, 10.9, 3.1, 0.14, { mark: RUSSET, tile: 0.16, row: 0.14 })) k.tube("slate", l, 0.04, RIDGE, 6);
+  k.tube("slate", [[mid - 1.55, 10.93, (z + J + deep) / 2], [mid + 1.55, 10.93, (z + J + deep) / 2]], 0.07, RIDGE, 6);
+  for (const s of [-1, 1]) finial(k, mid + s * 1.5, 10.9, (z + J + deep) / 2, 1.1, 0.1, 1);
 
   const g = f.at(0, 0, -0.5), half = (y: number) => Math.sqrt(Math.max(0, r * r - Math.max(0, y - spring) ** 2)) + 0.04, low = 3.42;
   const gx = Array.from({ length: 11 }, (_, i) => cx + ((i - 5) / 5) * 1.62);
@@ -87,8 +94,6 @@ export const gate = (k: Kit) => {
     q.forEach((a, i) => k.poly("gold", [a, tip, q[(i + 1) % 4]], dim(GOLD, 0.9)));
   }
   for (const y of [3.55, 3.82]) { const h = half(y); g.box("wood", cx - h, cx + h, y - 0.045, y + 0.045, -0.075, 0.075, dim(rgb(186, 144, 92), 0.85), { skip: "", worn: 0.008 }); if (k.fine) for (const x of gx) if (Math.abs(x - cx) < h - 0.05) { dome(g, "gold", x, y, 0.075, 0.024, 0.018, GOLD, 6); } }
-
-  k.lid("paint", [[x0, z - 0.3], [x1, z - 0.3], [x1, -243.4], [x0, -243.4]], 6.95, DECK);
 };
 
 export const flanks = (k: Kit) => {
@@ -106,8 +111,8 @@ export const passage = (k: Kit) => {
   f.rim("stone", [...p.slice(1), p[0]], -len, 0, DUSK, { closed: false, inward: true });
   const outer = door(GATE.cx, FLOOR - 0.03, GATE.spring, GATE.r, GATE.r, k.fine ? 20 : 6);
   back(k, south).flat("stone", [[-x1 - 0.3, FLOOR - 0.1], [-x0 + 0.3, FLOOR - 0.1], [-x0 + 0.3, crown + 0.3], [-x1 - 0.3, crown + 0.3]], [outer.map(([x, y]): V2 => [-x, y])], 0, DUSK);
-  k.lid("stone", [[-5.86, -249.35], [5.46, -249.35], [5.46, -252.62], [-5.86, -252.62]], FLOOR, [0.92, 0.88, 0.84]);
-  k.lid("stone", [[x0 - 0.1, GATE.z + 0.02], [x1 + 0.1, GATE.z + 0.02], [x1 + 0.1, -249.4], [x0 - 0.1, -249.4]], FLOOR, [0.92, 0.88, 0.84]);
+  k.lid("stone", [[-5.86, -249.35], [5.46, -249.35], [5.46, -252.62], [-5.86, -252.62]], FLOOR, dim(STONE, 0.94));
+  k.lid("stone", [[x0 - 0.1, GATE.z + 0.02], [x1 + 0.1, GATE.z + 0.02], [x1 + 0.1, -249.4], [x0 - 0.1, -249.4]], FLOOR, dim(STONE, 0.94));
 
   const bays = [south - 0.16, south - 2.72, south - 5.36, north + 0.2];
   for (const z of bays) {
@@ -128,7 +133,7 @@ export const passage = (k: Kit) => {
 
   for (const [w, u] of [[east(k, x0), -(south - 1.45)], [west(k, x1), south - 1.45], [east(k, x0), -(south - 4.05)], [west(k, x1), south - 6.7]] as const) {
     const d = w.at(u, FLOOR, 0);
-    band(d, "stone", [[0.56, 0.02], [0.56, 1.95], [-0.56, 1.95], [-0.56, 0.02]], 0.26, -0.02, 0.09, [1.12, 1.08, 1.02], false);
+    band(d, "stone", [[0.56, 0.02], [0.56, 1.95], [-0.56, 1.95], [-0.56, 0.02]], 0.26, -0.02, 0.09, STONE, false);
     d.box("paint", -0.56, 0.56, 0, 1.95, -0.02, 0.012, [0.012, 0.011, 0.01]);
     timberDoor(d, 0, 0.53, 1.74, 0.18, 0.045, u % 2 > 1 ? PLANK : OAK);
   }

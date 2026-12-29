@@ -150,23 +150,31 @@ export const fringe = (k: Kit, L: number, y: number, z: number, drop: number, c:
   }
 };
 
-export const umbrella = (k: Kit, x: number, z: number, y: number, s: number, yaw: number, fine: boolean) => k.at(x, y, z, yaw, () => {
+export const umbrella = (k: Kit, x: number, z: number, y: number, s: number, yaw: number, fine: boolean, dye: Rgb = C.pale) => k.at(x, y, z, yaw, () => {
   const N = 8, R = [0.03, 0.14, 0.34, 0.68, 1.5], Y = [3.3, 2.97, 2.76, 2.6, 2.26], sub = fine ? 3 : 1, S = k.soup("cloth");
   const at = (i: number, j: number): V3 => { const a = ((i / sub) * Math.PI * 2) / N, f = (i % sub) / sub, sag = 4 * f * (1 - f), r = R[j] * (1 - sag * 0.045 - (sub > 1 ? (1 - Math.cos((f - Math.round(f)) * 0.785)) : 0)); return [Math.cos(a) * r, Y[j] - sag * 0.035 * R[j], Math.sin(a) * r]; };
-  for (let j = 1; j < R.length; j++) { const c = j < 4 ? C.white : C.pale; for (let i = 0; i < N * sub; i++) { const p = at(i, j - 1), q = at(i + 1, j - 1), u = at(i + 1, j), v = at(i, j); k.quad("cloth", v, p, q, u, c); } }
-  for (let i = 0; i < N * sub; i++) { const p = at(i, 4), q = at(i + 1, 4), d = (n: number) => 0.13 + 0.07 * Math.abs(Math.sin(((n % sub) / sub) * Math.PI)), a = d(i), b = d(i + 1); k.quad("cloth", [p[0], p[1] - a, p[2]], p, q, [q[0], q[1] - b, q[2]], C.pale); k.quad("cloth", [p[0] * 1.004, p[1] - a - 0.03, p[2] * 1.004], [p[0] * 1.004, p[1] - a + 0.012, p[2] * 1.004], [q[0] * 1.004, q[1] - b + 0.012, q[2] * 1.004], [q[0] * 1.004, q[1] - b - 0.03, q[2] * 1.004], C.white); }
+  for (let j = 1; j < R.length; j++) { const c = j < 4 ? C.white : dye; for (let i = 0; i < N * sub; i++) { const p = at(i, j - 1), q = at(i + 1, j - 1), u = at(i + 1, j), v = at(i, j); k.quad("cloth", v, p, q, u, c); } }
+  for (let i = 0; i < N * sub; i++) { const p = at(i, 4), q = at(i + 1, 4), d = (n: number) => 0.13 + 0.07 * Math.abs(Math.sin(((n % sub) / sub) * Math.PI)), a = d(i), b = d(i + 1); k.quad("cloth", [p[0], p[1] - a, p[2]], p, q, [q[0], q[1] - b, q[2]], dye); k.quad("cloth", [p[0] * 1.004, p[1] - a - 0.03, p[2] * 1.004], [p[0] * 1.004, p[1] - a + 0.012, p[2] * 1.004], [q[0] * 1.004, q[1] - b + 0.012, q[2] * 1.004], [q[0] * 1.004, q[1] - b - 0.03, q[2] * 1.004], C.white); }
   if (!S.k) return;
-  k.tube("paint", [[0, 0, 0], [0, 3.32, 0]], 0.024, fine ? 8 : 3, C.white);
+  k.tube("paint", [[0, 0, 0], [0, 3.32, 0]], 0.024, fine ? 12 : 3, C.white);
   if (!fine) return;
-  k.lathe("paint", 0, 3.3, 0, [[0.03, 0], [0.045, 0.05], [0.02, 0.1], [0, 0.18]], 8, C.white); k.lathe("iron", 0, 0, 0, [[0.27, 0], [0.27, 0.05], [0.07, 0.09], [0.04, 0.3]], 14, C.black);
-  for (let i = 0; i < N; i++) { const a = (i * Math.PI) / 4, r = 0.95; k.tube("paint", [[0, 2.02, 0], [Math.cos(a) * r, 2.46, Math.sin(a) * r]], 0.007, 3, C.white); }
+  k.lathe("paint", 0, 3.3, 0, [[0.03, 0], [0.045, 0.05], [0.02, 0.1], [0, 0.18]], 8, C.white); k.lathe("iron", 0, 0, 0, [[0.27, 0], [0.272, 0.035], [0.255, 0.05], [0.1, 0.075], [0.055, 0.1], [0.042, 0.14], [0.042, 0.28], [0.034, 0.3]], 24, C.black); k.lathe("iron", 0, 1.98, 0, [[0.026, 0], [0.045, 0.012], [0.045, 0.06], [0.026, 0.075]], 12, C.black);
+  for (let i = 0; i < N; i++) { const a = (i * Math.PI) / 4, r = 0.95; k.tube("paint", [[0, 2.02, 0], [Math.cos(a) * r, 2.46, Math.sin(a) * r]], 0.008, 5, C.white); }
 }, 0, 0, s);
 
-export const table = (k: Kit, x: number, z: number, y: number, r: number) => k.at(x, y, z, 0, () => { k.lathe("gloss", 0, 0.7, 0, [[0, 0], [r, 0], [r + 0.012, 0.018], [r, 0.036], [0, 0.036]], 12, C.white); k.lathe("iron", 0, 0, 0, [[0.24, 0], [0.22, 0.03], [0.05, 0.07], [0.035, 0.5], [0.2, 0.7]], 6, C.black); });
+// enamelled tops and bent-iron chairs, each worn its own amount
+export const table = (k: Kit, x: number, z: number, y: number, r: number) => k.at(x, y, z, 0, () => {
+  const old = 0.9 + k.rnd() * 0.12, top = mix(C.white, [0.62, 0.55, 0.44], 0.04 + k.rnd() * 0.1);
+  k.lathe("gloss", 0, 0.7, 0, [[0, 0], [r - 0.012, 0], [r + 0.006, 0.005], [r + 0.012, 0.018], [r + 0.006, 0.031], [r - 0.01, 0.037], [r - 0.02, 0.034], [0, 0.034]], 32, dim(top, old));
+  k.lathe("iron", 0, 0, 0, [[0.25, 0], [0.25, 0.012], [0.2, 0.03], [0.09, 0.05], [0.05, 0.08], [0.034, 0.14], [0.03, 0.3], [0.044, 0.33], [0.044, 0.35], [0.03, 0.38], [0.03, 0.58], [0.06, 0.64], [0.2, 0.7]], 16, C.black);
+});
 export const chair = (k: Kit, x: number, z: number, y: number, yaw: number, c: Rgb = C.white, seat: Rgb = C.white, curls = true) => k.at(x, y, z, yaw, () => {
-  k.lathe("gloss", 0, 0.42, 0, [[0.19, 0], [0.2, 0.04], [0.17, 0.05], [0, 0.04]], 8, [c, c, seat]);
-  for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) k.tube("gloss", [[a * 0.12, 0.44, b * 0.12], [a * 0.19, 0, b * 0.2]], 0.01, 3, c);
-  k.tube("gloss", ([[-0.16, 0.44], [-0.2, 0.66], [-0.17, 0.84], [0, 0.92], [0.17, 0.84], [0.2, 0.66], [0.16, 0.44]] as V2[]).map(([u, v]) => [u, v, -0.13 - (v - 0.44) * 0.18] as V3), 0.012, 3, c);
-  if (curls) for (const s of [1, -1]) k.tube("gloss", ([[0.04 * s, 0.44], [0.03 * s, 0.6], ...spiral(0.075 * s, 0.72, 0.065, 0.045, s > 0 ? Math.PI : 0, -s * Math.PI * 1.6, 5)] as V2[]).map(([u, v]) => [u, v, -0.13 - (v - 0.44) * 0.18] as V3), 0.007, 3, c);
+  const old = 0.86 + k.rnd() * 0.16, paint = dim(c, old), worn = dim(mix(seat, [0.5, 0.44, 0.35], 0.06 + k.rnd() * 0.16), old), lean = (v: number) => -0.13 - (v - 0.44) * 0.18;
+  k.lathe("gloss", 0, 0.42, 0, [[0.17, 0.006], [0.19, 0.004], [0.202, 0.014], [0.202, 0.028], [0.19, 0.04], [0.165, 0.043], [0.1, 0.036], [0, 0.032]], curls ? 20 : 12, [paint, paint, paint, paint, worn, worn, worn]);
+  for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { k.tube("gloss", curls ? [[a * 0.115, 0.43, b * 0.115], [a * 0.135, 0.36, b * 0.137], [a * 0.16, 0.16, b * 0.168], [a * 0.196, 0.004, b * 0.206]] : [[a * 0.12, 0.44, b * 0.12], [a * 0.19, 0, b * 0.2]], 0.0105, curls ? 6 : 3, paint); }
+  if (curls) k.tube("gloss", spiral(0, 0, 0.2, 0.2, 0, Math.PI * 2, 16).slice(0, -1).map(([u, v]) => [u, 0.2, v] as V3), 0.007, 5, paint, true);
+  const bow = curls ? Array.from({ length: 15 }, (_, i): V2 => { const t = (i / 14) * Math.PI, w = Math.sin(t); return [-Math.cos(t) * (0.158 + 0.06 * w), 0.44 + 0.49 * w ** 0.8]; }) : ([[-0.16, 0.44], [-0.2, 0.66], [-0.17, 0.84], [0, 0.92], [0.17, 0.84], [0.2, 0.66], [0.16, 0.44]] as V2[]);
+  k.tube("gloss", bow.map(([u, v]) => [u, v, lean(v)] as V3), 0.0125, curls ? 6 : 3, paint);
+  if (curls) for (const s of [1, -1]) k.tube("gloss", ([[0.04 * s, 0.44], [0.03 * s, 0.6], ...spiral(0.075 * s, 0.72, 0.065, 0.045, s > 0 ? Math.PI : 0, -s * Math.PI * 1.6, 10)] as V2[]).map(([u, v]) => [u, v, lean(v)] as V3), 0.0075, 5, paint);
 });
 export const tint = (c: Rgb, t: number) => mix(c, C.black, t);

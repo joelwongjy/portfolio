@@ -23,9 +23,11 @@ export type Vehicle = { kind: "stroller" | "chair" | "scooter"; agent: Agent; of
 const TOPS = ["#232427", "#232427", "#2b2d31", "#2d3440", "#28344a", "#33435c", "#d2cfc8", "#d2cfc8", "#c4c1b9", "#dad6cc", "#8d8f91", "#6a6d71", "#4b4e53", "#5f7486", "#97a6b2", "#7b8672", "#5b5c4c", "#7f8c7a", "#41584a", "#9c8558", "#5f3a40", "#8f8a9b", "#48605f", "#8c4f3e", "#aeb4b0", "#8a4e49", "#e4e2dc", "#e4e2dc", "#3d8d97", "#c65a52", "#2f74b8", "#b23a3c", "#d58a92"];
 const LOWS = ["#475a70", "#5d7084", "#2e3848", "#232427", "#232427", "#2b2d30", "#8a7d65", "#66686b", "#50533f", "#53667a", "#a89f8b", "#37424f"];
 const SHOES = ["#d0cdc6", "#d0cdc6", "#2a2a2c", "#77777a", "#7d6248", "#39445a", "#c9c6c0"];
-const HAIR = ["#1d1713", "#2b1f18", "#3f2c1f", "#5b412c", "#7a5a3a", "#33231a", "#141212", "#54352a"];
+const HAIR = ["#1d1713", "#2b1f18", "#3f2c1f", "#5b412c", "#7a5a3a", "#33231a", "#141212", "#54352a", "#6b3a26", "#8f6d47", "#4a3a30", "#251a16"];
+// long trousers only: their ankles were scanned inside a flared leg
+const FULL = ["f003", "f013", "f019", "m001"];
 const BAGS = ["#2b2d31", "#4a5360", "#75705f", "#6a3a37", "#3d4a41", "#8b8478", "#3a4766", "#a08a78"];
-const HATS = ["#3a4252", "#b9b1a0", "#2b2c2f", "#7c6a52", "#8a4a44", "#77858f", "#d2ccc0", "#5c6650"];
+const HATS = ["#3a4252", "#b9b1a0", "#2b2c2f", "#7c6a52", "#8a4a44", "#77858f", "#d2ccc0", "#5c6650", "#b98a3f", "#2f5f6c", "#c9a3a0", "#e6e2d8"];
 
 export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean) {
   const rand = random(90417);
@@ -83,7 +85,7 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
     const k = blond && shift < 0.8 ? 0.94 : deep ? shift : Math.max(shift, 0.62);
     const bulky = ["f022", "m006", "m300"].includes(c.name) || c.scarf || c.cap || c.name === "m204";
     const hatted = !bulky && !staff && rand() < (c.child ? 0.4 : 0.42);
-    const hem = c.hem < 1 || c.one || staff || c.old ? 1 : c.child ? (rand() < 0.6 ? 0.54 : 1) : rand() < (c.female ? 0.5 : 0.56) ? (c.female ? pick([0.34, 0.4, 0.52, 0.74]) : pick([0.5, 0.54])) : 1;
+    const hem = c.hem < 1 || c.one || staff || c.old || FULL.includes(c.name) ? 1 : c.child ? (rand() < 0.6 ? 0.54 : 1) : rand() < (c.female ? 0.5 : 0.56) ? (c.female ? pick([0.34, 0.4, 0.52, 0.74]) : pick([0.5, 0.54])) : 1;
     const sleeve0 = c.sleeve < 1 || c.one || jacket ? 1 : rand() < 0.68 ? pick([0.36, 0.42, 0.46]) : 1, sleeve = (guests.length * 0.618) % 1 < 0.4 ? sleeve0 : 1;
     const bag = staff ? 1 : rand();
     let print = staff || c.one || own || jacket ? 0 : pick([0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 6, 7]);
@@ -97,10 +99,10 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
       topMix: own ? 0.35 : 0.98,
       low: staff ? "#2b2b2f" : fresh(LOWS, "low"), lowMix: 0.98,
       shoe: staff ? "#1f1d1c" : pick(SHOES), shoeMix: c.child || rand() < 0.75 ? 0.9 : 0,
-      hair: c.scarf ? pick(["#8e8478", "#5a4b52", "#a39a90", "#4d5a66"]) : c.old && c.name !== "m012" ? "#8d8983" : pick(deep ? HAIR.slice(0, 2) : HAIR), hairMix: c.name === "m012" || c.name === "m007" ? -1 : c.scarf ? 0.95 : blond ? (rand() < 0.3 ? 0.4 : 0) : c.old ? 0.5 : 0.85,
+      hair: c.scarf ? pick(["#8e8478", "#5a4b52", "#a39a90", "#4d5a66"]) : c.old && c.name !== "m012" ? "#8d8983" : pick(deep || c.name === "f022" ? HAIR.slice(0, 2) : HAIR), hairMix: c.name === "m012" || c.name === "m007" ? -1 : c.scarf ? 0.95 : blond ? (rand() < 0.3 ? 0.4 : 0) : c.old ? 0.5 : 0.85,
       skin: [k * 0.97, Math.pow(k, 1.05), Math.pow(k, 1.1) * 1.05],
       hem, sleeve, heft: c.child ? rand() * 0.012 : Math.max(-0.006, (rand() ** 1.7) * 0.062 - 0.006),
-      hat: staff ? "boater" : hatted ? pick<Prop>(c.child ? ["cap", "cap", "bucket"] : c.female ? ["straw", "straw", "cap", "bucket"] : ["cap", "cap", "cap", "straw", "bucket"]) : null,
+      hat: staff ? "boater" : hatted ? pick<Prop>(c.child ? ["cap", "cap", "bucket"] : c.female ? ["straw", "straw", "cap", "bucket", "fedora", "skimmer", "visor", "fedora"] : ["cap", "cap", "cap", "straw", "bucket", "fedora", "fedora", "visor"]) : null,
       hatColour: staff ? "#5d2529" : pick(HATS), shades: !staff && !c.child && c.name !== "f015" && rand() < 0.36,
       pack: !c.scarf && bag < (c.child ? 0.25 : 0.33) ? pick(BAGS) : null, sling: !c.child && bag > 0.7 && bag < 0.92 ? pick(BAGS) : null,
     };
@@ -217,6 +219,9 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
   const order = ["couple", "family", "solo", "stroller", "friends", "couple", "family", "solo", "friends", "elder", "couple", "stroller", "family", "solo", "couple", "friends"];
   const full = low ? 30 : 148;
   for (let i = 0; guests.length < full; i++) walkers(3 + Math.floor(rand() * 2.4), full - guests.length < 5 ? "solo" : order[i % order.length]);
+  // those who sit on the rides: ordinary visitors, kept back from the paths until a ride throws them off
+  const riders: Guest[] = [];
+  for (let i = 0; i < (low ? 0 : 12); i++) { const g = group("walk", { pace: 1, wide: 0.6 }); g.ride = true; const p = guest(agent(g, { lat: 0, back: 0, r: 0.3 }), i % 2 ? "woman" : "man", "walk"); p.look.pack = p.look.sling = null; p.gear = p.hold = null; p.holdClip = null; riders.push(p); }
   guests.forEach((g, i) => (g.row = i));
   const party = group("staff"), crew = (["staffM", "woman", "man", "old", "woman", "man", "woman", "man", "woman", "man", "woman", "man", "woman", "old", "man", "woman", "man", "woman", "man", "old", "woman"] as Sort[]).slice(0, low ? 4 : 21).map((sort) => { const p = guest(agent(party), sort, "stand"); p.look.pack = p.look.sling = null; p.stand = p.stride.name.includes("F") ? clips.sitF1 : clips.sitM1; return p; });
   const watch = (["man", "woman", "man"] as Sort[]).slice(0, low ? 2 : 3).map((sort, i) => {
@@ -227,7 +232,7 @@ export function populate(cast: Cast[], clips: Record<string, Clip>, low: boolean
   });
   guests.length -= crew.length + watch.length;
   groups.pop();
-  return { guests, groups, vehicles, bags, crew, watch };
+  return { guests, groups, vehicles, bags, crew, watch, riders };
 }
 
 export function play(p: Guest, role: Role, clips: Record<string, Clip>, rand: () => number) {

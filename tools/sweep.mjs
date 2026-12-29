@@ -1,0 +1,6 @@
+// real-time look at many places. node tools/sweep.mjs out "<query>" x,z,h …
+import {chromium} from 'playwright-core';import sharp from 'sharp';const[,,out,q,...at]=process.argv;
+const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:1});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:5480/?'+q);await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(9000);
+const c=[];for(const[i,a]of at.entries()){const[x,z,h]=a.split(',').map(Number);await p.evaluate(([x,z,h])=>{Object.assign(window.game.ctx.ride,{x,z,heading:h,speed:0})},[x,z,h]);await p.waitForTimeout(3500);const o=await p.evaluate(()=>{const r=window.game.ctx.ride;return[r.x.toFixed(1),r.z.toFixed(1),r.heading.toFixed(2)].join()});console.log(i,a,'→',o);c.push({input:await sharp(await p.screenshot()).resize(900,506).toBuffer(),left:i%2*904,top:(i>>1)*510})}
+await sharp({create:{width:1804,height:Math.ceil(at.length/2)*510,channels:3,background:'#fff'}}).composite(c).jpeg({quality:86}).toFile(`shots/${out}.jpg`);await b.close();

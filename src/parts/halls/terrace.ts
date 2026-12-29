@@ -57,7 +57,7 @@ export const terrace = async (k: Kit, fine: boolean, rest: () => Promise<void> |
   await rest();
   k.bake(); await rest(); counter(k); await rest(); k.bake();
   await rest();
-  const word = (a: V2, b: V2, h: number) => place(k, a, b, (L) => { const y = LOW + 1.16; signText(k, "TOMORROWLAND TERRACE", "supper", h, L / 2, y, 0.16, 0.12, C.orange, C.cream, { max: L * 0.86 }); k.box("iron", L * 0.08, L * 0.92, y - h * 0.62, y - h * 0.55, 0.12, 0.3, C.steel, { b: 0.01 }); for (let i = 0; i < 6; i++) { const x = L * (0.1 + i * 0.16); k.box("iron", x - 0.02, x + 0.02, LOW + 0.7, y - h * 0.55, 0.16, 0.2, C.steel, { b: 0 }); } });
+  const word = (a: V2, b: V2, h: number) => place(k, a, b, (L) => { const y = LOW + 1.16; signText(k, "MERIDIAN TERRACE", "supper", h, L / 2, y, 0.16, 0.12, C.orange, C.cream, { max: L * 0.86 }); k.box("iron", L * 0.08, L * 0.92, y - h * 0.62, y - h * 0.55, 0.12, 0.3, C.steel, { b: 0.01 }); for (let i = 0; i < 6; i++) { const x = L * (0.1 + i * 0.16); k.box("iron", x - 0.02, x + 0.02, LOW + 0.7, y - h * 0.55, 0.16, 0.2, C.steel, { b: 0 }); } });
   word([163.2, -195.72], [174.3, -195.5], 0.78); await rest(); word([172.3, -200.9], [172.3, -208.3], 0.6);
   await rest();
   const W: V2[] = [[156.53, -213.31], [156.57, -213.75], [159.78, -217.47], [146.91, -229.19], [143.6, -225.72], [139.68, -229.77], [136.75, -229.9], [135.45, -228.01], [151.92, -213.48]], y = 3.35;

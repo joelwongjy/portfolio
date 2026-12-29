@@ -1,0 +1,68 @@
+// packs the recorded movements that people.bin does not have into public/people/motion.bin: starts, stops, turns, sitting down and getting up (Microsoft Rocketbox, MIT) and ways of walking (100STYLE, CC BY 4.0, moved onto our skeleton).
+// It also works out, for every way of walking, when each ball of a foot is on the ground.   node tools/people-motion.mjs [folder of raw clips]
+import fs from 'fs';import * as T from 'three';import {FBXLoader} from 'three/examples/jsm/loaders/FBXLoader.js';
+const RAW=process.argv[2]??'../assets-inbox',RB=RAW+'/mocap_rocketbox_unused/',ST=RAW+'/mocap_100style/',N=23;
+const file=fs.readFileSync('public/people/people.bin'),ab=file.buffer.slice(file.byteOffset,file.byteOffset+file.length),size=new Uint32Array(ab,0,1)[0],meta=JSON.parse(Buffer.from(ab,4,size)),base=4+size,{parents,bones}=meta;
+const V=(a=[0,0,0])=>new T.Vector3(...a),Q=(a=[0,0,0,1])=>new T.Quaternion(...a),R0=Q([-.5,-.5,-.5,.5]),UP=V([0,1,0]),mod=v=>v-Math.floor(v);
+const body=n=>meta.cast.find(c=>c.name===n),MAN=body('m001'),WOMAN=body('f001');
+/** where every joint is, from the turns of the bones and where the middle is */
+const fk=(c,l,root)=>{const q=[],p=[];for(let b=0;b<N;b++){const a=parents[b];if(a<0){q.push(l[b].clone());p.push(root.clone())}else{q.push(q[a].clone().multiply(l[b]));p.push(V(c.rest.slice(b*3,b*3+3)).applyQuaternion(q[a]).add(p[a]))}}return{q,p}};
+const facing=q=>{const v=V([0,0,1]).applyQuaternion(q.clone().multiply(R0.clone().invert()));return Math.atan2(v.x,v.z)};
+const L=18,R=22;
+/** out of a clip already in people.bin */
+const held=name=>{const c=meta.clips.find(c=>c.name===name),q=new Int16Array(ab,base+c.q[0],c.q[1]),r=new Float32Array(ab,base+c.r[0],c.r[1]);return{...c,pose:Array.from({length:c.frames},(_,f)=>Array.from({length:N},(_,b)=>Q([...q.subarray((f*N+b)*4,(f*N+b)*4+4)].map(v=>v/32767)).normalize())),root:Array.from({length:c.frames},(_,f)=>V([...r.subarray(f*3,f*3+3)]))}};
+const fbx=(f,fps,from=0,to=1e9)=>{const b=fs.readFileSync(RB+f+'.max.fbx'),g=new FBXLoader().parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),''),a=g.animations[0],m=new T.AnimationMixer(g);m.clipAction(a).setLoop(T.LoopOnce).play();m.clipAction(a).clampWhenFinished=true;
+ const at=bones.map((n,i)=>g.getObjectByName(i?'Bip01_'+n:'Bip01'));if(at.some(o=>!o))throw Error(f+' lacks a bone');const long=Math.min(to,a.duration)-from,frames=Math.round(long*fps)+1,pose=[],root=[];
+ for(let k=0;k<frames;k++){m.setTime(from+Math.min(long-1e-4,k/fps));pose.push(at.map(o=>o.quaternion.clone().normalize()));root.push(at[0].position.clone().multiplyScalar(.01))}return{time:(frames-1)/fps,fps,frames,pose,root}};
+/** when the ball of each foot stands still on the ground: shares of the step for something that goes round, a mark a frame for something that ends */
+const planted=(c,clip,go,speed)=>[L,R].map(b=>{const n=clip.frames,dt=clip.time/(clip.stride?n:n-1),k=c.rest[1]/clip.hip,p=clip.pose.map((l,f)=>{const v=fk(c,l,clip.root[f].clone().multiplyScalar(k)).p[b];if(go){const[x,z,y]=go[f];v.applyAxisAngle(UP,y);v.x+=x;v.z+=z}return v}),low=Math.min(...p.map(v=>v.y));
+ return p.map((v,f)=>{const g=clip.stride?(f+1)%n:Math.min(n-1,f+1),e=clip.stride?(f+n-1)%n:Math.max(0,f-1),d=(clip.stride||(f&&f<n-1)?2:1)*dt,vx=(p[g].x-p[e].x)/d,vz=(p[g].z-p[e].z)/d+speed;return v.y<low+.03&&Math.hypot(vx,vz)<Math.max(.32,speed*.36)?1:0})});
+const span=m=>{const n=m.length;let best=[0,0];for(let s=0;s<n;s++){if(!m[s]||m[(s+n-1)%n])continue;let l=0;while(l<n&&m[(s+l)%n])l++;if(l>best[1])best=[s,l]}return[best[0]/n,mod((best[0]+best[1]-1)/n)]};
+const gait=(name,c,clip)=>{const v=clip.stride/clip.time,[l,r]=planted(c,clip,null,v).map(span),mid=s=>mod(s[0]+mod(s[1]-s[0])/2);const beat=mid(l);console.log(name.padEnd(10),'pace',v.toFixed(2),'step',clip.time.toFixed(2),'left',l.map(x=>x.toFixed(2)).join('-'),'right',r.map(x=>x.toFixed(2)).join('-'),'apart',mod(mid(r)-beat).toFixed(2));return{plant:[...l,...r].map(x=>+x.toFixed(3)),beat:+beat.toFixed(3)}};
+
+const out=[],gaits={};
+const keep=(name,clip,o={})=>out.push({name,frames:clip.frames,time:clip.time,stride:clip.stride??0,hip:clip.hip,pose:clip.pose,root:clip.root,...o});
+for(const c of meta.clips)if(c.stride)gaits[c.name]=gait(c.name,/F\d?$/.test(c.name)||c.name==='skip'?WOMAN:MAN,held(c.name));
+
+const smooth=(l,s,before,after)=>l.map((_,i)=>{let a=0,w=0;for(let k=-9;k<=9;k++){const j=i+k,g=Math.exp(-k*k/2/s/s),v=j<0?l[0]+before*j:j>=l.length?l.at(-1)+after*(j-l.length+1):l[j];a+=v*g;w+=g}return a/w});
+const far=(a,b)=>{let d=0;for(let k=0;k<N;k++)d+=1-Math.abs(a[k].dot(b[k]));return d};
+/** Once through: where it goes and turns is taken out of the body and kept by itself. walk 1: ends walking, -1: begins walking, 0: neither. */
+const once=(name,f,walk,like,c,from,to)=>{const clip=fbx(f,30,from,to),w=held(like),pace=w.stride/w.time;let yaw=clip.pose.map(l=>facing(l[0]));for(let i=1;i<yaw.length;i++)yaw[i]-=2*Math.PI*Math.round((yaw[i]-yaw[i-1])/2/Math.PI);
+ const turn=walk?smooth(yaw,3,0,0).map(v=>Math.abs(yaw.at(-1)-yaw[0])>.8?v:0):yaw.map(()=>0),end=turn.at(-1),b=walk<0?pace/30:0,a=walk>0?pace/30:0,x0=clip.root[0].x,z0=clip.root[0].z;
+ const x=walk?smooth(clip.root.map(p=>p.x-x0),3,0,a*Math.sin(end)):clip.root.map(()=>0),z=walk?smooth(clip.root.map(p=>p.z-z0),3,b,a*Math.cos(end)):clip.root.map(()=>0);
+ const root=clip.root.map((p,i)=>V([p.x-x0-x[i],p.y,p.z-z0-z[i]]).applyAxisAngle(UP,-turn[i])),pose=clip.pose.map((l,i)=>[Q().setFromAxisAngle(UP,-turn[i]).multiply(l[0]),...l.slice(1)]),go=x.map((v,i)=>[v-x[0],z[i]-z[0],turn[i]-turn[0]]),done={...clip,hip:held(/F/.test(name)?'idleF1':'idleM1').hip,pose,root,stride:0};
+ let join=null;if(walk){const me=pose[walk>0?pose.length-1:0];let best=9;w.pose.forEach((l,i)=>{const d=far(me,l);if(d<best){best=d;join=mod(i/w.frames-gaits[like].beat)}});console.log(name,'joins',like,'at',join.toFixed(2),'off by',best.toFixed(3),'goes',go.at(-1).map(v=>v.toFixed(2)).join(' '),'in',clip.time.toFixed(2))}else console.log(name,'root',clip.root.filter((_,i)=>i%15===0||i===clip.frames-1).map(p=>p.toArray().map(v=>v.toFixed(2)).join()).join(' '));
+ const pl=planted(c,done,go,0);keep(name,done,{go:walk?go.flat().map(v=>+v.toFixed(4)):undefined,join:join===null?undefined:+join.toFixed(3),pace:walk?+pace.toFixed(3):undefined,feet:walk?pl.map(l=>l.join('')).join('|'):undefined});};
+once('startM','m_walk_start',1,'walkM1',MAN);once('startF','f_walk_start',1,'walkF1',WOMAN);
+once('stopM','m_walk_stop',-1,'walkM1',MAN);once('stopF','f_walk_stop',-1,'walkF1',WOMAN);
+once('turnM','m_turn_right_120_to_walk',1,'walkM1',MAN);once('turnF','f_turn_left_120_to_walk',1,'walkF1',WOMAN);once('aboutF','f_turn_right_180_to_walk',1,'walkF1',WOMAN);
+once('downM','m_sit_down_chair_01',0,'walkM1',MAN);once('downF','f_sit_down_chair_01',0,'walkF1',WOMAN);once('riseM','m_sit_stand_up_chair_01',0,'walkM1',MAN);once('riseF','f_sit_stand_up_chair_01',0,'walkF1',WOMAN);
+
+/** somebody hurt, a whole step or two, over the ground */
+const hurt=(name,f,c)=>{const clip=fbx(f,30),n=clip.frames-1,dz=clip.root[n].z-clip.root[0].z,z0=clip.root[0].z,dx=clip.root[n].x-clip.root[0].x,o={time:n/30,stride:dz,frames:n,hip:held(/F$/.test(name)?'idleF1':'idleM1').hip,pose:clip.pose.slice(0,n),root:clip.root.slice(0,n).map((p,i)=>V([p.x-dx*i/n,p.y,p.z-z0-dz*i/n]))};gaits[name]=gait(name,c,o);keep(name,o)};
+hurt('soreF','f_walk_injured',WOMAN);hurt('soreM','m_walk_bruised',MAN);
+
+// ---- 100STYLE: another skeleton, standing with its arms out
+const CM=.01,MAP={Root:'Hips',Pelvis:'Hips',Spine:'Chest',Spine1:'Chest2',Spine2:'Chest4',Neck:'Neck',Head:'Head',Clavicle:'Collar',UpperArm:'Shoulder',Forearm:'Elbow',Hand:'Wrist',Thigh:'Hip',Calf:'Knee',Foot:'Ankle',Toe0:'Toe'},from=bones.map(b=>b[1]==='_'?(b[0]==='L'?'Left':'Right')+MAP[b.slice(2)]:MAP[b]);
+const bvh=f=>{const lines=fs.readFileSync(ST+f+'_FW.bvh','utf8').split('\n'),J=[];let i=0,stack=[],ch=0,end=false;for(;!lines[i].startsWith('MOTION');i++){const w=lines[i].trim().split(/\s+/);if(w[0]==='ROOT'||w[0]==='JOINT'){J.push({name:w[1],up:stack.at(-1)??-1,at:0,off:null,ch:[]});stack.push(J.length-1)}else if(w[0]==='End'){end=true;stack.push(-2)}else if(w[0]==='}')stack.pop(),end=false;else if(w[0]==='OFFSET'&&!end)J.at(-1).off=V(w.slice(1).map(Number));else if(w[0]==='CHANNELS'){J.at(-1).at=ch;J.at(-1).ch=w.slice(2);ch+=+w[1]}}
+ const row=lines.slice(i+3).filter(l=>l.trim()),D=Math.PI/180;const at=n=>{const v=row[n].trim().split(/\s+/).map(Number),q=[],p=[];J.forEach((j,k)=>{const l=Q(),o=j.off.clone();j.ch.forEach((c,m)=>{const x=v[j.at+m];if(c.endsWith('position'))o[c[0].toLowerCase()]=x;else l.multiply(Q().setFromAxisAngle(V([+(c[0]==='X'),+(c[0]==='Y'),+(c[0]==='Z')]),x*D))});if(j.up<0){q.push(l);p.push(o)}else{q.push(q[j.up].clone().multiply(l));p.push(o.applyQuaternion(q[j.up]).add(p[j.up]))}});return{q,p}};
+ const id=Object.fromEntries(J.map((j,k)=>[j.name,k])),rest=[];J.forEach(j=>rest.push(j.up<0?V():rest[j.up].clone().add(j.off)));return{n:row.length,at,id,rest}};
+/** our body standing the way theirs does, arms straight out and legs straight down */
+const stood=c=>{const b=new Float32Array(ab,base+c.ib[0],c.ib[1]),q=bones.map((_,i)=>Q().setFromRotationMatrix(new T.Matrix4().fromArray(b,i*16)).invert()),p=bones.map((_,i)=>V(c.joint.slice(i*3,i*3+3)));const to=(list,a,e,d)=>{const s=Q().setFromUnitVectors(p[e].clone().sub(p[a]).normalize(),V(d));for(const i of list)q[i].premultiply(s)};to([8],8,9,[1,0,0]);to([9,10],9,10,[1,0,0]);to([12],12,13,[-1,0,0]);to([13,14],13,14,[-1,0,0]);to([15],15,16,[0,-1,0]);to([16],16,17,[0,-1,0]);to([19],19,20,[0,-1,0]);to([20],20,21,[0,-1,0]);return q};
+const style=(name,f,c,frames=30)=>{const m=bvh(f),cut=fs.readFileSync(ST+'Frame_Cuts.csv','utf8').split('\n').find(l=>l.startsWith(f+',')).split(','),[a,b]=[+cut[7],+cut[8]],T0=stood(c),P=[],H=m.id.Hips,A=m.id.LeftAnkle;for(let i=a-30;i<b+30&&i<m.n;i++)P.push(m.at(i));const n=P.length;
+ // each time the left heel is furthest ahead
+ const way=i=>{const p=P[Math.max(0,i-38)].p[H],q=P[Math.min(n-1,i+38)].p[H];return Math.atan2(q.x-p.x,q.z-p.z)},ahead=P.map((f,i)=>{const h=way(i),d=f.p[A].clone().sub(f.p[H]);return d.x*Math.sin(h)+d.z*Math.cos(h)}),hits=[];for(let i=24;i<n-24;i++)if(ahead[i]>10&&ahead[i]===Math.max(...ahead.slice(i-20,i+21)))hits.push(i);
+ const loc=(i,h)=>P[i].p.map(p=>p.clone().sub(P[i].p[H]).applyAxisAngle(UP,-h)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),list=[];for(let k=0;k+1<hits.length;k++){const[i,j]=[hits[k],hits[k+1]];if(j-i>210||j-i<40||j+24>=n||i<24)continue;const h=Math.atan2(P[j].p[H].x-P[i].p[H].x,P[j].p[H].z-P[i].p[H].z);if([-12,0,(j-i)/2|0,j-i,j-i+12].some(o=>Math.abs(wrap(way(i+o)-h))>.22))continue;let e=0;for(const o of[-6,0,6]){const u=loc(i+o,h),v=loc(j+o,h);u.forEach((p,x)=>e+=p.distanceTo(v[x])/3)}list.push({i,j,h,e,t:j-i,d:P[j].p[H].distanceTo(P[i].p[H])})}
+ const mid=l=>[...l].sort((x,y)=>x-y)[l.length>>1],t=mid(list.map(l=>l.t)),d=mid(list.map(l=>l.d));list.sort((x,y)=>x.e*(1+3*Math.abs(x.t/t-1)+3*Math.abs(x.d/d-1))-y.e*(1+3*Math.abs(y.t/t-1)+3*Math.abs(y.d/d-1)));const g=list[0];if(!g)throw Error(f+': no straight step');
+ const tall=m.rest[H].y-Math.min(...m.rest.map(p=>p.y))||1,turn=Q().setFromAxisAngle(UP,-g.h),k=c.rest[1]/tall;
+ const pick=(x,o)=>{const i=Math.floor(x),u=x-i,A0=P[i],B0=P[i+1];return{q:A0.q.map((q,b)=>q.clone().slerp(B0.q[b],u)),p:A0.p[H].clone().lerp(B0.p[H],u).sub(o).applyQuaternion(turn)}};
+ const pose=[],root=[],o=P[g.i].p[H].clone().setY(0),dz=g.d,back=P[g.j].p[H].clone().sub(P[g.i].p[H]).setY(0).add(o).sub(o);
+ for(let f0=0;f0<frames;f0++){const u=f0/frames,x=g.i+u*g.t,s=pick(x,o);s.p.z-=dz*u;const w=u>.7?(e=>e*e*(3-2*e))((u-.7)/.3):0;if(w){const e=pick(x-g.t,o.clone().sub(back));e.p.z-=dz*u;s.q.forEach((q,b)=>q.slerp(e.q[b],w));s.p.lerp(e.p,w)}
+  const W=bones.map((_,b)=>turn.clone().multiply(s.q[m.id[from[b]]]).multiply(T0[b]));pose.push(W.map((q,b)=>parents[b]<0?q.clone():W[parents[b]].clone().invert().multiply(q)));root.push(s.p.multiplyScalar(k))}
+ const mx=root.reduce((s,p)=>s+p.x,0)/frames,mz=root.reduce((s,p)=>s+p.z,0)/frames;let low=9;pose.forEach((l,i)=>{root[i].x-=mx;root[i].z-=mz;const{p}=fk(c,l,root[i]);low=Math.min(low,p[L].y,p[R].y)});const lift=c.joint[L*3+1]-.004-low;for(const p of root)p.y+=lift;
+ const clip={time:g.t/60,stride:g.d*k,frames,hip:c.rest[1],pose,root};console.log(f,'steps',list.length,'closes to',(g.e/P[0].p.length).toFixed(2)+'cm','raised',(lift*100).toFixed(1)+'cm');gaits[name]=gait(name,c,clip);keep(name,clip)};
+style('pockets','HandsInPockets',MAN);style('behind','ArmsBehindBack',MAN);style('gaze','LookUp',MAN);style('heavy','Heavyset',MAN);style('plain','Neutral',MAN);style('folded','ArmsFolded',MAN);
+
+let at=0;const chunks=[],put=a=>{const b=Buffer.from(a.buffer),o=at;chunks.push(b);at+=b.length;if(at%4){chunks.push(Buffer.alloc(4-at%4));at+=4-at%4}return o};
+const clips=out.map(({pose,root,...c})=>{const q=new Int16Array(c.frames*N*4),r=new Float32Array(c.frames*3);pose.forEach((l,f)=>l.forEach((v,b)=>v.toArray().forEach((x,k)=>q[(f*N+b)*4+k]=Math.round(x*32767))));root.forEach((p,f)=>r.set(p.toArray(),f*3));return{...c,time:+c.time.toFixed(4),stride:+c.stride.toFixed(4),hip:+c.hip.toFixed(4),q:[put(q),q.length],r:[put(r),r.length]}});
+let head=Buffer.from(JSON.stringify({clips}));head=Buffer.concat([head,Buffer.alloc((4-head.length%4)%4,32)]);fs.writeFileSync('src/parts/people/steps.json',JSON.stringify(gaits));fs.writeFileSync('public/people/motion.bin',Buffer.concat([Buffer.from(new Uint32Array([head.length]).buffer),head,...chunks]));console.log(clips.length,'clips',((at+head.length)/1024).toFixed(0)+' KB');

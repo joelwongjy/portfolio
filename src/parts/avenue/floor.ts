@@ -2,8 +2,8 @@ import type { P } from "../../core/plan";
 import { T_BUILDINGS } from "../../core/tomorrow-plan";
 import { random } from "../../core/tools";
 import { add, lay, sheet, type Sheet, type Vertex } from "../hub/mesh";
-import { linear, ORBIT, polar as turned, SLATE, CLAY } from "../hub/floor";
-import { area, ccw, grid, inside, intersect, split, subtract, type Poly, type Station } from "../hub/shape";
+import { along, linear, ORBIT, polar as turned, SLATE, CLAY } from "../hub/floor";
+import { area, at, ccw, grid, inside, intersect, ribbon, split, subtract, type Poly, type Station } from "../hub/shape";
 import { inLagoon, LAGOON_DEEP, level, planted, taken } from "./ground";
 import { ARCS_AT, LAGOON, planters, type Planter, ponds, POOLS, RING, shared, SQUARE, WEST } from "./plan";
 
@@ -35,6 +35,7 @@ const wall = (s: Sheet, b: Planter) => {
   }
 };
 
+const COURSE = 0.4, SETT = linear("#5b5b5a"), DRAINS: [number, number, number][] = [[93, 150, -234.4], [150, 199, -231.2]];
 const halls: Poly[] = [17, 18, 20, 39, 40].map((i) => T_BUILDINGS[i].p);
 
 export const buildFloor = () => {
@@ -55,6 +56,13 @@ export const buildFloor = () => {
   const wild = pull(back);
   lay(soil, wild, (x, z) => ({ y: level(x, z) - 0.02, u: x, v: z, dir: [1, 0], tint: [1, 1, 1] }));
 
+  // a course of dark setts round every planter: each piece loses what the one before it already covers
+  for (const b of planters) {
+    const l = b.line.filter((_, i, a) => i % 2 === 0 || i === a.length - 1), find = along(l), done: Poly[] = [];
+    for (const p of ribbon(l, -COURSE, 0)) done.push(...subtract([p], done));
+    for (const p of pull(done)) lay(paving, [p], (x, z): Vertex => { const { s, l: t, dir } = find(x, z); return { y: level(x, z), u: s + 200, v: t + 400 * COURSE, dir: [dir[1], -dir[0]], edge: [0.305, COURSE], tint: [...SETT, 0] }; });
+  }
+
   const C = SQUARE, half = 0.185;
   polar(paving, pull(annulus(C, 0, 5.4, 32)), C, slate, [1.5, 1.35]);
   for (const a of ARCS_AT) polar(paving, pull(annulus(C, 5.4, RING[0], 3, a + Math.PI / 4 - half, a + Math.PI / 4 + half)), C, slate, [1.5, 3.05]);
@@ -72,6 +80,12 @@ export const buildFloor = () => {
   lay2(paving, pull([block(73, 150, -174.6, -169.4)]), { tint: linear("#6a625c"), size: [1.83, 1.3] });
   lay2(paving, pull(lane), { tint: blue, size: [2.75, 3.05] });
 
+  // the wide floors: a slot drain down the middle in a pale margin, and narrow bands that divide them up
+  for (const [x0, x1, z] of DRAINS) { lay2(paving, pull([block(x0, x1, z - 0.29, z + 0.29)]), { tint: linear("#8a877e"), size: [1.22, 0.58], off: [200, 0.29 - z + 58] }); }
+  const band = (x0: number, x1: number, z0: number, z1: number) => { const long = x1 - x0 > z1 - z0; lay2(paving, pull([block(x0, x1, z0, z1)]), { tint: SETT, size: [0.61, 0.305], turn: long ? 0 : Math.PI / 2, off: long ? [200, 61 - z0] : [600, 61 + x0] }); };
+  for (const x of [100.65, 109.8, 118.95, 128.1, 137.25, 146.4]) band(x, x + 0.305, -243, -226);
+  for (const x of [159.2, 168.35, 177.5, 186.65]) band(x, x + 0.305, -240, -178);
+  for (const z of [-221.9, -212.75, -203.6, -194.45, -185.3]) band(150, 203, z, z + 0.305);
   lay2(paving, pull([block(150, 203, -240, -178)]), { tint: stamped, size: [0.92, 0.61], flag: 1, turn: 0.12 });
   lay2(paving, pull([block(93, 150, -243, -226)]), { tint: warm, size: [1.83, 1.83], turn: -0.02 });
   lay2(paving, pull([block(WEST, 73, -311, -224)]), { tint: linear("#76716a"), size: [1.83, 1.83], turn: 0.25, off: [207, 407] });
@@ -105,13 +119,20 @@ export const buildFloor = () => {
   const closed = [...halls, [[148.6, -119.6], [178, -108], [178, -78], [135, -78]] as Poly], clear = (x: number, z: number) => !planted(x, z) && !taken(x, z) && !inLagoon(x, z) && !closed.some((p) => inside(p, x, z));
   const AREAS: [number, number, number, number, number][] = [[56, 73, -196, -156, 3], [73, 150, -181, -165, 6], [150, 196, -160, -112, 5], [152, 198, -238, -180, 6], [74, 160, -240, -231, 4]], sum = AREAS.reduce((n, a) => n + a[4], 0);
   const spot = (): P => { for (;;) { let k = r() * sum, i = 0; while ((k -= AREAS[i][4]) > 0) i++; const [a, b, c, d] = AREAS[i], p: P = [range(a, b), range(c, d)]; if (clear(...p)) return p; } };
-  for (let i = 0; i < 110; i++) { const k = Math.floor(r() * 4), s = range(0.5, 1.7) * (k === 3 ? 1.8 : 1); stamp(...spot(), s, s, range(0, 6.2), [k * 512, 1024, k * 512 + 512, 1536], { alpha: range(0.3, 0.8) }); }
-  for (let i = 0; i < 46; i++) { const l = range(1.4, 3.6); stamp(...spot(), l, range(0.09, 0.16), range(0, 3.1), [0, 194, 2040, 318], { alpha: range(0.35, 0.8) }); }
-  for (let i = 0; i < 40; i++) stamp(...spot(), range(1.2, 3), range(0.05, 0.11), range(0, 3.1), [0, 322, 2040, 446], { alpha: range(0.3, 0.65) });
-  for (let i = 0; i < 260; i++) { const k = Math.floor(r() * 4), x = 512 + (k % 2) * 256, y = 1536 + (k >> 1) * 256, s = range(0.028, 0.06); stamp(...spot(), s, s, range(0, 6.2), [x, y, x + 256, y + 256], { alpha: range(0.4, 0.9) }); }
+  for (let i = 0; i < 80; i++) { const k = [0, 2, 3, 3][Math.floor(r() * 4)], s = range(0.5, 1.7) * (k === 3 ? 1.8 : 1); stamp(...spot(), s, s, range(0, 6.2), [k * 512, 1024, k * 512 + 512, 1536], { alpha: range(0.15, 0.42) }); }
+  for (let i = 0; i < 26; i++) { const l = range(1.4, 3.6); stamp(...spot(), l, range(0.13, 0.2), range(0, 3.1), [0, 194, 2040, 318], { alpha: range(0.35, 0.8) }); }
+  for (let i = 0; i < 24; i++) stamp(...spot(), range(1.2, 3), range(0.05, 0.11), range(0, 3.1), [0, 322, 2040, 446], { alpha: range(0.15, 0.4) });
+  for (let i = 0; i < 150; i++) { const k = Math.floor(r() * 4), x = 512 + (k % 2) * 256, y = 1536 + (k >> 1) * 256, s = range(0.028, 0.06); stamp(...spot(), s, s, range(0, 6.2), [x, y, x + 256, y + 256], { alpha: range(0.4, 0.9) }); }
   for (let i = 0; i < 8; i++) { const [x, z] = spoke(C, ARCS_AT[0] + ((i + 0.5) / 8) * 6.2832 + 0.33, 13.1); stamp(x, z, 0.34, 0.34, i, [1026, 514, 1534, 1022], { iron: true }); }
   for (const [x, z] of [[92, -178.6], [118, -167.4], [133.4, -177.2], [154.6, -157], [176.4, -201.6], [189.4, -222], [150.6, -236.4], [106, -236.8], [79.4, -235.2], [66.2, -190]] as P[]) if (clear(x, z)) stamp(x, z, 0.76, 0.57, 0, [518, 578, 1018, 958], { iron: true, shade: 1.15 });
   for (const [x, z] of [[84.6, -179.4], [112.4, -164], [140, -178.8], [147, -160], [174, -197.4], [193.4, -200], [128, -236.6], [90, -237.6]] as P[]) if (clear(x, z)) stamp(x, z, 0.68, 0.68, x, [0, 512, 512, 1024], { iron: true });
   for (const [x, z, a] of [[86.8, -180.6, 0.2], [124.2, -178.9, 0], [111.4, -163.4, 0], [172.4, -226, 0], [142.6, -237.6, -0.5], [190.6, -176, 1.57], [189.8, -141, 1.57]]) if (clear(x, z)) { stamp(x, z, 2.2, 1.4, a, [0, 1024, 512, 1536], { alpha: 0.9 }); stamp(x, z, 0.52, 0.3, a, [1540, 588, 2044, 948], { iron: true }); }
+  for (const [x0, x1, z] of DRAINS) for (let x = x0 + 0.5; x < x1 - 0.4; x += 0.98) if (clear(x, z) && clear(x - 0.5, z) && clear(x + 0.5, z)) stamp(x, z, 0.978, 0.17, 0, [1560, 606, 2024, 676], { iron: true, shade: 0.9 });
+  // leaves gather against the planters, thickest at the foot, and only where something grows above them
+  for (const b of planters) if (b.style !== "tan") for (const q of b.line) for (let i = 0; i < 2; i++) {
+    if (r() > 0.55) continue;
+    const d = 0.05 + r() * r() * 1.5, j = range(-0.6, 0.6), [x, z] = at(q, -d), px = x + q.nz * j, pz = z - q.nx * j, s = range(0.035, 0.07), c = [0, 0, 1, 1, 2, 3][Math.floor(r() * 6)];
+    if (clear(px, pz)) stamp(px, pz, s, s * (c < 3 ? 0.55 : 0.8), range(0, 6.2), [1030 + c * 256, 1542, 1274 + c * 256, 1786], { shade: range(0.55, 0.95) });
+  }
   return { paving, stone, soil, mark };
 };

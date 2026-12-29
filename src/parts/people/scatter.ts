@@ -18,13 +18,14 @@ const CHAT: Mark[] = [
   [47, -164.6, 3], [49.4, -175.8, 4], [55.4, -190, 2], [66, -187.4, 3], [57, -161, 3], [76.6, -161.4, 2], [80.6, -181.2, 3], [97, -179, 2], [110.6, -169.4, 4], [113, -163.6, 3], [124.6, -163.6, 3], [134.4, -163, 2], [112, -175.6, 3], [126.4, -178.2, 3], [135.4, -179.4, 3], [142.6, -159.2, 3],
   [150.6, -155, 4], [161.4, -154.4, 3], [167, -150.8, 3], [181, -150.6, 4], [189.4, -147, 3], [189, -135.4, 3], [165.4, -136, 3], [170.6, -128, 2], [180.6, -131.8, 3], [163.4, -140, 2], [187.4, -163.6, 3], [179.4, -164.4, 3], [178.6, -176.6, 2], [185, -179.6, 3], [172.6, -192.6, 4], [178, -198.4, 3], [178.2, -206.4, 3], [174.4, -215.6, 2],
   [158.6, -229, 3], [171.4, -231.4, 3], [184, -231.6, 3], [146, -240, 3], [136.6, -243.6, 4], [124, -237.6, 2], [111, -236.2, 3], [92, -237.6, 2], [77, -235.8, 3], [64, -243.4, 4], [54.6, -236.4, 3], [44, -221.6, 2],
+  [-60, -175.4, 3], [-74, -176.6, 4], [-88, -177.6, 3], [-97, -183.6, 4], [-109.4, -184, 3], [-112, -187.4, 2], [-121.6, -184, 4], [-129, -186, 3], [-104, -192.6, 3], [-99, -203.6, 3], [-107.6, -202.8, 4], [-93, -208.6, 3], [-136, -193.4, 3], [-138.4, -177, 2], [-136.4, -161, 3], [-138.6, -143, 3], [-136.4, -124.6, 4], [-131, -108.6, 3], [-124.4, -128.6, 4], [-118.8, -124.4, 3], [-127.6, -122, 3], [-114, -108.6, 3], [-107.6, -114.8, 4], [-96, -114, 3], [-84.6, -121, 3], [-78, -124, 4], [-76.4, -131.6, 2], [-71, -143, 4], [-65, -150.6, 3], [-48.6, -147.6, 3], [-70.6, -160, 2],
   [-5, -259, 3], [5.4, -262, 4], [-4.2, -266.4, 2], [0.8, -274.4, 3], [-3.2, -281, 3], [6.2, -257.6, 2], [-7.6, -256.4, 3],
 ];
 const PHOTO: [number, number, number, number][] = [
-  [-1.7, -15.2, 0, 5], [3.4, -36.5, 0, 4], [-2.8, -61, 0, 4], [2, -84, 0, 4], [-2, -127, 0, 5], [2.4, -149.4, 0, 5], [-10.4, -150.6, 0.4, 4], [-4.8, -214.8, 0, 5], [4.6, -213.4, 0, 5], [-7.4, -207.4, 0.1, 4], [6.6, -204.6, -0.1, 4], [3, -196.4, 0, 4], [46.8, -168.4, -N / 2, 5], [47.4, -176.6, -N / 2 - 0.2, 4], [104.6, -165.2, N / 2 + 0.3, 4], [172.4, -133.6, 2.8, 4], [184.4, -152.4, 2.7, 5], [150, -238.6, 1, 4], [131, -238.4, 0.6, 5], [178.6, -186.6, 0.6, 4], [-3.2, -260.6, N, 5], [3.2, -266, N, 4],
+  [-1.7, -15.2, 0, 5], [3.4, -36.5, 0, 4], [-2.8, -61, 0, 4], [2, -84, 0, 4], [-2, -127, 0, 5], [2.4, -149.4, 0, 5], [-10.4, -150.6, 0.4, 4], [-4.8, -214.8, 0, 5], [4.6, -213.4, 0, 5], [-7.4, -207.4, 0.1, 4], [6.6, -204.6, -0.1, 4], [3, -196.4, 0, 4], [46.8, -168.4, -N / 2, 5], [47.4, -176.6, -N / 2 - 0.2, 4], [104.6, -165.2, N / 2 + 0.3, 4], [172.4, -133.6, 2.8, 4], [184.4, -152.4, 2.7, 5], [150, -238.6, 1, 4], [131, -238.4, 0.6, 5], [178.6, -186.6, 0.6, 4], [-92, -181.6, N, 4], [-115, -183.6, -N / 2, 5], [-101.6, -196, N, 4], [-136.6, -181, -N / 2, 4], [-137, -155, -N / 2, 4], [-99.6, -116, 0.2, 4], [-76, -127.6, 0, 5], [-61.6, -151, N / 2, 4], [-3.2, -260.6, N, 5], [3.2, -266, N, 4],
 ];
 const LOOK: [number, number, number, number][] = [
-  [-3, -217.4, N, 2], [3.2, -216.4, N, 3], [8.4, -210.8, N + 0.3, 2], [-9.6, -211.6, N - 0.3, 2], [1.6, -203.8, N, 2], [-2.6, -204.6, N, 3], [2.6, -141, N, 2], [-1.2, -164.6, N, 2], [48.4, -171.2, N / 2, 3], [52, -183.6, 0.7, 2], [54.4, -160.4, 2.6, 3], [67.4, -184.8, -0.46, 2], [65.6, -159.9, -2.9, 2], [181, -173.6, -N / 2, 3], [157.4, -156.6, 2.7, 2], [167.6, -131.6, -0.37, 3], [184.6, -139, -0.45, 2], [178.4, -157.4, -2.3, 2], [160, -237.4, N, 3], [172, -237, N, 2], [142, -240.6, 2.2, 3], [186, -238.6, -2.5, 3], [119, -236.4, -2.8, 2], [88, -233.6, 2.8, 2], [4.4, -270.5, 0, 1], [-3.6, -272, 0, 3], [-1.2, -265.5, 0, 2], [1.2, -179.6, N, 1], [-5, -98, N, 2],
+  [-3, -217.4, N, 2], [3.2, -216.4, N, 3], [8.4, -210.8, N + 0.3, 2], [-9.6, -211.6, N - 0.3, 2], [1.6, -203.8, N, 2], [-2.6, -204.6, N, 3], [2.6, -141, N, 2], [-1.2, -164.6, N, 2], [48.4, -171.2, N / 2, 3], [52, -183.6, 0.7, 2], [54.4, -160.4, 2.6, 3], [67.4, -184.8, -0.46, 2], [65.6, -159.9, -2.9, 2], [181, -173.6, -N / 2, 3], [157.4, -156.6, 2.7, 2], [167.6, -131.6, -0.37, 3], [184.6, -139, -0.45, 2], [178.4, -157.4, -2.3, 2], [160, -237.4, N, 3], [172, -237, N, 2], [142, -240.6, 2.2, 3], [186, -238.6, -2.5, 3], [119, -236.4, -2.8, 2], [88, -233.6, 2.8, 2], [-81, -176.4, -N / 2, 2], [-106.6, -188, N, 3], [-125, -187.6, -N / 2, 2], [-139, -190, -N / 2, 3], [-139, -172.6, -N / 2, 2], [-139.4, -147, -N / 2, 3], [-139.4, -128, -N / 2, 2], [-90.6, -114.6, 0, 3], [-118.6, -127.6, N / 2, 2], [-125.4, -120.4, 0.24, 2], [-126.6, -141, N / 2, 2], [-73.6, -147, N / 2, 2], [-98, -207.6, N, 3], [4.4, -270.5, 0, 1], [-3.6, -272, 0, 3], [-1.2, -265.5, 0, 2], [1.2, -179.6, N, 1], [-5, -98, N, 2],
 ];
 const LEAN: Mark[] = [[162.4, -239, 2], [165.6, -239, 2], [178, -239.6, 2], [187, -245.6, 2], [190.6, -247.6, 2], [1.8, -226.6, 2], [-1.8, -227.2, 2], [2.6, -229.95, 2], [-2.6, -230.05, 2], [-1.8, -233, 1], [1.8, -232.8, 2], [2.5, -235.7, 1], [-2.6, -235.6, 2], [4.75, -218.5, 1], [-4.75, -218.5, 1]];
 const QUEUE: [number, number, number, number, number, number][] = [
@@ -32,6 +33,7 @@ const QUEUE: [number, number, number, number, number, number][] = [
 ];
 const ALONE: Mark[] = [
   [50.6, -187, 1.2], [63.6, -161, 2.8], [74.8, -165, -2], [94.6, -174.6, -1.3], [106, -168.4, 0.4], [118, -168.6, 2.6], [129.6, -169, -0.5], [120, -178.6, 1.4], [141.6, -165.6, -2.6], [152.6, -159, 1.1], [175, -155.6, -2.8], [191, -140, -1.6], [168.6, -138, 1], [186, -131.6, -2.2], [172, -125.6, 0.4], [188.4, -176, -1.8], [178.6, -193.6, -0.8], [173.4, -206.6, 1.3], [180, -224.6, -2.6], [163.6, -233.6, 2.6], [133, -234.6, -0.6], [99, -237, 1.5], [70, -237, -1.2], [152.4, -184, 0.3],
+  [-66, -172, 1.4], [-90, -175.6, -1.7], [-119, -188.4, 2.6], [-101, -190, 0.3], [-134.6, -198, -1.4], [-135.6, -168.6, -1.7], [-136.6, -137, 1.2], [-126, -106.6, 0.8], [-110, -110, -2.4], [-87.6, -118, 1.6], [-80.6, -129, 0.4], [-60, -148, -1.2],
   [-5, -11.9, 1.9], [6.9, -13.7, -1.4], [-6.9, -24, 1.2], [5.3, -20.4, -2.2], [-6.8, -38.3, 1.7], [6.7, -37.9, -1.2], [-4.6, -45.2, 2.6], [5, -50.6, 3], [-6.2, -65, 1.4], [6, -72, -1.5], [-6, -80, 1.6], [6, -101, -2], [-6.6, -113, 1], [-7.6, -137.6, 0.6], [7.8, -138.6, -2.4],
   [21, -196, 2.6], [-24.6, -193.6, 1.4], [-10.8, -203, 2.8], [11.8, -210.6, 3], [5.4, -215.6, 2.4], [-6.6, -262.6, 0.7], [2.2, -258.4, 0.2], [1.6, -283, 0.4], [-27.4, -167.6, 1.5], [28.6, -176.6, -1.4],
 ];
@@ -53,11 +55,12 @@ export function scatter(ctx: Ctx, ground: Ground, guests: Guest[], groups: Group
   for (const [x, z, dx, dz, yaw, n] of QUEUE) spots.push({ kind: "queue", x, z, yaw, n, taken: null, chairs: Array.from({ length: n }, (_, i) => ({ x: x + dx * i * 1.08, z: z + dz * i * 1.08, yaw: i ? Math.atan2(-dx, -dz) : yaw })) });
   for (const t of [...tables(ctx), ...patio(ctx)]) spots.push({ kind: "table", x: t.x, z: t.z, yaw: 0, n: t.chairs.length, taken: null, chairs: t.chairs });
   for (const l of ledges(ground, doors)) spots.push({ kind: "ledge", x: l.x, z: l.z, yaw: l.yaw, n: 2, taken: null, high: l.high });
-  for (const b of [...((ctx.parts.green?.benches as Seat[]) ?? []), ...((ctx.parts.hub?.benches as Seat[]) ?? []).filter((q) => q.x < 55), ...benches()]) add("bench", b.x, b.z, b.yaw, Math.abs(b.z + 32) < 1.6 ? 1 : 2);
+  // the street's benches say which way the player looks out from them, half a turn from the way a visitor faces; one of Tomorrow's was never built
+  for (const b of [...((ctx.parts.green?.benches as Seat[]) ?? []).map((q) => ({ ...q, yaw: q.yaw + Math.PI })), ...((ctx.parts.hub?.benches as Seat[]) ?? []).filter((q) => q.x < 55), ...benches().filter((q) => !(q.x > 146 && q.x < 147 && q.z < -169))]) add("bench", b.x, b.z, b.yaw, Math.abs(b.z + 32) < 1.6 ? 1 : 2);
   const mid = (LOTS[3].a[1] + LOTS[3].b[1]) / 2;
   for (const [x, z, yaw] of [[-6.95, -9.2, N / 2], [7.15, -24.6, -N / 2], [-7.15, mid, N / 2], [-9, -154.8, 3.56], [-13.8, -182.3, -2.35], [-3.6, -220.4, 0.5], [4.4, -255, N - 0.4], [104, -172.6, N / 2], [184.4, -168.6, 0.2], [173.4, -190, 0.4]] as Mark[]) { const q = loose(x, z, 0.45); add("staff", q.x, q.z, yaw, 1); }
 
-  const open = spots.filter((s) => s.x < 40 || !["chat", "look", "photo", "alone", "queue", "staff"].includes(s.kind) || ground.clear(s.x, s.z) > 0.3);
+  const open = spots.filter((s) => (s.x < 40 && s.x > -52) || !["chat", "look", "photo", "alone", "queue", "staff"].includes(s.kind) || ground.clear(s.x, s.z) > (s.x < -52 ? 0.45 : 0.3));
   spots.splice(0, spots.length, ...open);
 
   const cam = { x: 0, z: 0, fx: 0, fz: -1, edge: 0.58 };
@@ -82,7 +85,7 @@ export function scatter(ctx: Ctx, ground: Ground, guests: Guest[], groups: Group
     }));
   };
   const set = (a: Agent, x: number, z: number, yaw: number) => {
-    Object.assign(a, { x, z, yaw, hx: x, hz: z, hyaw: yaw, vx: 0, vz: 0, dx: 0, dz: 0, speed: 0, alert: 0 });
+    Object.assign(a, { x, z, yaw, hx: x, hz: z, hyaw: yaw, vx: 0, vz: 0, dx: 0, dz: 0, speed: 0, alert: 0, move: undefined, halt: undefined, round: 0 });
     for (const g of who.get(a)!) Object.assign(g, { snap: true, glance: 0, wave: 0, turn: 0 });
   };
   const wanted = (x: number, z: number, fresh: boolean) => {
@@ -115,7 +118,7 @@ export function scatter(ctx: Ctx, ground: Ground, guests: Guest[], groups: Group
       const [x, z] = [q.x - q.tz * off, q.z + q.tx * off];
       if (!wanted(x, z, fresh) || ground.clear(x, z) < 0.4 || crowded(g, x, z, 1.5 + g.wide / 2)) continue;
       const dir = rand() < (e.a === "south" || e.a === "street" || e.a === "fore" || e.a === "deck" ? 0.64 : 0.5) ? 1 : -1;
-      Object.assign(g, { edge: e, s, dir, off, lane, side: 0, x, z, hx: q.tx * dir, hz: q.tz * dir, file: e.narrow ? 0.8 : 0 });
+      Object.assign(g, { edge: e, s, dir, off, lane, side: 0, x, z, wait: 0, rest: 2 + rand() * 45, hx: q.tx * dir, hz: q.tz * dir, file: e.narrow ? 0.8 : 0 });
       const yaw = Math.atan2(g.hx, g.hz);
       for (const a of g.agents) {
         sim().home(a);
@@ -223,7 +226,14 @@ export function scatter(ctx: Ctx, ground: Ground, guests: Guest[], groups: Group
     const l = Math.hypot(e[8], e[10]) || 1;
     Object.assign(cam, { x: ctx.camera.position.x, z: ctx.camera.position.z, fx: -e[8] / l, fz: -e[10] / l, edge: Math.cos(Math.min(1.5, Math.atan(Math.tan((ctx.camera.fov * Math.PI) / 360) * ctx.camera.aspect) + 0.16)) });
   };
+  /** somebody who came off a ride goes on along the nearest way */
+  const rejoin = (g: Group) => {
+    const a = g.agents[0]; let best = 1e9;
+    for (const e of EDGES) for (let i = 0; i < e.x.length; i += 2) { const d = Math.hypot(e.x[i] - a.x, e.z[i] - a.z); if (d < best) { best = d; Object.assign(g, { edge: e, s: (i / (e.x.length - 1)) * e.long, dir: 1, off: 0, lane: 0, side: 0, x: e.x[i], z: e.z[i], hx: e.tx[i], hz: e.tz[i], file: 0 }); } }
+    Object.assign(g, { wait: 0, ride: false, parked: false, leaving: false, fade: 1 });
+  };
   return {
+    rejoin, set,
     spots,
     fresh() {
       for (const g of groups) {
@@ -231,7 +241,7 @@ export function scatter(ctx: Ctx, ground: Ground, guests: Guest[], groups: Group
         g.parked = true;
       }
       for (const g of [...groups].sort((a, b) => (a.kind === "walk" ? 1 : 0) - (b.kind === "walk" ? 1 : 0) || b.agents.length - a.agents.length)) {
-        g.parked = !place(g, true);
+        g.parked = Boolean(g.ride) || !place(g, true);
         g.fade = g.parked ? 0 : 1;
         g.leaving = false;
       }
@@ -244,7 +254,7 @@ export function scatter(ctx: Ctx, ground: Ground, guests: Guest[], groups: Group
       for (let k = 0; k < groups.length && performance.now() - start < 0.35; k++) {
         turn = (turn + 1) % groups.length;
         const g = groups[turn];
-        if (!g.parked || !place(g, false)) continue;
+        if (!g.parked || g.ride || !place(g, false)) continue;
         g.parked = false;
         g.fade = g.agents.some((a) => visible(a.x, a.z)) ? 0 : 1;
         break;

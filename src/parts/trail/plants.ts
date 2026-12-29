@@ -57,6 +57,10 @@ export const grow = (ctx: Ctx, near: T.Group, far: T.Group) => {
     });
     const bank = new Area(BANK);
     mulch.add(bank, 3.2, slope, 0.2, (x, z) => ({ tint: hex(noise(x * 0.2, z * 0.2) > 0.5 ? "#4f6438" : "#5b6d3c"), much: 0.95 }));
+    // the foot of the wood, right behind the railing: fern, ivy and flowers thick enough to hide the soil
+    const under = (name: string, x: number, z: number, size: number) => { const b = beds[name]; if (b) low.push({ shape: order.indexOf(name), x, y: slope(x, z) - 0.02, z, yaw: r() * 6.283, size, tint: tone(), near: b.near * size * (b.cast ? 1 : -1) }); };
+    bank.scatter(0.72, r, (x, z, e) => { if (x > -150 && z < -84 && e < 9 && x < WEST - 0.35 && r() > e * 0.085) under(drift(e < 1.6 ? ["ivy", "fern", "geranium", "iris"] : ["fern", "ivy", "fern", "reed", "geranium"], x, z, 0.42, 3), x, z, 1.05 + r() * 0.75); }, 0.2);
+    bank.scatter(1.9, r, (x, z, e) => { if (x > -149 && z < -84 && e > 0.9 && e < 7) under(drift(["shrub", "tall", "bright", "spread", "rose"], x, z, 0.4, 9), x, z, 0.75 + r() * 0.6); }, 0.9);
     const pick = (list: number[], x: number, z: number, slip: number) => list[Math.floor(Math.max(0, Math.min(0.999, (noise(x * 0.12 + slip, z * 0.12 + 3) - 0.5) * 1.7 + 0.5 + (r() - 0.5) * 0.4)) * list.length)];
     const card = (x: number, z: number, cell: number, high: number) => cards.push({ x, y: slope(x, z) - 0.25, z, cell, high, tone: (0.8 + r() * 0.36) * (cell === PEPPER ? 0.72 : cell === THICK ? 0.85 : 1) });
     bank.scatter(2.5, r, (x, z, e) => { if (e < 14 && x < SHORE - 1.4) card(x, z, THICK, 1.8 + r() * 2.4); }, 1.1);
@@ -65,9 +69,9 @@ export const grow = (ctx: Ctx, near: T.Group, far: T.Group) => {
     await prune(stock.shapes, tall, hard); await prune(Object.values(beds).map((b) => b.shape), low, hard); thin(cards);
     solids.push(...hard);
     const pack = <V>(list: V[], plants: { shape: number }[]) => { const used = [...new Set(plants.map((p) => p.shape))].sort((a, b) => a - b); for (const p of plants) p.shape = used.indexOf(p.shape); return used.map((i) => list[i]); };
-    const look = looks(ctx, { full, palm: "beds/palm.webp" }), high = look.plant(0.1, [2.7, 3.2]), under = look.plant(0.16, [2.6, 1.7]);
+    const look = looks(ctx, { full, palm: "beds/palm.webp" }), high = look.plant(0.1, [2.7, 3.2]), beneath = look.plant(0.16, [2.6, 1.7]);
     crowns = new Thicket(pack(stock.shapes, tall), tall, high.body, high.depth, full, want, ctx.camera, high.shade, 0.03);
-    floor = new Thicket(pack(Object.values(beds).map((b) => b.shape), low), low, under.body, under.depth, full, want, ctx.camera, under.shade, 0.065);
+    floor = new Thicket(pack(Object.values(beds).map((b) => b.shape), low), low, beneath.body, beneath.depth, full, want, ctx.camera, beneath.shade, 0.065);
     crowns.name = "trail-crowns"; floor.name = "trail-floor";
     const soil = new T.Mesh(mulch.build(), look.ground("green/tex/wood_chips_color.webp", "green/tex/wood_chips_normal.webp", 1.1, [80, 56, 27], "#4a3626", false)), wall = screen(ctx, cards), glimpse = wall.clone();
     soil.name = "trail-mulch"; soil.receiveShadow = true;

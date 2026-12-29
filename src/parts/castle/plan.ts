@@ -1,13 +1,17 @@
 import { type Kit, rect, rgb, type Rgb, type V2, type V3 } from "./kit";
 
-export const STONE: Rgb = [1, 1, 1];
-export const TRIM = rgb(196, 178, 155), PALE = rgb(208, 198, 188), PINK = rgb(196, 138, 144), ROSE = rgb(213, 174, 180), HIGH = rgb(220, 196, 204), DECK = rgb(126, 122, 118);
+// Larkmere: honey stone below, limewash above, russet tile, and copper gone green on the belfry. STONE is also how mats.ts knows this quarry from the village's
+export const STONE: Rgb = [1, 0.78, 0.5];
+export const TRIM = rgb(222, 200, 162), PALE = rgb(236, 224, 200), LIME = rgb(232, 226, 217), DECK = rgb(126, 118, 104);
 export const GOLD = rgb(246, 194, 112);
-export const SPIRE: Rgb = [1.15, 1.12, 1.06], LOW: Rgb = [1, 1, 1];
+export const RIDGE = rgb(92, 44, 32), GREEN = rgb(58, 110, 98), CORAL = rgb(196, 74, 52), IVORY = rgb(238, 228, 204), TEAL = rgb(24, 104, 112);
+/** Roof coverings, as slate marks: plain russet tile, tile laid in lozenges, sheet copper. The village has the numbers below six. */
+export const RUSSET = 6, LOZENGE = 7, SHEET = 8;
 
-export const GL: V2 = [-4.95, -242.77], GR: V2 = [4.84, -242.84], ER: V2 = [10.43, -245.4], SQ: V2 = [-10.85, -245.45], MID: V2 = [-10.88, -251.37], WEST: V2 = [-16.25, -256.02], FAR: V2 = [17.62, -255.87], HIP: V2 = [10.08, -250.6], TALL: V2 = [2.09, -246.4], SIDE: V2 = [2.93, -247.1], PINKT: V2 = [-5, -247.02], FL: V2 = [-2.25, -243.25], FR: V2 = [2.17, -243.25], TWIN: V2 = [-1.17, -249.58], TWIN2: V2 = [-0.62, -249.8], CE: V2 = [2.17, -250.6], CW: V2 = [-2.35, -250.5], TE: V2 = [5.45, -251.98], TW: V2 = [-5.82, -251.98], FLECHE: V2 = [4.95, -246.9];
+export const GL: V2 = [-4.95, -242.77], GR: V2 = [4.84, -242.84], DRUM: V2 = [10.43, -245.4], SADDLE: V2 = [-10.85, -245.45], MID: V2 = [-10.88, -251.37], WEST: V2 = [-16.25, -256.02], FAR: V2 = [17.62, -255.87], BLOCK: V2 = [10.08, -250.6], STAIR: V2 = [-2.75, -249.55], TE: V2 = [5.45, -251.98], TW: V2 = [-5.82, -251.98];
+export const BELFRY = { c: [-5.55, -246.75] as V2, h: 2.15, top: 14.3 };
+export const GREAT = { x0: -3.45, x1: 7.45, z0: -249.45, z1: -244.35, eave: 10.4, ridge: 15 };
 export const BASE = -1.7;
-export const KEEP = { x0: -2.12, x1: 2.04, z0: -250.5, z1: -243, ridge: 15.85, hip: -245.48 };
 export const WALLS: { p: V2[]; y: number }[] = [
   { p: [[-9.7, -244.35], [-6.05, -243.1]], y: 5.62 }, { p: [[5.9, -243.0], [9.35, -244.55]], y: 5.7 },
   { p: [[-12.1, -250.7], [-11.95, -246.5]], y: 5.35 }, { p: [[-15.6, -254.8], [-12, -252.2]], y: 5.35 },
@@ -22,5 +26,12 @@ export const hip = (k: Kit, cx: number, cz: number, hx: number, hz: number, y0: 
 };
 
 
-export const DUSK: Rgb = [0.5, 0.48, 0.47];
+export const DUSK: Rgb = [0.5, 0.39, 0.25];
 export const OCHRE = rgb(166, 148, 116), COPPER = rgb(150, 92, 66), IRON = rgb(38, 36, 36), OAK = rgb(122, 92, 66), PLANK = rgb(98, 74, 56), SHADE = rgb(176, 158, 134);
+export const oct = ([x, z]: V2, r: number, n = 8): V2[] => Array.from({ length: n }, (_, i) => { const a = -((i + 0.5) / n) * Math.PI * 2; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
+/** An eight-sided roof through rings of [radius, height]. */
+export const faceted = (k: Kit, c: V2, prof: V2[], mark: number, o: { tile?: number; row?: number } = {}) => {
+  const at = ([r, y]: V2, i: number): V3 => { const [x, z] = oct(c, r)[i % 8]; return [x, y, z]; };
+  for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < 8; i++) k.pitch(at(prof[j], i), at(prof[j], i + 1), at(prof[j + 1], i + 1), at(prof[j + 1], i), { mark, tile: 0.24, row: 0.3, ...o });
+  if (k.fine) for (let i = 0; i < 8; i++) k.tube("slate", prof.map((q) => at(q, i)), 0.028, RIDGE, 5);
+};

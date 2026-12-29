@@ -45,7 +45,7 @@ const arrived: T.Texture[] = [];
 const most = (n: string) => {
   if (n.startsWith("ride/")) return 4096;               // the rider brings his own small set for phones
   const fine = /^road\/(bed_c|pave_c|road_c|grit|marks_c)|green\/leaves\.|print|clouds/.test(n), minor = /_arm|_o\.|_r\.|wear|moat|wood_chips|grass|trees/.test(n);
-  return grade.phone ? (/^road\/(bed_c|grit)/.test(n) ? 2048 : /^road\/(road|pave|bed|marks_c)|green\/leaves\.|tex\/paint|clouds|displays/.test(n) ? 1024 : 512) : minor ? 1024 : fine || /^road|paint|goods|displays/.test(n) ? 4096 : 1024;
+  return grade.phone ? (/^road\/(bed_c|grit)/.test(n) ? 2048 : /^road\/(road|pave|bed|marks_c)|green\/leaves\.|tex\/paint|clouds|(?:front|back)\./.test(n) ? 1024 : 512) : minor ? 1024 : fine || /^road|paint|goods|(?:front|back)\./.test(n) ? 4096 : 1024;
 };
 const apple = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent);
 const picture = (url: string, widest: number) => {
@@ -54,7 +54,7 @@ const picture = (url: string, widest: number) => {
   queueMicrotask(async () => {
     try {
       // Safari multiplies the colours of a see-through bitmap by its alpha whatever it is told; an ordinary image element is left alone
-      if (apple && /leaves|trees\.|marks_c|paint|grit/.test(url)) { const i = new Image(); i.src = url; await i.decode(); t.image = i as unknown as ImageBitmap; t.needsUpdate = true; if (grade.phone) { renderer.initTexture(t); renderer.getContext().flush(); } manager.itemEnd(url); return; }
+      if (apple && /leaves|trees\.|marks_c|paint|grit|front\./.test(url)) { const i = new Image(); i.src = url; await i.decode(); t.image = i as unknown as ImageBitmap; t.needsUpdate = true; if (grade.phone) { renderer.initTexture(t); renderer.getContext().flush(); } manager.itemEnd(url); return; }
       const r = await fetch(url);
       if (!r.ok) throw new Error(`${r.status} ${url}`);
       const b = await r.blob(), way = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;

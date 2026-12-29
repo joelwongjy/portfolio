@@ -8,22 +8,22 @@ import sharp from "sharp";
 const NAMES = readFileSync("src/ride/crowd.ts", "utf8").match(/NAMES = \[([^\]]+)\]/)[1].match(/\w+/g);
 const tex = (dir, names) => names.flatMap((n) => ["color", "normal", "arm"].map((k) => `${dir}/${n}_${k}.webp`));
 const list = [
-  ...["bed_c", "bed_n", "grit", "marks_c", "marks_n", "pave_c", "pave_n", "road_c", "road_n", "stone_c", "stone_n", "wear"].map((n) => `road/${n}.webp`),
+  ...["bed_c", "bed_n", "grit", "leaves", "marks_c", "marks_n", "pave_c", "pave_n", "road_c", "road_n", "stone_c", "stone_n", "wear"].map((n) => `road/${n}.webp`),
   "shops/tex/paint.webp", "shops/tex/plaster.webp", ...tex("shops/tex", ["Fabric066", "Tiles069", "marble_01", "red_brick_03", "walnut_veneer", "wood_floor"]),
   "shops/goods/color.webp", "shops/goods/normal.webp", "shops/goods/arm.webp",
   "green/leaves.webp", "green/leaves_n.webp", "green/print.webp", "green/wear.webp", "green/tex/PaintedMetal010_normal.webp", "green/tex/wood_table_001_arm.webp", "green/tex/wood_table_001_color.webp",
   ...["japanese_zelkova_bark", "leafy_grass", "short_bricks_floor", "wood_chips"].flatMap((n) => [`green/tex/${n}_color.webp`, `green/tex/${n}_normal.webp`]),
-  "upper/displays.webp", ...tex("upper/tex", ["WoodSiding009", "painted_plaster_wall", "red_brick_03", "roof_slates_03", "white_sandstone_bricks_03"]),
+  "upper/front.webp", "upper/back.webp", ...tex("upper/tex", ["WoodSiding009", "painted_plaster_wall", "red_brick_03", "roof_slates_03", "white_sandstone_bricks_03"]),
   "light/clouds.webp", "light/pack.webp", "light/trees.webp", "light/trees_lit.webp", "moat/rock_boulder_dry_color.webp", "moat/rock_boulder_dry_normal.webp",
   ...["rider", "scooter"].flatMap((d) => readdirSync(`public/ride/${d}`).filter((n) => n.endsWith(".webp") && !n.startsWith("detail")).map((n) => `ride/${d}/${n}`)),
 ];
 mkdirSync("public/ride", { recursive: true });
-const map = {}, seen = new Map();
+const map = { "light/sky.webp": "light/sky.webp" }, seen = new Map();     // the sky goes as the park has it: squeezed harder, its even blue breaks into steps
 let was = 0, now = 0;
 for (const from of list) {
   const bytes = readFileSync(`public/${from}`), print = createHash("md5").update(bytes).digest("hex");
   if (seen.has(print)) { map[from] = seen.get(print); continue; }
-  const fine = /_n\.|_n-|_o\.|_o-|seams|_normal|grit|_arm/.test(from), small = /_arm|clouds|displays|goods|moat/.test(from), q = from.startsWith("ride/") ? (/_n|_o|seams/.test(from) ? 58 : 60) : from.includes("grit") ? 31 : /paint\.|plaster|road_|upper|shops\/tex/.test(from) ? 36 : fine ? 40 : small ? 42 : 44;
+  const fine = /_n\.|_n-|_o\.|_o-|seams|_normal|grit|_arm/.test(from), small = /_arm|clouds|front|back|goods|moat/.test(from), q = from.startsWith("ride/") ? (/_n|_o|seams/.test(from) ? 58 : 60) : from.includes("grit") ? 31 : /paint\.|plaster|road_|upper|shops\/tex/.test(from) ? 36 : fine ? 40 : small ? 42 : 44;
   let out = await sharp(bytes).avif({ quality: q, alphaQuality: 70, effort: 5, chromaSubsampling: fine ? "4:4:4" : "4:2:0" }).toBuffer(), to = `ride/${from.replace(/^ride\//, "").replaceAll("/", "-").replace(".webp", ".avif")}`;
   if (out.length > bytes.length * 0.9) { out = bytes; to = from; } else writeFileSync(`public/${to}`, out);
   map[from] = to; seen.set(print, to); was += bytes.length; now += out.length;

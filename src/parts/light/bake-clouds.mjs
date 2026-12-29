@@ -62,7 +62,7 @@ void main() {
   A *= far; float v = veil(d) * (1. - A), all = A + v;
   o = vec4(clamp((L / max(A / max(far, 1e-3), 1e-3) / 1.45 * A + .8 * v) / max(all, 1e-3), 0., 1.), all, 0., 1.);
 }`;
-const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
+const b = await chromium.launch({ channel: "chromium", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const p = await b.newPage();
 const parts = await p.evaluate(async ({ frag, W, H, TILE }) => {
   const c = new OffscreenCanvas(TILE, TILE), g = c.getContext("webgl2"), prog = g.createProgram();

@@ -271,7 +271,7 @@ const harness = async ([seed, area, slice, slices, crowded]) => {
 let b;
 const clock = Date.now(), noise = new Map();
 try {
-  b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
+  b = await chromium.launch({ channel: "chromium", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } });
   const log = (t) => noise.set(t.slice(0, 220), (noise.get(t.slice(0, 220)) ?? 0) + 1);
   p.on("console", (m) => ["error", "warning"].includes(m.type()) && log(m.text()));

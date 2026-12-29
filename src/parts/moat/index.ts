@@ -71,7 +71,7 @@ export const build: Build = (ctx) => {
       if (!near.visible) return;
       shared.uClock.value += dt * (ctx.calm ? 0.12 : 1);
       birds.update(ctx.time);
-      water.update();
     },
+    late() { if (near.visible) water.update(); },
   };
 };
