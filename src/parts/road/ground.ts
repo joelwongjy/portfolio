@@ -5,7 +5,7 @@ import { Field, inside, smooth, type Poly, type Station } from "./shape";
 export type Ramp = { x: number; z: number; heading: number; width: number; depth: number };
 type Slot = Ramp & { line: Station[]; s: number };
 export const HALF = GAUGE / 2;
-export const HEAD = 0.058, GROOVE = 0.04, LIP = 0.026, BED = HALF + 0.92;
+export const HEAD = 0.058, GROOVE = 0.04, LIP = 0.026, BED = HALF + 0.46;
 export const RAIL_TOP = 0.004;
 export const FLARE = 0.5, DEPTH = 1.45;
 const DIP = 0.04, SPAN = 4.5;
