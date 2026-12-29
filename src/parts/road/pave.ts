@@ -216,7 +216,7 @@ export const paving = () => {
       stamp(on, rect((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, b[0] - a[0], b[1] - a[1], l / n, w), [s, row[0], s + span, row[1]], { tint });
     }
   };
-  const SEAM: [number, number] = [2, 62], TAR: [number, number] = [66, 190], DRY: [number, number] = [194, 318], SCUFF: [number, number] = [322, 446], SAND: [number, number] = [450, 510];
+  const SEAM: [number, number] = [2, 62], DRY: [number, number] = [194, 318], SCUFF: [number, number] = [322, 446], SAND: [number, number] = [450, 510];
 
   for (const z of cuts) for (const s of [-1, 1]) strip([road], [s * 0.95, z], [s * 7.4, z], 0.05, SEAM, undefined, 680, [1.4, 1.4, 1.4, 0.7]);
   tracks.forEach((t) => { let n = 2; for (const q of t.line) { if (q.s < n) continue; n = q.s + 3.05; for (const e of [-1, 1]) strip([stone], at(q, e * outer), at(q, e * G.BED), 0.035, SEAM, undefined, 680, [1, 1, 1, 0.8]); } });
@@ -224,7 +224,6 @@ export const paving = () => {
   for (const q of patches) for (let i = 0; i < 4; i++) strip([road], q.p[i], q.p[(i + 1) % 4], 0.07, SEAM, undefined, 680, [1, 1, 1, 0.75]);
   const roadSpot = (): P => { for (;;) { const p: P = [range(-5.4, 6.8), range(-62, 6)]; if (G.kerbDistance(p[0], p[1]) > 0.45) return p; } };
   const paveSpot = (): P => { for (;;) { const p: P = [r() < 0.5 ? range(-8, -4.9) : range(5.4, 8.6), range(-60, 1)], d = -G.kerbDistance(p[0], p[1]); if (d > 0.1 && d < 3.2) return p; } };
-  for (let i = 0; i < 3; i++) { const [x, z] = roadSpot(), a = i % 3 ? range(-0.35, 0.35) : range(1.1, 1.9), l = range(1.6, 3.1); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.15, 0.24), TAR, 0, 2040 / l, [1, 1, 1, 0.85]); }
   for (let i = 0; i < 5; i++) { const [x, z] = roadSpot(), a = range(0, 3.1), l = range(1.2, 3.4); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.1, 0.17), DRY, 0, 2040 / l, [1, 1, 1, range(0.45, 0.8)]); }
   for (let i = 0; i < 18; i++) { const [x, z] = roadSpot(), a = range(-0.12, 0.12), l = range(1.2, 3.4); strip([road, bed], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.05, 0.12), SCUFF, 0, 2040 / l, [1, 1, 1, range(0.3, 0.75)]); }
   for (const q of G.slots) for (let i = 0; i < 7; i++) { const w = range(-0.5, 0.5) * q.width, x = q.x + Math.cos(q.heading) * w, z = q.z - Math.sin(q.heading) * w, a = q.heading + range(-0.3, 0.3); strip([road, stone], [x - Math.sin(a) * 1, z - Math.cos(a) * 1], [x + Math.sin(a) * 1.1, z + Math.cos(a) * 1.1], 0.09, SCUFF, 0, 950, [1, 1, 1, range(0.3, 0.6)]); }
