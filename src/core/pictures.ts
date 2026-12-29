@@ -8,7 +8,7 @@ const LANES = 5, ROOM = 1.5e6;
 
 export const makePictures = (renderer: T.WebGLRenderer, manager: T.LoadingManager, brisk: boolean) => {
   const shots = new Map<string, Shot>(), of = new WeakMap<T.Texture, Shot>(), wanted: Shot[] = [], come: { s: Shot; map: ImageBitmap }[] = [];
-  let open = 0, lanes = 0, begun = false, last = 0;
+  let open = 0, lanes = 0, begun = false, due = 0;
   const load = async (url: string, flip: boolean, priority: RequestPriority) => {
     const r = await pull(url, { priority });
     if (!r.ok) throw new Error(`${r.status} ${url}`);
@@ -21,10 +21,12 @@ export const makePictures = (renderer: T.WebGLRenderer, manager: T.LoadingManage
     for (const t of s.users) t.version++;
   };
   const send = (s: Shot) => {
-    if (s.shut || !s.source.data) return;
+    if (s.shut || !s.source.data) return 0;
+    const size = s.source.data.width * s.source.data.height;
     for (const t of s.users) renderer.initTexture(t);
     s.source.data.close();
     s.shut = true;
+    return size;
   };
   const next = () => {
     while (lanes < LANES && wanted.length && (begun || !open)) {
@@ -68,18 +70,20 @@ export const makePictures = (renderer: T.WebGLRenderer, manager: T.LoadingManage
       });
       return t as T.Texture;
     },
-    send(t: T.Texture) { const s = of.get(t); if (s) send(s); else if (t.image) renderer.initTexture(t); },
+    send(t: T.Texture) { const s = of.get(t); if (s) return send(s); if (t.image) renderer.initTexture(t); const { width = 0, height = 0 } = (t.image ?? {}) as { width?: number; height?: number }; return width * height; },
     begin() { begun = true; next(); },
     swap(now: number) {
-      if (now - last < 30) return;
-      for (let room = ROOM; come.length && room > 0;) {
+      if (now < due || !come.length) return false;
+      let used = 0;
+      do {
         const { s, map } = come.shift()!;
-        room -= map.width * map.height;
+        used += map.width * map.height;
         for (const t of s.users) t.dispose();
         fill(s, map);
         send(s);
-        last = now;
-      }
+      } while (come.length && used + come[0].map.width * come[0].map.height <= ROOM);
+      due = now + 30 * Math.max(1, used / ROOM);
+      return true;
     },
     get left() { return wanted.length + lanes + come.length; },
   };
