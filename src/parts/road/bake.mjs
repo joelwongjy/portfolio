@@ -115,7 +115,6 @@ const bricks = async (name, joint, round, wobble, chips, S, q) => {
 const only = process.argv[2];
 if (!only || only === "road") await flatten("asphalt_04", 2048, "road", 0.25, 70, 66);
 if (!only || only === "stone") await flatten("Asphalt031", 1024, "stone", 0.4, 74, 72);
-if (!only || only === "bed") await bricks("bed", 0.013, 0.012, 0.005, 0.12, 2048, 70);
 if (!only || only === "pave") await bricks("pave", 0.005, 0.005, 0.0022, 0.05, 2048, 66);
 
 const marks = async () => {
