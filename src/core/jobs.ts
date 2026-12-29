@@ -13,5 +13,27 @@ export const jobs = {
     return Object.fromEntries(Object.entries(buildFloor()).map(([n, s]) => [n, shape(s)]));
   },
   moat: async (low: boolean) => (await import("../parts/moat/shore")).shore(low),
+  fair: async (_low: boolean) => {
+    const [{ gather }, { buildFloor }, { furnish }] = await Promise.all([import("../parts/hub/ware"), import("../parts/fair/floor"), import("../parts/fair/place")]);
+    return gather(buildFloor(), furnish());
+  },
+  trail: async (_low: boolean) => {
+    const [{ gather }, { buildFloor }, { furnish }] = await Promise.all([import("../parts/hub/ware"), import("../parts/trail/floor"), import("../parts/trail/place")]);
+    return gather(buildFloor(), furnish());
+  },
+  beds: async (low: boolean) => {
+    const [trees, flowers] = await Promise.all([import("../parts/beds/trees"), import("../parts/grove/flowers")]);
+    return { stock: await trees.nursery(low ? 0.6 : 1, () => undefined), bloom: flowers.nursery(low ? 0.6 : 0.85) };
+  },
+  wood: async (low: boolean) => (await import("../parts/wood/shapes")).shapes(low ? 0.6 : 1),
+  subs: async (low: boolean) => (await import("../parts/subs/sea")).depths(low),
+  jungle: async (low: boolean) => {
+    const [{ land }, { nursery }] = await Promise.all([import("../parts/jungle/land"), import("../parts/jungle/plants")]);
+    return { bank: land(), ...nursery(low) };
+  },
+  river: async (low: boolean) => {
+    const { nursery, soil } = await import("../parts/river/land");
+    return { soil: await soil(), shapes: await nursery(low) };
+  },
 };
 export type Jobs = typeof jobs;

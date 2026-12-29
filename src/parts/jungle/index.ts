@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { later } from "../../core/quarry";
 import type { Control, Rides, Spot } from "../../core/rides";
 import type { Build, Solid } from "../../core/types";
 import { Soup } from "../moat/kit";
@@ -15,37 +16,22 @@ import { COVES, dockGap, FALL, ground, inward, near, REGION, TEMPLE, WATER, way 
 import { buildPlants } from "./plants";
 import { buildWater, clock, wakes } from "./water";
 
-const STEP = 0.85;
-const land = () => {
-  const xs = REGION.map((p) => p[0]), zs = REGION.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.ceil((Math.max(...xs) - x0) / STEP) + 1, h = Math.ceil((Math.max(...zs) - z0) / STEP) + 1;
-  const p: number[] = [], c: number[] = [], t: number[] = [], keep: boolean[] = [], idx: number[] = [], mud = new T.Color("#2e2a1a"), soil = new T.Color("#38331e"), green = new T.Color("#34421c"), dye = new T.Color();
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = x0 + i * STEP, z = z0 + j * STEP, edge = inward(x, z), { q } = near(x, z), y = ground(x, z, q, edge);
-    p.push(x, y, z); t.push(x / 1.5, z / 1.5); keep.push(edge > -0.9);
-    dye.copy(mud).lerp(soil, T.MathUtils.smoothstep(q, 0, 1)).lerp(green, T.MathUtils.smoothstep(q, 0.5, 2) * (0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.9)));
-    const wet = q < 0.35 ? 0.5 : 1;
-    c.push(dye.r * wet * 4.5, dye.g * wet * 4.5, dye.b * wet * 4.5);
-  }
-  for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i, b = a + 1, d = a + w, e = d + 1; if (keep[a] && keep[b] && keep[d] && keep[e]) idx.push(a, d, b, b, d, e); }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(t, 2)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); g.setIndex(idx); g.computeVertexNormals();
-  return g;
-};
-
 export const build: Build = async (ctx) => {
   const group = new T.Group(), close = new T.Group(), far = new T.Group();
   await ctx.rest();
   group.name = "jungle"; close.name = "near"; far.name = "far";
   group.add(close, far);
   await ctx.rest();
-  const soil = new T.Mesh(land(), new T.MeshStandardMaterial({ map: ctx.tex("green/tex/wood_chips_color.webp", { srgb: true }), normalMap: ctx.tex("green/tex/wood_chips_normal.webp"), vertexColors: true, roughness: 0.95 }));
+  const made = await later(ctx.low).jungle;
+  await ctx.rest();
+  const soil = new T.Mesh(made.bank, new T.MeshStandardMaterial({ map: ctx.tex("green/tex/wood_chips_color.webp", { srgb: true }), normalMap: ctx.tex("green/tex/wood_chips_normal.webp"), vertexColors: true, roughness: 0.95 }));
   await ctx.rest();
   soil.name = "bank"; soil.receiveShadow = true;
   const plants = buildPlants(ctx, (x, z, wide) => {
     if (COVES.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.3)) return false;
     for (const [o, w, front, back] of [[FALL, 6, 4, 3], [TEMPLE, 5.6, 5, 1.6]] as [typeof FALL, number, number, number][]) { const [dx, dz, c, s] = [x - o.x, z - o.z, Math.cos(o.yaw), Math.sin(o.yaw)], u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) < w + wide * 0.5 && v < front && v > -back - wide * 0.5) return false; }
     return true;
-  });
+  }, made);
   await ctx.rest();
   close.add(soil, buildWater(ctx), plants.mesh);
 

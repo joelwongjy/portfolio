@@ -1,14 +1,13 @@
 import * as T from "three";
 
+import { later } from "../../core/quarry";
 import type { Build, Ctx, Part, Solid } from "../../core/types";
-import { nursery as flowers } from "../grove/flowers";
 import { looks, wind } from "../grove/look";
 import { prune } from "../grove/clear";
 import { smooth } from "../grove/space";
 import { Thicket } from "../grove/weave";
 import { plan, type Frame } from "./plan";
 import { screen, thin } from "./screen";
-import { nursery as trees } from "./trees";
 
 export const build: Build = async (ctx) => {
   const group = new T.Group(), near = new T.Group(), far = new T.Group(), solids: Solid[] = [], full = { value: 1 }, want = { value: 0.3 };
@@ -16,7 +15,7 @@ export const build: Build = async (ctx) => {
   group.name = "beds"; near.name = "near"; far.name = "far";
   group.add(near, far);
   await ctx.rest();
-  const look = looks(ctx, { full, palm: "beds/palm.webp" }), stock = await trees(ctx.low ? 0.6 : 1, ctx.rest), bloom = flowers(ctx.low ? 0.6 : 0.85), goal = ctx.low ? 90000 : 190000, away = ctx.low ? 14000 : 27000;
+  const look = looks(ctx, { full, palm: "beds/palm.webp" }), { stock, bloom } = await later(ctx.low).beds, goal = ctx.low ? 90000 : 190000, away = ctx.low ? 14000 : 27000;
   await ctx.rest();
   let crowns: Thicket | undefined, floor: Thicket | undefined, echo = 0, last = 0, hidden: number[] = [], cleared: object[] = [];
   const follow = (g: T.Group, on: boolean) => { let seen = on; Object.defineProperty(g, "visible", { get: () => seen, set: (v: boolean) => { seen = v; if (v && crowns && crowns.parent !== g) { g.add(crowns); for (const i of hidden) crowns.setVisibleAt(i, g === near); } } }); };
@@ -29,7 +28,7 @@ export const build: Build = async (ctx) => {
     track?.updateMatrixWorld(true);
     await ctx.rest();
     const rock = (x: number, z: number) => { ray.set(from.set(x, 5, z), down); return track ? (ray.intersectObject(track, true).find((h) => h.face && h.face.normal.y > 0.3)?.point.y ?? null) : null; };
-    const { tall, low, solids: hard, mulch, cards } = plan(stock, bloom, (x, z) => (x > 55 && x < 216 ? Math.max(0, height(x, z)) : x <= 55 ? hub(x, z) : 0), rock, (ctx.parts.halls as (Part & { vines?: Frame[] }) | undefined)?.vines);
+    const { tall, low, solids: hard, mulch, cards } = await plan(stock, bloom, (x, z) => (x > 55 && x < 216 ? Math.max(0, height(x, z)) : x <= 55 ? hub(x, z) : 0), rock, (ctx.parts.halls as (Part & { vines?: Frame[] }) | undefined)?.vines);
     await ctx.rest();
     cleared = [await prune(stock.shapes, tall, hard, new Set([stock.name.ficus])), await prune(Object.values(bloom).map((b) => b.shape), low, hard), thin(cards)];
     await ctx.rest();

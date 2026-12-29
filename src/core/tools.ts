@@ -8,3 +8,5 @@ export const random = (seed: number) => () => {
 };
 export const SUN = new T.Vector3(-0.44, 0.44, 0.78).normalize();
 export const freshRide = () => ({ x: 1.9, z: 1.2, heading: 0, speed: 0, steer: 0, throttle: 0, dial: 0.8, battery: 0.86, horn: 0, bump: 0, lean: 0, on: false, mode: "title" as const, visited: [], near: null });
+
+export const fill = <A extends T.TypedArray>(to: A, f: (i: number) => number) => { for (let i = 0; i < to.length; i++) to[i] = f(i); return to; };

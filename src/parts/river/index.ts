@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { later } from "../../core/quarry";
 import type { Control, Rides, Spot, V3 } from "../../core/rides";
 import type { Build } from "../../core/types";
 import { Person } from "../orbit/person";
@@ -20,7 +21,7 @@ export const build: Build = async (ctx) => {
   group.name = "river"; near.name = "near"; far.name = "far"; boat.name = "river-boat";
   group.add(near, far, boat);
   await ctx.rest();
-  const water = buildWater(ctx), land = await buildLand(ctx), trees = await buildTrees(ctx, land.isle), motion = new Motion(ctx.calm), voice = makeVoice(), person = new Person();
+  const water = buildWater(ctx), made = await later(ctx.low).river, land = await buildLand(ctx, made.soil), trees = await buildTrees(ctx, land.isle, made.shapes), motion = new Motion(ctx.calm), voice = makeVoice(), person = new Person();
   await ctx.rest();
   near.add(water.mesh, land.group, trees.mesh);
   await ctx.rest();

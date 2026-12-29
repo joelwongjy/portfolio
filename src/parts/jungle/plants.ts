@@ -111,8 +111,8 @@ const flowering = (seed: number, tint: string[]): Shape => {
 const open = (x: number, z: number) => Math.hypot(x - TEMPLE.x + 5, z - TEMPLE.z - 5) < 8.5;
 export type Keep = (x: number, z: number, wide: number) => boolean;
 
-export const buildPlants = (ctx: Ctx, clear: Keep) => {
-  const k = ctx.low ? 0.5 : 1, n = (v: number) => Math.round(v * k), shapes: Shape[] = [], id: Record<string, number> = {}, reach: Record<string, number> = {};
+export const nursery = (low: boolean) => {
+  const k = low ? 0.5 : 1, n = (v: number) => Math.round(v * k), shapes: Shape[] = [], id: Record<string, number> = {}, reach: Record<string, number> = {};
   const add = (name: string, s: Shape, d: number) => { id[name] = shapes.length; reach[name] = d; shapes.push(s); };
   add("banana", banana(5, 2.6, 2.3, 9), 40); add("banana2", banana(9, 1.5, 1.9, 8), 34);
   add("taro", taro(11, 1.0, 0.8, 13), 26); add("taro2", taro(12, 0.6, 0.55, 15), 20);
@@ -125,6 +125,9 @@ export const buildPlants = (ctx: Ctx, clear: Keep) => {
   add("mass", mass(51, 2.3, 2.5, n(900), LAUREL, DEEP, 0.62), 14); add("mass2", mass(52, 2.0, 1.9, n(700), GERANIUM, FRESH, 0.6), 14); add("mass3", mass(53, 3.2, 5.0, n(1300), ELM, DEEP, 0.95), 16);
   add("liana", lianas(61, 2.6, 4.2, n(330)), 14);
   add("red", flowering(71, ["#d8322c", "#e8503a", "#c02040"]), 12); add("gold", flowering(72, ["#f0a020", "#f4c040"]), 12);
+  return { shapes, id, reach };
+};
+export const buildPlants = (ctx: Ctx, clear: Keep, { shapes, id, reach }: ReturnType<typeof nursery>) => {
   const plants: Plant[] = [], r = random(90210), xs = REGION.map((p) => p[0]), zs = REGION.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
   const put = (name: string, x: number, z: number, size: number, cast = true, y = ground(x, z)) => plants.push({ shape: id[name], x, y, z, yaw: r() * 6.283, size: size * (open(x, z) && /tree|mass3|palm$|bamboo$/.test(name) ? 0.6 : 1), tint: vary([1, 1, 1], r, 0.16), near: reach[name] * (cast ? 1 : -1), tilt: 0 });
   const scatter = (step: number, wide: number, fn: (x: number, z: number, q: number, edge: number, s: number) => void) => {

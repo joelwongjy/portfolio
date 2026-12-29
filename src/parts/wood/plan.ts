@@ -1,3 +1,4 @@
+import { pace } from "../../core/pace";
 import { clear as station } from "../chalet/plan";
 import { F_BUILDINGS, F_FOREST, F_GARDENS, F_GRASS, F_HEDGES, F_MONORAIL, F_PARTS, F_ROOFS, F_TREES } from "../../core/fantasy-plan";
 import type { P } from "../../core/plan";
@@ -32,7 +33,7 @@ const inset = (p: P[], d: number): P[] => {
 export const hill = (x: number, z: number) => 0.45 + smooth(-368, -388, z) * (3.6 + noise(x * 0.06, z * 0.06) * 2) * (0.55 + 0.45 * smooth(32, 14, x));
 
 type Stock = { name: Record<string, number>; near: number[] };
-export const plan = (trees: Stock, beds: Record<string, Bed>, height: (x: number, z: number) => number) => {
+export const plan = async (trees: Stock, beds: Record<string, Bed>, height: (x: number, z: number) => number) => {
   const r = random(1983), tall: Plant[] = [], low: Plant[] = [], cards: Card[] = [], solids: Solid[] = [], mulch = new Turf(), lawn = new Turf(), order = Object.keys(beds), stems: { x: number; z: number; r: number }[] = [];
   const blocks = [...F_BUILDINGS.filter((_, i) => ![9, 15, 16].includes(i) && (i < 21 || i > 51)), ...F_PARTS, ...F_ROOFS.filter((_, i) => i !== 2)].map((b) => new Area(b.p)), built = (x: number, z: number, room = 0.3) => blocks.some((b) => b.has(x, z) || b.rim(x, z) < room);
   const tone = (): Tint => { const v = 0.87 + r() * 0.26, w = (r() - 0.5) * 0.12; return [v * (1 + w), v, v * (1 - w)]; };
@@ -52,49 +53,50 @@ export const plan = (trees: Stock, beds: Record<string, Bed>, height: (x: number
     if (a.has(u, v) && a.rim(u, v) > inset * 0.8) piece("border", u, v, yaw, size);
   });
 
-  F_TREES.forEach(([x, z], i) => { const s = STAND[i]; if (s) tree(s[0], x, z, s[1]); });
-  for (const [n, x, z, s] of [["tiers", -0.2, -297.5, 0.8], ["cone", -4.35, -301.1, 0.72], ["cone", 4.1, -301.5, 0.72], ["spiral", 13.1, -336.5, 1], ["cone", -20.2, -342.6, 0.8], ["cone", -15.8, -342.6, 0.8], ["tiers", 28.4, -327.4, 0.85], ["spiral", -22, -334.6, 0.85], ["cone", 61, -316.6, 0.8], ["tiers", 69.2, -314.4, 0.8]] as [string, number, number, number][]) { tree(n, x, z, s); stems.push({ x, z, r: 0.45 * s }); }
+  if (pace.due()) await pace.rest(); F_TREES.forEach(([x, z], i) => { const s = STAND[i]; if (s) tree(s[0], x, z, s[1]); });
+  if (pace.due()) await pace.rest(); for (const [n, x, z, s] of [["tiers", -0.2, -297.5, 0.8], ["cone", -4.35, -301.1, 0.72], ["cone", 4.1, -301.5, 0.72], ["spiral", 13.1, -336.5, 1], ["cone", -20.2, -342.6, 0.8], ["cone", -15.8, -342.6, 0.8], ["tiers", 28.4, -327.4, 0.85], ["spiral", -22, -334.6, 0.85], ["cone", 61, -316.6, 0.8], ["tiers", 69.2, -314.4, 0.8]] as [string, number, number, number][]) { tree(n, x, z, s); stems.push({ x, z, r: 0.45 * s }); }
 
-  const season = ["pink", "yellow", "purple", "white", "red"];
-  F_GARDENS.forEach((g, i) => {
-    if (BARE.includes(i)) return;
-    const shape = inset(WALLS.get(i) ?? g.p, 0.15); if (shape.length < 3) return;
-    const a = new Area(shape), cx = (a.x0 + a.x1) / 2, cz = (a.z0 + a.z1) / 2; if (cx < -66 || cx > 76 || cz > -284 || a.z0 < -378 || a.z1 < -372) return;
+  if (pace.due()) await pace.rest(); const season = ["pink", "yellow", "purple", "white", "red"];
+  if (pace.due()) await pace.rest(); for (const [i, g] of F_GARDENS.entries()) {
+    if (pace.due()) await pace.rest();
+    if (BARE.includes(i)) continue;
+    const shape = inset(WALLS.get(i) ?? g.p, 0.15); if (shape.length < 3) continue;
+    const a = new Area(shape), cx = (a.x0 + a.x1) / 2, cz = (a.z0 + a.z1) / 2; if (cx < -66 || cx > 76 || cz > -284 || a.z0 < -378 || a.z1 < -372) continue;
     const bank = BANK.includes(i), wide = Math.max(...a.p.map((_, k) => { const q = a.p[k], m: P = [(q[0] + cx) / 2, (q[1] + cz) / 2]; return a.has(...m) ? a.rim(...m) : 0; })), pair = [season[i % 5], season[(i * 3 + 2) % 5]];
     if (cz > -358) mulch.add(a, 1, height, 0.1, () => ({ tint: hex("#4c6037"), much: 0.55 }));
     if (!bank) {
       const boxed = wide > 0.75; if (boxed) edge(a, 0.22, 0.6);
       a.scatter(0.42, r, (x, z, e) => put(e < 0.9 ? drift([pair[0], "alyssum"], x, z, 0.5, i) : drift([pair[0], pair[1], "violet"], x, z, 0.4, i), x, z), boxed ? 0.55 : 0.2);
-      return;
+      continue;
     }
     const front = cz > -348;
     if (front) edge(a, 0.24, 0.66);
     a.scatter(0.85, r, (x, z, e) => { if (!built(x, z, 0.1)) put(front && e < 1.1 ? drift([pair[0], "geranium", pair[1]], x, z, 0.35, i) : drift(["ivy", "fern", "geranium", "ivy"], x, z, 0.4, i), x, z, 0.95 + r() * 0.45); }, front ? 0.55 : 0.25);
     a.scatter(1.5, r, (x, z, e) => { if (e > 0.8 && !TIERS.some(([s, p]) => along(x, z, p) < s * 0.9) && !built(x, z, 0.5)) put(e > 1.7 ? drift(["tall", "shrub", "tall"], x, z, 0.4, i) : drift(["bright", "shrub", "rose", "spread"], x, z, 0.5, i), x, z, 0.62 + r() * 0.45); }, 0.8);
-  });
-  for (const i of LINES) { const p = F_HEDGES[i].p, name = i === 66 || i === 2 || i === 61 ? "border" : "hedge", size = name === "hedge" ? 1 : 1.5; walk(p, HEDGE * size * 0.96, (x, z, yaw) => piece(name, x, z, yaw, size)); }
-  for (const [size, p] of TIERS) walk(p, HEDGE * size * 0.9, (x, z, yaw) => { const b = beds.screen, s = size * (0.97 + r() * 0.06); low.push({ shape: order.indexOf("screen"), x, y: hill(x, z) - 0.1, z, yaw: yaw + (r() < 0.5 ? Math.PI : 0), size: s, tint: tone(), near: b.near * size * (size > 2 ? 0.9 : 1) }); });
-  for (const i of [1, 2, 3]) { const a = new Area(inset(i === 3 ? WALLS.get(1003) ?? F_GRASS[i].p : F_GRASS[i].p, 0.15)); lawn.add(a, 0.7, (x, z) => height(x, z) + 0.02, 0.06); a.scatter(0.42, r, (x, z, e) => { if (e < 0.25 || r() < 0.2) put("tuft", x, z, 0.5 + r() * 0.5); }, 0.06); }
+  }
+  if (pace.due()) await pace.rest(); for (const i of LINES) { const p = F_HEDGES[i].p, name = i === 66 || i === 2 || i === 61 ? "border" : "hedge", size = name === "hedge" ? 1 : 1.5; walk(p, HEDGE * size * 0.96, (x, z, yaw) => piece(name, x, z, yaw, size)); }
+  if (pace.due()) await pace.rest(); for (const [size, p] of TIERS) walk(p, HEDGE * size * 0.9, (x, z, yaw) => { const b = beds.screen, s = size * (0.97 + r() * 0.06); low.push({ shape: order.indexOf("screen"), x, y: hill(x, z) - 0.1, z, yaw: yaw + (r() < 0.5 ? Math.PI : 0), size: s, tint: tone(), near: b.near * size * (size > 2 ? 0.9 : 1) }); });
+  if (pace.due()) await pace.rest(); for (const i of [1, 2, 3]) { const a = new Area(inset(i === 3 ? WALLS.get(1003) ?? F_GRASS[i].p : F_GRASS[i].p, 0.15)); lawn.add(a, 0.7, (x, z) => height(x, z) + 0.02, 0.06); a.scatter(0.42, r, (x, z, e) => { if (e < 0.25 || r() < 0.2) put("tuft", x, z, 0.5 + r() * 0.5); }, 0.06); }
 
-  const ground = new Area([[-78, -372], [-30, -367], [20, -367], [28, -366], [58, -368], [80, -372], [84, -414], [-84, -414]]), woods = F_FOREST.map((f) => new Area(f.p));
-  mulch.add(ground, 3.4, hill, 0.2, (x, z) => ({ tint: hex(noise(x * 0.2, z * 0.2) > 0.5 ? "#4f6438" : "#5b6d3c"), much: 0.95 }));
-  F_GARDENS.forEach((g, i) => { const a = new Area(g.p); if (a.x0 < -24 || a.x1 > 24 || a.z1 > -376 || a.z0 < -392) return; mulch.add(a, 0.9, (x, z) => hill(x, z) + 0.3, 0.1, () => ({ tint: PATCH[(i * 7) % PATCH.length], much: 1 })); });
-  ground.scatter(3.1, r, (x, z) => { if (z > -382 && !built(x, z, 0.6)) put(drift(["tall", "shrub", "bright", "tall"], x, z, 0.2), x, z, 0.8 + r() * 0.5, hill(x, z)); }, 0.6);
-  ([["pineB", -33, -374, 1], ["cedarB", -20, -379, 0.95], ["shadeA", -9, -384, 1.1], ["pineB", 3, -386, 1.05], ["elm", 14, -380, 1], ["cedarB", 24, -374, 0.9], ["shadeB", 35, -372, 0.95], ["pineB", 47, -380, 0.9], ["shadeA", 60, -374, 1.1], ["pineB", 70, -372, 0.95], ["cedarB", 66, -362.5, 0.8], ["shadeA", -48, -362, 1], ["pineB", -58, -358, 0.95]] as [string, number, number, number][]).forEach(([n, x, z, s]) => tree(n, x, z, s, z > -366 ? height(x, z) : hill(x, z)));
+  if (pace.due()) await pace.rest(); const ground = new Area([[-78, -372], [-30, -367], [20, -367], [28, -366], [58, -368], [80, -372], [84, -414], [-84, -414]]), woods = F_FOREST.map((f) => new Area(f.p));
+  if (pace.due()) await pace.rest(); mulch.add(ground, 3.4, hill, 0.2, (x, z) => ({ tint: hex(noise(x * 0.2, z * 0.2) > 0.5 ? "#4f6438" : "#5b6d3c"), much: 0.95 }));
+  if (pace.due()) await pace.rest(); F_GARDENS.forEach((g, i) => { const a = new Area(g.p); if (a.x0 < -24 || a.x1 > 24 || a.z1 > -376 || a.z0 < -392) return; mulch.add(a, 0.9, (x, z) => hill(x, z) + 0.3, 0.1, () => ({ tint: PATCH[(i * 7) % PATCH.length], much: 1 })); });
+  if (pace.due()) await pace.rest(); ground.scatter(3.1, r, (x, z) => { if (z > -382 && !built(x, z, 0.6)) put(drift(["tall", "shrub", "bright", "tall"], x, z, 0.2), x, z, 0.8 + r() * 0.5, hill(x, z)); }, 0.6);
+  if (pace.due()) await pace.rest(); ([["pineB", -33, -374, 1], ["cedarB", -20, -379, 0.95], ["shadeA", -9, -384, 1.1], ["pineB", 3, -386, 1.05], ["elm", 14, -380, 1], ["cedarB", 24, -374, 0.9], ["shadeB", 35, -372, 0.95], ["pineB", 47, -380, 0.9], ["shadeA", 60, -374, 1.1], ["pineB", 70, -372, 0.95], ["cedarB", 66, -362.5, 0.8], ["shadeA", -48, -362, 1], ["pineB", -58, -358, 0.95]] as [string, number, number, number][]).forEach(([n, x, z, s]) => tree(n, x, z, s, z > -366 ? height(x, z) : hill(x, z)));
 
-  const clear = (x: number, z: number, half: number) => F_MONORAIL.every((m) => along(x, z, m.p) > half + 1.4) && !built(x, z, 0.8 + half * 0.4);
-  const belt = (x0: number, x1: number, z0: number, z1: number, scale: number, ok: (x: number, z: number, half: number) => boolean) => {
+  if (pace.due()) await pace.rest(); const clear = (x: number, z: number, half: number) => F_MONORAIL.every((m) => along(x, z, m.p) > half + 1.4) && !built(x, z, 0.8 + half * 0.4);
+  if (pace.due()) await pace.rest(); const belt = (x0: number, x1: number, z0: number, z1: number, scale: number, ok: (x: number, z: number, half: number) => boolean) => {
     const a = new Area([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), of = (list: number[], x: number, z: number, slip: number) => list[Math.floor(Math.max(0, Math.min(0.999, (noise(x * 0.12 + slip, z * 0.12 + 3) - 0.5) * 1.7 + 0.5 + (r() - 0.5) * 0.4)) * list.length)];
     const card = (x: number, z: number, cell: number, high: number) => { const h = high * scale; if (ok(x, z, h * [0.12, 0.1, 0.32, 0.36, 0.14, 0.12, 0.28, 0.66][cell])) cards.push({ x, y: (z < -367 ? hill(x, z) : 0.5) - 0.25, z, cell, high: h, tone: (0.8 + r() * 0.36) * (cell === PEPPER ? 0.72 : cell === THICK ? 0.85 : 1) }); };
     a.scatter(3.6, r, (x, z) => { if (r() < 0.55) card(x, z, THICK, 2.6 + r() * 3.2); }, 0.2);
     a.scatter(5.6, r, (x, z) => card(x, z, of([OAK, FIG, PEPPER, OAK, FIG], x, z, 0), 7.5 + r() * 5), 0.2);
     a.scatter(6.8, r, (x, z) => { if (noise(x * 0.09 + 40, z * 0.09) > 0.4) card(x, z, of([GUM, SPRUCE, SLIM, STONE, GUM, SPRUCE], x, z, 60), 12.5 + r() * 7); }, 0.2);
   };
-  belt(-112, 108, -432, -386, 1, clear);
-  belt(-112, -62, -386, -336, 1, (x, z, half) => clear(x, z, half) && (z < -350 || x < -72));
-  belt(-108, -72, -336, -262, 1, clear);
-  belt(76, 112, -386, -322, 0.9, (x, z, half) => clear(x, z, half) && station(x, z, half * 0.6));
-  belt(70, 82, -322, -284, 0.55, (x, z, half) => woods[5].has(x, z) && clear(x, z, half * 0.4) && station(x, z, half * 0.6));
-  belt(-52, -44, -380, -358, 0.8, clear);
+  if (pace.due()) await pace.rest(); belt(-112, 108, -432, -386, 1, clear);
+  if (pace.due()) await pace.rest(); belt(-112, -62, -386, -336, 1, (x, z, half) => clear(x, z, half) && (z < -350 || x < -72));
+  if (pace.due()) await pace.rest(); belt(-108, -72, -336, -262, 1, clear);
+  if (pace.due()) await pace.rest(); belt(76, 112, -386, -322, 0.9, (x, z, half) => clear(x, z, half) && station(x, z, half * 0.6));
+  if (pace.due()) await pace.rest(); belt(70, 82, -322, -284, 0.55, (x, z, half) => woods[5].has(x, z) && clear(x, z, half * 0.4) && station(x, z, half * 0.6));
+  if (pace.due()) await pace.rest(); belt(-52, -44, -380, -358, 0.8, clear);
   return { tall, low, cards, solids, mulch, lawn };
 };

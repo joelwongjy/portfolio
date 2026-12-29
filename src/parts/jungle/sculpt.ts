@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { fill } from "../../core/tools";
 import { noise } from "../moat/kit";
 
 type N3 = [number, number, number];
@@ -43,6 +44,6 @@ export const sculpt = (lumps: Lump[], step: number, soft: number, paint: (x: num
   }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
-  g.setAttribute("aKind", new T.Uint8BufferAttribute(Uint8Array.from(kind, (v, i) => (i % 4 === 2 ? v * 50 : Math.min(1, Math.max(0, v)) * 255)), 4, true)); g.setIndex(idx);
+  g.setAttribute("aKind", new T.Uint8BufferAttribute(fill(new Uint8Array(kind.length), (i) => (i % 4 === 2 ? kind[i] * 50 : Math.min(1, Math.max(0, kind[i])) * 255)), 4, true)); g.setIndex(idx);
   return g;
 };

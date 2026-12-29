@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { later } from "../../core/quarry";
 import type { Control, Floor, Lot, Spot } from "../../core/rides";
 import type { Build, Solid } from "../../core/types";
 import { Soup } from "../moat/kit";
@@ -18,7 +19,7 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   group.name = "subs"; boat.name = "subs-boat"; shore.name = "subs-shore";
   boat.rotation.order = "YXZ";
-  const sea = await buildSea(ctx);
+  const sea = buildSea(ctx, await later(ctx.low).subs);
   await ctx.rest();
   group.add(boat, shore, sea.group);
   await ctx.rest();

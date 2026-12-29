@@ -32,12 +32,12 @@ const rock = (s: Soup, x: number, y: number, z: number, r: number) => {
   s.paint({ c: ["#8a8478", "#7d776b", "#978e7e"][Math.floor(s.r() * 3)], kind: 0, rough: 0.92, vary: 0.2 }).put(x, y, z, yaw, () => s.sheet(Array.from({ length: 10 }, (_, i) => i / 9), [0, 0.22, 0.4, 0.58, 0.78, 1], (u, v) => { const a = u * Math.PI * 2, b = v * Math.PI, d = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)], k = r * (1 + rough(d[0] * 1.5 + seed, d[1] * 1.5, d[2] * 1.5) * 0.9); return [d[0] * k * 1.25, d[1] * k * flat, d[2] * k]; }, { ring: true }));
 };
 
-export const buildLand = async (ctx: Ctx) => {
-  const group = new T.Group(), bank = new Soup(), stone = new Soup(), wood = new Soup(), solids: Solid[] = [], r = random(512);
+const isle = (s: number, t: number): V => { const [x, z] = beside(s, -HALF - t * 1), [hx, hz] = heart(x, z), k = Math.max(0, t) / 26, px = x + (hx - x) * k * k, pz = z + (hz - z) * k * k, d = Math.max(0, t); return [px + rough(px * 0.3, pz * 0.3) * 0.8 * (1 - k), t < 0 ? WL - 0.1 + t * 0.5 : WL - 0.1 + 1.0 * ease(d, 0, 1.8) + 2.2 * ease(d, 2, 20) + rough(px * 0.09, pz * 0.09) * 2.4 * ease(d, 1.5, 7), pz]; };
+export const soil = async () => {
+  const bank = new Soup(), stone = new Soup(), wood = new Soup(), solids: Solid[] = [], r = random(512);
   const n = 300, ss = Array.from({ length: n + 1 }, (_, i) => (i / n) * LENGTH), ds = [-2.5, -0.8, 0, 0.35, 0.8, 1.7, 3, 5, 8, 12, 17, 22];
   const reachOf = (s: number, d: number) => { const low = flank(s); return low > 0 && d > 1.7 ? 1.7 + (d - 1.7) * 0.62 : d; };
   bank.paint({ c: "#ffffff", kind: 0, rough: 0.95, vary: 0 }).sheet(ss, ds, (s, d) => { const e = reachOf(s, d), [x, z] = beside(s, outer(s) + e + (d < 2 && d > -1 ? rough(s * 0.21, d, 3) * 0.9 : 0)); return [x, bankAt(s, e), z]; }, { uv: (s, d) => beside(s, outer(s) + reachOf(s, d)), ao: (_, d) => ease(d, 0.4, 3) });
-  const isle = (s: number, t: number): V => { const [x, z] = beside(s, -HALF - t * 1), [hx, hz] = heart(x, z), k = Math.max(0, t) / 26, px = x + (hx - x) * k * k, pz = z + (hz - z) * k * k, d = Math.max(0, t); return [px + rough(px * 0.3, pz * 0.3) * 0.8 * (1 - k), t < 0 ? WL - 0.1 + t * 0.5 : WL - 0.1 + 1.0 * ease(d, 0, 1.8) + 2.2 * ease(d, 2, 20) + rough(px * 0.09, pz * 0.09) * 2.4 * ease(d, 1.5, 7), pz]; };
   if (pace.due()) await pace.rest(); 
   bank.sheet(ss, [-2.5, -0.8, 0, 0.4, 1, 1.8, 3.2, 5.5, 9, 13, 18, 26], (s, t) => isle(s, t), { uv: (s, t) => { const q = isle(s, t); return [q[0], q[2]]; }, ao: (_, t) => ease(t, 0.4, 3) });
   for (let i = 0; i < 330; i++) {
@@ -54,10 +54,14 @@ export const buildLand = async (ctx: Ctx) => {
   fence.sort((a, b) => a[1] - b[1]);
   wood.paint({ c: "#6f5c47", kind: 1, rough: 0.9, vary: 0.2 });
   fence.forEach((p, i) => { const q = fence[i + 1]; const y = -0.05; wood.paint({ c: "#7a654e", kind: 1, rough: 0.9, vary: 0.25 }).turn([[0.075, 0], [0.08, 0.5], [0.07, 1.02], [0.001, 1.06]], [p[0], y, p[1]], 7); if (q && Math.hypot(q[0] - p[0], q[1] - p[1]) < 5.5) for (const h of [0.42, 0.86]) wood.bar([p[0], y + h, p[1]], [q[0], y + h + (r() - 0.5) * 0.03, q[1]], 0.07, 0.09); });
-  const add = (s: Soup, m: T.Material, name: string, cast = true) => { const o = new T.Mesh(s.geometry(), m); o.name = name; o.castShadow = cast; o.receiveShadow = true; group.add(o); };
-  add(bank, Object.assign(bankMaterial(ctx), { side: T.DoubleSide }), "river-bank", false);
+  return { bank: bank.geometry(), stone: stone.geometry(), wood: wood.geometry(), solids };
+};
+export const buildLand = async (ctx: Ctx, made: Awaited<ReturnType<typeof soil>>) => {
+  const group = new T.Group(), { solids } = made;
+  const add = (g: T.BufferGeometry, m: T.Material, name: string, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; group.add(o); };
+  add(made.bank, Object.assign(bankMaterial(ctx), { side: T.DoubleSide }), "river-bank", false);
   if (pace.due()) await pace.rest(); 
-  add(stone, Object.assign(stoneMaterial(ctx), { side: T.DoubleSide }), "river-stone"); add(wood, Object.assign(woodMaterial(ctx), { side: T.DoubleSide }), "river-wood");
+  add(made.stone, Object.assign(stoneMaterial(ctx), { side: T.DoubleSide }), "river-stone"); add(made.wood, Object.assign(woodMaterial(ctx), { side: T.DoubleSide }), "river-wood");
   return { group, solids, isle };
 };
 
@@ -81,8 +85,8 @@ const dock = (s: Soup, solids: Solid[]) => {
   for (const b of [-3, 0, 3]) { s.paint({ c: "#7a5636", kind: 1, rough: 0.7 }).box(px + 0.85, 0.45, pz + b, 0.42, 0.06, 1.8, 0.01); for (const e of [-1, 1]) s.box(px + 0.85, 0.22, pz + b + e * 0.7, 0.36, 0.42, 0.07); }
 };
 
-export const buildTrees = async (ctx: Ctx, isle: (s: number, t: number) => V) => {
-  const full = { value: 1 }, want = { value: 0.4 }, look = looks(ctx, { full, palm: "beds/palm.webp" }), shapes: Shape[] = [], k = ctx.low ? 0.5 : 1, n = (v: number) => Math.round(v * k), r = random(77);
+export const nursery = async (low: boolean) => {
+  const shapes: Shape[] = [], k = low ? 0.5 : 1, n = (v: number) => Math.round(v * k);
   const crown = { notch: false, rough: 0.5, core: [16, 9] as [number, number], limbs: 5, bark: "#7d7264" };
   if (pace.due()) await pace.rest(); shapes.push(await ficus({ ...crown, seed: 12, mid: 5.5, wide: 4.4, up: 4.3, down: 4.2, girth: 0.3, puffs: 90, count: n(6500), size: 0.42, tints: ["#77855a", "#69774d", "#859264"] }));
   if (pace.due()) await pace.rest(); shapes.push(await ficus({ ...crown, seed: 41, mid: 4.7, wide: 4.9, up: 3.4, down: 4.2, girth: 0.34, puffs: 90, count: n(6500), size: 0.42, tints: ["#64734c", "#586742", "#707e55"] }));
@@ -90,6 +94,10 @@ export const buildTrees = async (ctx: Ctx, isle: (s: number, t: number) => V) =>
   if (pace.due()) await pace.rest(); shapes.push(tiered({ seed: 66, high: 15.5, wide: 3.8, girth: 0.27, bare: 0.16, tiers: n(10), arms: 5, size: 0.62, tints: ["#8fa07f", "#7f9074", "#9caa86"], bark: "#66503f", sway: 0.3 }));
   if (pace.due()) await pace.rest(); shapes.push(bush({ seed: 25, high: 3.0, wide: 2.0, count: n(1000), size: 0.42, cells: LEAFY.LAUREL, tints: ["#808d58", "#707e4c", "#8f9a64"] }));
   if (pace.due()) await pace.rest(); shapes.push(bush({ seed: 5, high: 1.3, wide: 1.3, count: n(500), size: 0.32, cells: LEAFY.ELM, tints: ["#95a262", "#85935a", "#a3ad6c"] }));
+  return shapes;
+};
+export const buildTrees = async (ctx: Ctx, isle: (s: number, t: number) => V, shapes: Shape[]) => {
+  const full = { value: 1 }, want = { value: 0.4 }, look = looks(ctx, { full, palm: "beds/palm.webp" }), r = random(77);
   const plants: Plant[] = [], tint = () => { const v = 0.82 + r() * 0.34; return [v * (0.95 + r() * 0.12), v, v * 0.95] as [number, number, number]; };
   const put = (shape: number, x: number, y: number, z: number, size: number, close: number) => plants.push({ shape, x, y: y - 0.12, z, yaw: r() * 6.3, size, tint: tint(), near: shape === 3 ? 44 : close });
   const tall = () => (r() < 0.36 ? 0 : r() < 0.5 ? 1 : r() < 0.75 ? 2 : 3);
