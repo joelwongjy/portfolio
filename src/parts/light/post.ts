@@ -109,7 +109,7 @@ vec3 tone(vec3 c) {
 vec3 tone(vec3 c) { float x = min(c.r, min(c.g, c.b)), k = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= k; float p = max(c.r, max(c.g, c.b)); if (p < 0.76) return c; float d = 0.24, n = 1.0 - d * d / (p + d - 0.76); c *= n / p; float g = 1.0 - 1.0 / (0.15 * (p - n) + 1.0); return mix(c, vec3(n), g); }
 #else
 vec3 curve(vec3 x) {
-  const float P = 1.0, a = 1.3, m = 0.19, l = 0.24, c = 1.66;
+  const float P = 1.0, a = 1.3, m = 0.19, l = 0.19, c = 1.66;
   const float l0 = (P - m) * l / a, S1 = m + a * l0, C2 = a * P / (P - S1);
   vec3 w0 = 1.0 - smoothstep(0.0, m, x), w2 = step(m + l0, x), w1 = 1.0 - w0 - w2;
   return m * pow(x / m, vec3(c)) * w0 + (m + a * (x - m)) * w1 + (P - (P - S1) * exp(-C2 * (x - (m + l0)) / P)) * w2;
@@ -139,8 +139,8 @@ void main() {
     vec2 g = vUv * aoSize - 0.5, k = fract(g), at = (floor(g) + 0.5) / aoSize;
     for (int i = 0; i < 4; i++) { vec2 e = vec2(i & 1, i >> 1); vec2 q = textureLod(ao, at + e / aoSize, 0.0).rg; float b = (e.x > 0.5 ? k.x : 1.0 - k.x) * (e.y > 0.5 ? k.y : 1.0 - k.y) * exp(-abs(q.g - z) / (0.04 * z + 0.01)) + 1e-10; s += q.r * b; w += b; }
     float shut = clamp(s / w, 0.0, 1.0);
-    shut = mix(1.0, mix(shut, shut * shut, 0.35), smoothstep(68.0, 45.0, z) * look.y * useAo * (1.0 - 0.6 * smoothstep(0.05, 0.3, (c.g - max(c.r, c.b)) / max(c.g, 1e-3))));
-    c *= mix(pow(vec3(shut), vec3(1.06, 1.0, 0.92)), vec3(1.0), smoothstep(0.25, 1.1, l) * 0.6);
+    shut = mix(1.0, mix(shut, shut * shut, 0.6), smoothstep(68.0, 45.0, z) * look.y * useAo * (1.0 - 0.6 * smoothstep(0.05, 0.3, (c.g - max(c.r, c.b)) / max(c.g, 1e-3))));
+    c *= mix(pow(vec3(shut), vec3(1.1, 1.0, 0.88)), vec3(1.0), smoothstep(0.25, 1.1, l) * 0.45);
   }
   vec4 g = textureLod(glow, vUv, 0.0);
   c += g.rgb * look.z;
