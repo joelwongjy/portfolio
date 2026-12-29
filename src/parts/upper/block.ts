@@ -1,4 +1,5 @@
 import { arc, blend, dim, rgb, type Frame, type Mat, type Rgb, type V2, type V3 } from "./kit";
+import { front, type Front } from "./front";
 import { word } from "./print";
 import { awning, balustrade, belt, boards, bracket, chimney, cornice, cresting, finial, grime, LEAD, outline, pilaster, post, quoins, sash, slates, TAR, wall, window, type Crown, type Glass, type Look, type Open, type Paint } from "./trim";
 
@@ -9,13 +10,13 @@ export const skin = (f: Frame, m: Mat, shape: V2[], opens: Open[], c: Rgb, size?
 
 export const dark = (f: Frame, W: number, v0: number, v1: number, w = -0.7) => f.quad("iron", 0.02, W - 0.02, v0, v1, w, [0.012, 0.011, 0.01]);
 
-export const shell = (f: Frame, W: number, D: number, roof: number, top: number, m: Mat, c: Rgb, o: { base?: number; back?: number; sides?: string; roofC?: Rgb; eave?: number; inset?: number } = {}) => {
+export const shell = (f: Frame, W: number, D: number, roof: number, top: number, m: Mat, c: Rgb, o: { base?: number; back?: number; sides?: string; roofC?: Rgb; eave?: number; inset?: number; dark?: number } = {}) => {
   const base = o.base ?? G, s = o.sides ?? "lr", t = 0.22, sm: Mat = m === "clap" ? "paint" : m, d = dim(c, 0.93);
   const e = o.eave ?? top, i = o.inset ?? 0, end = (u: number): V3[] => [[u, base, -D], [u, base, 0], [u, e, 0], ...(i ? [[u, top, -i] as V3] : []), [u, top, -D]];
   if (s.includes("l")) f.face(sm, end(0), d, { n: [-1, 0, 0] });
   if (s.includes("r")) f.face(sm, end(W).reverse(), d, { n: [1, 0, 0] });
   if (m === "clap") for (const u of [0, W]) if (s.includes(u ? "r" : "l")) boards(u ? f.at(W, 0, 0, Math.PI / 2, 2.4) : f.at(0, 0, -2.4, -Math.PI / 2, 2.4), rect(0, 2.4, base, Math.min(e, top)), [], c);
-  dark(f, W, base, Math.min(e, roof));
+  dark(f, W, o.dark ?? base, Math.min(e, roof));
   if (base >= G) f.face("paint", [[0, G + 0.01, -D], [W, G + 0.01, -D], [W, G + 0.01, 0.02], [0, G + 0.01, 0.02]], rgb("#6f675a"), { n: [0, -1, 0] });
   f.face(sm, [[W, o.back ?? 0, -D], [0, o.back ?? 0, -D], [0, top, -D], [W, top, -D]], d);
   f.face("paint", [[0, roof, 0], [W, roof, 0], [W, roof, -D], [0, roof, -D]], o.roofC ?? TAR, { n: [0, 1, 0] });
@@ -115,7 +116,7 @@ export const bay = (f: Frame, b: Bay, p: Paint, m: Mat, look: Partial<Look>, cro
 };
 
 export type Spec = {
-  p: Paint; m: Mat; floors: number; H?: number; D?: number; ground?: boolean; n: number; win: { w: number; h: number; top?: Open["top"]; head: Look["head"]; case?: number; cols?: number; colsLow?: number; pair?: boolean; sill?: Look["sill"]; mat?: Mat }; crown: Partial<Crown>; roof: "flat" | "mansard" | "gable" | "balustrade" | "pediment" | "step"; sign?: string; stock?: string; awn?: [string, string]; quoin?: boolean; bay?: number; cheap?: boolean; sides?: string; chimney?: number; arcade?: boolean; doors?: number[]; storey?: number; base?: Rgb; tone?: Rgb; bulbs?: number; shut?: boolean; solid?: boolean;
+  p: Paint; m: Mat; floors: number; H?: number; D?: number; ground?: boolean; n: number; win: { w: number; h: number; top?: Open["top"]; head: Look["head"]; case?: number; cols?: number; colsLow?: number; pair?: boolean; sill?: Look["sill"]; mat?: Mat }; crown: Partial<Crown>; roof: "flat" | "mansard" | "gable" | "balustrade" | "pediment" | "step"; sign?: string; stock?: string; awn?: [string, string]; quoin?: boolean; bay?: number; cheap?: boolean; sides?: string; chimney?: number; arcade?: boolean; doors?: number[]; storey?: number; base?: Rgb; tone?: Rgb; bulbs?: number; shut?: boolean; solid?: boolean; front?: Front;
 };
 const TRADES = ["tea", "ices", "toys", "music", "candy", "coffee", "flowers", "photo", "tailor", "glass", "hats", "chemist", "bakery", "clocks", "books", "bank"];
 export const display = (trade: string | undefined, k: number): Glass => `shop${Math.max(0, TRADES.indexOf(trade ?? "tea")) * 2 + (k % 2)}`;
@@ -146,7 +147,7 @@ export const shopfront = (f: Frame, W: number, s: Spec) => {
 };
 export const building = (f: Frame, s: Spec) => {
   const W = f.len, { p } = s, sh = s.storey ?? 2.55, base = G, wallTop = base + (s.floors - 1) * sh * (s.floors > 2 ? 0.92 : 1), ch = s.crown.h ?? 0.62, D = s.D ?? 9;
-  if (s.ground !== false) shopfront(f, W, s);
+  if (s.front) front(f, W, s.front, p); else if (s.ground !== false) shopfront(f, W, s);
   const opens: Open[] = [], looks: Look[] = [], cell = W / s.n;
   for (let fl = 0; fl < s.floors - 1; fl++) {
     const k = s.floors > 2 ? 0.92 - fl * 0.12 : 1, v0 = base + fl * sh * (s.floors > 2 ? 0.96 : 1), h = s.win.h * k, w = s.win.w * (1 - fl * 0.08);
@@ -168,17 +169,17 @@ export const building = (f: Frame, s: Spec) => {
   cornice(f, path, wallTop, { trim: p.trim, accent: p.accent, frieze: p.mid, ...s.crown });
   const y = wallTop + ch, sides = s.sides ?? "lr";
   const lo = (s.ground === false ? G : 0);
-  if (s.roof === "flat") shell(f, W, D, y - 0.3, y, s.m, p.body, { base: lo, sides });
-  if (s.roof === "mansard") { const h = 1.75; mansard(f, 0, W, y, y + h, { tone: s.tone, cheap: s.cheap, crest: 0.32, inset: 0.7 }); for (let i = 0; i < s.n; i++) oculus(f, cell * (i + 0.5), y + 0.22, -0.16, 1, p); shell(f, W, D, y + h, y + h, s.m, p.body, { base: lo, sides, eave: y, inset: 0.7 }); }
-  if (s.roof === "balustrade") { shell(f, W, D, y - 0.25, y, s.m, p.body, { base: lo, sides }); balustrade(f, [[0.15, -0.12], [W - 0.15, -0.12]], y + 0.03, 0.62, p.trim, s.cheap ? 0.21 : 0.17, true, 5); const k = Math.max(1, Math.round(W / 2.8)); for (let i = 0; i <= k; i++) post(f, 0.15 + ((W - 0.3) * i) / k, -0.12, y, 0.68, 0.22, p.trim, i % 2 ? "ball" : "urn"); }
+  if (s.roof === "flat") shell(f, W, D, y - 0.3, y, s.m, p.body, { base: lo, dark: s.front && G, sides });
+  if (s.roof === "mansard") { const h = 1.75; mansard(f, 0, W, y, y + h, { tone: s.tone, cheap: s.cheap, crest: 0.32, inset: 0.7 }); for (let i = 0; i < s.n; i++) oculus(f, cell * (i + 0.5), y + 0.22, -0.16, 1, p); shell(f, W, D, y + h, y + h, s.m, p.body, { base: lo, dark: s.front && G, sides, eave: y, inset: 0.7 }); }
+  if (s.roof === "balustrade") { shell(f, W, D, y - 0.25, y, s.m, p.body, { base: lo, dark: s.front && G, sides }); balustrade(f, [[0.15, -0.12], [W - 0.15, -0.12]], y + 0.03, 0.62, p.trim, s.cheap ? 0.21 : 0.17, true, 5); const k = Math.max(1, Math.round(W / 2.8)); for (let i = 0; i <= k; i++) post(f, 0.15 + ((W - 0.3) * i) / k, -0.12, y, 0.68, 0.22, p.trim, i % 2 ? "ball" : "urn"); }
   if (s.roof === "pediment" || s.roof === "step") {
-    shell(f, W, D, y - 0.25, y + 0.45, s.m, p.body, { base: lo, sides });
+    shell(f, W, D, y - 0.25, y + 0.45, s.m, p.body, { base: lo, dark: s.front && G, sides });
     const w = W * 0.52, a = (W - w) / 2, b = a + w;
     if (s.roof === "pediment") { const e: V2[] = [[a, y], [b, y], [b, y + 0.55], [W / 2, y + 0.55 + w * 0.2], [a, y + 0.55]]; f.slab(s.m === "clap" ? "paint" : s.m, e, -0.22, 0.03, p.body); f.sweep("paint", [[0, 0], [a - 0.02, 0]], [[-0.22, y + 0.42], [0.05, y + 0.42], [0.09, y + 0.5], [-0.24, y + 0.53]], p.trim); f.sweep("paint", [[b + 0.02, 0], [W, 0]], [[-0.22, y + 0.42], [0.05, y + 0.42], [0.09, y + 0.5], [-0.24, y + 0.53]], p.trim); for (const k of [0, 1]) { const A = k ? e[3] : e[4], B = k ? e[2] : e[3]; f.slab("paint", [[A[0] - (k ? 0 : 0.1), A[1]], [B[0] + (k ? 0.1 : 0), B[1]], [B[0] + (k ? 0.1 : 0), B[1] + 0.13], [A[0] - (k ? 0 : 0.1), A[1] + 0.13]], -0.26, 0.16, p.trim); } f.lathe("paint", W / 2, 0.03, [[0.3, -0.02], [0.3, 0.02], [0.2, 0.06], [0.05, 0.07], [0, 0.07]].map(([r, z]) => [r, z] as V2), 14, p.accent, y + 0.6, 0.2); finial(f, W / 2, y + 0.65 + w * 0.2, -0.1, 0.6, p.trim, "paint"); }
     else for (const [i, k] of [0, 1, 2].entries()) { const x = a + (w * 0.5 * k) / 3; f.box(s.m === "clap" ? "paint" : s.m, x, W - x, y + i * 0.36, y + (i + 1) * 0.36, -0.22, 0.03, p.body); f.box("stone", x - 0.05, W - x + 0.05, y + (i + 1) * 0.36, y + (i + 1) * 0.36 + 0.07, -0.27, 0.08, p.trim, ""); }
     f.box(s.m === "clap" ? "paint" : s.m, 0, W, y - 0.02, y + 0.44, -0.22, 0, p.body, "bd");
   }
-  if (s.roof === "gable") { const h = W * 0.42; const sh2: V2[] = [[0, y], [W, y], [W / 2, y + h]], o: Open = { u: W / 2, v: y + 0.3, w: 0.72, h: 1.15, top: "round" }; if (s.m === "clap") boards(f, sh2, [o], blend(p.body, p.mid, 0.4), 0.13, true); else wall(f, s.m, sh2, [o], p.body); window(f, o, { p, head: "hood", case: 0.08 }); gable(f, 0, W, y, h, D, s.tone ?? rgb("#7d7a76"), 0.3, s.cheap); bargeboard(f, 0, W, y, h, 0.3, p.trim); finial(f, W / 2, y + h - 0.05, 0.26, 0.7, p.trim, "paint"); shell(f, W, D, y, y, s.m, p.body, { base: lo, sides }); f.face(s.m === "clap" ? "paint" : s.m, [[W, y, -D], [0, y, -D], [W / 2, y + h, -D]], p.body); }
+  if (s.roof === "gable") { const h = W * 0.42; const sh2: V2[] = [[0, y], [W, y], [W / 2, y + h]], o: Open = { u: W / 2, v: y + 0.3, w: 0.72, h: 1.15, top: "round" }; if (s.m === "clap") boards(f, sh2, [o], blend(p.body, p.mid, 0.4), 0.13, true); else wall(f, s.m, sh2, [o], p.body); window(f, o, { p, head: "hood", case: 0.08 }); gable(f, 0, W, y, h, D, s.tone ?? rgb("#7d7a76"), 0.3, s.cheap); bargeboard(f, 0, W, y, h, 0.3, p.trim); finial(f, W / 2, y + h - 0.05, 0.26, 0.7, p.trim, "paint"); shell(f, W, D, y, y, s.m, p.body, { base: lo, dark: s.front && G, sides }); f.face(s.m === "clap" ? "paint" : s.m, [[W, y, -D], [0, y, -D], [W / 2, y + h, -D]], p.body); }
   if (s.chimney !== undefined) chimney(f, W * s.chimney, y - 0.3, -D * 0.4, s.roof === "gable" ? 3 : 1.7, rgb("#a5614c"));
   if (s.solid !== false) { const a = f.world(0, 0, 0), b = f.world(W, 0, 0); f.t.solids.push({ a: [a[0], a[2]], b: [b[0], b[2]] }); }
 };

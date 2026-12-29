@@ -1,4 +1,5 @@
 import { arc, dim, Frame, rgb, type Town, type V2 } from "./kit";
+import type { Front } from "./front";
 import { word } from "./print";
 import { balustrade, belt, bracket, chimney, cornice, fan, finial, flagpole, GOLD, pilaster, post, quoins, runs, TAR, wall, window, type Open } from "./trim";
 import { building, cone, gable, mansard, oculus, paint, poly, dark, display, rect, shell, type Spec } from "./block";
@@ -22,6 +23,34 @@ const drum = (t: Town, x: number, z: number, r: number, v: number, p = paint("#c
   cone(f, 0, 0, r + 0.2, v + 0.66, 2.6, 12, rgb("#6d7f86"), rgb("#94624f"), 0.16, true);
 };
 
+const rear = (t: Town, p: V2, q: V2, h: number) => {
+  const all = Frame.between(t, p, q), n = Math.max(1, Math.round(all.len / 9)), W0 = all.len / n, skins: [string, "brick" | "paint" | "clap"][] = [["#9c5a45", "brick"], ["#cdbb95", "paint"], ["#8d9a8a", "clap"], ["#a7674f", "brick"], ["#b9ad98", "paint"]], green = rgb("#3a5143"), pale = rgb("#d8ccb2");
+  for (let i = 0; i < n; i++) {
+    const f = all.at(i * W0, 0, 0.02, 0, W0), [hex, m] = skins[(i + (p[0] > 0 ? 0 : 2)) % skins.length], c = rgb(hex), os: Open[] = [], at_ = i % 2 ? 0.72 : 0.3, look = paint(hex, "#d8ccb2", "#3a5143", "#3f4a44", "#b9ad98");
+    for (let j = 0; j < 4; j++) { const u = W0 * (j + 0.5) / 4; if ((j + i) % 5 !== 4) os.push({ u, v: 3.75, w: 0.8, h: 1.35, top: m === "brick" ? "seg" : "flat" }); if (Math.abs(u / W0 - at_) > 0.2 && (j + i) % 3) os.push({ u, v: 1.15, w: 0.8, h: 1.25, top: m === "brick" ? "seg" : "flat" }); }
+    wall(f, m, rect(0, W0, 0, h), os, c);
+    for (const o of os) window(f, o, { p: look, head: m === "brick" ? "stone" : "plain", case: m === "brick" ? 0 : 0.09, casing: pale, sill: "stone", mat: m === "brick" ? "stone" : "paint", cols: 2, colsLow: 2, deep: 0.02, cheap: true });
+    f.box("stone", 0, W0, 0, 0.45, 0, 0.05, rgb("#948b7d")); belt(f, [[0, 0], [W0, 0]], 3.05, 0.2, 0.08, pale); cornice(f, [[0, 0], [W0, 0]], h - 0.2, { h: 0.42, d: 0.26, trim: pale, accent: green, dentils: i % 2 ? 0.2 : undefined, soot: 0.7 });
+    const x = W0 * at_; f.ring("paint", rect(x - 0.75, x + 0.75, 0.05, 2.45), rect(x - 0.62, x + 0.62, 0.05, 2.32), 0.08, 0, 0.02, pale); f.quad("paint", x - 0.62, x + 0.62, 0.05, 2.32, 0.03, green);
+    for (const e of [-0.58, 0.04]) for (const [a, b] of [[0.2, 0.95], [1.1, 2.18]]) f.ring("paint", rect(x + e, x + e + 0.54, a, b), rect(x + e + 0.05, x + e + 0.49, a + 0.05, b - 0.05), 0.05, 0.03, 0.03, dim(green, 1.25));
+    f.box("paint", x - 0.95, x + 0.95, 2.62, 2.7, 0, 0.75, rgb("#6d6f6a"), ""); for (const e of [-0.8, 0.8]) f.side("iron", [[0, 2.2], [0.03, 2.2], [0.6, 2.62], [0, 2.62]], x + e - 0.015, x + e + 0.015, rgb("#2a3030"));
+    f.lathe("iron", 0.12, 0.1, [[0.05, 0.1], [0.05, h - 0.3]], 7, rgb("#6b6f68")); f.box("iron", W0 * 0.93, W0 * 0.93 + 0.5, 1.2, 1.95, 0, 0.2, rgb("#7d817b"));
+  }
+};
+
+const backstage = (t: Town) => {
+  const g = new Frame(t, [29.1, 0, -58], 0, -1), grey = rgb("#7b7a76"), wood = rgb("#a88b62"), green = rgb("#33503f");
+  g.face("stone", [[0, 0.03, 5.4], [36, 0.03, 5.4], [36, 0.03, 0], [0, 0.03, 0]], grey, { n: [0, 1, 0] }); g.box("stone", 0, 36, 0, 0.14, 5.4, 5.58, rgb("#a8a195"));
+  for (const [u, w, c] of [[4.6, 0.95, green], [6.7, 0.95, green], [22.4, 0.95, rgb("#4a5560")]] as const) {
+    g.side("iron", [[w - 0.55, 0.2], [w + 0.45, 0.2], [w + 0.6, 1.1], [w - 0.6, 1.35]], u - 0.9, u + 0.9, c); g.face("iron", [[u - 0.93, 1.13, w + 0.66], [u + 0.93, 1.13, w + 0.66], [u + 0.93, 1.39, w - 0.62], [u - 0.93, 1.39, w - 0.62]], dim(c, 0.6));
+    for (const x of [-0.55, 0, 0.55]) g.box("iron", u + x - 0.03, u + x + 0.03, 0.3, 1.05, w + 0.44, w + 0.6, dim(c, 0.8)); for (const x of [-0.7, 0.7]) g.box("iron", u + x - 0.05, u + x + 0.05, 0.03, 0.2, w - 0.4, w + 0.4, rgb("#232625"), "");
+  }
+  for (const [u, w, n] of [[12.2, 1, 4], [13.8, 1.05, 2], [29.6, 1, 3], [31.2, 1.1, 5]] as const) {
+    for (const y of [0.03, 0.12]) for (let i = 0; i < 5; i++) g.box("paint", u - 0.6 + i * 0.27, u - 0.48 + i * 0.27, y, y + 0.03, w - 0.5, w + 0.5, wood, ""); for (const z of [-0.45, 0, 0.4]) g.box("paint", u - 0.6, u + 0.6, 0.06, 0.12, w + z, w + z + 0.07, dim(wood, 0.75), "");
+    for (let i = 0; i < n; i++) { const x = u - 0.29 + (i % 2) * 0.58, y = 0.15 + (i >> 1) * 0.46, z = w + (t.rnd() - 0.5) * 0.12, c = dim(i % 3 ? rgb("#a98357") : rgb("#c0b397"), 0.85 + t.rnd() * 0.25); g.box("paint", x - 0.27, x + 0.27, y, y + 0.44, z - 0.36, z + 0.36, c, ""); g.box("paint", x - 0.275, x + 0.275, y + 0.405, y + 0.43, z - 0.365, z + 0.365, dim(c, 0.75), ""); }
+  }
+};
+
 export const north = (t: Town) => {
   t.chunk = "north";
   const far = { cheap: true };
@@ -29,24 +58,32 @@ export const north = (t: Town) => {
     cafe: paint("#d9c3a0", "#f7f0e0", "#3f5e52", "#3f5e52", "#b89a70"), rose: paint("#c99a8c", "#f3e9d6", "#5c2a30", "#ece2cd", "#d9c7a4"), blue: paint("#8fa9b5", "#f3eee0", "#2f4659", "#e9e2d0", "#6f8c99"), red: paint("#a45443", "#ece1ca", "#2c3f37", "#e6dcc6", "#cdbb95"),
     cream: paint("#e6d7b0", "#faf4e4", "#8a4a34", "#5b3a2c", "#cbb27c"), sage: paint("#a9b99a", "#f3eedd", "#6a3a34", "#40594a", "#8a9d7c"), lilac: paint("#b9aebf", "#f4eee4", "#4a3c5c", "#4a3c5c", "#958aa0"), ochre: paint("#d3ab66", "#f5ecd6", "#4a3426", "#4a3426", "#b08648"), tan: paint("#b98468", "#efe4cb", "#27484c", "#27484c", "#d5c4a0"), grey: paint("#b6b3a6", "#f2ecdd", "#6c2a2c", "#6c2a2c", "#8f8d82"),
   };
-  at(t, -9.6, -55.1, -6.9, -57.4, { p: P.cafe, m: "paint", floors: 2, n: 1, win: { ...W.arch, w: 1.1 }, crown: rich, roof: "flat", sign: undefined, stock: "tea", doors: [0], D: 5, solid: true });
-  at(t, -7.05, -57.4, -7.05, -64.2, { p: P.cafe, m: "paint", floors: 2, n: 3, win: W.arch, crown: rich, roof: "balustrade", sign: "tea", awn: ["#3f5e52", "#f1e8d4"], D: 8 });
-  at(t, -8.2, -64.3, -8.2, -69.6, { p: P.rose, m: "brick", floors: 2, n: 3, win: W.stone, crown: light, roof: "pediment", sign: "ices", awn: ["#b8584e", "#f5ead6"], quoin: true, D: 10, chimney: 0.8, ...far });
-  at(t, -8.2, -69.6, -8.2, -74.6, { p: P.blue, m: "clap", floors: 3, n: 2, win: { ...W.plain, pair: true, w: 0.66 }, crown: light, roof: "gable", sign: "toys", D: 10, tone: rgb("#77757a"), ...far });
-  at(t, -8.15, -74.6, -8.1, -82.7, { p: paint("#8f3a34", "#f4ead2", "#2e4668", "#f0e6cf", "#d8bd84"), m: "paint", floors: 2, n: 3, win: { ...W.arch, w: 1.1, h: 1.7 }, crown: { ...rich, bulbs: 0.2 }, roof: "pediment", sign: "music", D: 12, ...far });
-  at(t, -8.1, -82.7, -8.1, -91.8, { p: P.cream, m: "clap", floors: 2, n: 4, win: W.tall, crown: rich, roof: "mansard", sign: "candy", awn: ["#a84a50", "#f6ecd8"], D: 12, tone: rgb("#7b8a86"), ...far });
-  at(t, -8.1, -91.8, -8.1, -97.6, { p: P.sage, m: "paint", floors: 3, n: 3, win: W.tall, crown: rich, roof: "balustrade", sign: "coffee", awn: ["#6a3a34", "#f3e8d0"], D: 12, ...far });
-  at(t, -8.1, -97.6, -10.7, -100.2, { p: P.sage, m: "paint", floors: 3, n: 1, win: { ...W.arch, w: 1 }, crown: rich, roof: "flat", stock: "coffee", doors: [0], D: 6, ...far });
+  at(t, -9.6, -55.1, -6.9, -57.4, { p: P.cafe, m: "paint", floors: 2, n: 1, win: { ...W.arch, w: 1.1 }, crown: rich, roof: "flat", D: 5, solid: true, front: { style: "splay", wood: "#33513f", panel: "#26402f", board: "#26402f", stock: [display("tea", 0), display("coffee", 1)], lamps: true } });
+  at(t, -7.05, -57.4, -7.05, -64.2, { p: P.cafe, m: "paint", floors: 2, n: 3, win: W.arch, crown: rich, roof: "balustrade", D: 8, front: { style: "cafe", wood: "#f0e6d0", panel: "#c98f86", board: "#8c2f35", sign: "carnation-cafe", stock: [display("tea", 0), display("bakery", 1)], awn: ["#b04248", "#f4ead4"], pots: true, lamps: true } });
+  at(t, -8.2, -64.3, -8.2, -69.6, { p: P.rose, m: "brick", floors: 2, n: 3, win: W.stone, crown: light, roof: "pediment", quoin: true, D: 10, chimney: 0.8, ...far, front: { style: "splay", wood: "#7a2c34", panel: "#5d1f27", board: "#5d1f27", sign: "gibson-girl", gilt: "on-ices", stock: [display("ices", 0), display("ices", 1)], hang: "hang-ices", awn: ["#c9837e", "#f7ecd8"], pier: "stone", floor: "#b9ab94" } });
+  at(t, -8.2, -69.6, -8.2, -74.6, { p: P.blue, m: "clap", floors: 3, n: 2, win: { ...W.plain, pair: true, w: 0.66 }, crown: light, roof: "gable", D: 10, tone: rgb("#77757a"), ...far, front: { style: "angle", wood: "#2b3f58", panel: "#3e5a78", board: "#3a2146", sign: "magic-shop", stock: [display("toys", 0), display("toys", 1)], hang: "hang-magic", lamps: true } });
+  at(t, -8.15, -74.6, -8.1, -82.7, { p: paint("#8f3a34", "#f4ead2", "#2e4668", "#f0e6cf", "#d8bd84"), m: "paint", floors: 2, n: 3, win: { ...W.arch, w: 1.1, h: 1.7 }, crown: { ...rich, bulbs: 0.2 }, roof: "pediment", D: 12, ...far, front: { style: "arch", wood: "#e4d3ab", panel: "#8f3a34", board: "#23406a", sign: "crystal-arcade", stock: [display("glass", 0), display("music", 1)], floor: "#a89a84" } });
+  at(t, -8.1, -82.7, -8.1, -91.8, { p: P.cream, m: "clap", floors: 2, n: 4, win: W.tall, crown: rich, roof: "mansard", D: 12, tone: rgb("#7b8a86"), ...far, front: { style: "bow", wood: "#f3e7cf", panel: "#d79a94", board: "#a33d48", sign: "candy-palace", gilt: "on-glass", stock: [display("candy", 0), display("candy", 1)], hang: "hang-candy", awn: ["#b5474f", "#f8eeda"] } });
+  at(t, -8.1, -91.8, -8.1, -97.6, { p: P.sage, m: "paint", floors: 3, n: 3, win: W.tall, crown: rich, roof: "balustrade", D: 12, ...far, front: { style: "columns", wood: "#a4282b", panel: "#7f1d20", board: "#a4282b", sign: "refreshment-corner", globes: true, stock: [display("ices", 0), display("bakery", 1)], awn: ["#b32a2c", "#f7efe0"], lamps: true } });
+  at(t, -8.1, -97.6, -10.7, -100.2, { p: P.sage, m: "paint", floors: 3, n: 1, win: { ...W.arch, w: 1 }, crown: rich, roof: "flat", D: 6, ...far, front: { style: "splay", wood: "#a4282b", panel: "#7f1d20", board: "#a4282b", stock: [display("ices", 0), display("ices", 1)], lamps: true } });
   drum(t, 9.2, -51.3, 2.1, 6.9);
-  at(t, 8.1, -57.3, 8, -53, { p: P.cream, m: "paint", floors: 2, n: 2, win: W.arch, crown: rich, roof: "balustrade", sign: "flowers", D: 9 });
-  at(t, 8.2, -62.2, 8.15, -57.3, { p: P.lilac, m: "clap", floors: 2, n: 2, win: { ...W.plain, pair: true, w: 0.64 }, bay: undefined, crown: light, roof: "gable", sign: "photo", awn: ["#4a3c5c", "#ece3d2"], D: 9, tone: rgb("#7d7a80"), ...far });
-  at(t, 8.2, -66.2, 8.2, -62.2, { p: P.red, m: "brick", floors: 3, n: 2, win: W.stone, crown: light, roof: "step", sign: "tailor", quoin: true, D: 9, chimney: 0.2, ...far });
-  at(t, 7.4, -74.2, 7.35, -66.3, { p: P.ochre, m: "paint", floors: 2, n: 3, win: W.ped, bay: 1, crown: rich, roof: "mansard", sign: "glass", awn: ["#3a5a60", "#f2e8d2"], D: 10, tone: rgb("#6c7a80"), ...far });
-  at(t, 7.35, -79.6, 7.35, -74.2, { p: P.grey, m: "clap", floors: 2, n: 2, win: W.tall, crown: light, roof: "pediment", sign: "hats", awn: ["#7a3034", "#efe5d0"], D: 10, ...far });
-  at(t, 8.5, -84.3, 8.4, -79.6, { p: P.tan, m: "brick", floors: 3, n: 2, win: W.stone, crown: rich, roof: "flat", sign: "chemist", quoin: true, D: 9, ...far });
-  at(t, 7.7, -90, 7.7, -84.3, { p: P.blue, m: "clap", floors: 2, n: 3, win: W.ped, crown: rich, roof: "balustrade", sign: "bakery", awn: ["#2f4659", "#f0e8d6"], D: 10, ...far });
-  at(t, 8.6, -96, 8.5, -90, { p: P.rose, m: "brick", floors: 2, n: 3, win: W.stone, crown: rich, roof: "mansard", sign: "clocks", quoin: true, D: 9, tone: rgb("#75706e"), ...far });
-  at(t, 10.3, -100.7, 7.2, -97.3, { p: P.cream, m: "paint", floors: 3, n: 2, win: W.arch, crown: rich, roof: "balustrade", stock: "clocks", doors: [0], D: 6, ...far });
+  at(t, 8.1, -57.3, 8, -53, { p: P.cream, m: "paint", floors: 2, n: 2, win: W.arch, crown: rich, roof: "balustrade", D: 9, front: { style: "angle", wood: "#27472f", panel: "#1c3523", board: "#1c3523", sign: "market-house", gilt: "on-tea", stock: [display("coffee", 0), display("tea", 1)], hang: "hang-coffee" } });
+  at(t, 8.2, -62.2, 8.15, -57.3, { p: P.lilac, m: "clap", floors: 2, n: 2, win: { ...W.plain, pair: true, w: 0.64 }, bay: undefined, crown: light, roof: "gable", D: 9, tone: rgb("#7d7a80"), ...far, front: { style: "columns", wood: "#3b3048", panel: "#54466a", board: "#262030", sign: "photo-supply", gilt: "on-photo", stock: [display("photo", 0), display("photo", 1)], hang: "hang-photo", awn: ["#4a3c5c", "#ece3d2"] } });
+  at(t, 8.2, -66.2, 8.2, -62.2, { p: P.red, m: "brick", floors: 3, n: 2, win: W.stone, crown: light, roof: "step", quoin: true, D: 9, chimney: 0.2, ...far, front: { style: "splay", wood: "#5a3d28", panel: "#6f4d33", board: "#33241a", sign: "silhouette", stock: [display("tailor", 0), display("hats", 1)], pier: "brick", lamps: true } });
+  at(t, 7.4, -74.2, 7.35, -66.3, { p: P.ochre, m: "paint", floors: 2, n: 3, win: W.ped, bay: 1, crown: rich, roof: "mansard", D: 10, tone: rgb("#6c7a80"), ...far, front: { style: "bow", wood: "#2f5a60", panel: "#3f747a", board: "#1f4147", sign: "china-closet", gilt: "on-china", stock: [display("glass", 0), display("tea", 1)], awn: ["#3a5a60", "#f2e8d2"] } });
+  at(t, 7.35, -79.6, 7.35, -74.2, { p: P.grey, m: "clap", floors: 2, n: 2, win: W.tall, crown: light, roof: "pediment", D: 10, ...far, front: { style: "splay", wood: "#722b33", panel: "#8b3d45", board: "#4e1a21", sign: "mad-hatter", gilt: "on-hats", stock: [display("hats", 0), display("hats", 1)], awn: ["#7a3034", "#efe5d0"] } });
+  at(t, 8.5, -84.3, 8.4, -79.6, { p: P.tan, m: "brick", floors: 3, n: 2, win: W.stone, crown: rich, roof: "flat", quoin: true, D: 9, ...far, front: { style: "angle", wood: "#20463f", panel: "#2f5f55", board: "#17342f", sign: "apothecary", stock: [display("chemist", 0), display("chemist", 1)], pier: "stone", lamps: true } });
+  at(t, 7.7, -90, 7.7, -84.3, { p: P.blue, m: "clap", floors: 2, n: 3, win: W.ped, crown: rich, roof: "balustrade", D: 10, ...far, front: { style: "cafe", wood: "#f2ead8", panel: "#6f93ab", board: "#2f527a", sign: "ribbon-bakery", stock: [display("bakery", 0), display("bakery", 1)], awn: ["#3d6389", "#f4ecda"], pots: true } });
+  at(t, 8.6, -96, 8.5, -90, { p: P.rose, m: "brick", floors: 2, n: 3, win: W.stone, crown: rich, roof: "mansard", quoin: true, D: 9, tone: rgb("#75706e"), ...far, front: { style: "arch", wood: "#d9c8a4", panel: "#34455c", board: "#26364c", sign: "clock-shop", stock: [display("clocks", 0), display("glass", 1)], hang: "hang-clocks", floor: "#9c8f7c" } });
+  at(t, 10.3, -100.7, 7.2, -97.3, { p: P.cream, m: "paint", floors: 3, n: 2, win: W.arch, crown: rich, roof: "balustrade", D: 6, ...far, front: { style: "splay", wood: "#f0e4ca", panel: "#8a4a34", board: "#7b3a2a", stock: [display("flowers", 0), display("tea", 1)], lamps: true, pots: true } });
+  at(t, -10.7, -100.2, -20.4, -99.7, { p: P.sage, m: "paint", floors: 2, n: 5, win: W.tall, crown: rich, roof: "balustrade", D: 3.2, ...far, front: { style: "columns", wood: "#a4282b", panel: "#7f1d20", board: "#a4282b", sign: "refreshment-corner", stock: [display("ices", 0), display("bakery", 1)], awn: ["#b32a2c", "#f7efe0"], globes: true, lamps: true } });
+  at(t, -20.4, -98.5, -28.4, -98.1, { p: P.tan, m: "brick", floors: 2, n: 3, win: W.stone, crown: light, roof: "step", quoin: true, D: 3, ...far, front: { style: "angle", wood: "#2f4b3a", panel: "#416350", board: "#22382b", sign: "florist", stock: [display("flowers", 0), display("flowers", 1)], lamps: true, pots: true } });
+  at(t, 20, -100.2, 10.3, -100.7, { p: P.cream, m: "paint", floors: 2, n: 5, win: W.arch, crown: rich, roof: "mansard", D: 3.2, tone: rgb("#6f7d78"), ...far, front: { style: "cafe", wood: "#f0e4ca", panel: "#8a4a34", board: "#7b3a2a", sign: "plaza-inn", stock: [display("tea", 0), display("flowers", 1)], awn: ["#4d6b4a", "#f4ecd6"], pots: true, lamps: true } });
+  at(t, 29.2, -97.8, 20, -98, { p: P.lilac, m: "clap", floors: 2, n: 4, win: W.ped, crown: light, roof: "pediment", D: 3.4, ...far, front: { style: "bow", wood: "#4b4452", panel: "#6b6374", board: "#35303b", sign: "linens", stock: [display("tailor", 0), display("hats", 1)] } });
+  { const f = Frame.between(t, [7.2, -97.3], [8.75, -95.9]), L = f.len, q = P.cream, os: Open[] = [[0.95, 1.6, "flat"], [4.3, 1.55, "round"], [6.65, 1.35, "round"]].map(([v, h, top]) => ({ u: L / 2 + 0.05, v: v as number, w: 0.82, h: h as number, top: top as Open["top"] }));
+    const g = f.at(0, 0, 0.03, 0, L); wall(g, "paint", rect(0, L, 0, 8.4), os, q.body); for (const [i, o] of os.entries()) window(g, o, { p: q, head: i ? "hood" : "cap", case: 0.09, deep: 0.025, sill: i ? "corbel" : "wood", glass: i ? undefined : "parted" });
+    g.box("stone", 0, L, 0, 0.5, 0, 0.05, rgb("#a39a8a")); g.box("paint", 0, L, 3.02, 3.46, 0, 0.05, rgb("#7b3a2a")); belt(g, [[0, 0], [L, 0]], 3.5, 0.28, 0.16, q.trim); quoins(g, 0, 1, 3.8, 8.3, q.mid); }
+  rear(t, [29.06, -58], [29.06, -94], 6.2); rear(t, [-28.06, -96], [-28.06, -56], 6.2); rear(t, [36.45, -56.62], [29.1, -57.25], 6.2); rear(t, [41.68, -43.1], [42.08, -51.6], 6.4); backstage(t);
   for (const [x, z, face, r] of [[-8.0, -67, 1, 0.45], [-8.0, -79, 1, 0.6], [-8, -85, 1, 0.45], [-8, -89.6, 1, 0.45], [8, -60, -1, 0.4], [7.2, -68, -1, 0.45], [7.2, -72.4, -1, 0.45], [8.3, -82, -1, 0.4], [8.3, -93, -1, 0.45]]) fan(new Frame(t, [x, 0, z], 0, -face), 0, 7, 0.4, r);
 
   at(t, -16.9, -54.4, -9.7, -55.2, { p: P.cafe, m: "paint", floors: 2, n: 3, win: W.tall, crown: rich, roof: "balustrade", sign: "books", D: 5, sides: "l" });
