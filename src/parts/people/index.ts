@@ -14,7 +14,7 @@ import type { Range } from "./herd";
 import { props } from "./props";
 import type { Prop } from "./props";
 import { B, BONES, sewn, solver, unpack } from "./rig";
-import type { Cast, Clip, Pose, Reach } from "./rig";
+import type { Cast, Clip, Mesh, Pose, Reach } from "./rig";
 import { foresee } from "./stand";
 import { random } from "../../core/tools";
 import { ground as survey } from "./net";
@@ -33,6 +33,23 @@ const shin = (c: Cast) => Math.round(c.joint[B.footL * 3] * 200) + Math.min(0.9,
 const ease = (t: number) => t * t * (3 - 2 * t);
 const PEOPLE = 200, tones = cheeks as unknown as Record<string, [number, number, number]>;
 const PLAIN = ["f013", "f019", "f022", "f202", "m004"];
+const natural = (c: Cast, by: [number, number, number]) => {
+  if (c.scarf) return by;
+  const [r, g, b] = tones[c.name], t = Math.min(1, Math.max(0, (r - 0.06) / 0.5)), fix = [1, (r * (0.51 + 0.11 * t)) / g, (r * (0.35 + 0.1 * t)) / b].map((v) => Math.min(1.7, Math.max(0.85, v)) ** 0.8), l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / (0.2126 * r + 0.7152 * g * fix[1] + 0.0722 * b * fix[2]);
+  return by.map((v, i) => v * fix[i] * l ** 0.7) as [number, number, number];
+};
+const tuck = (m: Mesh, c: Cast) => {
+  const at = new Int16Array(m.words.buffer), unit = 32767 / 2.2, high = c.joint[B.armL * 3 + 1], k = high / 1.42;
+  for (let v = 0; v < m.verts; v++) {
+    const i = v * 14, [x, y, z] = [at[i] / unit, at[i + 1] / unit, at[i + 2] / unit];
+    if (z < 0) continue;
+    const t = Math.min(1, Math.max(0, (high - 0.09 * k - y) / (0.17 * k)));
+    at[i] = Math.round((x + Math.sign(x) * t * t * 0.06 * k) * unit);
+    at[i + 2] = Math.round((z - t * t * 0.14 * k) * unit);
+  }
+  return m;
+};
+const REST = [0.085, 0.03];
 const MEALS = 40, SPOTS = PEOPLE + 100;
 
 export type Rider = { frame: T.Matrix4; hip: [number, number, number]; feet: [[number, number, number], [number, number, number]] | null; yaw: number; back: number; look: number; fade: number; walk?: number; nod?: number; hands?: [[number, number, number], [number, number, number]] };
@@ -51,7 +68,7 @@ export const build: Build = async (ctx: Ctx) => {
   const herd = new Herd(PEOPLE * 6 + 84, PEOPLE + 194, atlas, mask, !low);
   const [goods, plain] = [props(true), props(false)];
   const names = Object.keys(goods) as Prop[];
-  const meshes = cast.flatMap((c) => [...c.lods, c.straps, c.sling].map(kit.mesh));
+  const meshes = cast.flatMap((c) => [...c.lods.map(kit.mesh), tuck(kit.mesh(c.straps), c), kit.mesh(c.sling)]);
   const own = Math.max(0, cast.findIndex((c) => c.name === WHO)), flesh = grasp(suit ? sewn(suit) : meshes[own * 5], cast[own]);
   await ctx.rest();
   const shapes = [...meshes, ...names.map((n) => goods[n]), ...names.map((n) => plain[n])], ranges = herd.shape([...shapes, flesh.body, flesh.head, flesh.chest, ...flesh.hands.flat()]), limbs = ranges.splice(shapes.length);
@@ -106,6 +123,7 @@ export const build: Build = async (ctx: Ctx) => {
   const enrol = (g: Guest, i: number) => {
     const c = cast[g.cast];
     const k = g.look;
+    const flesh = natural(c, k.skin);
     const small = c.child ? 0.87 : 1;
     const line = c.eye[1] + 0.052 * small;
     const mid = c.eye[2] - 0.094 * small;
@@ -115,14 +133,14 @@ export const build: Build = async (ctx: Ctx) => {
       [...linear(k.low), k.lowMix],
       [...linear(k.shoe), k.shoeMix],
       [...linear(k.hair), k.hairMix],
-      [...k.skin, c.skin[1] / c.skin[0]],
+      [...flesh, c.skin[1] / c.skin[0]],
       [k.hem, k.sleeve, (i * 0.618) % 1, c.skin[2] / c.skin[0]],
       [Math.max(0.008, c.lums[0]), Math.max(0.008, c.lums[1]), c.hair, c.joint[B.chest * 3 + 1] + 0.02],
-      [Math.max(0.006, c.lums[2]), line - 0.012, mid, k.hat ? small : 0],
+      [Math.max(0.006, c.lums[2]), line - 0.012, mid, k.hat && k.hat !== "ears" ? small : 0],
       [c.eye[1], c.eye[2], (i * 0.381) % 1, g.smile * 1.1 - 0.15],
       [...tones[c.name], shin(c)],
     ]);
-    if (k.hat) thing(i, i, prop[k.hat], k.hatColour, k.hatColour, [0, line, mid, small]);
+    if (k.hat) thing(i, i, prop[k.hat], k.hatColour, k.hat === "ears" ? "#18181b" : k.hatColour, [0, line, mid, small]);
     if (k.shades) thing(i, i, prop.shades, ["#0d0d0e", "#24140b", "#0d0d0e", "#1b2430"][i % 4], "#111", [0, c.eye[1], c.eye[2] - 0.002, small], 0, false);
     if (k.pack) {
       thing(i, i, [straps[g.cast], straps[g.cast]], k.pack, k.pack, [0, 0, 0, 1], k.heft, false);
@@ -270,7 +288,7 @@ export const build: Build = async (ctx: Ctx) => {
     return [v.x + fx * f + fz * x, v.y + y * c - z * s, v.z + fz * f - fx * x];
   };
   const perch = { hip: [0, 0, 0], back: 0, feet: [[0, 0, 0], [0, 0, 0]] };
-  const hold = (r: Reach, at: number[], w = 1) => Object.assign(r, { x: at[0], y: at[1], z: at[2], w });
+  const hold = (r: Reach, at: number[], w = 1) => Object.assign(r, { x: at[0], y: at[1], z: at[2], w, knee: false });
   const props2 = new Map(held.map((g, i) => [g, guests.length + vehicles.length + i]));
 
   const minors = new Set(guests.filter((g) => g.kid).map((g) => g.agent));
@@ -565,6 +583,7 @@ export const build: Build = async (ctx: Ctx) => {
       pose.armsMix = 0;
       pose.armsSide = 0;
       reach[0].w = reach[1].w = reach[0].turn = reach[1].turn = 0;
+      reach[0].knee = reach[1].knee = false;
       if (g.act === "walk" || g.act === "stand") {
         pose.a = g.stand;
         pose.pa = g.idle;
@@ -592,7 +611,7 @@ export const build: Build = async (ctx: Ctx) => {
           const v2 = (i * 0.381) % 1;
           pose.kerb = 0.42 + v1 * 0.27;
           pose.knees = 0.07 + v2 * 0.13;
-          pose.lean = 0.42 - v1 * 0.34;
+          pose.lean = 0.3 - v1 * 0.2;
           if (g.holdClip) {
             pose.arms = g.holdClip;
             pose.pArms = g.idle * 0.7;
@@ -601,11 +620,8 @@ export const build: Build = async (ctx: Ctx) => {
           }
           for (const r of reach) {
             if (r.side < 0 && g.holdClip) continue;
-            const wide = r.side * 0.17 * g.size;
-            r.x = x + fx * 0.36 * g.size + fz * wide;
-            r.y = y + 0.43 * g.size;
-            r.z = z + fz * 0.36 * g.size - fx * wide;
-            r.w = 1;
+            const over = v2 < 0.5 ? 0.45 : 0.15;
+            Object.assign(r, { w: 1, knee: true, turn: 1, bar: [-fz * r.side, 0, fx * r.side], hold: REST, fwd: [fx - fz * r.side * over, -0.45, fz + fx * r.side * over], aim: 0.8, cock: 0.12 });
           }
         }
         if (g.role === "table") {

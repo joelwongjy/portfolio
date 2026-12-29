@@ -92,12 +92,23 @@ const straw = () => {
   const band = bend(lathe([[0.0866, 0.002], [0.0852, 0.03]], 30), (v) => v.set(v.x * 1.03, v.y, v.z * 1.19));
   return pack([[g, 8], [band, 0]], B.head);
 };
+const ears = () => {
+  const band = bend(new T.TorusGeometry(1, 0.052, seg(8, 4), seg(30, 14), Math.PI), (v) => v.set(v.x * 0.092, v.y * 0.112 - 0.012, v.z * 0.12));
+  const parts: Part[] = [[band, 1]];
+  for (const s of [1, -1]) {
+    const pad = bend(ball(1, 20, 12), (v) => v.set(v.x * 0.054, v.y * 0.052, v.z * 0.0115 * (1 - 0.35 * Math.exp(-(v.x * v.x + v.y * v.y) * 5))));
+    parts.push([pad, 1, { p: [s * 0.069, 0.121, 0], r: [-0.1, s * 0.16, 0] }]);
+    parts.push([bend(ball(1, 10, 8), (v) => { const k = Math.abs(v.x); v.set(v.x * 0.03, v.y * (0.011 + 0.013 * Math.max(0, v.x * s + 0.4)), v.z * 0.011 * (0.6 + 0.4 * k)); }), 0, { p: [s * 0.027, 0.108, 0.012], r: [0, 0, s * 0.18], sewn: false }]);
+  }
+  parts.push([ball(0.0105, 8, 6), 0, { p: [0, 0.107, 0.016] }]);
+  return pack(parts, B.head);
+};
 const boater = () => {
   const g = bend(lathe([[0, 0.085], [0.084, 0.085], [0.087, 0.08], [0.087, 0.004], [0.148, 0.002], [0.15, -0.003], [0.087, -0.004]], 30), (v) => v.set(v.x, v.y, v.z * 1.2));
   const band = bend(lathe([[0.0885, 0.004], [0.0885, 0.042]], 30), (v) => v.set(v.x, v.y, v.z * 1.2));
   return pack([[g, 8], [band, 0]], B.head);
 };
-const bucket = () => pack([[bend(lathe([[0, 0.098], [0.06, 0.096], [0.074, 0.085], [0.088, 0.018], [0.09, 0.0], [0.115, -0.026], [0.136, -0.042]], 28), (v) => v.set(v.x, v.y, v.z * 1.2)), 0]], B.head);
+const bucket = () => pack([[bend(lathe([[0, 0.086], [0.058, 0.084], [0.074, 0.074], [0.09, 0.012], [0.094, 0.0], [0.126, -0.02], [0.152, -0.036]], 28), (v) => v.set(v.x, v.y, v.z * 1.2)), 0]], B.head);
 const shades = () => {
   const parts: Part[] = [], rim = (k: number) => Array.from({ length: 28 }, (_, i) => {
     const a = (i / 28) * Math.PI * 2, c = Math.cos(a), v = Math.sin(a), p = (u: number) => Math.sign(u) * Math.abs(u) ** 0.72, y = p(v) * (0.0195 + k);
@@ -229,6 +240,6 @@ const meal = () => pack([
 
 export const props = (detail: boolean) => {
   fine = detail;
-  return { cap: cap(), straw: straw(), boater: boater(), bucket: bucket(), shades: shades(), pack: pack1(), pouch: pouch(), phone: phone(), cup: cup(), cone: cone(), popcorn: popcorn(), tote: tote(), stroller: stroller(), chair: chair(), scooter: scooter(), meal: meal() };
+  return { cap: cap(), ears: ears(), straw: straw(), boater: boater(), bucket: bucket(), shades: shades(), pack: pack1(), pouch: pouch(), phone: phone(), cup: cup(), cone: cone(), popcorn: popcorn(), tote: tote(), stroller: stroller(), chair: chair(), scooter: scooter(), meal: meal() };
 };
 export type Prop = keyof ReturnType<typeof props>;
