@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
-const map = JSON.parse(readFileSync("src/ride/pack.json", "utf8")), names = Object.keys(map).filter((n) => n.endsWith(".webp") && n !== "light/sky.webp");
+const map = JSON.parse(readFileSync("src/ride/pack.json", "utf8")), names = Object.keys(map).filter((n) => n.endsWith(".webp") && map[n] !== n);     // what the pack leaves as it is, the ride reads where it lies
 const cast = readFileSync("src/ride/crowd.ts", "utf8").match(/NAMES = \[([^\]]+)\]/)[1].match(/\w+/g), OUT = "public/ride/pic";
 mkdirSync(OUT, { recursive: true });
 const most = (n, phone) => {
@@ -72,6 +72,7 @@ for (const [n, phone] of [["detail", false], ["detail-phone", true]]) {      // 
 let at = 0; await Promise.all(Array.from({ length: 6 }, async () => { while (at < jobs.length) await jobs[at++](); }));
 for (const [n, e] of Object.entries(table)) e.forEach((v, i) => { if (v) sum[i] += existsSync(`${OUT}/${v[0]}`) ? readFileSync(`${OUT}/${v[0]}`).length : 0; });
 for (const f of readdirSync(OUT)) if (!keep.has(f) && f !== "probe.webp") unlinkSync(`${OUT}/${f}`);
-table["light/sky.webp"] = [["../../light/sky.webp", 8192, 4096], ["../../light/sky-small.webp", 4096, 2048]];     // the park's own two files, not a second copy
+table["light/sky.webp"] = [["../../light/sky.webp", 8192, 4096], ["../../light/sky-small.webp", 4096, 2048]];     // the park's own files, not a second copy
+for (const n of ["orbit/wear.webp", "scooter/grain.webp"]) table[n] = [0, 1].map(() => [`../../${n}`, 512, 512]);
 writeFileSync("src/ride/pics.json", JSON.stringify(Object.fromEntries(Object.entries(table).sort()), null, 0).replaceAll('],"', '],\n"'));
 console.log("desk", (sum[0] / 1e6).toFixed(2), "phone", (sum[1] / 1e6).toFixed(2));

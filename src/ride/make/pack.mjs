@@ -18,7 +18,7 @@ const list = [
   ...["rider", "scooter"].flatMap((d) => readdirSync(`public/ride/${d}`).filter((n) => n.endsWith(".webp") && !n.startsWith("detail")).map((n) => `ride/${d}/${n}`)),
 ];
 mkdirSync("public/ride", { recursive: true });
-const map = { "light/sky.webp": "light/sky.webp" }, seen = new Map();     // the sky goes as the park has it: squeezed harder, its even blue breaks into steps
+const map = { "light/sky.webp": "light/sky.webp", "orbit/wear.webp": "orbit/wear.webp", "scooter/grain.webp": "scooter/grain.webp" }, seen = new Map();     // the sky goes as the park has it: squeezed harder, its even blue breaks into steps
 let was = 0, now = 0;
 for (const from of list) {
   const bytes = readFileSync(`public/${from}`), print = createHash("md5").update(bytes).digest("hex");

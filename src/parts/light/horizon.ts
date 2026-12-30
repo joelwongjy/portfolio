@@ -11,6 +11,8 @@ const noise = (x: number, z: number) => Math.sin(x * 0.071 + 1.3) * Math.cos(z *
 const step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const town = (x: number, z: number) => Math.max(Math.abs(x) - 43, -131 - z, z - 58);
 const NEXT = { x0: 55, x1: 216, z0: -310, z1: -10 }, LAGOON = { x0: 200, x1: 253, z0: -317, z1: -238 }, PEAK = { x: 102, z: -281, wide: 33 }, NORTH = { x0: -58, x1: 76, z0: -358, z1: -290 }, COURSE = { x0: 165, x1: 257, z0: -385, z1: -310 };
+// what the avenue lays down itself by the lagoon: less than the box above, which also keeps the land level round the lane; the land shows as far as this
+const LAID = { x0: 200, x1: 247.6, z0: -310, z1: -238 };
 const box = (b: typeof NEXT, x: number, z: number) => Math.max(b.x0 - x, x - b.x1, b.z0 - z, z - b.z1);
 const WEST = [{ x0: -290, x1: -58, z0: -345, z1: -35 }, { x0: -58, x1: -40, z0: -150, z1: -35 }];
 const west = (x: number, z: number) => Math.min(...WEST.map((b) => box(b, x, z)));
@@ -43,7 +45,7 @@ const ground = (k: Kit) => {
     for (let d = 3, v = marks[marks.length - 1]; v < hi; d *= 1.17) all.push((v += d));
     return all.sort((a, b) => a - b);
   };
-  const xs = line([-290, -58, -56, -43, 43, 55, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 124, 165, 200, 216, 253, 257], -460, 560), zs = line([-385, -358, -345, -330, -326, -322, -317, -313.5, -310, -292, -290, -238, -150, -131, -96, -35, -10, 58], -720, 420), id = new Map<string, number>();
+  const xs = line([-290, -58, -56, -43, 43, 55, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 124, 165, 200, 216, 247.6, 253, 257], -460, 560), zs = line([-385, -358, -345, -330, -326, -322, -317, -313.5, -310, -292, -290, -238, -150, -131, -96, -35, -10, 58], -720, 420), id = new Map<string, number>();
   const at = (i: number, j: number) => {
     const key = `${i}/${j}`, had = id.get(key);
     if (had !== undefined) return had;
@@ -56,7 +58,7 @@ const ground = (k: Kit) => {
   };
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
     const x = (xs[i] + xs[i + 1]) / 2, z = (zs[j] + zs[j + 1]) / 2;
-    if (town(x, z) < 0 || act(x, z) < 0 || next(x, z) < 0 || west(x, z) < 0) continue;
+    if (town(x, z) < 0 || act(x, z) < 0 || Math.min(box(NEXT, x, z), box(LAID, x, z)) < 0 || west(x, z) < 0) continue;
     const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
     k.i.push(a, d, b, d, c, b);
   }

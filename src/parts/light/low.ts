@@ -63,7 +63,9 @@ vec3 daylight(vec3 p, vec3 n) {
   vec3 c = all * max(0.25 + 0.5 * dot(lean, n), 0.03);
   // An eye gets used to wide shade and sees it brighter and warmer than a meter would. The lift fades slowly enough that a place with more light always stays the brighter one: that fall-off is what makes shade look like shade. What looks down is lit by warm paving, what looks up by the sky.
   // Under a roof with open sides, where a little day still comes in, the eye has opened further yet; a closed tunnel gets none of this.
-  c *= (1.0 + vec3(4.1, 3.4, 2.6) * exp(-open * 2.6) + 5.0 * smoothstep(0.008, 0.04, open) * exp(-open * 14.0)) * mix(vec3(1.10, 1.0, 0.87), vec3(0.97, 1.0, 1.05), n.y * 0.5 + 0.5);
+  // Light thrown back from sunlit stone is warm and near enough to bright already.
+  float cool = smoothstep(1.35, 0.8, all.r / max(all.b, 1e-3));
+  c *= (1.0 + mix(vec3(1.5), vec3(4.1, 3.4, 2.6), cool) * exp(-open * 2.6) + 5.0 * smoothstep(0.008, 0.04, open) * exp(-open * 14.0)) * mix(vec3(1.10, 1.0, 0.87), vec3(0.97, 1.0, 1.05), n.y * 0.5 + 0.5);
   c += vec3(0.05, 0.05, 0.052) * exp(-dot(c, vec3(0.3333)) * 14.0);     // an eye gets used to the dark: no corner is ever black
   vec2 far = max(max(-u.xy, u.xy - 1.0), 0.0) * vec2(${f(BLOCK.w)}, ${f(BLOCK.h)});
   return mix(c, mix(vec3(0.30, 0.31, 0.33), vec3(0.42, 0.50, 0.66), 0.5 + 0.5 * n.y), smoothstep(0.0, 12.0, far.x + far.y));

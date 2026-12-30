@@ -185,7 +185,7 @@ ${PLACES}
         float way1 = leaf ? -1.0 : doorway(vAt, q);
         if (leaf && uDoors < 0.002) discard;
         if (vPart.x < 0.5 && way1 > 0.0 && uDoors >= 0.002) { if (shown() > 0.5) discard; pane = 1.0; }
-        if (shown() > 0.5 && (gl_FrontFacing ? pane : max(open1 * step(1.075, y), way1 > 0.0 && uDoors >= 0.002 ? 1.0 : 0.0)) > 0.5) discard;
+        if (shown() > 0.5 && !gl_FrontFacing && max(open1 * step(1.075, y), way1 > 0.0 && uDoors >= 0.002 ? 1.0 : 0.0) > 0.5) discard; // open from inside only: outside the glass stays painted, the cabin's lining is a different shape
         if (leaf) { float rim = min(0.475 - abs(q - 1.675), min(y - ${f(DOOR_LOW)}, ${f(DOOR_TOP)} - y)); c *= 1.0 - 0.7 * past(0.026 - rim, wz); }
         if (!gl_FrontFacing) { c = vec3(0.01); rough1 = 0.9; pane = 0.0; }
         vec3 inside1 = vec3(0.0);

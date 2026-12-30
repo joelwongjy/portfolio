@@ -115,7 +115,7 @@ export const makeMap = (ride: Ride, hooks: MapHooks) => {
   el.innerHTML = `<div class="sheet"><header><h2></h2><nav></nav><button class="shut" type="button" data-shut><kbd aria-hidden="true">M</kbd>Fold away</button></header>
     <div class="plan"></div>
     <footer><p><a href="credits.txt" target="_blank" rel="noopener">© OpenStreetMap contributors, and other credits</a></p>
-      <p class="caps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>ride</b><kbd>Shift</kbd><b>faster</b><kbd>1–5</kbd><b>speed</b><kbd>H</kbd><b>horn</b><kbd>M</kbd><b>map</b></p>
+      <p class="caps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>ride</b><kbd>Shift</kbd><b>faster</b><kbd>Space</kbd><b>brake</b><kbd>1–5</kbd><b>speed</b><kbd>H</kbd><b>horn</b><kbd>M</kbd><b>map</b></p>
       <p class="vol"><label for="vol">Sound</label><input id="vol" type="range" min="0" max="100" step="5" value="${sound.muted ? 0 : Math.round(sound.volume * 100)}"><button type="button" data-mute aria-pressed="${sound.muted}">${sound.muted ? "Unmute" : "Mute"}</button></p></footer></div>`;
   const plan = el.querySelector<HTMLElement>(".plan")!, title = el.querySelector("h2")!, nav = el.querySelector("nav")!;
   const lay = () => {

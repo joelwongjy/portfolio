@@ -2,6 +2,7 @@ import * as T from "three";
 
 import type { Ctx } from "../../core/types";
 import { flick, way, gaze } from "../../core/way";
+import { THICK } from "../beds/screen";
 import { makeBlocks } from "./blocks";
 
 const FAR = 7;
@@ -53,7 +54,7 @@ const makeHand = () => {
 // What the grid of walls (blocks.ts) leaves out because it is drawn many times over: trunks and lamp posts as solid cells, crowns as leafy ones. Filled a little each frame, only round about.
 const FIRM = 0.25, LEAF = 0.6, AROUND = 13, PLENTY = 700_000;
 const cellOf = (x: number, y: number, z: number, size: number) => ((Math.floor(x / size) + 4096) * 8192 + (Math.floor(z / size) + 4096)) * 512 + Math.floor(y / size) + 64;
-type Stem = { g: T.BufferGeometry; at: T.Matrix4; start: number; count: number; x: number; y: number; z: number; r: number; leafy: boolean; done: boolean; card?: number; root: T.Object3D };
+type Stem = { g: T.BufferGeometry; at: T.Matrix4; start: number; count: number; x: number; y: number; z: number; r: number; leafy: boolean; done: boolean; card?: number; bush?: boolean; root: T.Object3D };
 const makeTrees = (ctx: Ctx, still: boolean) => {
   let firm = new Set<number>(), leaf = new Map<number, number>(), firmer = new Set<number>(), leafier = new Map<number, number>();   // the last two: the lot before, kept when it starts afresh
   const list: Stem[] = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), ball = new T.Sphere(), box = new T.Box3(), up = new T.Vector3(), one = new T.Matrix4();
@@ -68,7 +69,9 @@ const makeTrees = (ctx: Ctx, still: boolean) => {
       const m = o as T.InstancedMesh & T.BatchedMesh, g = m.geometry, mat = m.material as T.Material;
       if (!m.isMesh || Array.isArray(mat) || !g?.attributes.position || (far && !(m.isBatchedMesh && g.attributes.root))) return;
       const cards = g.attributes.spot as T.BufferAttribute | undefined;
-      if (cards?.itemSize === 4) { for (let i = 0; i < cards.count; i++) list.push({ g, at: one, start: 0, count: 0, x: cards.getX(i), y: cards.getY(i), z: cards.getZ(i), r: cards.getW(i) * 0.5, card: cards.getW(i), leafy: true, done: false, root: m }); return; }
+      // a hedge bush (cell 7 of beds/screen.ts) is as broad as its picture and stands on the ground; the rest are a crown on a stem
+      const cell = mat && !Array.isArray(mat) && mat.customProgramCacheKey?.() === "beds-screen" ? g.attributes.look : null;
+      if (cards?.itemSize === 4) { for (let i = 0; i < cards.count; i++) list.push({ g, at: one, start: 0, count: 0, x: cards.getX(i), y: cards.getY(i), z: cards.getZ(i), r: cards.getW(i) * 0.5, card: cards.getW(i), bush: cell?.getX(i) === THICK, leafy: true, done: false, root: m }); return; }
       if (mat.transparent || !mat.colorWrite) return;
       const add = (at: T.Matrix4, start: number, count: number) => {
         ball.applyMatrix4(at);
@@ -89,8 +92,8 @@ const makeTrees = (ctx: Ctx, still: boolean) => {
   function* fill(q: Stem): Generator<void, void> {
     const grow = (x: number, y: number, z: number) => { const k = cellOf(x, y, z, LEAF); leaf.set(k, (leaf.get(k) ?? 0) + 1); };
     if (q.card) { // a picture of a tree: an egg of leaves on a stem
-      const w = q.card * 0.3; let n = 0;
-      for (let y = 0.12 * q.card; y < q.card; y += LEAF) { const r = w * Math.sqrt(Math.max(0, 1 - ((y / q.card - 0.5) / 0.52) ** 2)); for (let i = -r; i <= r; i += LEAF) for (let j = -r; j <= r; j += LEAF) if (i * i + j * j <= r * r) { const k = cellOf(q.x + i, q.y + y, q.z + j, LEAF); leaf.set(k, 9); if (++n % 300 === 0) yield; } }
+      const w = q.card * (q.bush ? 0.48 : 0.3), tall = q.card * (q.bush ? 0.71 : 1), [mid, half] = q.bush ? [0.42, 0.6] : [0.5, 0.52]; let n = 0;
+      for (let y = q.bush ? 0.1 : 0.12 * q.card; y < tall; y += LEAF) { const r = w * Math.sqrt(Math.max(0, 1 - ((y / tall - mid) / half) ** 2)); for (let i = -r; i <= r; i += LEAF) for (let j = -r; j <= r; j += LEAF) if (i * i + j * j <= r * r) { const k = cellOf(q.x + i, q.y + y, q.z + j, LEAF); leaf.set(k, 9); if (++n % 300 === 0) yield; } }
       return;
     }
     const p = q.g.attributes.position, uv = q.g.attributes.uv, ids = q.g.index, end = q.start + q.count, wood = Boolean(q.g.attributes.root);
@@ -131,8 +134,8 @@ const makeTrees = (ctx: Ctx, still: boolean) => {
   };
 };
 
-// Ways round: how far it may swing to either side of straight behind, up over the top, or down under an awning when it is looking steeply down. Straight behind costs nothing.
-const TURNS = [0, 0.22, -0.22, 0.45, -0.45, 0.75, -0.75, 1.1, -1.1], LIFTS = [0, 0.24, 0.52, 0.85, -0.35, -0.7];
+// Ways round: how far it may swing to either side of straight behind, up over the top, or down under an awning when it is looking steeply down. Straight behind costs nothing; right out to the side is only for a back against a wall or a shop window, where every other way ends in the rider's neck.
+const TURNS = [0, 0.22, -0.22, 0.45, -0.45, 0.75, -0.75, 1.1, -1.1, 1.5, -1.5, 1.9, -1.9], LIFTS = [0, 0.24, 0.52, 0.85, -0.35, -0.7];
 const WAYS = LIFTS.flatMap((b) => TURNS.map((a) => ({ a, b, cost: 0, fine: 0 })));
 
 export const makeLens = (ctx: Ctx, still: boolean) => {
@@ -151,7 +154,7 @@ export const makeLens = (ctx: Ctx, still: boolean) => {
     for (let t = 0.45; t < long + 0.3; t += 0.13) {
       const px = from.x + x * t, py = from.y + y * t, pz = from.z + z * t, w = wide * Math.min(1, t * 0.7);
       if (hard(px, py, pz) || hard(px + right.x * w, py, pz + right.z * w) || hard(px - right.x * w, py, pz - right.z * w) || hard(px + tip.x * w * 0.8, py + tip.y * w * 0.8, pz + tip.z * w * 0.8)) { if (out.firm === Infinity) out.firm = t; lastHit = t; }
-      if (out.leaf === Infinity && t > 1 && trees.leaf(px, py, pz)) out.leaf = t;
+      if (out.leaf === Infinity && t > 1 && (trees.leaf(px, py, pz) || (wide > 0.5 && (trees.leaf(px + right.x * w, py, pz + right.z * w) || trees.leaf(px - right.x * w, py, pz - right.z * w))))) out.leaf = t;
     }
     // a post or a trunk is let past; an awning or a sign, as thin but broad, is not
     const px = from.x + x * out.firm, py = from.y + y * out.firm, pz = from.z + z * out.firm, broad = out.firm < Infinity && [-1, 1].some((e) => hard(px + right.x * e * 0.55, py, pz + right.z * e * 0.55) && hard(px + right.x * e * 0.95, py, pz + right.z * e * 0.95));
@@ -173,8 +176,8 @@ export const makeLens = (ctx: Ctx, still: boolean) => {
       const free = Math.min(whole, found.firm - 0.25), leafy = Math.min(whole, found.leaf - 0.3), short = 1 - Math.max(0, free) / whole, veiled = 1 - Math.max(0, leafy) / whole;
       // whatever stands this near the line dissolves into dots (core/way.ts), so it would rather pass wider of it
       look(ahead, off, 0.8, wideOf);
-      const brushed = Math.max(0, Math.min(free, whole - 0.4) - (wideOf.firm - 0.25)) / whole;
-      c.cost = 0.9 * Math.min(1, brushed * 1.6) + 3 * short * short + 1.2 * short + 1.6 * veiled + Math.max(0, 1.7 - free) * 1.6 + 0.75 * c.a * c.a + 0.55 * c.b * c.b + 0.12 * Math.abs(c.a);
+      const brushed = Math.max(0, Math.min(free, whole - 0.4) - (wideOf.firm - 0.25)) / whole, green = Math.max(0, whole - wideOf.leaf) / whole;   // a bush close beside the line fills half the view
+      c.cost = 0.8 * Math.min(1, green * 1.6) + 0.9 * Math.min(1, brushed * 1.6) + 3 * short * short + 1.2 * short + 1.6 * veiled + Math.max(0, 1.7 - free) * 1.6 + 0.75 * c.a * c.a + 0.55 * c.b * c.b + 0.12 * Math.abs(c.a) + (Math.abs(c.a) > 1.2 ? 2.2 : 0);
     }
     let best = WAYS[0], least = 1e9;
     for (const c of WAYS) { const v = c.cost + 0.4 * ((c.a - s.toR) ** 2 + (c.b - s.toO) ** 2) + (c.a * s.toR < 0 ? 0.25 : 0); if (v < least) { least = v; best = c; } }
