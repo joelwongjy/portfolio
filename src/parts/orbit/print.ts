@@ -67,7 +67,7 @@ export const prints = async (): Promise<Prints> => {
   plate("key", 190, 74, "#c9c5b8", "#1a1714", [["OFF      ON", 38], ["OFF ENDS THE RIDE", 20]]);
   ["POWER", "GATE SHUT", "ARMS DOWN", "READY", "RUNNING", "STOPPED"].forEach((t, i) => plate(`lamp${i}`, 140, 34, "#23211d", "#e8dfc6", [[t, 26]], false));
   plate("card", 200, 236, "#efe9d8", "#26221c", [["BEFORE YOU START", 28], ["GATE SHUT", 24], ["ARMS DOWN", 24], ["EVERYONE SEATED", 24], ["RING CLEAR", 24], ["LOAD 25   RIDE 75", 24]], false);
-  plate("serial", 170, 64, "#8d8a80", "#1b1815", [["DESK 1  12 ROCKETS", 20], ["220 V  HAND CONTROL", 20]]);
+  plate("serial", 170, 64, "#8d8a80", "#1b1815", [["DESK 1  12 MOONS", 20], ["220 V  HAND CONTROL", 20]]);
   plate("fast", 190, 56, "#a8281c", "#f4ead2", [["TOO FAST", 40]], false);
   plate("wait", 420, 60, "#d8a81e", "#1b1712", [["WAIT BEHIND THE LINE", 44]], false);
   plate("up", 100, 40, "#23211d", "#e8dfc6", [["FLYING", 28]], false);

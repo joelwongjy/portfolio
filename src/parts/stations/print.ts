@@ -19,9 +19,9 @@ export const art = async () => {
   const base = (name: string, fill: string, line = "", inset = 7) => { const [x, y, w, h] = PLATES[name]; g.fillStyle = fill; g.fillRect(x, y, w, h); if (line) { g.strokeStyle = line; g.lineWidth = 4; g.strokeRect(x + inset, y + inset, w - inset * 2, h - inset * 2); } return [x, y, w, h] as Box; };
   const type = (s: string, x: number, y: number, size: number, ink: string, weight = 600, align: CanvasTextAlign = "center", space = 1) => { g.font = `${weight} ${size}px "station-sans"`; g.letterSpacing = `${space}px`; g.fillStyle = ink; g.textAlign = align; g.textBaseline = "middle"; g.fillText(s, x, y); };
   let b = base("mover", "#0f1629", "#d8d6c8", 9);
-  g.fillStyle = "#eceadf"; written(g, "PEOPLEMOVER", 512, 156, 116, 900);
+  g.fillStyle = "#eceadf"; written(g, "OVERLINER", 512, 156, 116, 900);
   g.fillStyle = "#c9a65a"; g.fillRect(60, 184, 904, 4);
-  b = base("moverSmall", "#0f1629", "#d8d6c8"); g.fillStyle = "#eceadf"; written(g, "PEOPLEMOVER", b[0] + 320, b[1] + 70, 48, 560);
+  b = base("moverSmall", "#0f1629", "#d8d6c8"); g.fillStyle = "#eceadf"; written(g, "OVERLINER", b[0] + 320, b[1] + 70, 48, 560);
   b = base("wayIn", "#254a86", "#dfe4e8"); type("WAY IN", b[0] + 192, b[1] + 50, 50, "#f0efe6", 700, "center", 4);
   b = base("wayOut", "#254a86", "#dfe4e8"); type("WAY OUT", b[0] + 192, b[1] + 50, 50, "#f0efe6", 700, "center", 4);
   b = base("line", "#d9b13b", "#1c1c1c"); type("STAND BACK UNTIL THE DOORS OPEN", b[0] + 320, b[1] + 50, 31, "#1c1c1c", 700);

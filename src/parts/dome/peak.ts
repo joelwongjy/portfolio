@@ -21,8 +21,9 @@ const reach = (p: P[]) => Float32Array.from({ length: N }, (_, i) => {
 });
 const soften = (r: Float32Array, w: number) => r.map((_, i) => { let s = 0, k = 0; for (let j = -w; j <= w; j++) { const g = Math.exp((-3 * j * j) / (w * w)); s += r[(i + j + N) % N] * g; k += g; } return s / k; });
 
+// Above the runs it is a long broken crest, not a horn: the last rings close over a table of rock, and `crest` gives that table its shape.
 const TOP: [number, number, number, number, number][] = [
-  [26.9, 14.9, 13, 10.4, 11.5], [29.1, 13.8, 11, 9.2, 9.5], [31, 12.2, 9.3, 8.4, 8], [33.7, 10.4, 8.6, 6.1, 6.6], [36, 9.7, 6.8, 4.7, 5.9], [38.7, 8.2, 5.2, 4.2, 5], [40.6, 6.1, 4.2, 3.4, 3.8], [42.5, 4.2, 3, 2, 3.3], [43.5, 3, 2.4, 2, 2.9], [44.4, 1.7, 1.5, 1.7, 1.8], [44.8, 0.1, 0.1, 0.1, 0.1],
+  [26.9, 14.9, 13, 10.4, 11.5], [29.5, 11.6, 12.2, 9.1, 11.8], [32, 9.2, 11.1, 7.6, 11], [34.5, 7.2, 9.7, 6, 10], [36.5, 5.6, 8.6, 4.9, 9], [37, 0.1, 0.1, 0.1, 0.1],
 ];
 const at = [35, 140, 215, 320];
 const cap = (row: (typeof TOP)[number]) => Float32Array.from({ length: N }, (_, i) => {
@@ -130,7 +131,7 @@ export const cave = (az: number, y: number, r: number) => {
 };
 const clip = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 export const face = (az: number, y: number) => {
-  const r0 = ground(az, y), low = 1 - ease(20, 27, y), high = 1 - low, foot = ease(-0.6, 2, y), top = 1 - ease(41.5, 44.7, y);
+  const r0 = ground(az, y), low = 1 - ease(20, 27, y), high = 1 - low, foot = ease(-0.6, 2, y), top = 1 - ease(35.5, 36.8, y);
   const warp = B(az / 24, y * 0.12, 15) * 1.2, bend = G(az / 12, y * 0.14, 30) * 4 + H(az / 5, y * 0.4, 72) * 0.5, lift = H(az / 9, y * 0.2, 40) * 0.9, loose = ease(0.12, 0.42, B(az / 15 + 3, y * 0.11, 24));
   let r = r0, add = 0;
   if (low > 0) {
@@ -151,7 +152,6 @@ export const face = (az: number, y: number) => {
     const d = gap(az + bend * 0.3, a) * D * r0, k = 1 - d / (w * (1.05 - 0.75 * Math.max(0, y / hi)));
     if (k > 0 && y < hi) r += out * Math.min(1, 1.7 * k) * (1 - Math.max(0, y / hi) * 0.55) * foot * (0.8 + 0.3 * F(az / 2, y * 0.35, 180));
   }
-  if (y > 40) { const nose = Math.max(0, Math.cos((az - 262) * D)); r += nose * nose * (1.5 * ease(40, 42.2, y) * (1 - ease(43.4, 44.5, y)) - 0.7 * ease(39.6, 40.6, y) * (1 - ease(40.8, 41.8, y))); }
   const c = cave(az, y, r0);
   return { r: Math.max(0.05, r - c.push), raw: r, dark: c.dark, shade: c.shade, wet: c.wet };
 };
@@ -195,6 +195,25 @@ const masonry = (out: Heap, az: number, top: number, wide: number, span: number,
   for (const [k, name] of [["p", "position"], ["n", "normal"], ["c", "color"], ["m", "aMat"]] as const) for (const v of g[name].array) out[k].push(v);
   for (let i = 0; i < g.position.count; i++) out.u.push(0, 1);
 };
+// Blunt stacks along the crest, each lower than the last, leaning the way the beds dip, with steps where the harder beds stand out. x and z are metres from the axis.
+const STACKS: [number, number, number, number, number][] = [[-3.6, -2.8, 43.2, 1.3, 2.1], [0.9, 0.4, 39.8, 2, 1.5], [5.4, 4, 37.8, 1.7, 1.9], [-7.9, -5.5, 35.8, 1.2, 1.5]];
+const crest = (x: number, z: number) => {
+  const warp = B(x * 0.31 + 5, z * 0.31, 999), side = E(x * 0.62, z * 0.62 + 9, 999); let y = 32.6 + warp * 1.4;
+  for (const [cx, cz, top, r, steep] of STACKS) { const dx = x - cx + side * 0.8, dz = z - cz + warp * 0.9, d = Math.max(Math.hypot(dx, dz), Math.abs(dx * 0.8 + dz * 0.6) * 1.12, Math.abs(dz * 0.8 - dx * 0.6) * 1.2); y = Math.max(y, top - Math.max(0, d - r) * steep - 0.16 * d); }
+  const bed = (y + x * 0.17 - z * 0.05) / 1.7, k = bed - Math.floor(bed), hard = hash(Math.floor(bed), 3, 5);
+  return y + (0.45 + 0.75 * hard) * (ease(0.55, 0.95, k) - k) + 0.55 * G(x * 0.9, z * 0.9, 999) + 0.25 * H(x * 2.1, z * 2.1, 999);
+};
+const crowned = (p: V): V => { if (p[1] <= 27) return p; const x = p[0] - AXIS[0], z = p[2] - AXIS[1], t = Math.min(1, (p[1] - 27) / 9.6); return [p[0], 27 + t * (crest(x, z) - 27) + Math.max(0, p[1] - 36.6) * 0.2, p[2]]; };
+// Hard beds standing out of the lower slopes as broken shelves, with rubble banked on them, tipped the same way as the bands of colour in shade.ts. Only what is seen: the runs and the foot are reckoned from `face`, which knows nothing of these, so they only ever stand outwards.
+const shelf = (az: number, y: number, r: number, hole: number) => {
+  if (y < 2.6 || y > 26.5) return 0;
+  const x = r * Math.sin(az * D), z = -r * Math.cos(az * D), dip = (y + x * 0.17 - z * 0.05 + B(az / 24, y * 0.05, 15) * 1.1 + H(az / 3, 1, 120) * 0.22) / 2.9, bed = Math.floor(dip), k = dip - bed;
+  let keep = ease(2.6, 4.2, y) * (1 - ease(23, 26.5, y)) * (1 - ease(-1, -0.35, hole));
+  for (const f of FALLS) keep *= ease(5, 9, gap(az, f.az));
+  const n = 40, col = (az / 360) * n + hash(bed, 2, 7), cut = Math.floor(col), amp = (0.35 + 0.95 * hash(((cut % n) + n) % n, bed, 11)) * ease(-0.45, 0.1, E(az / 14, bed * 1.7, 25)), joint = 1 - 0.7 * ease(0.09, 0.02, Math.min(col - cut, 1 - col + cut));
+  const lip = ease(0.5, 0.58, k) * (0.8 + 0.2 * k), rubble = Math.max(0, 1 - k / 0.42) * (0.75 + 0.35 * K(az * 1.1, y * 2.4, 396)) * ease(-0.25, 0.25, F(az / 6, bed * 2.3, 60));
+  return keep * (amp * joint * lip * 1.15 + rubble * 0.8);
+};
 const snap = (az: number, y: number): P => {
   const r = ground(az, y), k = cave(az, y, r).dark;
   if (Math.abs(k) > 0.14) return [az, y];
@@ -205,12 +224,13 @@ const snap = (az: number, y: number): P => {
 const STEPS: P[] = [[20, 0], [75, 0.13], [165, 0.53], [212, 0.63], [268, 0.86], [312, 0.94], [380, 1]];
 const swing = STEPS.map(([a, t]): [number, number] => [t, a]);
 export const peak = async (rest: () => Promise<void> | undefined, nu: number, nv: number, rocks = false) => {
-  const w = nu + 1, count = w * (nv + 1), pos = new Float32Array(count * 3), col = new Float32Array(count * 3), mat = new Float32Array(count * 3), uv = new Float32Array(count * 2), raw = new Float32Array(count), idx: number[] = [], c = new T.Color(), LOW = [new T.Color("#d9d3ca"), new T.Color("#ddd4c6"), new T.Color("#c4bfb8")], HIGH = new T.Color("#c4beb6"), RUST = new T.Color("#97806c"), DEEP = new T.Color("#8a6f58");
-  const turn = (i: number) => table(swing, i / nu), rise = (j: number) => { const t = j / nv; return t < 0.66 ? -0.7 + (t / 0.66) * 27.7 : 27 + ((t - 0.66) / 0.34) * 17.8; };
+  const w = nu + 1, count = w * (nv + 1), pos = new Float32Array(count * 3), col = new Float32Array(count * 3), mat = new Float32Array(count * 3), uv = new Float32Array(count * 2), raw = new Float32Array(count), idx: number[] = [], c = new T.Color(), LOW = [new T.Color("#868a8d"), new T.Color("#918e88"), new T.Color("#70777c")], HIGH = new T.Color("#7f868b"), RUST = new T.Color("#8d7a69"), DEEP = new T.Color("#5f5c59");
+  const turn = (i: number) => table(swing, i / nu), rise = (j: number) => { const t = j / nv; return t < 0.66 ? -0.7 + (t / 0.66) * 27.7 : t < 0.86 ? 27 + ((t - 0.66) / 0.2) * 9.5 : 36.5 + ((t - 0.86) / 0.14) * 0.5; };
   for (let j = 0; j <= nv; j++) { await rest(); for (let i = 0; i <= nu; i++) {
     const [az, y] = snap(turn(i % nu), rise(j)), f = face(az, y), k = (j * w + i) * 3;
-    raw[j * w + i] = f.raw;
-    pos.set(spot(az, y, f.r), k); mat.set([0, f.wet, ease(16, 21, y)], k); uv.set([f.raw - f.r, f.shade], (j * w + i) * 2);
+    const out = shelf(az, y, f.raw, f.dark);
+    raw[j * w + i] = f.raw + out;
+    pos.set(crowned(spot(az, y, f.r + out)), k); mat.set([0, f.wet, ease(16, 21, y)], k); uv.set([f.raw - f.r, f.shade], (j * w + i) * 2);
   } }
   const near = (i: number, j: number) => raw[Math.min(nv, Math.max(0, j)) * w + (((i % nu) + nu) % nu)], u = Math.max(1, Math.round(nu / 200)), e = Math.max(1, Math.round(nv / 80));
   for (let j = 0; j <= nv; j++) { await rest(); for (let i = 0; i <= nu; i++) {

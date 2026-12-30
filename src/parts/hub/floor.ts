@@ -3,6 +3,7 @@ import * as T from "three";
 import { FLOOR, HUB_TREES } from "../../core/castle-plan";
 import type { P } from "../../core/plan";
 import { random } from "../../core/tools";
+import { drift } from "../road/drift";
 import * as G from "./ground";
 import { add, Drape, lay, sheet, type Sheet, type Vertex } from "./mesh";
 import { beds, castle, COMPASS, decks, EDGE, inner, mainBridge, outer, outline, rocks, tracks, water } from "./plan";
@@ -245,7 +246,7 @@ export const buildFloor = (low: boolean) => {
   const fineCell = (p: Poly) => { const b = bounds(p); return G.slots.some((q) => G.wide(q) && Math.abs((b[0] + b[2]) / 2 - q.x) < q.width / 2 + q.flare + 4 && Math.abs((b[1] + b[3]) / 2 - q.z) < q.width / 2 + q.depth + 2 && G.drop((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) + G.drop(b[0], b[1]) + G.drop(b[2], b[3]) + G.drop(b[0], b[3]) + G.drop(b[2], b[1]) > 0); };
   const tiles: Poly[] = [];
   for (let x = EDGE.west; x < EDGE.east; x += 3) for (let z = EDGE.south; z > EDGE.north; z -= 3) tiles.push(block(x, Math.min(EDGE.east, x + 3), Math.max(EDGE.north, z - 3), z));
-  for (const s of [-1, 1]) for (let x = 27; x < 57; x += 3) for (let z = -131; z < -98; z += 3) { const e = s > 0 ? EDGE.east : -EDGE.west; if (x < e) tiles.push(block(s * x, s * Math.min(e, x + 3), z, Math.min(-98, z + 3))); }
+  for (const s of [-1, 1]) for (let x = 27; x < 60; x += 3) for (let z = -131; z < -98; z += 3) { const e = s > 0 ? EDGE.east : -EDGE.west; if (x < e) tiles.push(block(s * x, s * Math.min(e, x + 3), z, Math.min(-98, z + 3))); }
   const loose = scraps(holes, [EDGE.west, EDGE.north, EDGE.east, EDGE.south], 15), whole = minus(minus(tiles, holes), [...outerCuts, ...ramped]), open: Poly[] = [], odd: Poly[] = [];
   for (const p of whole) (loose(p) ? odd : open).push(p);
   lay(soil, odd, (x, z) => ({ y: G.soil(x, z), u: x, v: z, dir: [1, 0], tint: [1, 1, 1] }));
@@ -343,8 +344,8 @@ export const buildFloor = (low: boolean) => {
   const roadSpot = (): P => { for (;;) { const a = range(0, 6.283), d = range(21, 30), p: P = [centre[0] + Math.sin(a) * d, centre[1] - Math.cos(a) * d]; if (G.kerbDistance(p[0], p[1]) > 0.5) return p; } };
   const paveSpot = (): P => { for (;;) { const p: P = r() < 0.72 ? [range(-28, 28), range(-222, -131)] : [range(-9, 5), range(-290, -254)]; if (free(p[0], p[1]) && G.kerbDistance(p[0], p[1]) < -0.4) return p; } };
   const count = low ? 0.5 : 1;
-  for (let i = 0; i < 12; i++) { const [x, z] = roadSpot(), a = range(0, 6.2), l = range(1.6, 3); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.15, 0.24), TAR, 0, 2040 / l, [1, 1, 1, 0.85]); }
-  for (let i = 0; i < 46 * count; i++) { const [x, z] = i % 2 ? roadSpot() : paveSpot(), a = range(0, 3.1), l = range(1.2, 3.4); strip([road, slab], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.1, 0.17), DRY, 0, 2040 / l, [1, 1, 1, range(0.45, 0.85)]); }
+  for (let i = 0; i < 9; i++) { const [x, z] = roadSpot(), a = range(0, 6.2), l = range(1.6, 3); strip([road], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.15, 0.24), TAR, 0, 2040 / l, [1, 1, 1, 0.85]); }
+  for (let i = 0; i < 28 * count; i++) { const [x, z] = i % 2 ? roadSpot() : paveSpot(), a = range(0, 3.1), l = range(1.2, 3.4); strip([road, slab], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.13, 0.2), DRY, 0, 2040 / l, [1, 1, 1, range(0.45, 0.85)]); }
   for (let i = 0; i < 50 * count; i++) { const [x, z] = i % 3 ? roadSpot() : paveSpot(), a = Math.atan2(x - centre[0], centre[1] - z) + Math.PI / 2 + range(-0.15, 0.15), l = range(1.2, 3.4); strip([road, bed, slab], [x, z], [x + Math.sin(a) * l, z - Math.cos(a) * l], range(0.05, 0.12), SCUFF, 0, 2040 / l, [1, 1, 1, range(0.3, 0.75)]); }
   for (const { q, place, m } of slabs) {
     const k = (q.width / 2 / (q.width / 2 + q.flare)) * m, lo = Math.round(m - k), hi = Math.round(m + k);
@@ -354,8 +355,8 @@ export const buildFloor = (low: boolean) => {
   }
   for (const l of [outer, inner]) { let next = 3; for (const q of l) { if (q.s < next) continue; next = q.s + range(4.6, 5.6); strip([pave], at(q, G.KERB_WIDTH), at(q, 3.05), 0.06, SAND); strip([stone], at(q, -G.GUTTER), at(q, 0), 0.05, SEAM); } }
   const spot = (on: Sheet[], [x, z]: P, size: number, a: [number, number, number, number], o: Parameters<typeof stamp>[3] = {}, turn = range(0, 6.28), ratio = 1) => stamp(on, rect(x, z, Math.sin(turn), Math.cos(turn), size, size * ratio), a, o);
-  for (let i = 0; i < 300 * count; i++) { const on = i % 5 < 4 ? paveSpot() : roadSpot(), k = Math.floor(r() * 4), x = 512 + (k % 2) * 256, y = 1536 + (k >> 1) * 256; spot(ground, on, range(0.028, 0.06), [x, y, x + 256, y + 256], { tint: [1, 1, 1, range(0.45, 0.95)] }); }
-  for (let i = 0; i < 130 * count; i++) { const k = Math.floor(r() * 4); spot(ground, i % 3 ? paveSpot() : roadSpot(), range(0.35, 1.2) * (k === 3 ? 2 : 1), [k * 512, 1024, k * 512 + 512, 1536], { tint: [1, 1, 1, range(0.3, 0.85)] }); }
+  for (let i = 0; i < 180 * count; i++) { const on = i % 5 < 4 ? paveSpot() : roadSpot(), k = Math.floor(r() * 4), x = 512 + (k % 2) * 256, y = 1536 + (k >> 1) * 256; spot(ground, on, range(0.028, 0.06), [x, y, x + 256, y + 256], { tint: [1, 1, 1, range(0.45, 0.95)] }); }
+  for (let i = 0; i < 90 * count; i++) { const k = [0, 2, 3, 3][Math.floor(r() * 4)]; spot(ground, i % 3 ? paveSpot() : roadSpot(), range(0.35, 1.2) * (k === 3 ? 2 : 1), [k * 512, 1024, k * 512 + 512, 1536], { tint: [1, 1, 1, range(0.15, 0.42)] }); }
   const on = (l: Station[], x: number, z: number) => l.reduce((a, q) => (Math.hypot(q.z - z, q.x - x) < Math.hypot(a.z - z, a.x - x) ? q : a));
   const drains = [[outer, -30, -164], [outer, -26, -187], [outer, 29, -164], [outer, 25.8, -186], [outer, -14, -146], [outer, 12.5, -145.4], [outer, -11.8, -199.3], [inner, 17.7, -159], [inner, -16, -158], [inner, -16, -185.4], [inner, 15.4, -186.9]].map(([l, x, z]) => on(l as Station[], x as number, z as number));
   const iron = (sheets: Sheet[], [x, z]: P, l: number, w: number, dir: P, a: [number, number, number, number], tint = [1, 1, 1, 1]) => stamp(sheets, rect(x, z, dir[0], dir[1], l, w), a, { iron: true, tint });
@@ -392,6 +393,10 @@ export const buildFloor = (low: boolean) => {
     const [x, z] = HUB_TREES[t], a = range(0, 6.28), d = 1.2 + 5.6 * Math.sqrt(r()), u = x + Math.cos(a) * d, v = z + Math.sin(a) * d, k = range(1.5, 2.6);
     if (z < -100 && free(u, v)) leaf(u, v, range(0.022, 0.042), 4, 0.002, range(0.1, 0.5), [k * 1.9, k * 0.95, k * 1.75]);
   }
+  // drifts, in the lee of the kerbs where the brooms miss
+  const drifts = sheet();
+  for (const q of drains) drift(drifts, q.x * q.x + (q.z + 171.8) ** 2 > 520 ? outer : inner, q.s + range(-3.4, -1.2), range(2.6, 4.6), G.base, range(0.85, 1));
+  for (const l of [outer, inner]) for (let s = range(6, 14); s < l[l.length - 1].s - 8; s += range(13, 27)) drift(drifts, l, s, range(2.4, 6), G.base, range(0.55, 0.9));
   void FLOOR;
-  return { road, bed, pave, slab, stone, rail, mark, litter, soil };
+  return { road, bed, pave, slab, stone, rail, drift: drifts, mark, litter, soil };
 };

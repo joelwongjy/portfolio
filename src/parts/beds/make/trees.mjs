@@ -1,23 +1,24 @@
 import { chromium } from "playwright-core";
 import sharp from "sharp";
 const [out, outN, sheet] = process.argv.slice(2), CELL = 512, BIG = 2048;
-const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
+const b = await chromium.launch({ channel: "chromium", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const p = await b.newPage();
-p.on("console", (m) => ["error"].includes(m.type()) && console.log(m.text().slice(0, 1500)));
-await p.goto("http://localhost:4400/?still&only=light");
-await p.waitForFunction(() => document.documentElement.dataset.ready === "true", null, { timeout: 60000 });
+p.setDefaultTimeout(900000); p.on("console", (m) => ["error"].includes(m.type()) && console.log(m.text().slice(0, 1500)));
+process.on("uncaughtException", async (e) => { console.log(e); await b.close(); process.exit(1); });
+await p.goto("http://localhost:5480/?still&only=light");
+await p.waitForFunction(() => document.documentElement.dataset.ready === "true", null, { timeout: 900000 });
 const spans = await p.evaluate(async (BIG) => {
   const T = window.game.T, { broad, tiered, LEAFY: L } = await import("/src/parts/grove/trees.ts");
   const gum = { cells: L.OLIVE, bark: "#c9bba8", tints: ["#8b9a78", "#7b8a69", "#9aa586", "#a0a07c"], wob: 0.22, lift: 0.12 };
   const kinds = [
     broad({ ...gum, seed: 101, fork: 5.2, high: 14, wide: 4.6, girth: 0.25, limbs: 7, polar: [0.08, 0.75], size: 0.36, sprays: 15000, lumps: 1.5, gaps: 2.6, low: 0.46 }),
     broad({ ...gum, seed: 154, fork: 6.8, high: 12, wide: 3.9, girth: 0.21, limbs: 6, polar: [0.1, 0.8], size: 0.36, sprays: 10500, lumps: 1.6, gaps: 2.6, low: 0.5 }),
-    broad({ seed: 121, fork: 2.8, high: 11, wide: 6.0, girth: 0.42, limbs: 7, polar: [0.2, 1.15], bark: "#7d7266", cells: L.LAUREL, tints: ["#77835f", "#6a7655", "#858e68"], size: 0.36, sprays: 30000, wob: 0.34, lumps: 1.0, gaps: 1.1, low: 0.45 }),
+    broad({ seed: 121, fork: 2.8, high: 11, wide: 6.0, girth: 0.42, limbs: 7, polar: [0.2, 1.15], bark: "#7d7266", cells: L.LAUREL, tints: ["#8c9767", "#7f8b5e", "#9ba372"], size: 0.32, sprays: 27000, wob: 0.4, lumps: 1.5, gaps: 1.7, low: 0.5 }),
     broad({ seed: 19, fork: 2.6, high: 9, wide: 5.4, girth: 0.34, limbs: 7, polar: [0.35, 1.15], bark: "#7c6c5a", cells: L.PEPPER, tints: ["#93a079", "#84926c", "#a2ac88"], size: 0.4, sprays: 13000, wob: 0.4, lumps: 0.9, gaps: 1.0, hang: 2100, low: 0.3 }),
     tiered({ seed: 66, high: 18.6, wide: 4.2, girth: 0.3, bare: 0.12, tiers: 33, arms: 6, size: 0.5, tints: ["#8c9a84", "#7b8b75", "#98a38a"], bark: "#66503f", sway: 0.3 }),
     tiered({ seed: 214, high: 17.6, wide: 5.6, girth: 0.32, bare: 0.36, tiers: 21, arms: 4, size: 0.6, tints: ["#909c7e", "#7f8c70", "#9ca586"], bark: "#75604f", sway: 0.6 }),
-    broad({ seed: 87, fork: 2.2, high: 11, wide: 4.8, girth: 0.36, limbs: 7, polar: [0.15, 1.0], bark: "#867a6b", cells: L.BOX, tints: ["#64735a", "#586750", "#718064"], size: 0.23, sprays: 60000, wob: 0.3, lumps: 0.9, gaps: 0.7, low: 0.5 }),
-    broad({ seed: 58, fork: 0.5, high: 5.2, wide: 4.3, girth: 0.16, limbs: 14, stems: 6, polar: [0.3, 1.25], bark: "#7a6d5f", cells: L.LAUREL, tints: ["#7f8b64", "#707d59", "#8d966d"], size: 0.3, sprays: 21000, wob: 0.4, lumps: 1.0, gaps: 0.6, low: 0.5 }),
+    broad({ seed: 87, fork: 2.2, high: 11, wide: 4.8, girth: 0.36, limbs: 7, polar: [0.15, 1.0], bark: "#867a6b", cells: L.BOX, tints: ["#84936a", "#74845e", "#95a176"], size: 0.22, sprays: 46000, wob: 0.38, lumps: 1.6, gaps: 1.6, low: 0.55 }),
+    broad({ seed: 58, fork: 0.5, high: 5.2, wide: 4.3, girth: 0.16, limbs: 14, stems: 6, polar: [0.3, 1.25], bark: "#7a6d5f", cells: L.LAUREL, tints: ["#7f8b64", "#707d59", "#8d966d"], size: 0.3, sprays: 21000, wob: 0.4, lumps: 1.4, gaps: 1.2, low: 0.5 }),
   ].map((shape) => { const g = shape.geometry, q = g.boundingBox, wide = q.max.x - q.min.x; g.translate(-(q.max.x + q.min.x) / 2, 0, 0); return [shape, Math.max(q.max.y, wide) * 1.03]; });
   const load = (u, s) => new T.TextureLoader().loadAsync(u).then((t) => { if (s) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; });
   const [green, grove, bark] = await Promise.all([load("/green/leaves.webp", 1), load("/grove/leaves.webp", 1), load("/green/tex/japanese_zelkova_bark_color.webp", 1)]);

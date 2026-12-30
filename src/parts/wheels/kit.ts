@@ -1,3 +1,5 @@
+import * as T from "three";
+
 import type { P } from "../../core/plan";
 import { BRUSHED, type Coat, HIDE, LAMP, PLAIN, PRINT, RUBBER, type Shape, type V } from "../orbit/kit";
 
@@ -74,3 +76,24 @@ export const wing = (s: Shape, x: number, y: number, z: number, r: number, from:
 };
 export const screen = (s: Shape, x: number, y: number, z: number, w: number, h: number, yaw = 0) => s.put(x, y, z, yaw, () => s.sheet([-w / 2, w / 2], [-h / 2, h / 2], (u, v) => [u, v, 0]));
 export const line = (s: Shape, pts: V[], r = 0.004) => { for (let i = 1; i < pts.length; i++) s.tube([pts[i - 1], pts[i]], r, 4); };
+// a bent pipe: dead straight between corners, each corner a true arc
+export const pipe = (s: Shape, pts: V[], r: number, bend = 0.08, sides = 12) => {
+  const at = pts.map((p) => new T.Vector3(...p)), way: T.Vector3[] = [at[0]];
+  for (let i = 1; i < at.length - 1; i++) {
+    const a = at[i - 1].clone().sub(at[i]), b = at[i + 1].clone().sub(at[i]), la = a.length(), lb = b.length();
+    a.divideScalar(la); b.divideScalar(lb);
+    const half = Math.acos(Math.min(1, Math.max(-1, a.dot(b)))) / 2, cut = Math.min(bend / Math.tan(half), la * 0.45, lb * 0.45), R = cut * Math.tan(half), mid = a.clone().add(b).normalize().multiplyScalar(R / Math.sin(half)).add(at[i]);
+    const from = a.multiplyScalar(cut).add(at[i]).sub(mid), to = b.multiplyScalar(cut).add(at[i]).sub(mid), sweep = Math.PI - half * 2, n = Math.max(2, Math.ceil(sweep / 0.2));
+    for (let j = 0; j <= n; j++) { const f = j / n; way.push(from.clone().multiplyScalar(Math.sin((1 - f) * sweep) / Math.sin(sweep)).addScaledVector(to, Math.sin(f * sweep) / Math.sin(sweep)).add(mid)); }
+  }
+  way.push(at.at(-1)!);
+  const along = way.map((p, i) => way[Math.min(way.length - 1, i + 1)].clone().sub(way[Math.max(0, i - 1)]).normalize()), up = new T.Vector3(Math.abs(along[0].x) < 0.8 ? 1 : 0, 0, Math.abs(along[0].x) < 0.8 ? 0 : 1), frames = along.map((d) => { up.addScaledVector(d, -up.dot(d)).normalize(); return [up.clone(), d.clone().cross(up)]; });
+  s.sheet(range(sides), range(way.length - 1, 0, way.length - 1), (u, v) => { const j = Math.round(v), a = u * Math.PI * 2, [o, e] = frames[j], c = Math.cos(a) * r, k = Math.sin(a) * r; return [way[j].x + o.x * c + e.x * k, way[j].y + o.y * c + e.y * k, way[j].z + o.z * c + e.z * k]; }, { ring: true });
+};
+// a flat plate cut to an outline, standing across z
+export const plate = (s: Shape, ps: P[], z0: number, z1: number) => {
+  const flat = ps.map(([x, y]) => new T.Vector2(x, y)), out = T.ShapeUtils.area(flat) < 0 ? flat.reverse() : flat, tris = T.ShapeUtils.triangulateShape(out, []).flat(), uv = out.map((q): P => [q.x, q.y]);
+  s.mesh(out.map((q): V => [q.x, q.y, z1]), uv, tris);
+  s.mesh(out.map((q): V => [q.x, q.y, z0]), uv, tris.slice().reverse());
+  out.forEach((a, i) => { const b = out[(i + 1) % out.length]; s.mesh([[a.x, a.y, z0], [b.x, b.y, z0], [b.x, b.y, z1], [a.x, a.y, z1]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 2, 0, 2, 3]); });
+};

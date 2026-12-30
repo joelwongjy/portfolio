@@ -8,7 +8,8 @@ import { close } from "../orbit/paint";
 import { Person } from "../orbit/person";
 import { body, dash, EYE, frontWheel, glass, hand, helm, HELM, HELM_R, HELM_TILT, PEDAL, pedal, rider, WHEELS } from "./car";
 import { prints } from "./print";
-import { bay, floors, island, LINE, lot, path, planting, railing, road, slope, solids, spot as spotAt } from "./road";
+import { honk } from "../wheels/honk";
+import { bay, BERTH, floors, island, LINE, lot, path, planting, railing, road, slope, solids, spot as spotAt } from "./road";
 import { COUNT, MINE, TOP, Traffic } from "./traffic";
 
 const PAINTS: [string, string][] = [["#a81a16", "#e0d2b2"], ["#1d5f9c", "#e6e0d0"], ["#d8a21c", "#2a2724"], ["#1f6b4a", "#c9a37a"], ["#e6e1d3", "#8f2a22"], ["#c4581c", "#ece3cf"], ["#5aa3ae", "#f0ead8"]];
@@ -83,15 +84,17 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   const wheel: Control = { id: "course.wheel", kind: "dial", object: rim, grip: rim, min: -1, max: 1, rest: 0, value: 0, live: true, set(v) { this.value = Math.min(1, Math.max(-1, v)); traffic.wheel = this.value; } };
   const gas: Control = { id: "course.pedal", kind: "lever", object: foot, grip: foot, min: -1, max: 1, rest: 0, value: 0, live: true, set(v) { this.value = Math.min(1, Math.max(-1, v)); traffic.pedal = this.value; } };
+  const press = (id: string, object: T.Object3D, act: (on: boolean) => void): Control => ({ id: `course.${id}`, kind: "button", object, grip: object, min: 0, max: 1, rest: 0, value: 0, live: true, set(v) { const was = this.value; this.value = v; if (v > 0.5 !== was > 0.5) act(v > 0.5); } });
+  const brake = press("brake", foot, (on) => { traffic.brake = on; }), horn = press("horn", rim, (on) => { if (on) honk(false, 0.7); });
   const seat: Spot & { words: string } = {
-    id: "course.car", words: "to drive", kind: "seat", frame: mine, eye: EYE as V3, yaw: 0, pitch: -0.14, swing: [2.4, 0.9], from: [1.7, 0.13, 0.3], reach: 1.2, axis: "course.pedal", turn: "course.wheel", controls: [wheel, gas], hands,
-    free: () => traffic.docked, enter() { traffic.aboard = true; }, leave() { traffic.aboard = false; wheel.set(0); gas.set(0); },
+    id: "course.car", words: "to drive", kind: "seat", frame: mine, eye: EYE as V3, yaw: 0, pitch: -0.14, swing: [2.4, 0.9], from: [1.7, 0.13, 0.3], reach: 1.2, axis: "course.pedal", turn: "course.wheel", keys: { " ": "course.brake", h: "course.horn" }, controls: [wheel, gas, brake, horn], hands,
+    free: () => traffic.docked || Math.abs(traffic.mine.v) < 0.06, enter() { traffic.aboard = true; traffic.home = false; }, leave() { traffic.aboard = traffic.brake = false; left = 0; wheel.set(0); gas.set(0); },
   };
   const rides: Rides = { spots: [seat], floors: floors(), lots: [lot] };
   await ctx.rest();
   const at = new T.Vector3(), rests = [new T.Matrix4(), new T.Matrix4()], turned = new T.Matrix4(), face = new T.Matrix4();
   await ctx.rest();
-  let shown = 0, spun = 0, pressed = 0;
+  let shown = 0, spun = 0, pressed = 0, left = 0;
   const pose = (dt: number) => {
     traffic.cars.forEach((c, i) => {
       const f = frames[i], off = c.off + (i === MINE ? bay(c.s) : 0), [x, y, z] = spotAt(c.s, off), slip = i === MINE ? Math.atan2(bay(c.s + 0.8) - bay(c.s - 0.8), 1.6) : 0;
@@ -130,6 +133,10 @@ export const build: Build = async (ctx) => {
     group, rides, solids, course: traffic, top: TOP,
     after() { person.dress(ctx); },
     update(dt: number) {
+      if (!traffic.aboard && !traffic.docked) { // left on the road: once its driver has walked off it goes home, so it never holds up the rest
+        const me = (ctx.parts.drive as unknown as { foot?: { here: () => V3 } } | undefined)?.foot?.here(); left = me && Math.hypot(me[0] - mine.position.x, me[2] - mine.position.z) > 7 ? left + dt : 0; if (left > 5) traffic.home = true; if (left === 0) traffic.home = false;
+        if (!near.visible) { Object.assign(traffic.mine, { s: BERTH, v: 0, off: 0 }); traffic.home = false; }
+      } else traffic.home = false;
       if (!near.visible && !traffic.aboard) return;
       const n = Math.max(1, Math.ceil(dt / 0.04));
       for (let i = 0; i < n && dt > 0; i++) traffic.step(dt / n, ctx.calm);

@@ -78,6 +78,23 @@ export const makeRelief = (ctx: Ctx, still: boolean) => {
   };
   return {
     s, at,
+    /** links the height shader for every kind of mesh it will meet, so that getting off does not wait for it */
+    warm() {
+      const g = new T.BoxGeometry(0.1, 0.1, 0.1), m = holder.overrideMaterial!, hue = new T.Color(1, 1, 1), was = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate;
+      const many = [0, 1].map((k) => { const o = new T.InstancedMesh(g, m, 1); o.setMatrixAt(0, o.matrix); if (k) o.setColorAt(0, hue); return o; });
+      const batch = [0, 1].map((k) => { const o = new T.BatchedMesh(1, 24, 36, m), i = o.addInstance(o.addGeometry(g)); o.setMatrixAt(i, o.matrix); if (k) o.setColorAt(i, hue); return o; });
+      const all = [new T.Mesh(g, m), ...many, ...batch];
+      for (const o of all) o.frustumCulled = false;
+      holder.children = all;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(target);
+      renderer.render(holder, camera);
+      renderer.setRenderTarget(was);
+      renderer.shadowMap.autoUpdate = shadows;
+      holder.children = [];
+      for (const o of [...many, ...batch]) o.dispose();
+      g.dispose();
+    },
     top(x: number, z: number, r: number, most = Infinity) {
       let best = -Infinity;
       const step = SPAN / N, n = Math.ceil(r / step);

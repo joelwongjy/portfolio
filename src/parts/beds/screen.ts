@@ -20,24 +20,27 @@ export const screen = (ctx: Ctx, cards: Card[]) => {
   const m = new T.MeshStandardMaterial({ map: ctx.tex("beds/trees.webp", { srgb: true, clamp: true }), roughness: 0.95, side: T.DoubleSide, alphaToCoverage: true, alphaTest: 0.4 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uRelief = relief;
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 spot; attribute vec3 look; varying vec2 vCell; varying vec3 vSide, vFace, vLook;")
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 spot; attribute vec3 look; varying vec2 vCell; varying vec3 vSide, vFace, vLook, vHue;")
       .replace("#include <begin_vertex>", `
         vec2 way = normalize( cameraPosition.xz - spot.xz + 1e-4 );
         vec3 across = vec3( way.y, 0.0, - way.x );
-        vec3 transformed = spot.xyz + across * position.x * spot.w + vec3( 0.0, position.y * spot.w, 0.0 );
+        vec4 own = fract( sin( spot.xzxz * vec4( 12.99, 78.23, 39.35, 11.14 ) + spot.zxzx * vec4( 37.72, 4.13, 73.16, 52.24 ) ) * 4375.85 );
+        // no two alike: some olive, some fresh, some blue-grey, some broad and some slight
+        vHue = mix( vec3( 1.0 ), own.x < 0.36 ? vec3( 1.1, 1.06, 0.84 ) : own.x < 0.66 ? vec3( 0.98, 1.16, 0.82 ) : vec3( 0.98, 1.02, 1.14 ), 0.35 + 0.65 * own.y ) * ( 0.86 + 0.34 * own.z );
+        vec3 transformed = spot.xyz + across * position.x * spot.w * ( 0.86 + 0.2 * own.w ) + vec3( 0.0, position.y * spot.w, 0.0 );
         vec2 at = clamp( vec2( look.y > 0.0 ? uv.x : 1.0 - uv.x, uv.y ), 0.004, 0.996 );
         vCell = vec2( ( mod( look.x, 4.0 ) + at.x ) * 0.25, 1.0 - ( floor( look.x * 0.25 ) + 1.0 - at.y ) * 0.5 );
         vSide = mat3( viewMatrix ) * across * look.y; vFace = mat3( viewMatrix ) * vec3( way.x, 0.0, way.y ); vLook = vec3( look.z, position.y, 0.0 );`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRelief; varying vec2 vCell; varying vec3 vSide, vFace, vLook;")
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRelief; varying vec2 vCell; varying vec3 vSide, vFace, vLook, vHue;")
       .replace("#include <map_fragment>", `
         vec4 leaf = texture2D( map, vCell ); vec3 relief = texture2D( uRelief, vCell ).rgb;
         float open = smoothstep( 0.08, 0.85, relief.b );
-        diffuseColor.rgb = leaf.rgb * mix( vec3( 0.13, 0.15, 0.16 ), vec3( 0.98, 0.95, 0.96 ), open ) * vLook.x * mix( 0.6, 1.0, smoothstep( 0.0, 0.3, vLook.y ) );
+        diffuseColor.rgb = leaf.rgb * mix( vec3( 0.52, 0.6, 0.5 ), vec3( 1.02, 1.0, 0.92 ), open ) * vHue * vLook.x * mix( 0.72, 1.0, smoothstep( 0.0, 0.3, vLook.y ) );
         diffuseColor.a = leaf.a;`)
       .replace("#include <alphatest_fragment>", "diffuseColor.a = clamp( ( diffuseColor.a - 0.4 ) / max( fwidth( diffuseColor.a ), 0.001 ) + 0.5, 0.0, 1.0 ); if ( diffuseColor.a < 0.03 ) discard;")
       .replace("#include <normal_fragment_begin>", "vec2 lean = relief.rg * 2.0 - 1.0; float faceDirection = 1.0; vec3 normal = normalize( vSide * lean.x + mat3( viewMatrix ) * vec3( 0.0, lean.y, 0.0 ) + vFace * max( 0.12, sqrt( max( 0.0, 1.0 - dot( lean, lean ) ) ) ) ); vec3 nonPerturbedNormal = normal;")
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;")
-      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix( 0.3, 1.05, open );");
+      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix( 0.85, 1.3, open );\n#ifdef DAYLIT\n reflectedLight.indirectDiffuse *= 1.0 + 1.8 * dayDim;     // leaves let light through to one another: deep in shade a hedge is green, not black\n#endif");
   };
   m.customProgramCacheKey = () => "beds-screen";
   const mesh = new T.Mesh(g, m);

@@ -1,16 +1,17 @@
+import * as T from "three";
+
 import { bannerRect, SIGNS } from "./atlas";
 import { cabinet } from "./desk";
-import { BLUE, DARK, GOLD, shape, Shape, smooth, STEEL, TAU, VIOLET, WHITE, type P, type V } from "./kit";
+import { COATS, EMBLEM, wader } from "./heron";
+import { GOLD, shape, Shape, smooth, STEEL, TAU, type P, type V } from "./kit";
 import { ARMS, HUB, LONG, PIVOT } from "./motion";
 import { FLY, LANE, railing, spot } from "./yard";
 
 export const DECK = 0.16, POOL = 0.05;
-const RAIL = { rail: "#4246a0", bar: "#5a5cb4", knob: GOLD }, RED = "#8f1d33";
+export const RAIL = { rail: "#2f5663", bar: "#4c7681", knob: GOLD };
+const BLUE = "#24505e", RUST = "#a4552f", REED = "#6f8f4e", SAND = "#e4d9ba";
 
-const star = (s: Shape, r: number, at: V, rot: V) => s.at(at[0], at[1], at[2], 0, () => {
-  const k = [...s.kind];
-  for (let i = 0; i < 5; i++) s.at(0, 0, 0, 0, () => s.sheet((u, v) => { const a = (u - 0.5) * (TAU / 5), q = r * (1 - 0.56 * Math.abs(u - 0.5) * 2) * (1 - v * 0.98); return [-Math.sin(a) * -q, Math.cos(a) * q, 0]; }, [0, 0, 1, 1], 2, 1, () => k), 1, [0, 0, (i * TAU) / 5]);
-}, 1, rot);
+const bird = (s: Shape, r: number, at: V, rot: V) => { const o = new T.Shape(); EMBLEM.forEach(([x, y], i) => (i ? o.lineTo(x * r, y * r) : o.moveTo(x * r, y * r))); s.slab(o, 0.014, at, rot, 1); };
 
 export const flyerStill = () => shape((s) => {
   s.matt("#8d8b88", 0.85, 0.1).arc([[10.1, -0.2], [10.1, DECK], [6.62, DECK]], 0, TAU, 96);
@@ -18,7 +19,7 @@ export const flyerStill = () => shape((s) => {
   s.matt("#b5b7bb", 0.8).arc([[9.36, DECK + 0.004], [9.28, DECK + 0.004]], 0, TAU, 96);
   s.matt("#5e686c", 0.9).arc([[6.4, 0.005], [4.3, 0.005]], 0, TAU, 48);
   s.matt("#a79f92", 0.85).arc([[4.42, 0], [4.42, 0.4], [4.18, 0.42]], 0, TAU, 64);
-  s.lacquer("#5a5f9e", 0.5).arc([[4.18, 0.42], [2.2, 0.42]], 0, TAU, 64);
+  s.lacquer("#5f8f86", 0.5).arc([[4.18, 0.42], [2.2, 0.42]], 0, TAU, 64);
   for (let i = 0; i < ARMS; i++) {
     const a = ((i + 0.5) * TAU) / ARMS, [x, z] = spot(a, 4.3);
     s.metal("#8a7a58", 0.4).turn([[0.06, 0], [0.035, 0.03], [0.03, 0.14], [0.05, 0.17], [0.0001, 0.19]], [x, 0.42, z], 8);
@@ -48,7 +49,7 @@ export const flyerStill = () => shape((s) => {
     s.printed(0.45).card([0, 0, 0.0265], 1.66, 0.437, SIGNS.boats);
     s.printed(0.45).card([0, 0, -0.0265], 1.66, 0.437, SIGNS.boats, [0, Math.PI, 0]);
     s.metal(GOLD).tube([[-0.86, 0.26, 0], [-0.4, 0.34, 0], [0, 0.42, 0], [0.4, 0.34, 0], [0.86, 0.26, 0]], 0.02, 6, 16);
-    s.metal(GOLD); star(s, 0.15, [0, 0.52, 0.02], [0, 0, 0]); star(s, 0.15, [0, 0.52, -0.02], [0, Math.PI, 0]);
+    s.metal(GOLD); bird(s, 0.34, [0, 0.5, 0], [0, 0, 0]);
   });
   for (let i = 0; i < 8; i++) {
     const a = FLY.gate + ((i + 0.5) * TAU) / 8, [x, z] = spot(a, FLY.ring);
@@ -62,7 +63,7 @@ export const flyerStill = () => shape((s) => {
     });
   }
   const [dx, dz] = spot(LANE.desk, LANE.at);
-  s.at(dx, 0, dz, LANE.desk, () => cabinet(s, "#2b3678", GOLD, true));
+  s.at(dx, 0, dz, LANE.desk, () => cabinet(s, "#24505e", GOLD, true));
 });
 
 export const gateLeaf = (w: number, rail: string, bar: string) => shape((s) => {
@@ -78,57 +79,36 @@ const gear = (s: Shape, r: number, n: number, thick: number) => {
   for (let i = 0; i < 6; i++) s.at(0, 0, 0, (i * TAU) / 6, () => s.box([r * 0.5, thick * 1.2, r * 0.12], [r * 0.52, 0, 0], 0));
 };
 
+// a bulrush: stem, brown head and two long leaves
+const rush = (s: Shape, a: number, r: number, foot: number, high: number, lean: number) => s.at(Math.sin(a) * r, foot, Math.cos(a) * r, a, () => {
+  const h = high - foot, at = (f: number): V => [0.05 * Math.sin(f * 5 + a), h * f, lean * f * f];
+  s.matt(REED, 0.7).tube([at(0), at(0.35), at(0.7), at(1)], (f) => 0.034 - 0.018 * f, 5, 6);
+  s.matt("#5d3821", 0.85).tube([at(0.8), at(0.96)], 0.075, 8, 3); s.matt("#c9a25a").tube([at(0.97), at(1.06)], (f) => 0.02 - 0.016 * f, 4);
+  for (const e of [-1, 1]) { s.matt(e > 0 ? "#83a35a" : "#5f8148", 0.7); const k = [...s.kind], long = h * (e > 0 ? 0.72 : 0.6), side = (o: number) => s.sheet((u, v) => [e * (0.04 + 0.5 * v ** 2.1) + (u - 0.5) * 0.02, long * v * (1 - 0.18 * v ** 3), lean * 0.4 * v * v + o * (u - 0.5) * 0.13 * (1 - v) ** 0.6], [0, 0, 0.2, 1], 1, 7, () => k); side(1); side(-1); }
+});
+
 export const rotor = (q = 1) => shape((s) => {
-  s.lacquer(RED, 0.4).arc([[2.5, 0.42], [2.5, 0.54], [2.42, 0.56]], 0, TAU, 64);
+  s.lacquer(RUST, 0.4).arc([[2.5, 0.42], [2.5, 0.54], [2.42, 0.56]], 0, TAU, 64);
   s.lacquer(BLUE, 0.4).arc([[2.4, 0.56], [2.34, 1.16]], 0, TAU, 64);
-  s.lacquer(RED, 0.4).arc([[2.4, 1.16], [2.46, 1.18], [2.46, 1.28], [2.1, 1.32]], 0, TAU, 64);
-  for (let i = 0; i < 48; i++) {
-    const a = (i * TAU) / 48;
-    s.lacquer(i % 2 ? "#d2557f" : "#6f78bd", 0.4);
-    const k = [...s.kind];
-    s.sheet((u, v) => { const w = (u - 0.5) * (TAU / 48) * (1 - v * 0.97), y = 0.58 + v * 0.55, r = 2.425 - v * 0.06; return [Math.sin(a + w) * r, y, Math.cos(a + w) * r]; }, [0, 0, 1, 1], 2, 1, () => k);
-  }
+  s.lacquer(RUST, 0.4).arc([[2.4, 1.16], [2.46, 1.18], [2.46, 1.28], [2.1, 1.32]], 0, TAU, 64);
+  // three lines of ripples round the foot
+  for (const [y, c, w, n] of [[0.7, SAND, 0.03, 16], [0.86, "#8fbfb2", 0.024, 16], [1.01, SAND, 0.018, 16]] as [number, string, number, number][]) s.lacquer(c, 0.4).tube(Array.from({ length: 97 }, (_, i): V => { const a = (i / 96) * TAU, r = 2.405 - (y - 0.56) * 0.1; return [Math.sin(a) * r, y + 0.045 * Math.sin(a * n + y * 9), Math.cos(a) * r]; }), w, 4, 0, false);
   s.lacquer(BLUE, 0.38).arc(smooth([[2.2, 1.32], [2.16, 1.7], [1.86, 2.3], [1.68, 2.8], [1.72, 3.2], [1.8, 3.35]], 14), 0, TAU, 48);
-  for (let i = 0; i < 48; i++) { const a = (i * 2.399) % TAU, y = 1.75 + ((i * 7) % 11) * 0.12, r = y < 1.75 ? 2.17 : y < 2.3 ? 2.18 - (y - 1.75) * 0.51 : y < 2.8 ? 1.9 - (y - 2.3) * 0.36 : 1.73; s.metal("#e0b34e", 0.3); star(s, 0.06, [Math.sin(a) * r, y, Math.cos(a) * r], [0, a, 0]); }
-  s.metal(GOLD).arc([[1.8, 3.3], [2.18, 3.34], [2.21, 3.42], [2.18, 3.5], [1.8, 3.52], [0.7, 3.62], [0.5, 3.9], [0.3, 4.0]], 0, TAU, 48);
-  s.lacquer(RED, 0.4).arc([[2.22, 3.36], [2.23, 3.47]], 0, TAU, 48);
-  for (let i = 0; i < ARMS; i++) {
-    const a = ((i + 0.5) * TAU) / ARMS;
-    s.at(Math.sin(a) * 2.05, 3.5, Math.cos(a) * 2.05, a, () => {
-      s.metal("#c79a45", 0.3);
-      const curl = (e: number) => Array.from({ length: 15 }, (_, k): V => { const t = k / 14, q = t * 4.6, r = 0.2 * (1 - t * 0.72); return [e * (0.2 - Math.cos(q) * r), 0.24 + Math.sin(q) * r, 0]; });
-      for (const e of [-1, 1]) s.tube([[0, 0, 0], ...curl(e)], (f) => 0.024 - 0.012 * f, 5, 0, false);
-      s.tube([[0, 0, 0], [0, 0.5, 0]], 0.018, 5);
-      s.ball(0.045, [0, 0.55, 0], 8);
-    });
+  // reeds painted up the drum between the ribs
+  for (let i = 0; i < ARMS; i++) for (const [d, h, c] of [[-0.07, 1.5, "#8fbfb2"], [0, 1.85, SAND], [0.07, 1.35, "#8fbfb2"]] as [number, number, string][]) {
+    const a = ((i + 0.5) * TAU) / ARMS + d, line = smooth([[2.2, 1.34], [2.17, 1.7], [1.87, 2.3], [1.69, 2.8], [1.73, 3.2]], 7).filter(([, y]) => y < 1.34 + h);
+    s.lacquer(c, 0.42).tube(line.map(([r, y]): V => [Math.sin(a) * (r + 0.012), y, Math.cos(a) * (r + 0.012)]), (f) => 0.03 - 0.02 * f, 4, 0, false);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i * TAU) / 8, high = i % 2 ? 5.35 : 6.0, out = i % 2 ? 2.05 : 1.45;
-    const at = (r: number, y: number): V => [Math.sin(a) * r, y, Math.cos(a) * r];
-    s.metal("#a88446", 0.34).tube([at(1.3, 3.5), at(1.75, 4.2), at(out + 0.25, high - 0.75), at(out, high - 0.34)], 0.022, 6, 14);
-    s.at(...at(out, high), a, () => {
-      s.metal(GOLD).hoop(0.33, 0.026, [0, 0, 0], "z", 24, 6);
-      s.hoop(0.2, 0.012, [0, 0, 0], "z", 18, 5);
-      s.metal("#cfd6da", 0.25);
-      for (let k = 0; k < 8; k++) { const q = (k * TAU) / 8; s.tube([[Math.cos(q) * 0.07, Math.sin(q) * 0.07, 0], [Math.cos(q) * 0.31, Math.sin(q) * 0.31, 0]], (f) => 0.022 - 0.016 * f, 5, 0, false); }
-      s.lacquer(["#d9546b", "#2f9f9a"][i % 2], 0.2).ball(0.09, [0, 0, 0], 12, 1);
-    });
-  }
-  s.metal(GOLD).turn([[0.3, 4.0], [0.12, 4.15], [0.07, 4.4], [0.06, 5.9], [0.1, 5.95], [0.05, 6.02]], [0, 0, 0], 14);
-  s.matt("#b07a3c", 0.7).turn([[0.2, 6.02], [0.27, 6.05], [0.31, 6.4], [0.35, 6.42], [0.35, 6.48], [0.27, 6.48], [0.24, 6.1]], [0, 0, 0], 20);
-  for (let i = 0; i < 4; i++) s.matt("#8a5a2a").hoop(0.285 + i * 0.012, 0.012, [0, 6.12 + i * 0.09, 0], "y", 20, 4);
-  const R = 0.74, mid = 7.68, bag = (t: number): P => { const q = Math.PI * t; return [Math.max(0.0001, Math.sin(q) * R * (1 - 0.24 * Math.max(0, Math.cos(q)) ** 1.5)), mid - Math.cos(q) * R * (1 + 0.28 * Math.max(0, Math.cos(q)))]; };
-  const hues = ["#7a3f9c", "#2d57b0", "#1f98b4", "#3aa65a", "#e6c534", "#e58a2c", "#d23c3a"];
-  hues.forEach((c, i) => {
-    const t0 = i ? 0.1 + (0.9 * i) / 7 : 0.08;
-    s.lacquer(c, 0.3).arc(Array.from({ length: 5 }, (_, k) => bag(Math.min(1, t0 + ((0.1 + (0.9 * (i + 1)) / 7 - t0) * k) / 4))), 0, TAU, 36);
-  });
-  s.metal("#d8b25a", 0.4);
-  for (let i = 0; i < 16; i++) for (const e of [-1, 1]) s.tube(Array.from({ length: 15 }, (_, k): V => { const t = 0.12 + (k / 14) * 0.84, [r, y] = bag(t), a = (i * TAU) / 16 + e * t * 1.4; return [Math.sin(a) * (r + 0.008), y, Math.cos(a) * (r + 0.008)]; }), 0.008, 3, 0, false);
-  for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8, [r, y] = bag(0.12); s.matt("#d9ceb0").tube([[Math.sin(a) * 0.33, 6.46, Math.cos(a) * 0.33], [Math.sin(a) * r, y, Math.cos(a) * r]], 0.008, 4); }
-  s.metal(GOLD).turn([[0.1, 8.4], [0.06, 8.46], [0.05, 8.6], [0.09, 8.66], [0.0001, 8.9]], [0, 0, 0], 12);
-  s.lacquer("#d9546b", 0.5); const k = [...s.kind];
-  for (const e of [1, -1]) s.at(0, 8.72, 0, e > 0 ? 0 : Math.PI, () => s.sheet((u, v) => [e * u * 0.42, (v - 0.5) * 0.24 * (1 - u) + 0.03 * Math.sin(u * 6), 0.02 * e * Math.sin(u * 7)], [0, 0, 1, 1], 8, 1, () => k));
+  s.metal("#b7773f").arc([[1.8, 3.3], [2.18, 3.34], [2.21, 3.42], [2.18, 3.5], [1.8, 3.52]], 0, TAU, 48);
+  s.matt("#4d6f49", 0.85).arc([[1.84, 3.5], [1.6, 3.62], [0.9, 3.74], [0.3, 3.8]], 0, TAU, 32);
+  // the reed bed, the pollard and the nest
+  for (let i = 0; i < 26; i++) { const a = i * 2.399, r = 0.75 + ((i * 7) % 11) * 0.1, tall = 5.05 + ((i * 5) % 9) * 0.17 - r * 0.35; rush(s, a, r, 3.55, tall, 0.22 + 0.12 * (i % 3)); }
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.2; s.lacquer("#79a05c", 0.5).at(Math.sin(a) * 1.93, 3.545, Math.cos(a) * 1.93, a, () => { s.turn([[0.2, 0], [0.19, 0.02], [0.0001, 0.015]], [0, 0, 0], 12); if (i % 3 === 0) { s.lacquer("#f2ece0", 0.4); for (let k = 0; k < 7; k++) s.at(0, 0.02, 0, (k * TAU) / 7, () => s.turn([[0.0001, 0], [0.035, 0.05], [0.0001, 0.13]], [0, 0, 0.03], 5), 1, [0.55, 0, 0]); s.lacquer("#e0b34e").ball(0.03, [0, 0.06, 0], 6); } }); }
+  s.matt("#6b5138", 0.9).turn([[0.42, 3.7], [0.31, 4], [0.27, 4.8], [0.3, 5.3], [0.44, 5.62], [0.3, 5.7]], [0, 0, 0], 12, { flute: 0.14, count: 5 });
+  for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.3; s.matt("#6b5138", 0.9).tube([[Math.sin(a) * 0.2, 5.2, Math.cos(a) * 0.2], [Math.sin(a) * 0.5, 5.5, Math.cos(a) * 0.5], [Math.sin(a) * 0.72, 5.86, Math.cos(a) * 0.72]], (f) => 0.09 - 0.05 * f, 6, 5); }
+  s.matt("#8a6a42", 0.9).turn([[0.3, 5.62], [0.68, 5.72], [0.86, 5.95], [0.8, 6.04], [0.5, 5.92], [0.0001, 5.9]], [0, 0, 0], 20);
+  for (let i = 0; i < 44; i++) { const a = i * 2.399, y = 5.72 + ((i * 7) % 10) * 0.032, r = 0.66 + (y - 5.7) * 0.6, w = 0.34 + (i % 4) * 0.09, t = (i % 5) * 0.05 - 0.08; s.matt(["#a88253", "#6f5030", "#8d6b45"][i % 3], 0.9).tube([[Math.sin(a - w) * r, y - t, Math.cos(a - w) * r], [Math.sin(a) * (r + 0.05), y, Math.cos(a) * (r + 0.05)], [Math.sin(a + w) * (r + 0.02), y + t, Math.cos(a + w) * (r + 0.02)]], 0.019, 4, 0, false); }
+  s.at(0, 5.9, 0, 0.9, () => wader(s, COATS[0]), 1.28);
 }, q);
 
 export const rib = (q = 1) => shape((s) => {
@@ -144,14 +124,14 @@ export const rib = (q = 1) => shape((s) => {
 
 export const arm = (q = 1) => shape((s) => {
   const L = LONG - 0.62;
-  s.lacquer("#c3c9d2", 0.3).box([0.15, 0.22, L * 0.55], [0, 0, L * 0.275], 0.014);
+  s.lacquer("#dfd5b8", 0.4).box([0.15, 0.22, L * 0.55], [0, 0, L * 0.275], 0.014);
   s.box([0.12, 0.17, L * 0.45], [0, -0.01, L * 0.725], 0.012);
-  for (const e of [-1, 1]) s.lacquer("#9aa4b4", 0.4).box([0.012, 0.09, L * 0.84], [e * 0.074, 0, L * 0.5], 0.003);
+  for (const e of [-1, 1]) s.lacquer(BLUE, 0.4).box([0.012, 0.09, L * 0.84], [e * 0.074, 0, L * 0.5], 0.003);
   s.metal("#8d5a35", 0.36).at(0, 0, L * 0.86, 0, () => s.turn([[0.1, 0], [0.16, 0.03], [0.16, 0.08], [0.11, 0.1], [0.11, 0.16], [0.17, 0.19], [0.17, 0.25], [0.1, 0.28], [0.08, 0.4]], [0, 0, 0], 16), 1, [Math.PI / 2, 0, 0]);
   s.metal(STEEL, 0.3).tube([[0, -0.16, 0.5], [0, -0.13, 1.7]], 0.045, 8);
-  s.matt("#24407e", 0.85);
+  s.matt("#4c8286", 0.85);
   const k = [...s.kind];
-  s.sheet((u, v) => { const a = u * TAU, r = 0.13 + 0.13 * Math.sin(Math.PI * Math.min(0.9, 0.02 + v * 0.9)) ** 0.8 + 0.014 * Math.sin(a * 9 + v * 3) * v + 0.012 * Math.sin(v * 22 + Math.sin(a * 2)); return [Math.cos(a) * r, Math.sin(a) * r, L * 0.905 + v * 0.46]; }, [0, 0, 2, 1], 36, 10, () => k);
+  s.sheet((u, v) => { const a = u * TAU, r = 0.11 + 0.075 * Math.sin(Math.PI * Math.min(0.9, 0.02 + v * 0.9)) ** 0.8 + 0.014 * Math.sin(a * 9 + v * 3) * v + 0.012 * Math.sin(v * 22 + Math.sin(a * 2)); return [Math.cos(a) * r, Math.sin(a) * r, L * 0.905 + v * 0.46]; }, [0, 0, 2, 1], 36, 10, () => k);
   s.metal(GOLD); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; s.tube([[Math.cos(a) * 0.15, Math.sin(a) * 0.15, L * 0.9], [Math.cos(a) * 0.205, Math.sin(a) * 0.205, L * 0.9]], 0.014, 5); s.ball(0.026, [Math.cos(a) * 0.215, Math.sin(a) * 0.215, L * 0.9], 8); }
 }, q);
 
@@ -162,6 +142,5 @@ export const stick = (q = 1) => shape((s) => {
   s.metal("#b9bcbb", 0.25).tube([[0, 0, 0], [0, GRIP * 0.6, 0.01], [0, GRIP, 0]], 0.013, 8, 8);
   s.metal("#b9bcbb", 0.25).tube([[-0.15, GRIP, 0], [0.15, GRIP, 0]], 0.012, 8);
   for (const e of [-1, 1]) s.matt("#1b1a19", 0.8).tube([[e * 0.06, GRIP, 0], [e * 0.16, GRIP, 0]], 0.018, 10);
-  s.lacquer("#d9546b", 0.25).ball(0.03, [0, GRIP, 0], 12);
+  s.lacquer("#c4573f", 0.25).ball(0.03, [0, GRIP, 0], 12);
 }, q);
-export { VIOLET, WHITE };

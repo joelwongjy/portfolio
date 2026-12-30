@@ -2,6 +2,7 @@ import { LAGOON, planters, POOLS } from "../avenue/plan";
 import { AVENUE_WEST, T_BUILDINGS } from "../../core/tomorrow-plan";
 import { BUILDINGS, CASTLE, FOREST, GARDENS, GRASS, MOAT, ROCKS, WATER } from "../../core/castle-plan";
 import { FACADE_EAST, FACADE_WEST, KERB_EAST, KERB_HEIGHT, KERB_NORTH_EAST, KERB_WEST } from "../../core/plan";
+import { W_BUILDINGS, W_FOREST, W_GARDENS, W_GRASS, W_ROCKS, W_WATER } from "../../core/west-plan";
 import type { P } from "../../core/plan";
 import type { Ctx, Solid } from "../../core/types";
 import { route } from "./route";
@@ -38,10 +39,10 @@ const read = (t: Float32Array, z: number) => {
 export const kerb = (side: number, z: number) => read(side < 0 ? kerbWest : kerbEast, z);
 export const wall = (side: number, z: number) => read(side < 0 ? wallWest : wallEast, z);
 
-const X0 = -60;
+const X0 = -142;
 const Z0 = -342;
 const CELL = 0.25;
-const W = 1057;
+const W = 1385;
 const D = 1449;
 const FAR = 1.75;
 
@@ -54,6 +55,9 @@ const NODES: Record<string, P> = {
   squareN: [171, -152.4], squareE: [187.6, -142], squareW: [163.2, -145], squareS: [174, -130], domeway: [163.8, -132], theatre: [171, -122.6], corner: [178.6, -115.4],
   eastA: [184, -158], eastB: [180, -170], eastC: [188.6, -171], eastD: [182, -183.6], eastE: [176, -191], terrace: [175.4, -203], terraceN: [177.4, -221], under: [160.4, -204.6], terraceS: [160.6, -194.6],
   shoreE: [166, -228.6], shoreD: [150, -233.2], shoreC: [130, -233.4], shoreB: [104, -238], shoreA: [84, -235.6], shore: [62, -238.6], fork3: [46, -224],
+  frontA: [-70.5, -173.6], frontB: [-84, -178], frontC: [-101, -186.4], frontD: [-117, -185.4], frontE: [-104, -199.6], frontF: [-96, -212], frontG: [-117, -213.6], frontH: [-122, -198],
+  bankN: [-137, -203], bank: [-137, -186.4], bankA: [-137.4, -168], bankB: [-138, -150], bankC: [-138, -132], bankD: [-136, -112], court: [-121, -126.6],
+  bazA: [-55, -149.6], bazB: [-71, -147.5], bazC: [-74, -137], bazD: [-82, -118.6], bazE: [-103, -113.4], bazF: [-122, -106],
   fairW: [-14.4, -315], fairN: [0, -331], fairE: [14.4, -315],
 };
 const FAR_LINKS: [string, string, number, number][] = [
@@ -62,6 +66,8 @@ const FAR_LINKS: [string, string, number, number][] = [
   ["southG", "squareN", 3, 4.6], ["southG", "squareW", 2.6, 1.8], ["squareN", "squareE", 3, 3.2], ["squareW", "domeway", 2.6, 3.2], ["domeway", "theatre", 2.6, 3.2], ["theatre", "squareS", 2.4, 3.2], ["squareS", "squareE", 3, 2.8], ["theatre", "corner", 2, 1.2], ["squareE", "eastA", 3.4, 1.8],
   ["eastA", "eastB", 2.6, 1.8], ["eastA", "eastC", 1.8, 1], ["eastB", "eastD", 2.6, 1.8], ["eastC", "eastD", 2, 1], ["eastD", "eastE", 2.4, 3.2], ["eastE", "terrace", 2.4, 4.6], ["terrace", "terraceN", 2.2, 3], ["eastE", "terraceS", 2.6, 1.8], ["terraceS", "under", 1.8, 1], ["under", "terrace", 1.8, 0.8],
   ["terraceN", "shoreE", 2.6, 1.4], ["shoreE", "shoreD", 3, 1.4], ["shoreD", "shoreC", 2.4, 1.2], ["shoreC", "shoreB", 1.6, 1], ["shoreB", "shoreA", 1.6, 0.9], ["shoreA", "shore", 2.6, 0.8], ["shore", "fork3", 3, 0.7], ["fork3", "northeast", 2, 0.7],
+  ["west", "frontA", 2.4, 1.6], ["frontA", "frontB", 2.4, 1.8], ["frontB", "frontC", 3, 2.6], ["frontC", "frontD", 2.6, 2.6], ["frontC", "frontE", 2.4, 1.8], ["frontE", "frontF", 2.4, 1.2], ["frontE", "frontH", 1.8, 1], ["frontH", "bankN", 1.8, 1], ["frontD", "bank", 2.6, 2], ["frontD", "frontH", 1.6, 1.2],
+  ["bankN", "bank", 2.4, 1.6], ["bank", "bankA", 2.4, 2], ["bankA", "bankB", 2.2, 2], ["bankB", "bankC", 2.2, 1.8], ["bankC", "bankD", 2.4, 1.6], ["bankC", "court", 1.8, 2], ["court", "bankD", 1.8, 2], ["bankD", "bazF", 2, 1.4], ["bazF", "bazE", 2.4, 1.6], ["bazE", "bazD", 2.6, 2.4], ["bazD", "bazC", 2.4, 2.4], ["bazC", "bazB", 2.4, 2.2], ["bazB", "bazA", 2.4, 2], ["bazA", "southwest", 2.4, 1.6], ["bazB", "frontA", 1.8, 1.4],
   ["north", "fairW", 2.4, 1.6], ["fairW", "fairN", 2.4, 2.2], ["fairN", "fairE", 2.4, 2.2], ["fairE", "north", 2.4, 1.6],
 ];
 const STATION: P[][] = [[[152.6, -236.1], [157.4, -236.1], [157.4, -239.4], [152.6, -239.4]], [[132.6, -237.9], [147.4, -237.9], [147.4, -241.1], [132.6, -241.1]]];
@@ -132,7 +138,7 @@ export function ground(ctx: Ctx) {
   const gather = () => {
     const skip = new Set<Solid>((ctx.parts.hub?.kerbs as Solid[]) ?? []);
     const list: Solid[] = [];
-    for (const name of ["green", "havoc", "shops", "road", "hub", "moat", "castle", "grove", "avenue", "halls", "dome", "orbit", "track", "beds", "inn", "stations", "fair", "carousel", "spins", "village", "wood"]) {
+    for (const name of ["green", "havoc", "shops", "road", "hub", "moat", "castle", "grove", "avenue", "halls", "dome", "orbit", "track", "beds", "inn", "stations", "fair", "carousel", "spins", "village", "wood", "bazaar", "trail", "fort", "mine", "jungle", "river"]) {
       const s = known(ctx, name)?.solids;
       for (const q of typeof s === "function" ? s() : (s ?? [])) if (!skip.has(q)) list.push(q);
     }
@@ -178,6 +184,7 @@ export function ground(ctx: Ctx) {
     map.fill(FAR);
     const areas = [...GARDENS.map((s, i) => (i === 3 ? { p: s.p.filter(([, z]) => z < -207) } : s)), ...GRASS, ...FOREST, ...ROCKS, ...BUILDINGS].map((s) => s.p).filter((p) => p.length > 3 && p.some(([, z]) => z < -104));
     areas.push(MOAT, WATER[0].p, CASTLE, LAGOON, ...POOLS, ...planters.map((q) => q.poly), ...STATION);
+    areas.push(...[W_GARDENS, W_GRASS, W_FOREST, W_ROCKS, W_WATER, W_BUILDINGS].flat().map((s) => s.p).filter((p) => p.length > 3 && p.every(([x, z]) => x < -52 && z < -80)));
     if (!landed("halls") || !landed("dome")) areas.push(...T_BUILDINGS.map((q) => q.p).filter((p) => p.every(([x]) => x > AVENUE_WEST)));
     for (const p of areas) block(p);
     for (const p of [[[-2.3, -221], [2.3, -221], [2.3, -241], [-2.3, -241]], [[-1.85, -240], [1.7, -240], [1.7, -253.5], [-1.85, -253.5]], [[-5.4, -249.4], [5, -249.4], [5, -253.5], [-5.4, -253.5]], [[-31, -219], [-22.6, -217.6], [-22.6, -223.4], [-31, -225.6]], [[-51, -175.2], [-43.5, -175.2], [-43.5, -169.5], [-51, -169.5]]] as P[][]) block(p, FAR);

@@ -66,9 +66,10 @@ export const flock = (ctx: Ctx, group: T.Group, height: (x: number, z: number) =
           if (threat) return;
           let [ax, az] = [0, 0];
           for (const p of people) { const [dx, dz] = [b.x - p.x, b.z - p.z], d = Math.hypot(dx, dz); if (d < 0.42) { rise(b, i, p.x, p.z, 2.5 + r() * 2); return; } if (d < 1.15) { ax += (dx / d) * (1.2 - d); az += (dz / d) * (1.2 - d); } }
-          const goal = crumbs && Math.hypot(crumbs.x - b.x, crumbs.z - b.z) < 13 ? crumbs : null, [hx, hz] = goal ? [goal.x + Math.sin(i * 2.4) * (0.75 + (i % 4) * 0.2), goal.z + Math.cos(i * 2.4) * (0.75 + (i % 4) * 0.2)] : homeOf(i);
+          const goal = crumbs && Math.hypot(crumbs.x - b.x, crumbs.z - b.z) < 20 ? crumbs : null, [hx, hz] = goal ? [goal.x + Math.sin(i * 2.4) * (0.75 + (i % 4) * 0.2), goal.z + Math.cos(i * 2.4) * (0.75 + (i % 4) * 0.2)] : homeOf(i);
           const lost = Math.hypot(hx - b.x, hz - b.z), pushed = Math.hypot(ax, az) > 0.02;
           if (pushed) { b.yaw += Math.atan2(Math.sin(Math.atan2(-ax, -az) - b.yaw), Math.cos(Math.atan2(-ax, -az) - b.yaw)) * Math.min(1, dt * 9); b.v += (0.75 - b.v) * Math.min(1, dt * 8); b.state = "walk"; b.t = 0; }
+          else if (goal && lost > 3.5 && b.t > 0.3 + (i % 6) * 0.45 && clear(hx, hz)) { Object.assign(b, { state: "fly", t: 0, long: 1 + lost * 0.13, high: 0.7 + lost * 0.11 }); b.from.set(b.x, b.y, b.z); b.to.set(hx, height(hx, hz), hz); return; } // steal: word gets round when there is popcorn in the road
           else if (b.state === "walk") {
             if (lost > (goal ? 0.3 : 0.9)) b.yaw += Math.atan2(Math.sin(Math.atan2(b.x - hx, b.z - hz) - b.yaw), Math.cos(Math.atan2(b.x - hx, b.z - hz) - b.yaw)) * Math.min(1, dt * 3);
             else b.yaw += Math.sin(ctx.time * 1.7 + i * 5) * dt * 1.4;

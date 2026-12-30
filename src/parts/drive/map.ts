@@ -1,4 +1,4 @@
-import { BRIDGES, BUILDINGS, CASTLE, FOREST, GARDENS, GRASS, HUB_LAMPS, HUB_TREES, KERBS, MOAT, RAIL, ROCKS, TOWERS, WALLS, WATER } from "../../core/castle-plan";
+import { BRIDGES, BUILDINGS, CASTLE, FOREST, GARDENS, GRASS, HUB_LAMPS, HUB_TREES, KERBS, MOAT, RAIL, ROCKS, WALLS, WATER } from "../../core/castle-plan";
 import type { Shape } from "../../core/castle-plan";
 import type { Ride } from "../../core/types";
 import { FACADE_EAST, FACADE_WEST, KERB_EAST, KERB_NORTH_EAST, KERB_WEST, LAMPS, LOTS, TRAM, TRAM_NORTH, TRAM_SOUTH, TREES } from "../../core/plan";
@@ -49,17 +49,23 @@ const street = (ride: Ride, wide: boolean): Leaf => {
     <g class="kerbs"><path d="${line(KERB_WEST)}"/><path d="${line(KERB_EAST)}"/><path d="${line(KERB_NORTH_EAST.filter(([, z]) => z > -63))}"/></g>
     <g class="tram">${[TRAM, ...TRAM_SOUTH, ...TRAM_NORTH].map((t) => `<path d="${line(t)}"/>`).join("")}</g>
     ${dots(TREES, 0.62, "tree")}${dots(LAMPS, 0.2, "lamp")}
-    <g class="names">${text("Town Square", wide ? [5.7, 1.5] : [-11.6, 1.7])}${text("Center Street", [10.7, wide ? -45.3 : -44.8], wide ? 90 : 0)}</g>`;
+    <g class="names">${text("Town Square", wide ? [5.7, 1.5] : [-11.6, 1.7])}${text("Centre Street", [10.7, wide ? -45.3 : -44.8], wide ? 90 : 0)}</g>`;
   return { W, H, draw, over: me(ride), list };
 };
 
 const outlines = (line: (ps: P[]) => string) => (list: Shape[], shut = "Z") => list.filter(({ p }) => p.length > 1).map(({ p }) => `<path d="${line(p)}${shut}"/>`).join("");
 const RIPPLE = `<defs><pattern id="ripple" width="2.4" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 .3q.3-.2.6 0t.6 0M1.2.85q.3-.2.6 0t.6 0"/></pattern></defs>`;
+// Larkmere from above, after parts/castle/plan.ts: the roofs as boxes (belfry, great hall, gatehouse, stepped tower, lodging), their ridges, then everything round
+const LARKMERE: { blocks: [number, number, number, number][]; ridges: P[][]; rounds: [number, number, number][] } = {
+  blocks: [[-8.04, -249.24, -3.06, -244.26], [-3.45, -249.45, 7.45, -244.35], [-3.9, -243.6, 4, -240.2], [-12, -246.6, -9.7, -244.3], [8.24, -252.44, 11.92, -248.76]],
+  ridges: [[[-3.06, -246.9], [7.45, -246.9]], [[-10.85, -246.6], [-10.85, -244.3]]],
+  rounds: [[-5.55, -246.75, 1.6], [10.43, -245.4, 2.2], [-4.95, -242.77, 1.4], [4.84, -242.84, 1.4], [-10.88, -251.37, 1.6], [-16.25, -256.02, 1.7], [17.62, -255.87, 1.2], [-2.75, -249.55, 0.8], ...[-8.04, -3.06].flatMap((x) => [-249.24, -244.26].map((z): [number, number, number] => [x, z, 0.65]))],
+};
 const castle = (ride: Ride, wide: boolean): Leaf => {
   const { W, H, line, dots, text, box, me } = paper(wide ? "west" : "north", wide ? [-41, 41, -283, -129] : [-39, 39, -276, -139], 0.36, wide ? 1 : 1.25);
   const all = outlines(line);
   const beds = GARDENS.map((g) => (g.p.length > 40 && g.p.some(([, z]) => z > -130) ? { p: g.p.filter(([, z]) => z < -204) } : g));
-  const roofs = TOWERS.filter((t) => t.h && t.c[1] < -238 && Math.abs(t.c[0]) < 22).map((t) => dots([t.c], +(Math.max(1.1, t.r) * 0.36).toFixed(2), "tower")).join("");
+  const roofs = `<g class="keep">${all(LARKMERE.blocks.map(([x0, z0, x1, z1]) => ({ p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] })))}${all(LARKMERE.ridges.map((p) => ({ p })), "")}</g>${LARKMERE.rounds.map(([x, z, r]) => dots([[x, z]], +(r * 0.36).toFixed(2), "tower")).join("")}`;
   const draw = `${RIPPLE}<g class="green">${all(FOREST)}${all(GRASS)}</g><g class="beds">${all(beds)}</g>
     <g class="pond">${all([{ p: MOAT }, ...WATER])}</g><g class="ripple">${all([{ p: MOAT }, ...WATER])}</g>
     <g class="ways">${all(BRIDGES)}${all(ROCKS)}</g><g class="lots">${all(BUILDINGS)}</g>
@@ -78,17 +84,17 @@ const tomorrow = (ride: Ride, wide: boolean, beam: P[]): Leaf => {
   const west = GARDENS.map((g) => (g.p.length > 40 && g.p.some(([, z]) => z > -130) ? { p: g.p.filter(([, z]) => z < -204) } : g));
   const ring = (c: P, r: number, n = 36): Shape => ({ p: Array.from({ length: n }, (_, i): P => [c[0] + Math.cos((i / n) * 6.2832) * r, c[1] + Math.sin((i / n) * 6.2832) * r]) });
   const arms = ring(ORBIT, 6.4, 12).p, peak = T_BUILDINGS[2], deck = T_ROOFS.filter((r) => r.h === 5), homes = [...far(T_BUILDINGS), ...near(BUILDINGS)].filter((b) => b !== peak && Math.min(...b.p.map(([x]) => x)) < 153);
-  const rim = [ring(DOME, 26, 32).p, ring(DOME, 32, 32).p], ribs = rim[0].map((p, i) => `<path d="${line([p, rim[1][i]])}"/>`).join("");
+  const rim = [ring(DOME, 15.4, 48), ring(DOME, 17.4, 48)], slit = [-3, 3].map((x) => `<path d="${line([[DOME[0] + x, DOME[1]], [DOME[0] + x + 2.6, DOME[1] - 15]])}"/>`).join("");
   const draw = `${RIPPLE}<g class="green">${all([...near(FOREST), ...near(GRASS), ...far(T_FOREST), ...far(T_GRASS)])}</g><g class="beds">${all([...near(west), ...far(T_GARDENS)])}</g>
     <g class="pond">${all([{ p: MOAT }, ...near(WATER), ...far(T_WATER)])}</g><g class="ripple">${all([{ p: MOAT }, ...near(WATER), ...far(T_WATER)])}</g>
     <g class="ways">${all(BRIDGES)}${all([T_ROOFS[5]])}</g><g class="lots">${all(homes)}</g><g class="rock">${all([peak, ...T_PARTS.slice(2, 6)])}</g><g class="keep">${all([{ p: CASTLE }])}</g>
     <g class="kerbs">${all(KERBS.filter(({ p }) => p.every(([x]) => x < AVENUE_WEST)), "")}</g><g class="tram">${all(RAIL, "")}</g>
     ${dots([...HUB_TREES.filter(([x]) => x < 25), ...T_TREES.filter(([x]) => x >= 25)], 0.5, "tree")}${dots(T_LAMPS.filter(([x, z]) => x < 170 || z > -180), 0.13, "lamp")}
     <g class="deck">${all(deck)}</g><g class="mover">${all(T_PEOPLE_MOVER.filter(({ p }) => p.every(([, z]) => z < -150)), "")}</g>
-    <g class="dome">${all([T_PARTS[0], ring(DOME, 26, 48)])}${ribs}</g>
+    <g class="dome">${all([T_PARTS[0], ...rim])}${slit}</g>
     <g class="wheel">${all([ring(ORBIT, 8.4), ring(STAGE, 8.4), ring(STAGE, 3)])}${arms.map((p) => `<path d="${line([ORBIT, p])}"/>`).join("")}</g>${dots(arms, 0.24, "lamp")}${dots([ORBIT], 0.5, "tower")}
     ${beam.length ? `<g class="beam"><path d="${line(beam)}Z"/><path d="${line(beam)}Z"/></g>` : ""}
-    <g class="names">${text("The Plaza", wide ? [0, -199] : [-4, -172])}${text("Astro Blasters", wide ? [116, -204] : [112, -208])}${wide ? text("The Lagoon", [170, -247]) : ""}${text("The Stage", wide ? [188, -170] : [184, -150])}</g>`;
+    <g class="names">${text("The Plaza", wide ? [0, -199] : [-4, -172])}${text("Photon Gallery", wide ? [116, -204] : [112, -208])}${wide ? text("The Lagoon", [170, -247]) : ""}${text("The Stage", wide ? [188, -170] : [184, -150])}</g>`;
   const at: Record<string, string> = wide
     ? { peerprep: box([78, -160], [146, -122]), openjio: box([176, -218], [213, -186]), youtube: box([137, -117], [174, -84]), wadio: box([108, -74], [162, -51]) }
     : { peerprep: box([86, -166], [128, -118]), openjio: box([176, -224], [202, -178]), youtube: box([136, -122], [174, -74]), wadio: box([106, -80], [160, -42]) };
@@ -96,7 +102,7 @@ const tomorrow = (ride: Ride, wide: boolean, beam: P[]): Leaf => {
 };
 type Side = "street" | "castle" | "tomorrow";
 const SIDES: Record<Side, [title: string, label: string, turn: string]> = {
-  street: ["Main Street", "Map of Main Street", "To the street"], castle: ["The Castle", "Map of the plaza and the castle", "To the castle"], tomorrow: ["Tomorrowland", "Map of Tomorrowland", "To Tomorrowland"],
+  street: ["Main Street", "Map of Main Street", "To the street"], castle: ["Larkmere Castle", "Map of the plaza and Larkmere Castle", "To the castle"], tomorrow: ["Meridian Park", "Map of Meridian Park", "To Meridian Park"],
 };
 
 export const makeMap = (ride: Ride, hooks: MapHooks) => {
@@ -109,7 +115,7 @@ export const makeMap = (ride: Ride, hooks: MapHooks) => {
   el.innerHTML = `<div class="sheet"><header><h2></h2><nav></nav><button class="shut" type="button" data-shut><kbd aria-hidden="true">M</kbd>Fold away</button></header>
     <div class="plan"></div>
     <footer><p><a href="credits.txt" target="_blank" rel="noopener">© OpenStreetMap contributors, and other credits</a></p>
-      <p class="caps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>ride</b><kbd>Shift</kbd><b>faster</b><kbd>1–5</kbd><b>speed</b><kbd>H</kbd><b>horn</b><kbd>M</kbd><b>map</b></p>
+      <p class="caps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>ride</b><kbd>Shift</kbd><b>faster</b><kbd>Space</kbd><b>brake</b><kbd>1–5</kbd><b>speed</b><kbd>H</kbd><b>horn</b><kbd>M</kbd><b>map</b></p>
       <p class="vol"><label for="vol">Sound</label><input id="vol" type="range" min="0" max="100" step="5" value="${sound.muted ? 0 : Math.round(sound.volume * 100)}"><button type="button" data-mute aria-pressed="${sound.muted}">${sound.muted ? "Unmute" : "Mute"}</button></p></footer></div>`;
   const plan = el.querySelector<HTMLElement>(".plan")!, title = el.querySelector("h2")!, nav = el.querySelector("nav")!;
   const lay = () => {

@@ -105,7 +105,14 @@ export const materials = (ctx: Ctx) => {
       vec3 tone = id < .28 ? ${s(133, 132, 142)} : id < .46 ? ${s(112, 120, 142)} : id < .62 ? ${s(146, 126, 143)} : id < .76 ? ${s(164, 137, 143)} : id < .9 ? ${s(97, 103, 122)} : ${s(160, 155, 160)};
       tone = mix(vec3(dot(tone, vec3(.3, .59, .11))) * vec3(1.03, 1., .98), tone, .62) * (.86 + .26 * id2);
       tone = mix(tone, ${s(114, 125, 146)} * .95, gFade * .5);
-      tone *= clamp(.42 + 1.15 * chip + 1.05 * slab, .5, 1.45) * vec3(.37, .4, .45);
+      tone *= clamp(.42 + 1.15 * chip + 1.05 * slab, .5, 1.45) * vec3(.335, .4, .505);
+      // Larkmere's own quarry: honey, straw and the odd rosy block
+      float honey = step(abs(vColor.g - vColor.r * .78), .012 * vColor.r + .002) * step(abs(vColor.b - vColor.r * .5), .012 * vColor.r + .002);
+      vec3 warm = id < .3 ? vec3(1., .96, .86) : id < .55 ? vec3(.88, .82, .7) : id < .75 ? vec3(1.06, 1.04, .98) : id < .9 ? vec3(1., .84, .74) : vec3(.74, .72, .7);
+      // under the vault the lamps are orange, so the stone there is cut paler and cooler to come out grey-gold; at both mouths daylight takes over again
+      float vault = smoothstep(-241.4, -243.6, vPlace.z) * smoothstep(-251.6, -249.2, vPlace.z) * step(abs(vPlace.x + .1), 2.4) * step(vPlace.y, 5.2) * (1. - .55 * smoothstep(.55, .7, vColor.r) * (1. - abs(outward().y)));
+      warm *= mix(vec3(1.), vec3(1.18, 1.62, 2.5), max(vault, smoothstep(.62, .52, vColor.r))) * mix(vec3(1.), vec3(1.05, 1.5, 2.), vault);
+      tone = mix(tone, warm * (.84 + .3 * id2) * clamp(.5 + .85 * chip + .75 * slab, .6, 1.35) * .52, honey);
       tone *= 1. - .3 * smoothstep(.56, .74, pit.b) * (1. - gFade);
       tone *= mix(1., (.76 + .24 * smoothstep(joint, joint + .04, e)) * (db < dt ? 1. - .24 * lean.y : 1. + .1 * lean.y), 1. - gFade);
       diffuseColor.rgb = mix(${s(128, 127, 132)} * vec3(.41, .43, .47) * (.72 + .5 * grit.g), tone, gMask); }`,
@@ -139,7 +146,7 @@ ${SHADY}`,
   const slate = patch(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, side: T.DoubleSide, normalMap: rock, normalScale: new T.Vector2(1, 1), envMapIntensity: 0.9 }), "slate", {
     attr: true, head: "vec2 gLean; float gFar; float gGloss; vec2 gAt;\n",
     map: /* glsl */ `{
-      float z = min(vExtra.z, 3.9999), row = floor(vExtra.y + .5) + floor(z * .9999), f = z - floor(z * .9999), x = vExtra.x + .5 * mod(row, 2.), px = fwidth(vExtra.x);
+      float z = min(vExtra.z, 63.9999), row = floor(vExtra.y + .5) + floor(z * .9999), f = z - floor(z * .9999), x = vExtra.x + .5 * mod(row, 2.), px = fwidth(vExtra.x);
       float i = floor(x), c = x - i, id = hash1(vec2(i, row)), id2 = hash1(vec2(i + 31., row * 1.3)); gFar = smoothstep(.25, .8, px);
       vec3 tone = id < .34 ? ${s(13, 37, 138)} : id < .56 ? ${s(9, 28, 118)} : id < .8 ? ${s(21, 50, 152)} : id < .93 ? ${s(38, 74, 172)} : ${s(12, 27, 98)};
       if (vExtra.w > .5 && vExtra.w < 2.5) tone = mix(tone, ${s(13, 36, 136)}, .6); tone *= .7 + .26 * id2; tone = mix(tone, ${s(18, 44, 142)} * .84, gFar * .65);
@@ -147,8 +154,19 @@ ${SHADY}`,
         float k = 2. * i - mod(row, 2.), a = mod(k + row, 12.), b = mod(k - row, 12.); bool on = a < 1.5, off = b < 1.5;
         if (on && off) tone = ${s(206, 178, 122)}; else if (on || off) tone = ${s(36, 76, 172)} * (.85 + .2 * id); else tone *= .66;
       }
-      if (vExtra.w > 2.5 && mod(row, 4.) < .5 && mod(i + (mod(row, 8.) < 3.5 ? 0. : 2.), 4.) < .5) { vec2 d = abs(vec2(c - .5, f - .45)); float star = max(step(d.x, .07) * step(d.y, .42), step(d.y, .1) * step(d.x, .36)); tone = mix(tone, ${s(222, 190, 126)}, star); }
+      if (vExtra.w > 2.5 && vExtra.w < 3.5 && mod(row, 4.) < .5 && mod(i + (mod(row, 8.) < 3.5 ? 0. : 2.), 4.) < .5) { vec2 d = abs(vec2(c - .5, f - .45)); float star = max(step(d.x, .07) * step(d.y, .42), step(d.y, .1) * step(d.x, .36)); tone = mix(tone, ${s(222, 190, 126)}, star); }
       tone = mix(tone, tone * .5 + ${s(112, 140, 206)} * .5, smoothstep(13., 21., vPlace.y) * .85);
+      if (vExtra.w > 5.5) {
+        float age = texture2D(uNoise, vec2(vPlace.x + vPlace.z, vPlace.y) * .13).a;
+        vec3 clay = id < .3 ? ${s(158, 66, 42)} : id < .55 ? ${s(140, 54, 36)} : id < .8 ? ${s(172, 78, 48)} : id < .93 ? ${s(186, 98, 62)} : ${s(112, 44, 34)};
+        clay = mix(clay * (.82 + .3 * id2), ${s(156, 64, 42)}, gFar * .65);
+        if (vExtra.w > 6.5 && vExtra.w < 7.5) {
+          float k = 2. * i - mod(row, 2.), a = mod(k + row, 20.), b = mod(k - row, 20.); bool rim = a < 1.5 || b < 1.5, heart = abs(a - 10.) < 2.5 && abs(b - 10.) < 2.5;
+          if (heart) clay = ${s(34, 104, 98)} * (.8 + .4 * id2); else if (rim) clay = ${s(226, 196, 138)} * (.82 + .3 * id2);
+        }
+        if (vExtra.w > 7.5) clay = mix(${s(74, 138, 120)}, ${s(112, 176, 152)}, age) * (.86 + .2 * id2);
+        tone = clay;
+      }
       float side = min(c, 1. - c), gap = smoothstep(.0, .045 + px, side), lap = smoothstep(1., .72, f);
       tone *= mix(mix(.3, 1., gap) * mix(.62, 1., lap) * (1. + .1 * smoothstep(.12, .0, f)), .84, gFar);
       gLean = (vec2(id, id2) - .5) * vec2(.16, .2) * (1. - gFar); gAt = vec2(id * 9.7, id2 * 4.3); gGloss = id2;
@@ -159,7 +177,7 @@ ${SHADY}`,
       diffuseColor.rgb = mix(diffuseColor.rgb, ${s(118, 116, 104)}, .14 * smoothstep(.6, .82, fine.g) * smoothstep(.45, .65, big.r));
       diffuseColor.rgb *= 1. - .3 * smoothstep(.52, .75, run.g); diffuseColor.rgb *= .85 + .3 * fine.b; }`,
     normal: "{ vec3 m = texture2D(normalMap, vFace * 1.1 + gAt).xyz * 2. - 1.; m.xy = m.xy * .3 * (1. - gFar) + gLean; normal = normalize(tbn * m); }",
-    rough: "roughnessFactor = clamp(roughnessFactor + (gGloss - .6) * .34 + texture2D(uNoise, vFace * .8).g * .2 - .06, .16, .9);",
+    rough: "roughnessFactor = clamp(roughnessFactor + (gGloss - .6) * .34 + texture2D(uNoise, vFace * .8).g * .2 - .06, .16, .9); if (vExtra.w > 5.5) roughnessFactor = max(roughnessFactor, .74);",
   });
 
   const gold = patch(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 1, envMapIntensity: 1.5 }), "gold", {

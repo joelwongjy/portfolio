@@ -9,7 +9,7 @@ const toward = (v: number, to: number, by: number) => (v < to ? Math.min(to, v +
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 export class Motion {
-  v = 0; angle = 0; gone = 0; pedal = 0; wheel = 0; bumped = 0; yaw = 0; held = false; waiting = false;
+  v = 0; angle = 0; gone = 0; pedal = 0; wheel = 0; bumped = 0; yaw = 0; held = false; waiting = false; /** Space is down */ brake = false;
   constructor(public make: Make, public x: number, public z: number, public heading: number) {}
   get reach() { return this.make.half - this.make.wide; }
   centre(x = this.x, z = this.z, h = this.heading): [number, number] { return [x + Math.sin(h) * this.make.mid, z + Math.cos(h) * this.make.mid]; }
@@ -53,22 +53,23 @@ export class Motion {
     let far = 9;
     for (const p of people) {
       if (Math.hypot(p.x - this.x, p.z - this.z) > this.make.half + 10) continue;
-      let last = this.gap(p.x, p.z) - p.r;
+      // somebody who already stands against the side does not hold it: it may go as long as it comes no nearer than that
+      const first = this.gap(p.x, p.z) - p.r, near = first < slack ? Math.max(0.02, first - 0.12) : 9; let last = first;
       for (let s = 0.3; s < far; s += 0.3) {
         const d = s * way, h = this.heading + k * d, m = this.heading + (k * d) / 2, bx = x0 - Math.sin(m) * d, bz = z0 - Math.cos(m) * d, g = this.gap(p.x, p.z, bx - Math.sin(h) * rear, bz - Math.cos(h) * rear, h) - p.r;
-        if (g < slack + s * grow && g < last - 0.004) { far = Math.min(far, s - 0.3); break; }
+        if (g < Math.min(near, slack + s * grow) && g < last - 0.004) { far = Math.min(far, s - 0.3); break; }
         last = g;
       }
     }
     return far;
   }
   step(dt: number, near: Near, more: Solid[], people: Body[]) {
-    const { base, rear, lock, top, pull } = this.make, { pedal } = this;
+    const { base, rear, lock, top, pull } = this.make, pedal = this.brake ? 0 : this.pedal;
     const limit = Math.atan((1.9 * base) / Math.max(0.5, this.v * this.v));
     this.angle = toward(this.angle, clamp(this.wheel * lock, -limit, limit), dt * (Math.abs(this.v) > 3 ? 0.6 : 0.95));
     const way = Math.sign(this.v) || Math.sign(pedal);
     let want = pedal > 0.04 ? pedal * top : pedal < -0.04 ? (this.v > 0.05 ? 0 : pedal * 1.5) : 0;
-    let rate = pedal === 0 || Math.abs(pedal) <= 0.04 ? 0.9 : Math.sign(pedal) !== Math.sign(this.v || pedal) ? 3 : pull * (1 - 0.5 * Math.min(1, Math.abs(this.v) / top));
+    let rate = this.brake ? 5 : pedal === 0 || Math.abs(pedal) <= 0.04 ? 0.9 : Math.sign(pedal) !== Math.sign(this.v || pedal) ? 3 : pull * (1 - 0.5 * Math.min(1, Math.abs(this.v) / top));
     this.waiting = false;
     if (way) {
       const wide = this.clear(people, way, 0.3, 0.03), room = wide < 9 ? this.clear(people, way, 0.07, 0.01) : 9, stop = (d: number) => (d < 9 ? Math.sqrt(2 * 2.4 * Math.max(0, d - 0.35)) : top);
@@ -102,7 +103,12 @@ export class Motion {
       }
       if (!any) break;
     }
-    if (this.held && this.deep(near, more) > Math.max(0.01, before)) { [this.x, this.z, this.heading] = was; this.v = 0; }
+    if (this.held && this.deep(near, more) > Math.max(0.01, before)) {
+      // not that way round: straight on or back without turning, if that takes it no deeper; and out of whatever it already stands in
+      const [x, z] = [was[0] - Math.sin(was[2]) * this.v * dt, was[1] - Math.cos(was[2]) * this.v * dt]; [this.x, this.z, this.heading] = [x, z, was[2]];
+      if (this.deep(near, more) > Math.max(0.01, before + 1e-4)) { [this.x, this.z, this.heading] = was; this.v = 0; }
+      if (before > 0.01) { let worst: Hit | null = null; for (const s of this.around(near, more)) { const h = this.touch(s); if (h && h.depth > (worst?.depth ?? 0)) worst = h; } if (worst) { const by = Math.min(worst.depth, 0.6 * dt), at = [this.x, this.z], d = this.deep(near, more); this.x += worst.nx * by; this.z += worst.nz * by; if (this.deep(near, more) > d + 1e-4) [this.x, this.z] = at; } }
+    }
     this.gone += this.v * dt;
   }
 }

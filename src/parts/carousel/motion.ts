@@ -29,7 +29,8 @@ export class Motion {
       if (!this.ridden && this.idle > (this.seated ? 5 : LOAD)) this.start();
       if (this.running && this.clock > RUN) this.stop();
     }
-    const goal = this.running ? TOP * (0.2 + 0.8 * this.dial) : 0, rate = this.running ? 0.05 : 0.06;
+    // the last fifth of the dial is past what it was built for
+    const wild = Math.max(0, this.dial - 0.8) * 5, goal = this.running ? TOP * (0.2 + 0.8 * Math.min(0.8, this.dial)) + wild * 1.45 : 0, rate = this.running && this.speed <= goal ? 0.05 + wild * 0.2 : Math.max(0.06, this.speed * 0.16);
     this.speed += T.MathUtils.clamp(goal - this.speed, -rate * dt, rate * dt);
     this.angle += this.speed * dt;
   }

@@ -39,14 +39,14 @@ const swirl = (s: Shape, r0: number, r1: number, y: number, n: number, hues: str
   }
 };
 export const bigTable = (q = 1) => shape((s) => {
-  swirl(s, 0.3, BIG, TABLE, 24, ["#43355c", "#7d4a72", "#6f659c", "#5b2c4c"], 1.5, 18);
+  swirl(s, 0.3, BIG, TABLE, 24, ["#1d4854", "#4a8a8a", "#2c6a74", "#7fb0a6"], 1.5, 18);
   s.metal("#777b80", 0.4).turn([[BIG + 0.03, -0.05], [BIG + 0.03, TABLE + 0.004], [BIG - 0.03, TABLE + 0.004]], [0, 0, 0], 96);
-  s.lacquer("#8a4f7e", 0.35).turn([[0.55, TABLE], [0.5, TABLE + 0.06], [0.0001, TABLE + 0.1]], [0, 0, 0], 32);
+  s.lacquer("#c08a3a", 0.35).turn([[0.55, TABLE], [0.5, TABLE + 0.06], [0.0001, TABLE + 0.1]], [0, 0, 0], 32);
 }, q);
 export const smallTable = (q = 1) => shape((s) => {
-  swirl(s, 0.2, SMALL, 0.006, 16, ["#7f76b0", "#4b3a68", "#8a4f7e", "#4b3a68"], -1.3, 14);
+  swirl(s, 0.2, SMALL, 0.006, 16, ["#8fbcb0", "#27606c", "#5d9a98", "#27606c"], -1.3, 14);
   s.metal("#777b80", 0.4).turn([[SMALL + 0.03, 0], [SMALL + 0.03, 0.009], [SMALL - 0.02, 0.009]], [0, 0, 0], 72);
-  s.lacquer("#d8a0c4", 0.35).turn([[0.42, 0.006], [0.38, 0.05], [0.0001, 0.08]], [0, 0, 0], 28);
+  s.lacquer("#e6cf94", 0.35).turn([[0.42, 0.006], [0.38, 0.05], [0.0001, 0.08]], [0, 0, 0], 28);
 }, q);
 
 const wall = smooth([[0.46, 0.1], [0.53, 0.15], [0.7, 0.29], [0.83, 0.5], [0.9, 0.76], [0.94, 1.1]], 60);
@@ -97,13 +97,13 @@ const lantern = (s: Shape, x: number, top: number, z: number, i: number, drop: n
   }, big);
 };
 const bell = (s: Shape, x: number, z: number, high: number) => {
-  const a = Math.atan2(-x, -z), lilac = "#b48ac4";
+  const a = Math.atan2(-x, -z), lilac = "#7d9468";
   s.lacquer(lilac, 0.4).tube([[x, 0, z], [x + 0.05, high * 0.3, z], [x - 0.05, high * 0.65, z + 0.04], [x, high, z]], (f) => 0.085 - 0.035 * f, 9, 16);
   s.lacquer("#8d5fa6", 0.4).tube(Array.from({ length: 40 }, (_, k): V => { const f = k / 39, q = f * 17; return [x + Math.cos(q) * 0.1, f * high * 0.92, z + Math.sin(q) * 0.1]; }), 0.018, 5, 0, false);
   s.at(x, high * 0.7, z, a, () => {
     for (const e of [-1, 1]) {
       s.lacquer(lilac, 0.4).tube([[0, 0, 0], [e * 0.2, 0.3, 0.1], [e * 0.42, 0.28, 0.2], [e * 0.45, 0.1, 0.22]], 0.02, 6, 10);
-      s.glow("#e08fc2", 0.12, 0.35).turn([[0.17, -0.2], [0.13, -0.15], [0.12, -0.02], [0.07, 0.05], [0.0001, 0.07]], [e * 0.45, 0.06, 0.22], 12, { flute: 0.2, count: 6, from: -0.3, to: -0.1 });
+      s.glow("#f0c878", 0.12, 0.35).turn([[0.17, -0.2], [0.13, -0.15], [0.12, -0.02], [0.07, 0.05], [0.0001, 0.07]], [e * 0.45, 0.06, 0.22], 12, { flute: 0.2, count: 6, from: -0.3, to: -0.1 });
     }
   });
 };
@@ -112,9 +112,9 @@ const frond = (s: Shape, x: number, z: number, high: number, c: string, d: strin
   s.at(x, 0, z, a, () => {
     for (const e of [1, -1]) {
       s.lacquer(c, 0.45); let k = [...s.kind];
-      s.sheet((u, v) => { const w = high * 0.2 * Math.sin(Math.PI * Math.min(1, v * 0.96 + 0.04)) ** 0.7 * (1 + 0.18 * Math.sin(v * 26)), sway = 0.16 * high * Math.sin(v * 2.4); return [e * (u - 0.5) * 2 * w + sway, 0.3 + v * high, e * 0.012 - 0.06 * high * v * v]; }, [0, 0, 1, 1], 6, 26, () => k);
+      s.sheet((u, v) => { const w = high * 0.1 * Math.sin(Math.PI * Math.min(1, v * 0.96 + 0.04)) ** 0.7 * (1 + 0.18 * Math.sin(v * 26)), sway = 0.16 * high * Math.sin(v * 2.4); return [e * (u - 0.5) * 2 * w + sway, 0.3 + v * high, e * 0.012 - 0.06 * high * v * v]; }, [0, 0, 1, 1], 6, 26, () => k);
       s.lacquer(d, 0.4); k = [...s.kind];
-      for (let i = 0; i < 6; i++) { const v = 0.14 + i * 0.13, w = high * 0.14 * Math.sin(Math.PI * v); for (const q of [-1, 1]) s.tube([[0.16 * high * Math.sin(v * 2.4), 0.3 + v * high, e * 0.016 - 0.06 * high * v * v], [0.16 * high * Math.sin(v * 2.4) + q * w * 0.7, 0.36 + v * high + w * 0.5, e * 0.016 - 0.06 * high * v * v], [0.16 * high * Math.sin(v * 2.4) + q * w, 0.3 + v * high + w * 0.95, e * 0.016 - 0.06 * high * v * v]], 0.011, 4, 5, false); }
+      for (let i = 0; i < 6; i++) { const v = 0.14 + i * 0.13, w = high * 0.07 * Math.sin(Math.PI * v); for (const q of [-1, 1]) s.tube([[0.16 * high * Math.sin(v * 2.4), 0.3 + v * high, e * 0.016 - 0.06 * high * v * v], [0.16 * high * Math.sin(v * 2.4) + q * w * 0.7, 0.36 + v * high + w * 0.5, e * 0.016 - 0.06 * high * v * v], [0.16 * high * Math.sin(v * 2.4) + q * w, 0.3 + v * high + w * 0.95, e * 0.016 - 0.06 * high * v * v]], 0.011, 4, 5, false); }
       s.tube(Array.from({ length: 12 }, (_, j): V => { const v = j / 12; return [0.16 * high * Math.sin(v * 2.4), 0.3 + v * high, e * 0.016 - 0.06 * high * v * v]; }), 0.018, 5, 0, false);
     }
   });
@@ -132,7 +132,7 @@ export const cupsStill = () => shape((s) => {
   for (const e of [-1, 1]) { const [x, z] = spot(TEA.gate + e * TEA.half * 1.1, 9.0); bell(s, x, z, 2.7); }
   const [gx, gz] = spot(TEA.gate, 9.0);
   s.at(gx, 2.62, gz, TEA.gate, () => {
-    s.lacquer("#6f3a86", 0.4).box([1.7, 0.46, 0.05], [0, 0, 0], 0.012);
+    s.lacquer("#1f5660", 0.4).box([1.7, 0.46, 0.05], [0, 0, 0], 0.012);
     s.printed(0.45).card([0, 0, 0.0265], 1.6, 0.42, SIGNS.cups);
     s.printed(0.45).card([0, 0, -0.0265], 1.6, 0.42, SIGNS.cups, [0, Math.PI, 0]);
   });
@@ -146,9 +146,9 @@ export const cupsStill = () => shape((s) => {
     for (let k = 0; k < many; k++, i++) { const [x, y, z] = w.at((k + 0.6) / (many + 0.2)); lantern(s, x, y, z, i, 0.35 + ((i * 5) % 4) * 0.22); }
   }
   for (const [x, z] of posts.values()) bell(s, x, z, 5.55);
-  [[0.35, 2.2], [0.62, 1.6], [1.3, 2.4], [2.0, 1.8], [2.35, 2.5], [2.9, 1.9], [3.5, 2.3], [4.15, 1.7]].forEach(([a, h], j) => { const [x, z] = spot(a, 9.45); frond(s, x, z, h, ["#b06fc0", "#c98fd0", "#6fa9b8"][j % 3], ["#7c3f94", "#8a4c9e", "#3d7486"][j % 3]); });
+  [[0.35, 2.2], [0.62, 1.6], [1.3, 2.4], [2.0, 1.8], [2.35, 2.5], [2.9, 1.9], [3.5, 2.3], [4.15, 1.7]].forEach(([a, h], j) => { const [x, z] = spot(a, 9.45); frond(s, x, z, h, ["#7f9d58", "#a3b56a", "#5f8a62"][j % 3], ["#54713a", "#71834a", "#3c5f45"][j % 3]); });
   const [dx, dz] = spot(HUT.desk, HUT.at);
-  s.at(dx, 0, dz, HUT.desk, () => cabinet(s, "#6f4a86", "#c58fc4", false));
+  s.at(dx, 0, dz, HUT.desk, () => cabinet(s, "#1f5660", "#8fbcb0", false));
   for (const [x, z] of hutPosts()) s.matt("#7a5638", 0.8, 0.2).tube([[x, 0, z], [x + 0.03, 1.2, z], [x, 2.4, z]], (f) => 0.09 - 0.02 * f, 8, 8);
   const [hx, hz] = spot(HUT.a, HUT.r);
   s.at(hx, 0, hz, HUT.a, () => {

@@ -1,0 +1,8 @@
+// what a frame costs when a district comes near. node tools/flip.mjs z0 z1
+import {chromium} from 'playwright-core';const[,,a='-72',c='-80']=process.argv;const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:2});
+await p.goto('http://localhost:5480/?');await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(9000);
+const cdp=await p.context().newCDPSession(p);await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:200});
+await p.evaluate(z=>{const r=window.game.ctx.ride;Object.assign(r,{x:0,z,heading:0,speed:0});r.dial=1},+a);await p.waitForTimeout(3000);await cdp.send('Profiler.start');
+const f=await p.evaluate(z=>new Promise(d=>{const r=window.game.ctx.ride,out=[];let l=performance.now(),n=0;const t=q=>{out.push(+(q-l).toFixed(0));l=q;if(n++===30)r.z=z;n<90?requestAnimationFrame(t):d(out)};requestAnimationFrame(t)}),+c);console.log(f.join(' '));
+const{profile}=await cdp.send('Profiler.stop');const self=new Map(),by=new Map(profile.nodes.map(n=>[n.id,n]));const dt=profile.timeDeltas;let tot=0;const tm=new Map();profile.samples.forEach((s,i)=>tm.set(s,(tm.get(s)||0)+dt[i]));for(const[id,t]of tm){const n=by.get(id),k=n.callFrame.functionName+' '+n.callFrame.url.split('/').slice(-3).join('/').split('?')[0]+':'+n.callFrame.lineNumber;self.set(k,(self.get(k)||0)+t)}
+console.log([...self].sort((x,y)=>y[1]-x[1]).slice(0,14).map(([k,t])=>(t/1000).toFixed(1)+' '+k).join('\n'));await b.close();

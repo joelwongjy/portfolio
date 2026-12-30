@@ -35,6 +35,26 @@ const letter = (g: Pen, kind: string, x: number, h: number): number => {
     arch(x + s * 0.8, w - s * 0.8, h * 0.2, h * 0.55); arch(x + w - s * 0.2, w - s * 0.8, h * 0.2, h * 0.55);
     ink(); return w * 2 - s;
   }
+  if (kind === "I") { stem(x, 0, h); foot(x); ink(); return s * 1.5; }
+  if (kind === "N" || kind === "A") {
+    const w = h * 0.46;
+    if (kind === "N") stem(x, 0, h); else stem(x, 0, h * 0.62);
+    stem(x + w - s, 0, h * 0.6); foot(x); foot(x + w - s); arch(kind === "N" ? x + s * 0.8 : x, kind === "N" ? w - s * 0.8 : w, h * 0.2, h * 0.55);
+    if (kind === "A") { p.rect(x + s * 0.5, -h * 0.46, w - s, thin * 1.6); next(); }
+    ink(); return w * 1.06;
+  }
+  if (kind === "D") {
+    const w = h * 0.54;
+    p.moveTo(x, 0); p.lineTo(x, -h); p.lineTo(x + w * 0.4, -h); p.bezierCurveTo(x + w * 1.2, -h, x + w * 1.2, 0, x + w * 0.4, 0); p.closePath();
+    p.moveTo(x + s, -thin); p.lineTo(x + s, -(h - thin)); p.lineTo(x + w * 0.42, -(h - thin)); p.bezierCurveTo(x + w * 0.86, -(h - thin), x + w * 0.86, -thin, x + w * 0.42, -thin); p.closePath();
+    g.fill(p, "evenodd"); return w * 1.06;
+  }
+  if (kind === "E") {
+    const w = h * 0.52, r = w / 2;
+    p.ellipse(x + r, -h / 2, r, h * 0.515, 0, -0.75, 0.75, true); p.ellipse(x + r * 1.06, -h / 2, r - s * 0.98, h * 0.515 - thin * 1.5, 0, 0.75, -0.75); p.closePath(); next();
+    p.rect(x + s * 0.8, -h * 0.55, w * 0.62, thin * 1.7);
+    ink(); return w * 1.02;
+  }
   if (kind === "R") {
     const w = h * 0.52;
     stem(x, 0, h); foot(x);
@@ -47,7 +67,7 @@ const letter = (g: Pen, kind: string, x: number, h: number): number => {
   stem(0, 0, h); stem(w - s, 0, h * 0.6); stem(2 * (w - s * 0.5) - s, 0, h * 0.6); arch(s * 0.8, w - s * 0.8, h * 0.2, h * 0.55); arch(w - s * 0.2, w - s * 0.8, h * 0.2, h * 0.55); foot(0); foot(2 * (w - s * 0.5) - s);
   ink(); g.restore(); return w * 2 - s;
 };
-const WORD = "TOMORROW", GAP = 0.1;
+const WORD = "MERIDIAN", GAP = 0.1;
 const word = (g: Pen, h: number) => { let x = 0; for (const c of WORD) x += letter(g, c, x, h) + h * GAP; return x; };
 
 const art = () => {
@@ -68,9 +88,9 @@ const art = () => {
     path(() => pts.forEach((q, j) => (j ? g.lineTo(...q) : g.moveTo(...q))), 4);
     path(() => g.arc(x + sx * 7, y, 7, 0, 7), 4);
   }
-  const probe = document.createElement("canvas").getContext("2d")!, lean = 0.24, share = word(probe, 100) / 100 - GAP + lean, h = (W * 0.78) / share;
+  const probe = document.createElement("canvas").getContext("2d")!, lean = 0.24, share = word(probe, 100) / 100 - GAP + lean, h = Math.min((W * 0.78) / share, SIGN * 0.62);
   for (const [dx, dy, col] of [[7, 9, "rgba(40,44,48,.42)"], [3, 4, "#11161a"], [0, 0, "#262e33"]] as [number, number, string][]) {
-    g.save(); g.translate(W * 0.09 + dx, SIGN / 2 + h / 2 + dy); g.transform(1, 0, -lean, 1, 0, 0); g.fillStyle = col; word(g, h); g.restore();
+    g.save(); g.translate((W - share * h) / 2 + dx, SIGN / 2 + h / 2 + dy); g.transform(1, 0, -lean, 1, 0, 0); g.fillStyle = col; word(g, h); g.restore();
   }
   const haze = g.createLinearGradient(0, 0, 0, SIGN); haze.addColorStop(0, "rgba(88,80,64,.2)"); haze.addColorStop(0.25, "rgba(88,80,64,0)"); haze.addColorStop(1, "rgba(88,80,64,.14)"); g.fillStyle = haze; g.fillRect(0, 0, W, SIGN);
   for (let i = 0; i < 60; i++) { const x = r() * W, l = 40 + r() * 200; const f = g.createLinearGradient(0, 0, 0, l); f.addColorStop(0, "rgba(70,62,48,.2)"); f.addColorStop(1, "rgba(70,62,48,0)"); g.fillStyle = f; g.fillRect(x, 0, 2 + r() * 7, l); }

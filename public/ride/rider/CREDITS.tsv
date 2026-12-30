@@ -1,0 +1,5 @@
+ride/rider/rider.bin, rider-phone.bin (body)	MakeHuman base mesh, rig, weights and body targets	MakeHuman / MPFB team	CC0 1.0	https://github.com/makehumancommunity/mpfb2
+ride/rider/skin*.webp	young_asian_male and young_caucasian_male skins, regraded	MakeHuman team	CC0 1.0	https://github.com/makehumancommunity/makehuman-assets
+ride/rider/skin*.webp (hands)	middleage_asian_male and old_asian_male skins, regraded	MakeHuman team	CC0 1.0	https://github.com/makehumancommunity/makehuman-assets
+ride/rider/skin_n*.webp (hands)	Aksel skin normal map, reworked	Mindfront	CC0 1.0	http://www.makehumancommunity.org/node/850
+ride/rider/rider.bin, print*.webp, seams*.webp, detail*.webp, strand.webp	Rider clothes, cap, sunglasses, hair, sneakers, leaf print and surface patterns	Own work	Own work	tools/ride-rider

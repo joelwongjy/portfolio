@@ -23,6 +23,7 @@ Use Node.js 22 or later.
 | Get on, get off, use | E | Y |
 | Run, then sprint | hold Shift | A |
 | Jump, climb | Space | X |
+| Brake, when driving | Space | left trigger |
 | Crouch | C | left stick click |
 | Phone: map, camera, photos, time of day | P | d-pad up |
 | Change view | V | back |

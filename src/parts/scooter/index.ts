@@ -7,6 +7,7 @@ import { makeLoot } from "./loot";
 import { atlas, cloth, grained, legs, skin } from "./mats";
 import rig from "./rig.json";
 import { buildShell, lacquer } from "./shell";
+import { block, DAYLIGHT } from "../light/low";
 
 const BACK = 0.37, RAKE = 0.12;
 const v = (a: number[]) => new T.Vector3(a[0], a[1], a[2]);
@@ -143,6 +144,21 @@ export const build: Build = async (ctx: Ctx) => {
     m.bind(arms[i].skeleton, new T.Matrix4());
     return m;
   });
+
+  // the dark under it: the floor board keeps the sky off the ground, and where a tyre stands no light gets in at all. Half as strong where the sun lies.
+  const under = new T.Mesh(new T.PlaneGeometry(2.6, 3.2).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+    uniforms: { ...block }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+    blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.SrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
+    vertexShader: `varying vec2 v, away; varying float k; ${ctx.low ? "" : DAYLIGHT} void main() { v = position.xz; away = vec2(0.0); vec4 p = modelMatrix * vec4(position, 1.0); k = 0.75; ${ctx.low ? "" : "daylight(p.xyz + vec3(0.0, 0.6, 0.0), vec3(0.0, 1.0, 0.0)); k = 1.0 - 0.45 * smoothstep(0.2, 0.8, daySun); away = -(transpose(mat3(modelMatrix)) * vec3(dayLean.x, 0.0, dayLean.z)).xz * 1.5 * (1.0 - smoothstep(0.2, 0.7, daySun));"} gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `varying vec2 v, away; varying float k;
+      float slab(vec2 p, vec2 b, float h) { vec4 e = vec4(b + p, b - p); e = 0.5 + 0.5 * e / sqrt(e * e + h * h); return max(e.x + e.z - 1.0, 0.0) * max(e.y + e.w - 1.0, 0.0); }
+      void main() {
+        float open = 1.0 - 0.78 * slab(v - vec2(0.0, ${(-0.37 + BACK).toFixed(3)}), vec2(0.23, 0.46), 0.13);
+        float lean = min(length(away), 0.8); if (lean > 0.02) open *= 1.0 - 0.75 * lean * slab(v - away / length(away) * (0.2 + 0.55 * lean), vec2(0.3, 0.52), 0.34);     // in shade it stands between the ground and the open side
+        for (int i = 0; i < 4; i++) { vec2 d = v - vec2(i % 2 == 0 ? -0.245 : 0.245, (i < 2 ? -0.8 : 0.06) + ${BACK.toFixed(3)}); float x = length(max(abs(d) - vec2(0.022, 0.012), 0.0)); open *= (1.0 - 0.85 * exp(-x * x / 0.0005)) * (1.0 - 0.42 * exp(-x * x / 0.006)); }
+        vec2 rim = smoothstep(vec2(1.29, 1.59), vec2(0.8, 1.1), abs(v)); gl_FragColor = vec4(vec3(mix(1.0, open, k * rim.x * rim.y)), 1.0); }`,
+  }));
+  under.name = "under"; under.position.y = 0.008; under.renderOrder = 1; under.raycast = () => {}; group.add(under);
 
   const eye = new T.Object3D();
   eye.name = "eye";

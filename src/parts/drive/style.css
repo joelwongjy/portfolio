@@ -47,6 +47,13 @@
 #ui .pace b{font-size:48px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 #ui:has(.prints a:not(.old)) .pace,#ui:has(.print:not(.away)) .prints{opacity:0}
 #ui:has(.start:not(.gone),.print:not(.away),.map:not(.away)) .snap{visibility:hidden}
+#ui .gauge{position:absolute;left:var(--left);bottom:calc(var(--foot) - 4px);width:132px;text-align:center;font-size:15px;font-weight:600;line-height:1;text-shadow:var(--lift);opacity:0;pointer-events:none;transition:opacity .4s ease}
+#ui .gauge.on{opacity:1}
+#ui .gauge svg{display:block;width:132px;margin-bottom:6px;filter:drop-shadow(0 0 5px #0b0d1299)}
+#ui .gauge path{fill:none;stroke:var(--cream);stroke-width:7}
+#ui .gauge .red{stroke:#e2402f;stroke-width:11}
+#ui .gauge .pin{stroke:var(--cream);stroke-width:3.5;stroke-linecap:round;transition:transform .12s linear}
+#ui .gauge.hot span{color:#ffc2b6}
 #ui .shade{position:absolute;inset:0;display:grid;place-items:center;background:#000;font-size:clamp(44px,8vw,96px);font-weight:700;line-height:1;letter-spacing:-.035em;opacity:0;pointer-events:none;transition:opacity .5s ease}
 
 .print,.map{position:absolute;inset:0;animation:rise .4s cubic-bezier(.2,.8,.25,1)}
@@ -222,3 +229,8 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radiu
   .print,.map,.print .sheet>*,.map.over .plan{animation:none}
   .print.away,.map.away,#ui .cue,#ui .note,#ui .deck,#ui .tips::before,#ui .pace,#ui .shade{transition:none}
 }
+
+.tools { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 42%; display: none; flex-direction: column; gap: 10px; }
+.tools.on { display: flex; }
+.tools button { pointer-events: auto; min-width: 74px; padding: 11px 12px; border: 0; border-radius: 999px; background: #0f141ab3; color: #fff; font: 600 14px/1 inherit; font-family: inherit; }
+.tools button:active { background: #0f141ae6; }

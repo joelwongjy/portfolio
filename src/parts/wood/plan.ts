@@ -98,5 +98,10 @@ export const plan = async (trees: Stock, beds: Record<string, Bed>, height: (x: 
   if (pace.due()) await pace.rest(); belt(76, 112, -386, -322, 0.9, (x, z, half) => clear(x, z, half) && station(x, z, half * 0.6));
   if (pace.due()) await pace.rest(); belt(70, 82, -322, -284, 0.55, (x, z, half) => woods[5].has(x, z) && clear(x, z, half * 0.4) && station(x, z, half * 0.6));
   if (pace.due()) await pace.rest(); belt(-52, -44, -380, -358, 0.8, clear);
-  return { tall, low, cards, solids, mulch, lawn };
+  // the strip between the last kerb and the railing (-44…-30, -350) let a scooter out behind the park: grown shut with a hedge, and so is the slit beside the gate post
+  for (const [size, p] of [[1.15, [[-44.2, -350], [-41.5, -348.95], [-37, -348.8], [-33.2, -349.3], [-30.4, -350.6]]], [0.8, [[-54.75, -338.3], [-54.3, -337.3]]]] as [number, P[]][]) walk(p, HEDGE * size * 0.8, (x, z, yaw) => piece("hedge", x, z, yaw, size));
+  // nobody laid ground beside the petrol cars' platform nor along the lagoon path: the sky showed through
+  const verge = new Turf();
+  for (const p of [[[201.4, -317.4], [253.4, -317.4], [253.4, -309.6], [201.4, -309.6]], [[247.6, -309.7], [253.4, -309.7], [253.4, -238], [247.6, -238]]] as P[][]) verge.add(new Area(p), 2, () => -0.12, 0.02);
+  return { tall, low, cards, solids, mulch, lawn, verge };
 };

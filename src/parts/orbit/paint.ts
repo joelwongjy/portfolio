@@ -54,12 +54,6 @@ export const paint = (ctx: Ctx) => {
   return m;
 };
 
-export const netting = (ctx: Ctx) => {
-  const m = new T.MeshStandardMaterial({ color: "#8a7060", roughness: 0.6, metalness: 0.3, transparent: true, opacity: 0.52, side: T.DoubleSide, depthWrite: false });
-  m.name = ctx.low ? "netting-low" : "netting";
-  return m;
-};
-
 export const close = (ctx: Ctx, print: T.Texture, road = false) => {
   const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 1 }), wear = ctx.tex("orbit/wear.webp"), grain = ctx.tex("scooter/grain.webp");
   m.onBeforeCompile = (s) => {

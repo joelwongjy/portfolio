@@ -125,21 +125,23 @@ export const street = (k: Kit, fine: boolean) => {
   f(M[2], M[3], { h: 4.4, col: rgb("#7f8a78"), trim: rgb("#e2d8c0"), low: "w", top: "none" });
   f(M[3], M[4], { h: 4.4, col: rgb("#7f8a78"), trim: rgb("#e2d8c0"), low: "wd", top: "gable", rise: 1.7, name: "MAPS & CHARTS", font: "goudy", ink: C.dark });
   wall(k, [M[0], M[1]], 4.6, rgb("#9c7b4d")); wall(k, M.slice(4, 8), 4.6, rgb("#7f8a78")); wall(k, M.slice(8, 11), 5.4, rgb("#7e4032"));
-  f(M[7], M[8], { h: 4.6, col: rgb("#7e4032"), trim: rgb("#e6d6b4"), low: "sDs", top: "curve", rise: 2.3, name: "PIONEER", sub: "GENERAL MERCHANDISE", font: "circus", plate: rgb("#21403d"), ink: rgb("#efcf85"), porch: 1.45 });
-  f(M[10], M[11], { h: 4.8, col: rgb("#a5875a"), trim: rgb("#3c4a3a"), low: "sDs", top: "flat", rise: 1.6, name: "BONANZA OUTFITTERS", font: "bevan", plate: rgb("#3c4a3a"), ink: rgb("#efd08a"), porch: 1.7 });
+  f(M[7], M[8], { h: 4.6, col: rgb("#7e4032"), trim: rgb("#e6d6b4"), low: "sDs", top: "curve", rise: 2.3, name: "DROVERS", sub: "GENERAL MERCHANDISE", font: "circus", plate: rgb("#21403d"), ink: rgb("#efcf85"), porch: 1.45 });
+  f(M[10], M[11], { h: 4.8, col: rgb("#a5875a"), trim: rgb("#3c4a3a"), low: "sDs", top: "flat", rise: 1.6, name: "PRAIRIE OUTFITTERS", font: "bevan", plate: rgb("#3c4a3a"), ink: rgb("#efd08a"), porch: 1.7 });
   f(M[11], M[12], { h: 4.2, col: rgb("#5f7a7c"), trim: rgb("#e2d5b8"), low: "wdw", top: "step", rise: 1.9, name: "HATS & BOOTS", font: "circus", plate: rgb("#7a2f22"), ink: rgb("#f2dca6"), porch: 1.7 });
   wall(k, [M[12], M[13]], 6.6, rgb("#a9795a")); wall(k, [M[14], M[15]], 6.6, white);
   f(M[13], M[14], { h: 6.6, col: rgb("#a9795a"), trim: rgb("#ead9b7"), low: "wdsw", up: "uuuu", top: "flat", rise: 1.1, name: "COTTONWOOD HOUSE", sub: "ROOMS * MEALS * BATHS".replace(/\*/g, "-"), font: "goudy", plate: rgb("#3a2b24"), ink: rgb("#e6c885"), porch: 1.75, roof: "deck" });
-  f(S[0], S[1], { ...W, low: "wwbww", up: "uuUuu", top: "curve", rise: 2.0, name: "THE GOLDEN HORSESHOE", sub: "SALOON - SONG - SARSAPARILLA", font: "circus", plate: rgb("#e9dfc6"), ink: rgb("#8f5d16"), porch: 1.85, roof: "deck" });
-  f(S[1], S[2], { ...W, low: "wbw", up: "uUu", top: "flat", rise: 1.3, name: "THE GOLDEN HORSESHOE", font: "circus", plate: rgb("#e9dfc6"), ink: rgb("#8f5d16"), porch: 1.85, roof: "deck" });
+  f(S[0], S[1], { ...W, low: "wwbww", up: "uuUuu", top: "curve", rise: 2.0, name: "THE GILDED STIRRUP", sub: "SALOON - SONG - SARSAPARILLA", font: "circus", plate: rgb("#e9dfc6"), ink: rgb("#8f5d16"), porch: 1.85, roof: "deck" });
+  f(S[1], S[2], { ...W, low: "wbw", up: "uUu", top: "flat", rise: 1.3, name: "THE GILDED STIRRUP", font: "circus", plate: rgb("#e9dfc6"), ink: rgb("#8f5d16"), porch: 1.85, roof: "deck" });
   f(S[2], S[3], { ...W, low: "wwdw", up: "uuUu", top: "flat", rise: 1.3, porch: 1.85, roof: "deck" });
-  wall(k, [S[3], S[4]], 7, white); wall(k, REAR, 5.2, rgb("#8d7a64"));
+  wall(k, [S[3], S[4]], 7, white); wall(k, REAR.slice(0, 2), 5.2, rgb("#8d7a64")); wall(k, REAR.slice(2, 4), 5.2, rgb("#8d7a64")); wall(k, REAR.slice(4), 5.2, rgb("#8d7a64"));
+  f(REAR[1], REAR[2], { h: 5.2, col: rgb("#6f7f6c"), trim: rgb("#e6dcc2"), low: "wsDsw", top: "step", rise: 1.7, name: "STEAMBOAT SUPPLY CO.", sub: "ROPE - LAMPS - TIN WARE", font: "bevan", plate: rgb("#2c3a42"), ink: rgb("#efd08a"), porch: 1.6 });
+  f(REAR[3], REAR[4], { h: 5.2, col: rgb("#a06a48"), trim: rgb("#e6d6b4"), low: "sdws", top: "curve", rise: 1.9, name: "PRALINES", sub: "MADE THIS MORNING", font: "circus", plate: rgb("#4d2430"), ink: rgb("#f0d9a2") });
   for (const [i, sg] of [[1, 1], [2, 1]]) { const c = S[i], n = (a: V2, b: V2): V2 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }, p = n(S[i - 1], c), q = n(c, S[i + 1]), d = 1.85, t = 1 + p[0] * q[0] + p[1] * q[1], A: V3 = [c[0] + p[0] * d, 0, c[1] + p[1] * d], B: V3 = [c[0] + ((p[0] + q[0]) / t) * d, 0, c[1] + ((p[1] + q[1]) / t) * d], D: V3 = [c[0] + q[0] * d, 0, c[1] + q[1] * d]; if (!sg) continue;
     for (const [y, up] of [[3.65, true], [3.52, false], [0.034, true]] as [number, boolean][]) { const o: V3 = [c[0], y, c[1]], l = [A, B, D].map((v) => [v[0], y, v[2]] as V3); if (up) k.quad("floor", o, l[2], l[1], l[0], C.deck); else k.quad("floor", o, l[0], l[1], l[2], C.cream); }
     for (const [u, v] of [[A, B], [B, D]]) place(k, [u[0], u[2]], [v[0], v[2]], (L) => { k.outside = true; k.box("paint", 0, L, 3.43, 3.71, -0.1, 0.1, W.trim); if (fine) rail(k, 0, L, 3.67, 0, W.trim); else k.box("paint", 0, L, 4.3, 4.47, -0.05, 0.05, W.trim); }); }
   if (fine) for (const [i, L] of [[0, 13.4], [1, 9.25], [2, 10.27]]) place(k, S[i], S[i + 1], () => { k.outside = true; k.box("paint", 0, L, 6.72, 6.8, 0, 0.09, C.gold, { b: 0.01 }); k.box("paint", 0, L, 6.92, 6.97, 0, 0.06, C.gold, { b: 0.01 }); k.box("paint", 0, L, 3.6, 3.65, 1.95, 1.97, C.gold, { b: 0 }); k.box("paint", 0, L, 3.46, 3.49, 1.95, 1.97, C.gold, { b: 0 }); });
   const T = TRADE;
-  f(T[0], T[1], { h: 4, col: rgb("#7c5d40"), trim: rgb("#3b2a20"), low: "sds", top: "flat", rise: 1.4, name: "WESTWARD HO TRADING CO.", font: "bevan", plate: rgb("#2f4a4a"), ink: rgb("#efd08a"), porch: 1.75 });
+  f(T[0], T[1], { h: 4, col: rgb("#7c5d40"), trim: rgb("#3b2a20"), low: "sds", top: "flat", rise: 1.4, name: "LONG TRAIL TRADING CO.", font: "bevan", plate: rgb("#2f4a4a"), ink: rgb("#efd08a"), porch: 1.75 });
   f(T[1], T[2], { h: 4, col: rgb("#7c5d40"), trim: rgb("#3b2a20"), low: "wsw", top: "gable", rise: 1.9, porch: 1.3 });
   gallery(k, fine); wall(k, T.slice(2), 4.6, rgb("#7c5d40")); wall(k, RANGE.slice(0, 10), 4.6, rgb("#8d7a64"));
   const ridge = (p: V2, q: V2, y: number, back: number, rise: number) => place(k, p, q, (L) => {

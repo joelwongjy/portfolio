@@ -8,6 +8,7 @@ import { looks } from "../hub/look";
 import { finish } from "../hub/mesh";
 import { materials as shared } from "../hub/shade";
 import { height, surface } from "./ground";
+import { murals } from "./mural";
 import { furnish } from "./place";
 import { materials } from "./shade";
 
@@ -41,7 +42,7 @@ export const build: Build = async (ctx) => {
     distant(g, items[i].filter((q) => seen(q.x, q.z)).flatMap((q) => { const [a, b] = q.levels[2]; return Array.from(all.subarray(a + starts[2], a + starts[2] + b)); }), l.ware, "far-ware");
     add("ware", g, l.ware);
   });
-  add("print", print.build(), l.print);
+  add("print", print.build(), l.print); near.add(murals());
   const last = new T.Vector2(1e9, 0), detail = (x: number, z: number) => { if (Math.hypot(last.x - x, last.y - z) < 0.75) return; last.set(x, z); for (const p of pickers) p.pick(x, z); };
   detail(60, -160);
   return { group, height, surface, solids, update() { if (near.visible) detail(ctx.camera.position.x, ctx.camera.position.z); } };

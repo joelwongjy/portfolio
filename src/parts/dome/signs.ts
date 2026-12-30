@@ -72,7 +72,7 @@ export const signs = () => {
     g.shadowColor = hot; g.shadowBlur = 16; g.strokeStyle = hot; g.stroke(); g.shadowBlur = 0;
     g.lineWidth = line - 11; g.strokeStyle = body; g.stroke();
   };
-  word(g, "SPACE MOUNTAIN", 1024, 270, 168, 92, 46, 40, outline("#ff8a4c", "#3a1d1e", 40));
+  word(g, "STARLIGHT DOME", 1024, 270, 168, 92, 46, 40, outline("#ff7a3c", "#fff3da", 42));
   g.restore();
   const dusk = g.createLinearGradient(0, 354, 0, 1024);
   dusk.addColorStop(0, "#1b2030"); dusk.addColorStop(1, "#10131f");
@@ -84,7 +84,7 @@ export const signs = () => {
     g.beginPath(); g.roundRect(x - s / 2, y - s * 0.375, s, s * 0.75, s * 0.16); g.fill();
   }
   g.globalAlpha = 1;
-  word(g, "MAGIC EYE", 1024, 482, 166, 108, 46, 36, () => { g.strokeStyle = "#f2efe6"; g.stroke(); });
+  word(g, "WIDE LENS", 1024, 482, 166, 108, 46, 36, () => { g.strokeStyle = "#f2efe6"; g.stroke(); });
   word(g, "THEATER", 1024, 734, 166, 108, 46, 36, () => { g.strokeStyle = "#e7ae4c"; g.stroke(); });
   poster(g, FACE.one, 0); poster(g, FACE.two, 1); room(g, FACE.room);
   const t = new T.CanvasTexture(c);

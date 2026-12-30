@@ -6,6 +6,9 @@ import { hour, setHour, type Hour } from "../../core/hour";
 import { motion } from "../../core/motion";
 import type { Build, Ctx } from "../../core/types";
 import { DENSITY, lean } from "../../warm";
+import { LOOK } from "../../core/look";
+import { LOW } from "../../core/low";
+import { loadBlock } from "./low";
 import { keen } from "./keen";
 import { thinner } from "./thin";
 import { LOOP, spotAt } from "../track/loop";
@@ -26,7 +29,9 @@ export const build: Build = async (ctx: Ctx) => {
   const { renderer, scene, camera, low, calm } = ctx;
   const query = new URLSearchParams(location.search);
   const glow = glowMap();
-  patchChunks({ still: stillFit.space, moving: fineFit.space, wide: wideFit.space, park: parkFit.space, step: parkStep, next: nextFit.space, nextStep }, low, glow.shared);
+  const baked = !LOW && !LOOK && !low && !query.has("formula");     // light traced ahead of time (tools/low), ?formula for the old way
+  if (LOW || baked) await loadBlock(ctx);
+  patchChunks({ still: stillFit.space, moving: fineFit.space, wide: wideFit.space, park: parkFit.space, step: parkStep, next: nextFit.space, nextStep }, low, glow.shared, baked);
   renderer.shadowMap.type = T.BasicShadowMap;
   renderer.toneMapping = T.NoToneMapping;
   renderer.info.autoReset = false;
@@ -38,7 +43,7 @@ export const build: Build = async (ctx: Ctx) => {
   group.add(sky);
   const shadows = buildShadows(ctx, group);
   const pack = ctx.tex("light/pack.webp");
-  const far = farMaterial(pack);
+  const far = farMaterial(pack, ctx.tex("grove/Grass001_color.webp"));
   const land = new Kit();
   buildHorizon(land);
   const horizon = new T.Mesh(land.geometry(), far);
@@ -134,7 +139,7 @@ export const build: Build = async (ctx: Ctx) => {
     }
   };
   const asked = ["day", "dusk", "night"].indexOf(query.get("hour") ?? "");
-  if (asked > 0) { hour.goal = asked as Hour; glow.light(low); setHour(asked); paint(); }
+  if (asked > 0) { hour.goal = asked as Hour; if (!baked) glow.light(low); setHour(asked); paint(); }
   let easy = 0, midway = false;
   const turn = (dt: number) => {
     if (hour.at === hour.goal) return;
@@ -145,11 +150,12 @@ export const build: Build = async (ctx: Ctx) => {
     if (hour.at === hour.goal || (half && !midway)) { job = capture(); easy = 1; }
     midway = half && hour.at !== hour.goal;
   };
-  const post = buildPost(ctx), thin = thinner(renderer);
+  const post = buildPost(ctx, shadows.lights), thin = thinner(renderer);
   let sorting: Generator<void, void> | null = null;
   const still = query.has("still");
-  let level = 0, dirty = true, fresh = 0, lastTouch = 0, slow = 0, span = 0, frames = 0, lastFrame = 0, quick = 0, drops = 0, topDrops = 0, settledAt = 0, bumps = 0, trial = 0, tries = 0, holdOn = 0, moved = 0, patience = 15000, gpu = 0, drawn = { calls: 0, triangles: 0 }, shrunk = false;
+  let late = 0, level = 0, dirty = true, fresh = 0, lastTouch = 0, slow = 0, span = 0, frames = 0, lastFrame = 0, quick = 0, drops = 0, topDrops = 0, settledAt = 0, bumps = 0, trial = 0, tries = 0, holdOn = 0, moved = 0, patience = 15000, gpu = 0, drawn = { calls: 0, triangles: 0 }, shrunk = false;
   const fell = LADDER.map(() => 0);
+  let split = false, pair = query.get("pair") !== "0";     // a picture over two refreshes (post.begin), ?pair=0 draws a whole one at every refresh
   const settled = () => Boolean(document.documentElement.dataset.whole);
   const area = () => innerWidth * innerHeight, fit = () => (post.blend && !still ? Math.sqrt(OUTPUT / area()) : 9);
   const share = () => { const r = renderer.getPixelRatio(), k = DENSITY[level] * (still ? 1 : Math.min(1, Math.sqrt(1.95e6 / area()))); return post.blend ? Math.min(1, ((settled() || still ? 1 : 0.88) * k) / r) : LADDER[level][0]; };
@@ -180,20 +186,22 @@ export const build: Build = async (ctx: Ctx) => {
     if (gap > 60 && bumps < 2) { bumps++; return; }
     span += Math.min(gap, 300);
     frames++;
-    if (span < 1000) return;
+    late = gap > 25 && gap < 60 ? late + 1 : Math.max(0, late - 1);     // a run of late pictures is felt at once: no waiting for the second to be over
+    if (span < 1000 && !(late >= 7 && frames >= 7)) return;
+    late = 0;
     const avg = span / frames;
     span = frames = bumps = 0;
-    const tooSlow = avg > (low ? 30 : post.blend ? 18.1 : 20.0);
-    const fastEnough = avg < (post.blend ? 17.4 : 17.8);
+    const tooSlow = avg > (low ? 30 : post.blend ? 17.5 : 20.0);
+    const fastEnough = avg < (post.blend ? 17.0 : 17.8);
     slow = tooSlow ? slow + 1 : 0;
     quick = fastEnough ? quick + 1 : Math.max(0, quick - (tooSlow ? 3 : 1));
     if (post.blend && now - moved > 60000) { moved = now; fell.forEach((v, i) => { fell[i] = Math.max(0, v - 1); }); topDrops = Math.min(topDrops, 1); }
     if (trial && ++tries >= 4) {
-      const idle = level === LADDER.length - 1 && avg > trial * 1.02;
+      const idle = level > 0 && avg > trial * 0.93;     // blurring the picture did not make it faster: something else is slow, so it gets its sharpness back
       trial = 0;
       if (idle) { patience = Math.min(patience * 2, 240000); holdOn = now + patience; slow = quick = 0; moved = now; fell[level - 1]--; go(level - 1); return; }
     }
-    if (slow >= (avg > 23 ? 1 : 2) && level < LADDER.length - 1 && now > holdOn) {
+    if (slow >= (avg > 23 ? 1 : 2) && level < LADDER.length - 1 && now > holdOn && (!trial || (avg > 20 && avg < trial * 0.97))) {
       if (level === 0) topDrops++;
       drops++;
       fell[level]++;
@@ -247,7 +255,7 @@ export const build: Build = async (ctx: Ctx) => {
     gauge: post.gauge,
     fit,
     clock: hour,
-    hour: (to: Hour) => { glow.light(low); hour.goal = to; },
+    hour: (to: Hour) => { if (!baked) glow.light(low); hour.goal = to; },
     aim: () => renderer.setRenderTarget(post.hdr),
     async greet(o: T.Object3D) {
       const all: T.Object3D[] = [], meshes: T.Object3D[] = [], seen = new Set<string>();
@@ -347,10 +355,17 @@ export const build: Build = async (ctx: Ctx) => {
       if (timer && q) gl.beginQuery(timer.TIME_ELAPSED_EXT, q);
       cave.settle();
       for (const take of shots.splice(0)) take();
-      drawn = post.render(dt);
+      if (!(split && pair && post.blend && !still && !first)) post.drop();
+      drawn = split && pair && post.blend && !still && !first ? post.begin(dt) : post.render(dt);
+      split = false;
       if (timer && q) { gl.endQuery(timer.TIME_ELAPSED_EXT); pending.push(q); }
       if (timer && pending[0] && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) { const ms = gl.getQueryParameter(pending[0], gl.QUERY_RESULT) / 1e6; gpu = gpu ? gpu * 0.9 + ms * 0.1 : ms; gl.deleteQuery(pending.shift()!); }
     },
+    // the second half of a picture begun at the last refresh (see post.begin)
+    get waiting() { return post.waiting; },
+    split() { split = true; },     // only the running game asks for halves: a single step always draws a whole picture
+    finish() { watch(performance.now()); renderer.info.autoReset = false; post.finish(); },
+    pair: { get: () => pair, set: (on: boolean) => { pair = on; } },
     quality: { get: () => level, set: (n: number) => { slow = -1; trial = 0; go(Math.max(0, Math.min(LADDER.length - 1, Math.round(n)))); }, levels: LADDER.length },
     thin: thin.state,
     stats: () => ({ level, scale: share(), ao: LADDER[level][1] || post.blend, gpu, ...drawn, calm }),

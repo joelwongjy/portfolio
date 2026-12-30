@@ -30,12 +30,12 @@ const wound = (p: P[]) => p.reduce((s, [x, z], i) => { const [a, b] = p[(i + 1) 
 
 export const buildLamps = (low: boolean) => {
   const N = low ? 512 : 1024, cell = GLOW.w / N, sum = new Float32Array(N * N * 4);
-  const put = (x: number, z: number, power: number, cool: number, reach: number) => {
+  const put = (x: number, z: number, power: number, cool: number, reach: number, near = 9) => {
     const cx = (x - GLOW.x) / cell, cz = (z - GLOW.z) / cell, r = reach / cell;
     for (let j = Math.max(0, Math.floor(cz - r)); j <= Math.min(N - 1, cz + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(N - 1, cx + r); i++) {
       const dx = (cx - i - 0.5) * cell, dz = (cz - j - 0.5) * cell, d2 = dx * dx + dz * dz, edge = 1 - d2 / (reach * reach);
       if (edge <= 0) continue;
-      const k = power * (9 / (9 + d2)) ** 1.25 * edge * edge, o = (j * N + i) * 4;
+      const k = power * (near / (near + d2)) ** 1.25 * edge * edge, o = (j * N + i) * 4;
       sum[o] += k; sum[o + 1] += k * dx; sum[o + 2] += k * dz; sum[o + 3] += k * cool;
     }
   };
@@ -43,7 +43,8 @@ export const buildLamps = (low: boolean) => {
   for (const [list, cool, power] of [[LAMPS, 0, 0.62], [HUB_LAMPS, 0, 0.85], [T_LAMPS, 0.75, 0.85], [F_LAMPS, 0, 0.75], [W_LAMPS, 0, 0.6]] as const) for (const [x, z] of list) {
     if (seen.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.6)) continue;
     seen.push([x, z]);
-    put(x, z, power, cool, 20);
+    if (list === HUB_LAMPS) put(x, z, power, cool, 30, 24);     // round the hub they stand far apart, and the paving between them must still be seen
+    else put(x, z, power, cool, 20);
   }
   for (const [x, z, power, cool, reach] of [[0, -315, 1.1, 0, 16], [4.45, -346.55, 0.7, 0, 16], [63.1, -324.7, 0.8, 0, 14], [61, -172, 0.8, 0.2, 14], [92, -158, 0.6, 1, 15], [150, -166, 0.6, 0.7, 18], [195, -315, 0.7, 0.4, 20]]) put(x, z, power, cool, reach);
   for (let x = 58; x < 152; x += 11) put(x, -165, 0.42, 0.7, 14);

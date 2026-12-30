@@ -24,6 +24,8 @@ export const cabinet = (s: Shape, body: string, trim: string, height: boolean) =
       s.printed(0.5).card([x, 0.0005, z + (n === "stop" || n === "start" ? 0.062 : 0.05)], 0.088, 0.022, labelRect(n), [-Math.PI / 2, 0, 0]);
       s.metal("#6f7478").turn([[0.036, -0.002], [0.036, 0.003], [0.028, 0.004]], [x, 0, z], 20);
     }
+    // the end of the speed scale is red: past what the ride was built for
+    { const [x, z] = SPOTS.speed; for (let i = 0; i < 7; i++) { const a = -1.65 + i * 0.55; s.lacquer(i > 4 ? "#e0301f" : "#d9d5c8").at(x + Math.sin(a) * 0.045, 0.002, z - Math.cos(a) * 0.045, -a, () => s.box([i > 4 ? 0.013 : 0.004, 0.002, 0.011], [0, 0, 0], 0)); } }
   }, 1, [TILT, 0, 0]);
   s.metal("#b9bcbb", 0.25).tube([[-0.36, 0.86, 0.2], [-0.36, 0.93, 0.27], [0.36, 0.93, 0.27], [0.36, 0.86, 0.2]], 0.014, 8);
 };

@@ -1,7 +1,7 @@
-import sharp from "sharp";
-const [out, ...a] = process.argv.slice(2);
-const W = 960, H = 600, L = 34, c = [];
-const label = (t, x, y) => ({ input: Buffer.from(`<svg width="${W}" height="${L}"><rect width="100%" height="100%" fill="#111"/><text x="12" y="23" font-size="18" font-family="Arial" font-weight="bold" fill="#fff">${t}</text></svg>`), left: x, top: y });
-const read = (f) => { const [p, x, y, w, h] = f.split("@"); let s = sharp(p); if (w) s = s.extract({ left: +x, top: +y, width: +w, height: +h }); return s.resize(W - 4, H, { fit: "cover" }).flatten({ background: "#fff" }).toBuffer(); };
-for (let i = 0, y = 0; i < a.length; i += 3, y += H + L) c.push(label(`REAL: ${a[i]}`, 0, y), label("OURS", W, y), { input: await read(a[i + 1]), left: 0, top: y + L }, { input: await read(a[i + 2]), left: W, top: y + L });
-await sharp({ create: { width: W * 2, height: (a.length / 3) * (H + L), channels: 3, background: "#111" } }).composite(c).jpeg({ quality: 88 }).toFile(out);
+// before and after, side by side, as played. node tools/pair.mjs out "<query>" x,z,h …  (before: BASE, default port 5481). SPEED=1 rides forward, RUN=ms
+import {chromium} from 'playwright-core';import {execFileSync} from 'child_process';
+const[,,out,q,...at]=process.argv,run=+(process.env.RUN||0),crop=process.env.CROP;const shots=[];
+await Promise.resolve();for(const[k,port]of[['b',process.env.BASE||5481],['a',5480]]){const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:2});p.on('console',m=>m.type()==='error'&&console.log(k,m.text().slice(0,900)));
+await p.goto(`http://localhost:${port}/?`+q);await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(9000);
+for(const[i,a]of at.entries()){await p.evaluate(([x,z,h])=>{const r=window.game.ctx.ride;Object.assign(r,{x,z,heading:h,speed:0});r.dial=1},a.split(',').map(Number));await p.waitForTimeout(3000);if(run){await p.keyboard.down('w');await p.waitForTimeout(run)}const f=`shots/${out}-${i}${k}.png`;await p.screenshot({path:f});if(run)await p.keyboard.up('w');shots.push(f)}await b.close()}
+for(const i of at.keys())execFileSync('ffmpeg',['-loglevel','error','-y','-i',`shots/${out}-${i}b.png`,'-i',`shots/${out}-${i}a.png`,'-filter_complex',crop?`[0]crop=${crop}[x];[1]crop=${crop}[y];[x][y]hstack`:'[0]scale=1440:-1[x];[1]scale=1440:-1[y];[x][y]vstack','-q:v','3',`shots/${out}-${i}.jpg`]);

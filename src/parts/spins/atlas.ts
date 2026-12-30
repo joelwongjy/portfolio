@@ -1,17 +1,20 @@
 import * as T from "three";
 
 import type { Ctx } from "../../core/types";
+import { emblem } from "../castle/trim";
+import { EMBLEM } from "./heron";
 import type { Rect } from "./kit";
 
 const SIZE = 2048, ROW = 220;
 const rect = (x: number, y: number, w: number, h: number): Rect => [(x + 2) / SIZE, 1 - (y + h - 2) / SIZE, (x + w - 2) / SIZE, 1 - (y + 2) / SIZE];
+// one service of Larkmere ware: six glazes, six things to be seen on the mere
 export const STYLES = [
-  { body: "#f3efe6", rim: "#a81a22", in: "#ead9a8", mark: "#b0202a" },
-  { body: "#efaec2", rim: "#d0587f", in: "#f0bfd0", mark: "#f4e6ea" },
-  { body: "#f2eff2", rim: "#9a86c9", in: "#cdc1e6", mark: "#8f7ac4" },
-  { body: "#eda56c", rim: "#c23c26", in: "#efb98c", mark: "#f6ead8" },
-  { body: "#86d2d8", rim: "#4fb4c0", in: "#a5dfe2", mark: "#eef6f4" },
-  { body: "#efdb72", rim: "#dcb63a", in: "#f3e6a0", mark: "#f7f3e2" },
+  { body: "#f1ecdf", rim: "#24497c", in: "#dfe6ea", mark: "#2b5790" }, // reeds
+  { body: "#a9cdb8", rim: "#3f7f6c", in: "#cfe4d6", mark: "#f2f4e8" }, // rings on the water
+  { body: "#efe3c8", rim: "#b4632f", in: "#f0d9b4", mark: "#a5522a" }, // larks
+  { body: "#c9704a", rim: "#7d3524", in: "#e3a584", mark: "#f4e4c8" }, // waves
+  { body: "#3f8a90", rim: "#1f5660", in: "#a9d2d0", mark: "#f3f1e4" }, // lilies
+  { body: "#e3bb58", rim: "#8a5a1c", in: "#f1dca0", mark: "#a03524" }, // hips and haws
 ];
 export const cupRect = (i: number): Rect => rect(0, i * ROW, SIZE, ROW);
 const LOW = STYLES.length * ROW;
@@ -23,34 +26,30 @@ export const lanternRect = (i: number): Rect => rect(1000 + (i % 2) * 512, LOW +
 export const starRect = rect(1000, LOW + 520, 256, 200);
 
 const cup = (g: CanvasRenderingContext2D, i: number) => {
-  const s = STYLES[i], n = [6, 0, 6, 0, 14, 6][i], gold = "#b98f3c";
+  const s = STYLES[i], gold = "#b98f3c", draw = (n: number, y: number, f: (k: number) => void) => { for (let k = 0; k < n; k++) { g.save(); g.translate(((k + 0.5) * SIZE) / n, y); f(k); g.restore(); } };
   g.fillStyle = s.body; g.fillRect(0, 0, SIZE, ROW);
   const band = (y: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(0, y, SIZE, h); };
-  if (i === 0) { band(28, 9, gold); band(ROW - 14, 14, gold); }
-  if (i === 1) band(26, 13, s.mark);
-  if (i === 2) band(26, 6, gold);
-  if (i === 3) { band(24, 11, s.mark); band(ROW - 20, 9, s.mark); }
-  if (i === 4) band(26, 11, s.mark);
-  if (i === 5) { band(24, 9, s.mark); band(38, 5, gold); }
-  for (let k = 0; k < n; k++) {
-    const x = ((k + 0.5) * SIZE) / n, y = 118;
-    g.save(); g.translate(x, y); if (i !== 4) g.scale(1.15, 0.95);
-    if (i === 0) {
-      for (const [r, c] of [[74, gold], [66, s.mark], [48, s.body], [40, gold], [31, s.mark]] as [number, string][]) {
-        g.fillStyle = c; g.beginPath();
-        for (let q = 0; q < 16; q++) { const a = (q * Math.PI) / 8, w = q % 2 ? r * 0.56 : r; g.lineTo(Math.sin(a) * w, -Math.cos(a) * w); }
-        g.fill();
-      }
-      g.fillStyle = s.body; g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill();
-    }
-    if (i === 2) {
-      for (let q = 0; q < 7; q++) { g.save(); g.rotate((q * Math.PI * 2) / 7); g.fillStyle = s.mark; g.beginPath(); g.moveTo(0, -12); g.bezierCurveTo(26, -34, 16, -66, 0, -60); g.bezierCurveTo(-16, -66, -26, -34, 0, -12); g.fill(); g.restore(); }
-      g.fillStyle = gold; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill();
-    }
-    if (i === 4) { g.fillStyle = s.mark; g.beginPath(); g.arc(0, ROW - 118, 66, Math.PI, 0); g.fill(); g.fillStyle = s.body; g.beginPath(); g.arc(0, ROW - 118, 54, Math.PI, 0); g.fill(); g.fillStyle = s.rim; g.beginPath(); g.arc(0, ROW - 150, 10, 0, 7); g.fill(); }
-    if (i === 5) { g.strokeStyle = "#d8702c"; g.lineWidth = 9; g.beginPath(); for (let q = 0; q < 40; q++) { const a = q * 0.31, r = 4 + q * 1.15; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); g.fillStyle = s.mark; g.beginPath(); g.arc(SIZE / n / 2, 0, 12, 0, 7); g.fill(); }
-    g.restore();
-  }
+  g.lineCap = g.lineJoin = "round"; g.strokeStyle = g.fillStyle = s.mark;
+  if (i === 0) draw(26, ROW, (k) => {
+    g.strokeStyle = g.fillStyle = s.mark; const h = 120 + ((k * 37) % 50), lean = ((k * 13) % 5) * 6 - 12;
+    g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(0, -h * 0.6, lean, -h); g.stroke();
+    if (k % 3) { g.beginPath(); g.ellipse(lean, -h, 7, 21, lean * 0.012, 0, 7); g.fill(); }
+    for (const e of [-1, 1]) { g.beginPath(); g.moveTo(e * 3, 0); g.quadraticCurveTo(e * 12, -h * 0.55, e * 38, -h * 0.62); g.quadraticCurveTo(e * 20, -h * 0.4, e * 11, 0); g.fill(); }
+  });
+  if (i === 1) draw(7, 128, (k) => { g.strokeStyle = s.mark; for (const [r, w] of [[1, 6], [0.68, 5], [0.38, 4]]) { g.lineWidth = w; g.beginPath(); g.ellipse(0, 0, 122 * r, 50 * r, 0, 0, 7); g.stroke(); } g.fillStyle = k % 2 ? gold : s.mark; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill(); });
+  if (i === 2) draw(6, 126, (k) => { g.fillStyle = s.mark; for (const p of emblem(76)) { g.beginPath(); for (const [x, y] of p) g.lineTo(k % 2 ? -x : x, -y); g.fill(); } });
+  if (i === 3) for (const [y, a, w] of [[96, 20, 13], [132, 20, 8], [164, 20, 5]]) { g.strokeStyle = s.mark; g.lineWidth = w; g.beginPath(); for (let x = 0; x <= SIZE; x += 8) g.lineTo(x, y + a * Math.sin((x / SIZE) * Math.PI * 2 * 11)); g.stroke(); }
+  if (i === 4) draw(8, 142, (k) => {
+    g.fillStyle = "#79b08a"; g.beginPath(); g.ellipse(0, 26, 92, 30, 0, 0.35, 6.0); g.lineTo(0, 26); g.fill();
+    if (k % 2) return;
+    for (const [n, r, c] of [[5, 62, s.mark], [4, 46, "#f0c9c4"]] as [number, number, string][]) for (let q = 0; q < n; q++) { g.save(); g.translate(0, 16); g.rotate((q / (n - 1) - 0.5) * 2.3); g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-20, -r * 0.6, 0, -r); g.quadraticCurveTo(20, -r * 0.6, 0, 0); g.fill(); g.restore(); }
+  });
+  if (i === 5) draw(12, 116, (k) => {
+    const e = k % 2 ? 1 : -1; g.strokeStyle = "#5d6b34"; g.lineWidth = 6; g.beginPath(); g.moveTo(-SIZE / 24, e * 22); g.quadraticCurveTo(0, -e * 40, SIZE / 24, -e * 22); g.stroke();
+    g.fillStyle = "#6b7a3a"; g.beginPath(); g.ellipse(-46, -e * 14, 27, 12, e * 0.5, 0, 7); g.ellipse(44, -e * 46, 27, 12, -e * 0.4, 0, 7); g.fill();
+    g.fillStyle = s.mark; for (const [x, y] of [[-10, 12], [16, 22], [6, -4]]) { g.beginPath(); g.arc(x, y * e + 4, 14, 0, 7); g.fill(); }
+  });
+  band(24, 9, s.rim); band(38, 4, i % 2 ? s.mark : gold); band(ROW - 12, 12, s.rim);
 };
 
 let made: T.Texture | undefined;
@@ -74,12 +73,14 @@ export const atlas = (ctx: Ctx) => {
     g.fillStyle = ink; g.font = "italic 700 78px Georgia, serif"; g.fillText(a, 380, y + (b ? 78 : 104));
     g.font = "600 44px Georgia, serif"; g.fillText(b, 380, y + 146);
   };
-  sign(220, "Dumbo", "the Flying Elephant", "#24306e", "#f0dca6");
-  sign(430, "Mad Tea Party", "", "#6f3a86", "#f6e6f0");
-  for (let k = 0; k < 5; k++) { g.fillStyle = ["#8e1f45", "#ece8e0", "#23337a", "#ece8e0", "#8e1f45"][k]; g.fillRect(800 + k * 32, 0, 32, 480); }
-  g.fillStyle = "#c79a45"; g.beginPath();
-  for (let q = 0; q < 10; q++) { const a = (q * Math.PI) / 5, r = q % 2 ? 22 : 52; g.lineTo(880 + Math.sin(a) * r, 210 - Math.cos(a) * r); }
-  g.fill();
+  sign(220, "Cloudhop", "the Herons' Round", "#24505e", "#f3e3b8");
+  sign(430, "Teacup Waltz", "", "#1f5660", "#f3e9cc");
+  // the flags: a heron over the water, going up
+  const flag = g.createLinearGradient(0, 0, 0, 480); for (const [k, c] of [[0, "#c8573a"], [0.3, "#e3a45c"], [0.6, "#f0e2bd"], [1, "#e9e2cc"]] as [number, string][]) flag.addColorStop(k, c);
+  g.fillStyle = flag; g.fillRect(800, 0, 160, 480); g.fillStyle = "#24505e"; g.fillRect(800, 0, 160, 14); g.fillRect(800, 0, 9, 480); g.fillRect(951, 0, 9, 480);
+  for (const [y, c] of [[368, "#7fb0a4"], [398, "#3f7f80"], [428, "#24505e"]] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.moveTo(800, 480); for (let x = 0; x <= 160; x += 4) g.lineTo(800 + x, y + 9 * Math.sin((x / 160) * Math.PI * 4 + y)); g.lineTo(960, 480); g.fill(); }
+  g.fillStyle = "#fbf3dc"; g.beginPath(); g.arc(880, 150, 46, 0, 7); g.fill();
+  g.fillStyle = "#21414f"; g.beginPath(); for (const [x, y] of EMBLEM) g.lineTo(880 + (x * 0.92 - y * 0.36) * 60, 250 - (y * 0.92 + x * 0.36) * 60); g.fill();
   const papers: [string, string][] = [["#277a78", "#125060"], ["#bd7d28", "#93391f"], ["#6e2435", "#c98d3a"], ["#274a68", "#74aab6"], ["#ad8c34", "#6d5a20"], ["#255d70", "#0f3346"]];
   papers.forEach(([c, d], i) => {
     const x = 1000 + (i % 2) * 512, y = Math.floor(i / 2) * 170;

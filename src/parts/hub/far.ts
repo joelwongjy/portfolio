@@ -24,7 +24,7 @@ export const buildFar = () => {
   const lump = (x: number, y: number, z: number, r: number, colour: string) => { tint.set(colour); const g = new T.IcosahedronGeometry(r, 0), q = g.attributes.position, at = (i: number) => [q.getX(i) + x, q.getY(i) + y, q.getZ(i) + z]; for (let i = 0; i < q.count; i += 3) tri(at(i), at(i + 1), at(i + 2)); g.dispose(); };
   for (const [x, z] of HUB_LAMPS) if (z < -132 && z > -206 && Math.abs(x) < 34) { post(x, z, 0.1, 0.1, 3.5, "#1c241a"); lump(x, 3.72, z, 0.22, "#cfc8b8"); if (Math.abs(x) < 20) lump(x, 2.2, z, 0.38, "#6f3a45"); }
   const [x, z] = CENTRE;
-  post(x, z, 1.35, 0.1, 1.5, "#a3967f"); post(x - 0.32, z, 0.26, 1.5, 3.1, "#3c3222"); lump(x - 0.28, 3.28, z, 0.15, "#3c3222"); post(x + 0.14, z + 0.1, 0.16, 1.5, 2.8, "#3c3222"); post(x + 0.6, z, 0.06, 1.5, 3.2, "#3c3222"); lump(x + 0.6, 3.35, z, 0.18, "#5d4a28");
+  post(x, z, 1.35, 0.1, 1.5, "#a3967f"); post(x, z, 0.3, 1.5, 2.3, "#3c3222"); post(x, z + 0.1, 0.12, 2.3, 3.3, "#3c3222"); for (const e of [-1, 1]) quad([x + e * 0.1, 2.9, z + 0.1], [x + e * 0.95, 3.5, z], [x + e * 0.8, 3.9, z], [x + e * 0.1, 3.2, z + 0.1]);
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
   return g;

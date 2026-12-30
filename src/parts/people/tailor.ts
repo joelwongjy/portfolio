@@ -10,7 +10,7 @@ type Rail = { cast: number; base: number; all: number; idle: number };
 type Worn = { row: number; cast: number; rail: number; show: number; on: boolean; d: number };
 type Mark = { row: number; cast: number; d: number };
 
-const RAILS = 24, MOST = 3, ENTER = 5.2, LEAVE = 6.4, FETCH = 8, VERTS = 10400, TRIS = 18000, STEP = 1600;
+const RAILS = 24, MOST = 8, ENTER = 7, LEAVE = 8.4, FETCH = 11, VERTS = 10400, TRIS = 18000, STEP = 1600;
 const ANCHORS = [[B.pelvis, 0.17], [B.pelvis, -0.17], [B.thighL, B.calfL], [B.thighR, B.calfR], [B.armL, B.foreL], [B.armR, B.foreR]] as const;
 const LAG = [0.02, 0.02, 0.013, 0.013, 0.011, 0.011], WIDE = [0.05, 0.05, 0.03, 0.03, 0.022, 0.022];
 

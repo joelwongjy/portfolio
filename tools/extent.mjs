@@ -1,0 +1,3 @@
+// how far each part of the park reaches. node tools/extent.mjs
+import {chromium} from 'playwright-core';const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage();await p.goto('http://localhost:5480/?still');await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});
+console.log(await p.evaluate(()=>{const g=window.game,T=g.T;return Object.entries(g.ctx.parts).filter(([,q])=>q.group).map(([n,q])=>{const x=new T.Box3().setFromObject(q.group);return n.padEnd(10)+[x.min.x,x.max.x,x.min.y,x.max.y,x.min.z,x.max.z].map(v=>v.toFixed(0).padStart(6)).join('')}).join('\n')}));await b.close();

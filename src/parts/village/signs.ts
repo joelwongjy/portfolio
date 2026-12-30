@@ -37,13 +37,13 @@ const swing = (f: Frame, font: Fonts[string], str: string, v: number, c: Rgb) =>
 export const signs = (k: Kit, fonts: Fonts) => {
   if (!k.fine) return;
   const fell = fonts.fell, on = (p: V2, q: V2, out: number, t = 0.5) => { const f = Frame.between(k, p, q, FLOOR); return f.at(f.len * t, 0, out); };
-  board(on([-16.2, -293.9], [-16.2, -298.8], 0.98), fell, "Snow White's Enchanted Wish", 3.02, 1.9, 0.2, OX, 0.1);
-  board(on([-12.8, -301.1], [-15.5, -305.3], 0.4), fell, "Pinocchio's Daring Journey", 2.44, 1.72, 0.18, PINE, 0.08);
-  board(on([-28.4, -320.2], [-27.7, -324], 0.4), fell, "Red Rose Taverne", 2.44, 1.4, 0.18, OX, 0.08);
-  board(on([-35.7, -328], [-38.6, -325.8], 0.4), fell, "Red Rose Taverne", 2.3, 1.4, 0.18, OX, 0.08);
-  board(on([24.1, -319.2], [20.4, -313.3], 0.5), fell, "Mr. Toad's Wild Ride", 3.86, 1.56, 0.2, PINE, 0.08);
-  swing(on([12.6, -295.7], [11.2, -292.3], 0.3, 0.3), fell, "Peter Pan's/Flight", 2.9, NIGHT);
-  swing(on([40.2, -326.4], [33.5, -322.8], 0.3, 0.82), fell, "Mad/Hatter", 2.7, PINE);
-  swing(on([59.9, -291.7], [53.8, -295.7], 0.3, 0.1), fell, "Alice in/Wonderland", 2.7, OX);
+  board(on([-16.2, -293.9], [-16.2, -298.8], 0.98), fell, "The Orchard Wish", 3.02, 1.9, 0.2, OX, 0.1);
+  board(on([-12.8, -301.1], [-15.5, -305.3], 0.4), fell, "The Clockmaker's Errand", 2.44, 1.72, 0.18, PINE, 0.08);
+  board(on([-28.4, -320.2], [-27.7, -324], 0.4), fell, "The Rowan Tavern", 2.44, 1.4, 0.18, OX, 0.08);
+  board(on([-35.7, -328], [-38.6, -325.8], 0.4), fell, "The Rowan Tavern", 2.3, 1.4, 0.18, OX, 0.08);
+  board(on([24.1, -319.2], [20.4, -313.3], 0.5), fell, "Squire Tumble's Drive", 3.86, 1.56, 0.2, PINE, 0.08);
+  swing(on([12.6, -295.7], [11.2, -292.3], 0.3, 0.3), fell, "Moonlight/Flight", 2.9, NIGHT);
+  swing(on([40.2, -326.4], [33.5, -322.8], 0.3, 0.82), fell, "Odd/Hats", 2.7, PINE);
+  swing(on([59.9, -291.7], [53.8, -295.7], 0.3, 0.1), fell, "The Garden/Below", 2.7, OX);
   for (const [p, q, t] of [[[-12.8, -301.1], [-15.5, -305.3], 0.15], [[24.1, -319.2], [20.4, -313.3], 0.12], [[8.5, -298], [12.6, -295.7], 0.5]] as [V2, V2, number][]) { const f = on(p, q, 0.5, t); k.tube("paint", [f.world(0, 2.3, -0.5), f.world(0, 2.3, 0.25)], 0.02, BEAM, 5); hang(k, f.world(0, 2.3, 0.2), 1.3); }
 };

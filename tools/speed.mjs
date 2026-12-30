@@ -11,7 +11,7 @@ while (!slot) {
 let b;
 try {
   const clock = Date.now();
-  b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-frame-rate-limit", "--disable-gpu-vsync"] });
+  b = await chromium.launch({ channel: "chromium", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-frame-rate-limit", "--disable-gpu-vsync"] });
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: Number(args.ratio ?? 1) });
   const cdp = await p.context().newCDPSession(p), bytes = new Map(), kind = new Map();
   await cdp.send("Network.enable");

@@ -60,6 +60,12 @@ export const sort = (solids: Solid[], reach = 0.8) => {
   return (x: number, z: number) => cells.get(key(x, z)) ?? none;
 };
 
+// The planting behind the fair and beside the petrol cars is a hedge or a railing one could hop over, with nothing walkable beyond: it ends here for everybody.
+const BACK: P[][] = [
+  [[-60.4, -331.6], [-57.6, -335.8], [-54.7, -338.2], [-54.4, -337.4]], [[-54.7, -338.2], [-53.9, -339.7], [-50.4, -352], [-49.9, -357.9], [-47.2, -355.1], [-43.6, -353.2], [-40.6, -352.3], [-40.7, -350.2], [-35, -350.05], [-30.1, -351], [-28.6, -351.4]],
+  [[-44, -349.3], [-44.6, -350.75]], [[185.6, -313.6], [186.5, -313.2]],
+];
+
 export const readWorld = (ctx: Ctx) => {
   const { road, shops, hub } = ctx.parts;
   const fixed: Solid[] = [], live: (() => Solid[])[] = [], carts: (() => Solid[])[] = [], soft = new Set<Solid>(), hard = new Set<Solid>(), fence = new Set<Solid>();
@@ -74,7 +80,7 @@ export const readWorld = (ctx: Ctx) => {
   }
   const ramps: Ramp[] = ((Array.isArray(road?.ramps) ? road.ramps : []) as Record<string, number>[]).flatMap((r) => (Number.isFinite(r?.x) && Number.isFinite(r?.z) ? [{ x: r.x, z: r.z, r: Math.max(0.75, (r.w ?? r.width ?? 1.8) / 2) }] : []));
   const kerbs = gaps([...walls(KERB_WEST), ...walls(KERB_EAST), ...walls(KERB_NORTH_EAST), ...walls(WEST_ON), ...walls(ISLAND), ...CROSSING.flatMap(walls), ...SIDE.flatMap(walls)], ramps);
-  const edges = [...SOUTH.flatMap(walls), ...CORNERS.flatMap(walls)];
+  const edges = [...SOUTH.flatMap(walls), ...CORNERS.flatMap(walls), ...BACK.flatMap(walls)];
   for (const k of kerbs) soft.add(k);
   for (const e of edges) fence.add(e);
   for (const k of (Array.isArray(hub?.kerbs) ? hub.kerbs : []) as Solid[]) soft.add(k);

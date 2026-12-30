@@ -3,6 +3,7 @@ import * as T from "three";
 import { HUB_FOUNTAINS } from "../../core/castle-plan";
 import { LOTS } from "../../core/plan";
 import type { Control } from "../../core/rides";
+import { LOW } from "../../core/low";
 import { cave } from "../../core/cave";
 import type { Build, Ctx, Solid } from "../../core/types";
 import { makeCue } from "./cue";
@@ -28,6 +29,15 @@ import type { Hero } from "../people/hero";
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const FALLS = [[33.4, -246.2], [180.3, -279.9]], WHEEL = [61.3, -172.6], TERRACE = [163, -204], PONDS = [[9.5, -231], [-9.5, -231]];
+// By the low sun the camera rides low and beside, so whoever rides stands dark against the light.
+// Whoever runs a ride looks down over it from one side, with the passengers in view. `ahead` puts the middle of the picture that far in front of the desk.
+type Over = { up: number; far: number; low: number; lead: number; ahead: number; clear: () => boolean };
+const over = (up: number, far: number, low: number, lead: number, ahead: number): Over => ({ up, far, low, lead, ahead, clear: () => true });
+const DESKS = /\.(desk|cups)$/, DESK = over(2, 9, -0.22, 0.4, 2), OVER: Record<string, Over> = { "spins.cups": over(1.2, 9, 0.02, 0.95, 6), "spins.desk": over(2.8, 13.5, -0.1, 0.6, 6), "carousel.desk": over(0.4, 9.3, 0.14, -0.24, 2.5) };
+const GOLD: Record<string, { up: number; far: number; side: number; low: number; lead: number }> = {
+  "mover.seat": { up: 0.02, far: 3.5, side: -1.5, low: 0.0, lead: -0.12 },
+  "monorail.driver": { up: 0.5, far: 9.5, side: 3.3, low: 0.05, lead: 0.1 },
+};
 type Panel = { kind: "shop" | "map"; id: string; el: HTMLElement; show?: () => void };
 type Call = (...args: unknown[]) => unknown;
 
@@ -45,14 +55,15 @@ export const build: Build = (ctx: Ctx) => {
   ride.visited = Array.isArray(kept) ? kept.filter((v): v is string => known.has(v)) : [];
 
   const sound = makeSound();
+  ctx.bus = sound.bus;
   sound.prepare();
   const state: Drive = { rate: 0, yaw: 0, hit: 0, soft: 0, free: 0 };
   const eye = new T.Object3D(), look = { yaw: 0, pitch: 0 };
   const moment = makeMoment(ctx), tilt = new T.Group(), lateral = new T.Vector3(), base = new T.Vector3(), roll = new T.Quaternion();
   group.add(moment.group);
   let swept = -9, final: { pivot: T.Vector3; moving: boolean; k: number } | null = null;
-  let world: World = readWorld(ctx), whole = false, pitch = 0, floor: number | null = null, passed = recall<number>("main-street-arch", 0), planks = 0, trod = 0, peer = 0, surge = 0, lastSpeed = 0, told = 0, panel: Panel | null = null, woke: number | null = null, still = 0, spent: string | null = null, hintTill = 0, hintFar = 0, hover: string | null = null, lit = new Set<string>(), ready = false, asked = false, moved = 0, touch = ctx.low, turned = 0;
-  let hopping = false, mounted = false;
+  let world: World = readWorld(ctx), whole = false, pitch = 0, floor: number | null = null, passed = recall<number>("main-street-arch", 0), planks = 0, trod = 0, peer = 0, surge = 0, lastSpeed = 0, told = 0, panel: Panel | null = null, woke: number | null = null, spent: string | null = null, hintTill = 0, hintFar = 0, hover: string | null = null, lit = new Set<string>(), ready = false, asked = false, moved = 0, touch = ctx.low, turned = 0;
+  let hopping = false, mounted = false, brisk = 0, jarred = -9;
   let front: [number, number] = [ride.x, ride.z], rear: [number, number] = [ride.x, ride.z], hitAt = -9, wasMoving = false, rolled = 0, lastEdge = -9;
   const scooter = () => ctx.parts.scooter;
   const call = (part: string, name: string, ...args: unknown[]) => {
@@ -74,34 +85,65 @@ export const build: Build = (ctx: Ctx) => {
     }
     return id;
   };
+  // ---- the scooter after a crash: it tumbles by itself, lies where it stops, and is lifted back onto its wheels
+  type Crash = { x: Float64Array; q: Float64Array; asleep: boolean; origin: (out: number[]) => void };
+  const heap = () => (ctx.parts.people as unknown as { hurt?: { crash: Crash | null; righted: () => void } | null } | undefined)?.hurt ?? null;
+  const AXLE = 0.37, wq = new T.Quaternion(), wp = new T.Vector3(), wf = new T.Vector3(), ww = [0, 0, 0], lq = new T.Quaternion(), lp = new T.Vector3(); let lifted: { t: number; long: number } | null = null;
+  const tumbled = (dt: number) => {
+    const h = heap(), c = h?.crash; if (!c) { lifted = null; return false; }
+    c.origin(ww); wq.set(c.q[0], c.q[1], c.q[2], c.q[3]); wf.set(0, 0, -1).applyQuaternion(wq); wp.set(ww[0], ww[1], ww[2]).addScaledVector(wf, AXLE);
+    if (!lifted) {
+      if (Math.hypot(wf.x, wf.z) > 0.35) ride.heading = Math.atan2(-wf.x, -wf.z);
+      // where the seat is, so a scooter on its side is still found where it lies
+      ride.x = wp.x; ride.z = wp.z; ride.speed = 0;
+    } else {
+      lifted.t += dt; const u = smooth(0, 1, lifted.t / lifted.long); lq.setFromAxisAngle(wf.set(0, 1, 0), ride.heading); wq.slerp(lq, u);
+      lp.set(ride.x, world.height(ride.x, ride.z), ride.z); wp.lerp(lp, u); wp.y += Math.sin(Math.PI * u) * 0.05;
+      if (u >= 1) { h!.righted(); lifted = null; sound.play("clunk"); ride.bump = 0.5; return false; }
+    }
+    // the scooter's own drawing is stood upright at the ride's place first; this undoes that and lays it down as it fell
+    tilt.quaternion.copy(wq).multiply(lq.setFromAxisAngle(lateral.set(0, 1, 0), -ride.heading));
+    tilt.position.copy(wp).sub(lateral.set(ride.x, world.height(ride.x, ride.z), ride.z).applyQuaternion(tilt.quaternion));
+    return true;
+  };
+  const upright = () => { const c = heap()?.crash; return !c || 1 - 2 * (c.q[0] * c.q[0] + c.q[2] * c.q[2]) > 0.96; };
+  const bars = (): [[number, number, number], [number, number, number]] => { const g = scooter()?.group as T.Object3D | undefined; const at = (x: number, y: number, z: number): [number, number, number] => { lp.set(x, y, z); if (g) lp.applyMatrix4(g.matrixWorld); return [lp.x, Math.max(lp.y, world.height(lp.x, lp.z) + 0.1), lp.z]; }; return [at(0.12, 0.95, -0.3), at(0.05, 0.66, 0.3)]; };
   const held0 = new URLSearchParams(location.search).has("still"), lens = makeLens(ctx, held0), relief = makeRelief(ctx, held0);
-  const foot = makeFoot(ctx, () => world, { door: doorAt, relief, solid: lens.solid, heard: (what, hard) => {
+  const foot = makeFoot(ctx, () => world, { door: doorAt, relief, solid: lens.solid, lying: () => (heap()?.crash ? (upright() ? "up" : "over") : ""), lift: () => { lifted = { t: 0, long: upright() ? 0.3 : 1.35 }; sound.play("clunk"); return lifted.long; }, bars, heard: (what, hard) => {
     if (what === "jump") sound.step("stone", 2.4);
     if (what === "grab") sound.play("bump", 0.14);
     if (what === "land") sound.play(hard > 0.7 ? "thud" : "bump", 0.12 + hard * 0.5);
     if (what === "splash") { sound.play("gush"); cue.dark(true); setTimeout(() => cue.dark(false), 650); }
   } });
   let ran = false, shooed = -9, agile = false;
-  let offer: Act | null = null, taught = recall<number>("main-street-off", 0), held: Control | null = null, bounced = 0, seated = 0, stuck = 0, outside = true, flipped = false, halting = false, skipping: { t: number; spent: number } | null = null, asking = -9, parking = false, late = -9;
+  let offer: Act | null = null, taught = recall<number>("main-street-off", 0), held: Control | null = null, bounced = 0, seated = 0, stuck = 0, outside = true, flipped = false, wide = false, halting = false, skipping: { t: number; spent: number } | null = null, asking = -9, parking = false, late = -9;
   const cue = makeCue(ctx, () => act());
   const settled = (did: Act) => {
+    let said = "";
     flipped = false;
     if (did.kind === "off") keep("main-street-off", ++taught);
     if (did.kind === "take") {
       seated = ctx.time;
       cue.controls(foot.s.spot, touch);
     } else if (did.kind === "leave") cue.controls(null, touch);
-    if (did.kind === "look") openShop(did.id!);
+    if (did.kind === "look") { openShop(did.id!); said = `Stopped at ${STOPS[did.id!].sign}.`; }
     if (did.kind === "off" || did.kind === "on") sound.play(did.kind === "on" ? "key" : "relay");
     if (did.kind === "gate") sound.play("clunk");
     if (did.kind === "off" && !agile) { agile = true; cue.note(touch ? "<b>Second finger: jump</b>" : "<kbd>Space</kbd><b>Jump, climb</b><kbd>C</kbd><b>Crouch</b>", 5); }
-    status.textContent = { off: "On foot.", on: "On the scooter.", take: "At the controls.", leave: "On foot.", look: "", wait: "", gate: "The gate is open.", do: "", climb: "On the ladder." }[did.kind];
+    status.textContent = { off: "On foot.", on: "On the scooter.", take: "At the controls.", leave: "On foot.", look: said, wait: "", gate: "The gate is open.", do: "", climb: "On the ladder." }[did.kind];
     input.look.yaw = input.look.pitch = 0;
+  };
+  /** what E does here. Drawn up at a shop and facing it, that is a look inside; nothing opens by itself. */
+  const pick = (): Act | null => {
+    const a = foot.choose(); if (a?.kind !== "off" || a.lot) return a;
+    const id = doorAt(ride.x, ride.z, 0.7), d = id && id !== spent ? world.doors.find((o) => o.id === id) : null; if (!d) return a;
+    const [dx, dz] = [d.x - ride.x, d.z - ride.z];
+    return Math.hypot(dx, dz) < 1.4 || -Math.sin(ride.heading) * dx - Math.cos(ride.heading) * dz > 0.3 * Math.hypot(dx, dz) ? { kind: "look", words: "Look in", id: id! } : a;
   };
   const act = (a?: Act | null) => {
     if (panel?.kind === "map" || woke === null || skipping) return;
     if (panel) return void close();
-    const wish = a === undefined ? foot.choose() : a;
+    const wish = a === undefined ? pick() : a;
     if (!wish) {
       if (a !== undefined) return;
       if (foot.busy()) late = ctx.time;
@@ -204,7 +246,7 @@ export const build: Build = (ctx: Ctx) => {
     start.classList.add("gone");
     start.inert = true;
     setTimeout(() => {
-      if (!panel && moved < 1 && !touch) cue.note("<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>Ride</b><kbd>Shift</kbd><b>Faster</b><kbd>M</kbd><b>Map</b>", 5);
+      if (!panel && moved < 1 && !touch) cue.note("<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>Ride</b><kbd>Shift</kbd><b>Faster</b><kbd>Space</kbd><b>Brake</b><kbd>H</kbd><b>Horn</b><kbd>M</kbd><b>Map</b>", 5);
     }, 1600);
   };
 
@@ -233,14 +275,22 @@ export const build: Build = (ctx: Ctx) => {
     key(key, down, repeat) {
       if (key === "c" && foot.s.mode === "foot") { if (down && !repeat) foot.crouch(); return true; }
       if (key === "v" && peer) return (ctx.parts.guest?.key as (key: string, down: boolean, repeat: boolean) => boolean)(key, down, repeat);
+      if (key === "r") { if (down && !repeat && woke !== null && !panel) (ctx.parts.havoc?.pitch as (() => void) | undefined)?.(); return true; }
       if (key === "v" || (key === "z" && foot.s.mode === "spot")) {
         if (!down || repeat) return true;
         if (key === "z") cue.controls(foot.s.spot, touch);
-        else if (foot.s.mode === "spot") flipped = !flipped;
-        else outside = !outside;
+        else {
+          // as in GTA: close behind, further back, through your own eyes, and round again
+          const spot = foot.s.mode === "spot" ? foot.s.spot! : null, out = spot ? foot.outside(spot) !== flipped : outside;
+          if (out && !wide) wide = true;
+          else { wide = false; if (spot) flipped = !flipped; else outside = !outside; }
+        }
         return true;
       }
+      // one key, one job: Space holds the brake of whatever is driven and H is its horn. On foot Space jumps.
+      if (key === " " && (foot.s.mode === "ride" || state.brake)) { state.brake = down; return true; }
       const c = foot.named(key);
+      if (!c && key === "h" && foot.s.mode !== "ride") return true;
       if (!c) return woke !== null && ((ctx.parts.guest?.key as ((key: string, down: boolean, repeat: boolean) => boolean) | undefined)?.(key, down, repeat) ?? false);
       if (!repeat && foot.work(c, down)) sound.play("tick");
       return true;
@@ -339,6 +389,17 @@ export const build: Build = (ctx: Ctx) => {
   const carriage = () => foot.s.spot && ((ctx.parts.wheels?.cars ?? []) as { id?: string; x: number; z: number; heading: number; v: number; centre: () => [number, number] }[])[["wheels.carriage", "wheels.omnibus"].indexOf(foot.s.spot.id)];
   const sighted = () => (find(".dot").hidden = document.pointerLockElement !== canvas || lens.s.w > 0.5);
 
+  const towed = { frame: null as T.Object3D | null, way: 0, x: 0, z: 0, v: 0, turn: 0 };
+  const railing = (x: number, z: number, tx: number, tz: number) => {
+    let best = Infinity;
+    for (const k of [0.6, 1]) for (const o of world.near(x + (tx - x) * k, z + (tz - z) * k)) if ("a" in o && !world.fence.has(o) && Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) < 20) {     // not the drawn edges of kerbs
+      const ex = o.b[0] - o.a[0], ez = o.b[1] - o.a[1], dx = tx - x, dz = tz - z, det = dx * ez - dz * ex;
+      if (Math.abs(det) < 1e-6) continue;
+      const t = ((o.a[0] - x) * ez - (o.a[1] - z) * ex) / det, u = ((o.a[0] - x) * dz - (o.a[1] - z) * dx) / det;
+      if (t > 0 && t < 1.05 && u >= -0.02 && u <= 1.02) best = Math.min(best, t);
+    }
+    return best;
+  };
   return {
     group,
     after() {
@@ -424,7 +485,11 @@ export const build: Build = (ctx: Ctx) => {
       input.look.dx = input.look.dy = 0;
       const awake = woke !== null && ctx.time - woke > 0.45;
       const n = Math.max(1, Math.ceil(dt / 0.018));
-      let hit = 0, soft = 0;
+      let hit = 0, soft = 0; const way0 = Math.sign(ride.speed || lastSpeed) || 1;
+      const before = Math.abs(ride.speed), moody = (ctx.parts.havoc as unknown as { state?: () => { bumped: number } } | undefined)?.state?.().bumped ?? -9;
+      // what it was doing a moment ago: something light may have taken the speed off just before the wall. Meeting a person does not count.
+      if (moody > jarred) { jarred = moody; brisk = before; }
+      const shed = brisk - before, slam = !afoot && shed > 3.2 && ctx.time - jarred > 0.5 && !state.brake; brisk = Math.max(before, brisk - dt * 8);
       const mounts = !afoot && world.near(ride.x, ride.z).some((s) => world.soft.has(s) && contact(ride.x, ride.z, -Math.sin(ride.heading), -Math.cos(ride.heading), s));
       hopping = !afoot && (Math.abs(ride.speed) > 2 || (hopping && mounts));
       if (hopping && mounts && !mounted) { sound.play("bump", 0.3); ride.bump = Math.max(ride.bump, ctx.calm ? 0 : 0.5); }
@@ -432,7 +497,7 @@ export const build: Build = (ctx: Ctx) => {
       const near = hopping ? (x: number, z: number) => world.near(x, z).filter((s) => !world.soft.has(s)) : world.near;
       for (let i = 0; i < n; i++) {
         if (!afoot) advance(ride, awake ? levers : { go: 0, turn: levers.turn }, dt / n, near, moving, state, world.soft, world.fence);
-        hit = Math.max(hit, state.hit);
+        if (state.hit > 0) hit = Math.max(hit, state.hit, brisk * state.into! * (state.hit > 0.5 ? 1 : 0));
         soft = Math.max(soft, state.soft);
       }
       const speed = Math.abs(ride.speed), [fx, fz] = [-Math.sin(ride.heading), -Math.cos(ride.heading)];
@@ -440,11 +505,17 @@ export const build: Build = (ctx: Ctx) => {
 
       ride.bump = Math.max(0, ride.bump - dt * 5.5);
       const jolt = (v: number) => (ride.bump = Math.max(ride.bump, ctx.calm ? 0 : v));
+      const flesh = hit > 1 && ((ctx.parts.people as unknown as { solids?: () => Solid[] })?.solids?.() ?? []).some((o) => "r" in o && Math.hypot(o.x - ride.x, o.z - ride.z) < o.r + 1.1), blow = slam ? Math.max(hit, shed + 1) : hit;
+      if (blow > 4.2 && !flesh && !afoot && !panel && !heap()?.crash) {
+        if (Math.abs(ride.speed) < 0.05) ride.speed = way0 * 0.05;
+        if (foot.crash(Math.max(blow, brisk * 0.9), Math.sin(ctx.time * 7.3), dt)) { sound.play("thud"); jolt(1); hitAt = ctx.time; brisk = hit = 0; }
+      } else if (hit > 1.4 && !afoot && !flesh && ctx.time - hitAt > 0.45) ride.speed = -way0 * Math.min(1.5, hit * 0.32);     // too slow to fall off: it springs back off what it met
       if (hit > 0.12 && ctx.time - hitAt > 0.45) {
         sound.play("bump", Math.min(1, 0.25 + hit * 0.5));
         jolt(Math.min(1, 0.25 + hit * 0.4));
         hitAt = ctx.time;
-        if (hit > 4.6 && !afoot && !panel && foot.spill()) {
+        brisk = Math.abs(ride.speed);
+        if (hit > 4.6 && !afoot && !panel && !heap() && foot.spill()) {
           sound.play("thud");
           (ctx.parts.people?.greet as ((x: number, z: number) => void) | undefined)?.(ride.x, ride.z);
         }
@@ -484,6 +555,7 @@ export const build: Build = (ctx: Ctx) => {
       tilt.quaternion.premultiply(roll.setFromAxisAngle(lateral.set(-Math.sin(ride.heading), 0, -Math.cos(ride.heading)), ride.lean * 0.018 * give));
       tilt.position.copy(base).sub(lateral.copy(base).applyQuaternion(tilt.quaternion));
       tilt.position.y += my - raw;
+      tumbled(dt);
 
       const timber = ride.z < -236.6 && ride.z > -240.4 && Math.abs(ride.x) < 2.5;
       planks = timber ? planks + Math.hypot(ride.x - px, ride.z - pz) : 0;
@@ -507,16 +579,11 @@ export const build: Build = (ctx: Ctx) => {
       ride.near = id;
       const spentDoor = world.doors.find((d) => d.id === spent);
       if (spentDoor && Math.hypot(spentDoor.x - ride.x, spentDoor.z - ride.z) > spentDoor.reach + 0.8) spent = null;
-      const wish = woke === null || panel || skipping ? null : foot.choose();
+      const wish = woke === null || panel || skipping ? null : pick();
       bounced = !afoot && wish && moved > 0.8 ? bounced + dt : 0;
       if (wish?.kind === "wait") stuck = ctx.time;
-      const quiet = !wish || (afoot ? wish.kind === "leave" ? ctx.time - Math.max(seated, stuck) < 1.5 || (!touch && foot.s.pace === 0 && ctx.time - Math.max(seated, stuck) > 5) : wish.kind === "wait" && ctx.time - asking > 4 : bounced < 0.8 || Boolean(id) || (!touch && !wish.lot && taught >= 2));
+      const quiet = !wish || (afoot ? wish.kind === "leave" ? ctx.time - Math.max(seated, stuck) < 1.5 || (!touch && foot.s.pace === 0 && ctx.time - Math.max(seated, stuck) > 5) : wish.kind === "wait" && ctx.time - asking > 4 : wish.kind === "look" ? bounced < 0.35 : bounced < 0.8 || Boolean(id && id !== spent) || (!touch && !wish.lot && taught >= 2));
       offer = quiet ? null : wish;
-      still = speed < 0.02 && !levers.go && moved > 0.8 ? still + dt : 0;
-      if (id && still > 0.55 && !panel && id !== spent && !(((ctx.parts.havoc?.heat as number | undefined) ?? 0) > 0.3)) {
-        openShop(id);
-        status.textContent = `Stopped at ${STOPS[id].sign}.`;
-      }
       if (panel?.kind === "shop" && speed > 0.25) close();
       const want = new Set([id, hover, panel?.kind === "shop" ? panel.id : null].filter((v): v is string => Boolean(v)));
       for (const v of want) if (!lit.has(v) && ROUND.includes(v)) glow(v, true);
@@ -547,7 +614,7 @@ export const build: Build = (ctx: Ctx) => {
       const arcade = world.doors.find((d) => d.id === "skills")!, piano = from([arcade.x, arcade.z]);
       sound.hear({ gale: Math.max(afoot ? 0 : smooth(3.5, 11, Math.abs(ride.speed)) * 0.6, smooth(2, 15, foot.s.spot?.rush?.pace() ?? 0)), rods: smooth(1.4, 15, foot.s.spot?.rush?.pace() ?? 0), speed: ride.speed, throttle: ride.throttle, rough: /brick|pav|stone|rail|bed|cobble/i.test(String(world.surface(ear.x, ear.z))) ? 1 : 0.3, crowd: folk, arcade: piano.far, side: piano.side, on: ride.on, jets: [from(HUB_FOUNTAINS[2]), from(HUB_FOUNTAINS[3])], falls: (() => { const wet = ctx.parts.havoc?.wet as number[] | null | undefined, list = FALLS.map(from); if (wet) list[0] = from(wet); return list; })(), train: { ...from([rail.x, rail.z]), pace: Math.min(1, Math.abs(rail.speed) / 7) }, orbit: { ...from(WHEEL), on: orbit ? Math.abs(orbit.speed ?? 0) > 0.02 : !ctx.calm, bell: Boolean(orbit?.bell) }, terrace: from(TERRACE), ponds: PONDS.map(from), vault, hush: cave.hush, timber, park: smooth(105, 150, -ear.z), street: (1 - smooth(70, 118, -ear.z)) * (1 - smooth(22, 40, ear.z)) * (1 - smooth(34, 60, Math.abs(ear.x))), shops: Object.fromEntries(Object.entries(TUNES).map(([id, at]) => [id, from(typeof at === "string" ? ((d) => [d.x, d.z])(world.doors.find((d) => d.id === at)!) : at)])), rail: from([0, 34]) }, dt);
     },
-    openShop, openMap, close, foot, act, lens, sound, relief,
+    openShop, openMap, close, foot, act, desks: OVER, lens, sound, relief,
     noise(name: Parameters<typeof sound.play>[0], loud: number, x: number, z: number) {
       const [hx, , hz] = foot.here(), far = Math.hypot(x - hx, z - hz);
       if (far < 40) sound.play(name, loud / (1 + far * 0.18));
@@ -560,15 +627,31 @@ export const build: Build = (ctx: Ctx) => {
     },
     peek(level: number) { peer = level; }, note: cue.note, shade: (word: string | null) => cue.dark(word !== null, word ?? ""),
     see(dt: number) {
-      const { mode, spot } = foot.s, boxed = mode === "spot" && spot!.chase?.clear() === false, tall = innerWidth < innerHeight, plain = woke === null || (mode === "spot" ? !boxed && foot.outside(spot!) !== flipped : mode === "foot" && foot.s.at.floor?.indoor ? false : outside);
+      const { mode, spot } = foot.s, boxed = mode === "spot" && spot!.chase?.clear() === false, tall = innerWidth < innerHeight, plain = woke === null || (mode === "spot" ? (!boxed || wide) && foot.outside(spot!) !== flipped : mode === "foot" && foot.s.at.floor?.indoor ? false : outside);
       final = foot.embody(lens.s.w, lens.s.w > 0.35 && !lens.near);
       (ctx.parts.guest?.dress as (() => void) | undefined)?.();
       (ctx.parts.people?.embody as ((dt: number) => void) | undefined)?.(dt);
       const out = peer !== 1 && (final.moving && mode === "spot" && lens.s.w > 0 ? final.k < 0.6 || plain : plain);
-      const chase = mode === "spot" && !final.moving ? spot!.chase : undefined, hover = mode === "spot" ? spot!.hover : undefined;
+      // whoever runs a ride sees the whole of it from outside
+      const desk = mode === "spot" && !final.moving && !spot!.chase && DESKS.test(spot!.id) ? OVER[spot!.id] ?? DESK : undefined;
+      const chase = mode === "spot" && !final.moving ? spot!.chase ?? desk : undefined, hover = mode === "spot" ? spot!.hover : undefined;
+      if (desk && out && spot!.frame) { const e = spot!.frame.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; final.pivot.x -= (e[8] / l) * desk.ahead; final.pivot.z -= (e[10] / l) * desk.ahead; }
       if (chase && out) final.pivot.y += chase.up; else if (hover && out) final.pivot.y += hover.up;
       const far = mode === "spot" ? chase?.far ?? spot!.far ?? (spot!.kind === "stand" ? 2.6 : 5) : mode === "ride" ? 3.3 : 2.75;
-      lens.apply(dt, { frame: mode === "ride" || (foot.s.spot && foot.outside(foot.s.spot)) ? null : foot.s.spot?.frame ?? foot.s.at.floor?.frame ?? null, pivot: final.pivot, far: far * (tall ? 1.2 : 1), side: mode === "ride" || mode === "spot" ? 0 : tall ? 0.12 : 0.34, want: out ? 1 : 0, fov: peer ? 44 : 0, follow: mode === "ride" ? 3.6 : mode === "foot" ? 24 : chase ? 2.6 : 0, low: mode === "ride" ? 0.03 : chase?.low ?? hover?.low ?? -0.1, rush: mode === "ride" ? smooth(1.4, 5.4, Math.abs(ride.speed)) + 1.1 * smooth(5.6, 9.5, Math.abs(ride.speed)) : mode === "foot" ? smooth(1.7, 3, foot.s.pace) * 0.6 + smooth(3.1, 4.6, foot.s.pace) * 0.55 : 1.8 * smooth(3, 14, foot.s.spot?.rush?.pace() ?? 0) }, foot.under);
+      if (wide && out) final.pivot.y += boxed ? 8 : far * 0.12;     // under a station roof it looks down from over it
+      const shot = LOW && out ? mode === "ride" ? { up: -0.3, far: 2.65, side: (tall ? 0.2 : 0.5) + ride.steer * 0.3, low: 0.13, lead: ride.steer * 0.2 * smooth(1, 5, Math.abs(ride.speed)) } : chase && GOLD[spot!.id] || null : null;
+      if (shot) { if (chase) final.pivot.y -= chase.up; final.pivot.y += shot.up; }
+      const riding = mode === "ride", bend = riding && ride.speed > 0 ? Math.max(-0.5, Math.min(0.5, state.yaw * 0.42 * smooth(1.2, 4, ride.speed))) : 0;   // it looks into the bend before the scooter has turned
+      // on a train the camera has weight too: it looks into the bend, leans with it, and the joints of the beam come through
+      let haul = 0;
+      if (chase && spot!.frame && dt > 0) {
+        const m = spot!.frame.matrixWorld.elements, way = Math.atan2(m[8], m[10]), rate = towed.frame === spot!.frame ? Math.atan2(Math.sin(way - towed.way), Math.cos(way - towed.way)) / dt : 0, k = 1 - Math.exp(-dt * 2.5);
+        const pace = towed.frame === spot!.frame ? Math.hypot(m[12] - towed.x, m[14] - towed.z) / dt : 0;
+        towed.turn += (Math.max(-0.6, Math.min(0.6, Math.abs(rate) > 3 ? 0 : rate)) - towed.turn) * k; towed.v += (Math.min(25, pace) - towed.v) * k;
+        Object.assign(towed, { frame: spot!.frame, way, x: m[12], z: m[14] });
+        haul = Math.max(-0.38, Math.min(0.38, towed.turn * 1.1)) * smooth(1, 5, towed.v);
+      } else { towed.frame = null; towed.turn = towed.v = 0; }
+      lens.apply(dt, { lead: riding ? bend : shot?.lead ?? desk?.lead ?? haul, drift: riding || shot ? 1 : mode === "foot" ? 0.35 : chase ? 0.5 : 0, hand: riding && out ? { v: ride.speed, yaw: state.yaw, rough: 1, jolt: ride.bump } : chase && out ? { v: towed.v * 0.6, yaw: towed.turn, rough: 0.3, jolt: 0 } : undefined, rail: riding && out ? railing : undefined, frame: mode === "ride" || (foot.s.spot && foot.outside(foot.s.spot)) ? null : foot.s.spot?.frame ?? foot.s.at.floor?.frame ?? null, pivot: final.pivot, far: (shot?.far ?? far) * (tall ? 1.2 : 1) * (wide ? 1.75 : 1), side: shot ? shot.side * (tall ? 0.7 : 1) : mode === "ride" || mode === "spot" ? 0 : tall ? 0.12 : 0.34, want: out ? 1 : 0, fov: peer ? 44 : 0, follow: mode === "ride" ? 3.6 : mode === "foot" ? 24 : chase ? 2.6 : 0, low: shot ? shot.low : mode === "ride" ? 0.03 : chase?.low ?? hover?.low ?? -0.1, rush: mode === "ride" ? smooth(1.4, 5.4, Math.abs(ride.speed)) + 1.1 * smooth(5.6, 9.5, Math.abs(ride.speed)) : mode === "foot" ? smooth(1.7, 3, foot.s.pace) * 0.6 + smooth(3.1, 4.6, foot.s.pace) * 0.55 : 1.8 * smooth(3, 14, foot.s.spot?.rush?.pace() ?? 0) }, foot.under);
       if (out && mode !== "spot" && !foot.s.at.floor) {
         const eye = ctx.camera.position;
         if (eye.y < 4) for (const o of (ctx.parts.wheels?.solids as (() => Solid[]) | undefined)?.() ?? []) if ("r" in o) {
@@ -582,6 +665,7 @@ export const build: Build = (ctx: Ctx) => {
       (ctx.parts.guest?.pose as ((dt: number) => void) | undefined)?.(dt);
       cue.set(offer && !peer ? offer.words : "", offer && !peer ? foot.point(offer) : null, touch, dt, input.padded() ? "Y" : "E");
       cue.pace(woke === null || panel || peer ? null : mode === "ride" ? ride.speed : mode === "spot" ? carriage()?.v ?? (spot!.rush?.pace() || null) : null);
+      cue.gauge(woke === null || panel || peer || mode !== "spot" ? null : (ctx.parts.havoc?.riders as { gauge: { pace: number; word: string } | null } | undefined)?.gauge ?? null);
       cue.tick();
       sighted();
     },

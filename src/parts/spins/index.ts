@@ -3,14 +3,15 @@ import * as T from "three";
 import type { Control, Rides, Spot, V3 } from "../../core/rides";
 import type { Build, Ctx, Part, Solid } from "../../core/types";
 import { looks } from "../green/look";
+import type { Party } from "../havoc/riders";
 import { Person } from "../orbit/person";
 import { STYLES } from "./atlas";
 import { bigTable, cup, cupsStill, CUP, EYE as SEAT, OFF, smallTable, TABLE, vines, WHEEL, wheel } from "./cups";
 import { buildDesk } from "./desk";
-import { cast, CLOTH, elephant, EYE, saddle, STICK } from "./dumbo";
-import { arm, DECK, flyerStill, gateLeaf, GRIP, POOL, rib, rotor, stick } from "./flyer";
+import { arm, DECK, flyerStill, gateLeaf, GRIP, POOL, RAIL, rib, rotor, stick } from "./flyer";
+import { COATS, EYE, flight as spread, heron, SHOULDER, STICK } from "./heron";
 import { coat, Crowd, node, TAU, touch } from "./kit";
-import { ARMS, CUPS, Flight, HUB, LONG, PIVOT, Tea } from "./motion";
+import { ARMS, CUPS, DOWN, Flight, HUB, LONG, LOW, PIVOT, Tea } from "./motion";
 import { floor, FLY, HUT, LANE, lot, solids, spot, TEA, world, type Yard } from "./yard";
 
 const water = (ctx: Ctx) => {
@@ -42,6 +43,7 @@ export const build: Build = async (ctx) => {
   const hub = node(fly), ribs = Array.from({ length: ARMS }, (_, i) => node(hub, 0, 0, 0, (i * TAU) / ARMS));
   await ctx.rest();
   const arms = ribs.map((r) => node(r, 0, PIVOT, HUB)), cars = ribs.map((r) => node(r, 0, 0, 0, -Math.PI / 2)), mine = cars[0];
+  const wings = cars.flatMap((c) => [-1, 1].map((e) => node(c, e * SHOULDER[0], SHOULDER[1], SHOULDER[2])));
   await ctx.rest();
   const lever = node(mine, ...STICK);
   await ctx.rest();
@@ -59,14 +61,14 @@ export const build: Build = async (ctx) => {
 
   await ctx.rest();
   const pair = async (make: (q?: number) => T.BufferGeometry, at: T.Object3D[], q = 0.45) => { await ctx.rest(); const shape = make(); await ctx.rest(); return { shape, rough: make(q), at }; };
-  const model = await cast(), herd = [await pair((q) => elephant(model, q), cars)];
-  for (const [k, c] of CLOTH.entries()) { herd.push(await pair((q) => saddle(model, c, q), cars.filter((_, i) => i % CLOTH.length === k), 0.55)); await ctx.rest(); }
+  const flock = [];
+  for (const [k, c] of COATS.entries()) { flock.push(await pair((q) => heron(c, q), cars.filter((_, i) => i % COATS.length === k), 0.45)); await ctx.rest(); for (const e of [0, 1]) { flock.push(await pair((q) => spread(c, e * 2 - 1, q), wings.filter((_, i) => i % 2 === e && (i >> 1) % COATS.length === k), 0.5)); await ctx.rest(); } }
   const bowls = []; for (const k of STYLES.keys()) bowls.push(await pair((q) => cup(k, q), all.filter((_, i) => (i * 5 + Math.floor(i / 6) * 2) % STYLES.length === k), 0.42));
   const crowd = new Crowd([
     await pair(rotor, [hub]), await pair(rib, ribs), await pair(arm, arms), { shape: stick(), at: [lever] }, await pair(bigTable, [big]), await pair(smallTable, tables), await pair(wheel, rounds, 0.3),
-    ...herd,
+    ...flock,
     ...bowls,
-    { shape: gateLeaf(wide[0], "#4246a0", "#5a5cb4"), at: [doors[0]] }, { shape: gateLeaf(wide[1], "#7fbfa6", "#8fcab2"), at: [doors[1]] },
+    { shape: gateLeaf(wide[0], RAIL.rail, RAIL.bar), at: [doors[0]] }, { shape: gateLeaf(wide[1], "#7fbfa6", "#8fcab2"), at: [doors[1]] },
     ...deskA.items, ...deskB.items,
   ], paint, eye, ctx.low ? 4 : 8);
   await ctx.rest();
@@ -129,6 +131,9 @@ export const build: Build = async (ctx) => {
       arms[i].rotation.x = -l;
       cars[i].position.set(0, PIVOT + LONG * Math.sin(l) - 0.35, HUB + LONG * Math.cos(l));
       cars[i].rotation.set(flight.rise[i] * 0.35, -Math.PI / 2, 0, "YXZ");
+      // wings held up on the ground, spread and slowly beating in the air
+      const air = T.MathUtils.smoothstep(l, DOWN, LOW), beat = 0.34 * (1 - air) + (ctx.calm ? 0 : air * 0.1 * Math.sin(ctx.time * 2.1 + i * 1.9));
+      wings[i * 2].rotation.z = -beat; wings[i * 2 + 1].rotation.z = beat;
     });
     big.rotation.y = TEA.gate + tea.turned;
     tables.forEach((t, i) => { t.rotation.y = (i * TAU) / 3 - tea.turned * 3; });
@@ -174,8 +179,15 @@ export const build: Build = async (ctx) => {
   };
   tick(1);
   await ctx.rest();
+  const place = (list: T.Object3D[], i: number, m: T.Matrix4) => { m.copy(list[i].matrixWorld); }, swing = new T.Matrix4();
+  const party: Party[] = [
+    { id: "elephants", out: FLY.ring, x: FLY.x, z: FLY.z, n: 10, high: () => flight.speed, limit: 1.15, still: () => flight.still, free: () => true, seat: (i, m) => place(cars, 1 + Math.floor(i * 1.5), m),
+      rider: { hip: [0, 0.56, 0.5], feet: [[0.12, 0.14, 0.05], [-0.12, 0.14, 0.05]], hands: null, yaw: Math.PI, back: 0.1 } },
+    { id: "teacups", out: TEA.ring, x: TEA.x, z: TEA.z, n: 10, high: () => tea.speed, limit: 0.82, still: () => tea.still, free: () => true, seat: (i, m) => { place(all, 1 + ((i >> 1) * 3 + 1) % (CUPS - 1), m); m.multiply(swing.makeRotationY((i % 2) * 2.4 + 0.5)); },
+      rider: { hip: [0, 0.58, -0.62], feet: [[0.1, 0.16, -0.24], [-0.1, 0.16, -0.24]], hands: [[0.14, 0.86, -0.22], [-0.14, 0.86, -0.22]], yaw: 0, back: 0.05 } },
+  ];
   return {
-    group, solids: solids() as Solid[], rides, flight, tea,
+    group, solids: solids() as Solid[], rides, flight, tea, party,
     after() {
       person.dress(ctx);
       fly.position.y = height(FLY.x, FLY.z); cups.position.y = height(TEA.x, TEA.z);

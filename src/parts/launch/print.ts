@@ -13,7 +13,7 @@ export const print = () => {
   const c = document.createElement("canvas"); c.width = c.height = 1024;
   const g = c.getContext("2d")!;
   const type = (t: string, x: number, y: number, size: number, tone: string, weight = 600, squeeze = 1.15, align: CanvasTextAlign = "center") => { g.save(); g.translate(x, y); g.scale(squeeze, 1); g.font = `${weight} ${size}px ${SANS}`; g.textAlign = align; g.fillStyle = tone; g.fillText(t, 0, 0); g.restore(); };
-  word(g, "SPACE MOUNTAIN", 512, 33, 84, 52, 19, 19, () => { g.strokeStyle = "#ff2f0a"; g.stroke(); g.lineWidth = 12; g.strokeStyle = "#ff5a24"; g.stroke(); });
+  word(g, "STARLIGHT DOME", 512, 33, 84, 52, 19, 19, () => { g.strokeStyle = "#ff2f0a"; g.stroke(); g.lineWidth = 12; g.strokeStyle = "#ff5a24"; g.stroke(); });
   {
     const ink = "#1c1d22"; g.save(); g.translate(0, 150);
     g.fillStyle = ink;     g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, r = i % 2 ? 9 : 27; g.lineTo(62 + Math.cos(a) * r * 1.3, 86 + Math.sin(a) * r * 1.3); } g.fill();

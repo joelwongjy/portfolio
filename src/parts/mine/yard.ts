@@ -90,7 +90,7 @@ export const SIGNS: { at: V; yaw: number; w: number; h: number; row: number }[] 
 export const signs = () => {
   const c = document.createElement("canvas"); c.width = 1024; c.height = 256;
   const g = c.getContext("2d")!;
-  ["BIG THUNDER MINING CO.", "BIG THUNDER MOUNTAIN RAILROAD"].forEach((t, i) => {
+  ["RATTLEJACK MINING CO.", "RATTLEJACK MOUNTAIN RAILROAD"].forEach((t, i) => {
     const y = i * 128; g.fillStyle = i ? "#4a1f16" : "#2f2a22"; g.fillRect(0, y, 1024, 128); g.strokeStyle = "#b59a62"; g.lineWidth = 5; g.strokeRect(12, y + 12, 1000, 104);
     g.fillStyle = "#d9c08a"; g.font = "700 62px Rockwell, 'Roboto Slab', Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, 512, y + 67, 940);
     g.globalCompositeOperation = "destination-over"; g.globalCompositeOperation = "source-over";

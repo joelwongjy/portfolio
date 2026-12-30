@@ -32,7 +32,7 @@ export const build: Build = async (ctx) => {
   const m = materials(ctx), l = looks(ctx), f = await quarry(ctx.low).hub;
   for (const [n, s] of Object.entries(f)) {
     const g = s.geometry, mesh = finish(g, m[n as keyof typeof m], n);
-    if (n === "mark") mesh.renderOrder = -1;
+    if (n === "mark" || n === "drift") mesh.renderOrder = -1;
     if (n === "mark" || n === "litter") { const { all, items } = cells(g, 6); pickers.push(picker(g, all, items, [n === "mark" ? 24 : 18])); }
     if (n === "stone") {
       const { all, items } = cells(g, 60, s.items), start = all.length, count = g.attributes.position.count;
@@ -73,8 +73,8 @@ export const build: Build = async (ctx) => {
     group, height: G.height, surface: G.surface, ramps: G.ramps, solids: [...solids, ...walls], kerbs, benches,
     update() {
       const { x, z } = ctx.camera.position;
-      near.visible = Math.min(z, ctx.ride.z) < -86;
-      far.visible = z > -92;
+      near.visible = Math.min(z, ctx.ride.z) < (ctx.low ? -86 : -62);
+      far.visible = z > (ctx.low ? -92 : -68);
       close.visible = Math.hypot(x - YARD[0], z - YARD[1]) < (close.visible ? 25 : 23);
       plain.visible = !close.visible;
       if (near.visible) detail(x, z);

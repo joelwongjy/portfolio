@@ -55,9 +55,9 @@ const APPS: [string, string, string][] = [
   ["Photos", "#fff", `<svg viewBox="0 0 24 24">${["#f8b32b", "#f2762e", "#e4413b", "#a94fa0", "#4b78c8", "#3aa3b8", "#59b050", "#b9cc3a"].map((c, i) => `<ellipse cx="12" cy="6.200" rx="2.700" ry="4.600" fill="${c}" fill-opacity=".86" transform="rotate(${i * 45} 12 12)"/>`).join("")}</svg>`],
 ];
 const PINS: [string, P, string][] = [
-  ["Main Street Station", [0, 62], "#8a5a34"], ["Sleeping Beauty Castle", [0, -246], "#c45c8f"], ["Space Mountain", [148, -88], "#5a66d6"], ["Astro Orbitor", [61, -172], "#c58a2a"], ["PeopleMover", [158, -166], "#4b8ed0"], ["Star Tours", [92, -152], "#3a57b5"], ["Monorail", [173, -239], "#4b8ed0"],
-  ["Submarine Voyage", [190, -252], "#d1a11b"], ["Autopia", [195, -315], "#3f9a5b"], ["Matterhorn Bobsleds", [86, -300], "#5c8fb0"], ["King Arthur Carrousel", [0, -315], "#c45c8f"], ["Dumbo", [4, -346], "#7a7ccf"], ["Mad Tea Party", [63, -325], "#a968c4"],
-  ["Big Thunder Mountain", [-132, -240], "#b8572f"], ["Mark Twain Riverboat", [-140, -186], "#3f7fa8"], ["Jungle Cruise", [-100, -87], "#3f8a4a"],
+  ["Main Street Station", [0, 62], "#8a5a34"], ["Larkmere Castle", [0, -246], "#c4603f"], ["Starlight Dome", [148, -88], "#5a66d6"], ["Planet Wheel", [61, -172], "#c58a2a"], ["Overliner", [158, -166], "#4b8ed0"], ["Comet Line", [92, -152], "#3a57b5"], ["Monorail", [173, -239], "#4b8ed0"],
+  ["Lagoon Submarines", [190, -252], "#d1a11b"], ["Joyride", [195, -315], "#3f9a5b"], ["Winterhorn Bobsleds", [86, -300], "#5c8fb0"], ["Bellflower Carousel", [0, -315], "#c45c8f"], ["Cloudhop", [4, -346], "#7a7ccf"], ["Teacup Waltz", [63, -325], "#a968c4"],
+  ["Rattlejack Mountain", [-132, -240], "#b8572f"], ["Anna Wrenn Riverboat", [-140, -186], "#3f7fa8"], ["River Launches", [-100, -87], "#3f8a4a"],
 ];
 const X0 = -236, Z0 = -476, SPAN = 570, PX = 4;
 type Look = Record<"land" | "wood" | "lawn" | "water" | "rock" | "house" | "edge" | "rail" | "text" | "halo", string>;
@@ -85,7 +85,7 @@ const chart = (c: Look, k: number) => {
   fill([BUILDINGS, T_BUILDINGS, F_BUILDINGS, W_BUILDINGS], c.house, c.edge);
   g.fillStyle = c.house; g.strokeStyle = c.edge; g.lineWidth = 0.5;
   for (const [line, out] of [[FACADE_WEST, -26], [FACADE_EAST, 26]] as const) { const on = line.filter(([, z]) => z < 0); trace([...on, [out, on.at(-1)![1]], [out, on[0][1]]], true); g.fill(); g.stroke(); }
-  fill([[{ p: CASTLE }]], c === DAY ? "#edbfd0" : "#7a4a68", c.edge);
+  fill([[{ p: CASTLE }]], c === DAY ? "#ecd0a0" : "#6e5636", c.edge);
   stroke([T_PEOPLE_MOVER], c.rail, 1.6);
   stroke([T_MONORAIL, F_MONORAIL], "#5f9fd6", 1.1);
   return el;

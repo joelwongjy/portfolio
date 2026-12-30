@@ -79,6 +79,8 @@ export class Shape extends Soup {
 }
 
 export const shape = (make: (s: Shape) => void) => { const s = new Shape(); make(s); return s.done(); };
+// for the painted batches, which carry no printing
+export const plain = (make: (s: Shape) => void) => { const g = shape(make); g.deleteAttribute("sheet"); return g; };
 
 const ghost = new T.MeshBasicMaterial({ visible: false });
 

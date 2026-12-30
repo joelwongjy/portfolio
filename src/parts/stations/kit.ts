@@ -55,10 +55,10 @@ export const steelRail = (k: Soup, pane: Soup | null, pts: V[], o: { every?: num
 };
 export const lampPost = (k: Soup, x: number, y: number, z: number, high: number) => {
   k.paint({ c: "#a7adb2", kind: METAL, rough: 0.5, vary: 0.05 });
-  k.tube([[x, y, z], [x, y + high, z]], 0.052, 8);
-  k.turn([[0.12, 0], [0.12, 0.03], [0.06, 0.05]], [x, y, z], 8);
-  k.turn([[0.05, high], [0.07, high + 0.1], [0.34, high + 0.5], [0.36, high + 0.53], [0.33, high + 0.52]], [x, y, z], 14);
-  k.paint({ c: "#f3ead2", kind: GLOW, rough: 0.5, vary: 0 }).turn([[0.33, high + 0.515], [0.16, high + 0.57], [0, high + 0.58]], [x, y, z], 14);
+  k.tube([[x, y, z], [x, y + high, z]], (f) => 0.062 - 0.02 * f, 14);
+  k.turn([[0.14, 0], [0.14, 0.018], [0.13, 0.028], [0.085, 0.034], [0.075, 0.05], [0.072, 0.16], [0.06, 0.18]], [x, y, z], 16);
+  k.turn([[0.045, high - 0.02], [0.06, high], [0.075, high + 0.1], [0.16, high + 0.26], [0.34, high + 0.49], [0.362, high + 0.515], [0.362, high + 0.532], [0.33, high + 0.52]], [x, y, z], 24);
+  k.paint({ c: "#f3ead2", kind: GLOW, rough: 0.5, vary: 0 }).turn([[0.33, high + 0.515], [0.25, high + 0.545], [0.16, high + 0.565], [0, high + 0.575]], [x, y, z], 24);
 };
 export const slabs = (k: Soup, look: Parameters<Soup["paint"]>[0], at: (s: number, n: number, y: number) => V, s0: number, s1: number, n0: (s: number) => number, n1: (s: number) => number, y: (s: number) => number, thick: number, joints = 2.4) => {
   const n = Math.max(1, Math.round(Math.abs(s1 - s0) / joints));

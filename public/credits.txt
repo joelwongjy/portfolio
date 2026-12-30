@@ -33,6 +33,9 @@ Tiles069 · ambientCG · CC0 1.0
 Fabric066 · ambientCG · CC0 1.0
 rock_boulder_dry · Poly Haven · CC0 1.0
 Grass001 · ambientCG · CC0 1.0
+granular_concrete · Poly Haven · CC0 1.0
+SurfaceImperfections015 · ambientCG · CC0 1.0
+ScatteredLeaves005 · ambientCG · CC0 1.0
 Eight trees rendered from this project's own tree generator, with leaf and bark textures already credited in green and grove · Own work · Own work · src/parts/beds/make/trees.mjs
 Palm fronds and bark, drawn by script · Own work · Own work · src/parts/beds/make/palm.mjs
 Horse Statue 01 (reposed; new tail, hind leg, saddlery added) · Poly Haven · CC0 · https://polyhaven.com/a/horse_statue_01
@@ -67,6 +70,7 @@ Flower Ursinia · Poly Haven · CC0 · https://polyhaven.com/a/flower_ursinia
 LeafSet019 · ambientCG · CC0 · https://ambientcg.com/a/LeafSet019
 LeafSet002 · ambientCG · CC0 · https://ambientcg.com/a/LeafSet002
 Moss003 · ambientCG · CC0 · https://ambientcg.com/a/Moss003
+Painted by script, over leaves from green/leaves.webp credited there · Own work · Own work · src/parts/grove/make/bloom.mjs
 Bangers · The Bangers Project Authors · SIL OFL 1.1 (public/halls/fonts/OFL-bangers.txt) · https://fonts.google.com/specimen/Bangers
 Audiowide · Brian J. Bonislawsky (Astigmatic) · SIL OFL 1.1 (public/halls/fonts/OFL-audiowide.txt) · https://fonts.google.com/specimen/Audiowide
 Righteous · Brian J. Bonislawsky (Astigmatic) · SIL OFL 1.1 (public/halls/fonts/OFL-righteous.txt) · https://fonts.google.com/specimen/Righteous
@@ -75,6 +79,7 @@ Kloofendal 43d Clear + Kloofendal 48d Partly Cloudy (Pure Sky), merged · Greg Z
 Large Sandstone Blocks 01, Roof Slates 02, Castle Brick 02 White (luminance packed) · Poly Haven · CC0 1.0 · https://polyhaven.com/a/large_sandstone_blocks_01
 Rendered from Island Tree 01/02, Jacaranda Tree, Fir Sapling Medium, Tree Small 02, Searsia Burchellii · Poly Haven · CC0 1.0 · https://polyhaven.com/models/trees
 Made for this project (src/parts/light/bake-clouds.mjs, src/parts/road/bake-grit.mjs) · Original
+Kloofendal 48d Partly Cloudy (Pure Sky), clouds only · Greg Zaal · CC0 1.0 · https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 Libre Franklin letter shapes on the shop sign · Impallari Type · OFL 1.1 · https://github.com/impallari/Libre-Franklin
 Microsoft Rocketbox Avatar Library, avatar textures (reduced, prints removed) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, meshes and animations (reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
@@ -83,18 +88,32 @@ Microsoft Rocketbox Avatar Library, normal maps (reduced) · Microsoft · MIT ·
 Microsoft Rocketbox Avatar Library, avatar textures (body fold normals) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, avatar textures (cloth and skin detail, print areas left blank) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
 Microsoft Rocketbox Avatar Library, meshes (clothes subdivided and draped by simulation) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+Microsoft Rocketbox Avatar Library, animations (starts, stops, turns, sitting down, standing up, hurt walks; reduced) · Microsoft · MIT · https://github.com/microsoft/Microsoft-Rocketbox
+100STYLE dataset, walks (single steps, moved onto another skeleton) · Ian Mason, Sebastian Starke, Taku Komura · CC BY 4.0 · https://zenodo.org/records/8127870
+Baseball Cap (reduced, back strap added) · Scott VanArsdale · CC BY 4.0 · https://sketchfab.com/3d-models/1c1d34d73fd94e6b9e8f82b1eb7194a0
+Fedora (reduced, recoloured) · Marko Korbun · CC BY 4.0 · https://sketchfab.com/3d-models/eb46b3407c67491f98a13df1b86950fa
+straw boater hat w/ black silk ribbon (reduced, recoloured) · clairenicole22 · CC BY 4.0 · https://sketchfab.com/3d-models/cd78d72dca1748048c7badfbb2f4e06c
+CROCHET TOTE BAG (reduced, recoloured) · eeelabvisual · CC BY 4.0 · https://sketchfab.com/3d-models/0f00fbad821d4c05b4a49b80fce3c46d
+Rattan Tote Bag (EMP (SBH) 27E) (reduced, recoloured) · eeelabvisual · CC BY 4.0 · https://sketchfab.com/3d-models/961d44f110fb4aa8bc9b912edf32b176
+MakeHuman base mesh, rig, weights and body targets · MakeHuman / MPFB team · CC0 1.0 · https://github.com/makehumancommunity/mpfb2
+young_asian_male and young_caucasian_male skins, regraded · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
+middleage_asian_male and old_asian_male skins, regraded · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
+Aksel skin normal map, reworked · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/850
+Rider clothes, cap, sunglasses, hair, sneakers, leaf print and surface patterns · Own work · Own work · tools/ride-rider
+Mobility scooter, basket and shopping for the ride, plate lettered in Old Standard and Libre Franklin (SIL Open Font License 1.1) · Own work · Own work · tools/ride-rider
 Asphalt 04 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/asphalt_04
 Asphalt031 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Asphalt031
 Short Bricks Floor · Poly Haven · CC0 1.0 · https://polyhaven.com/a/short_bricks_floor
 Concrete049 · ambientCG · CC0 1.0 · https://ambientcg.com/a/Concrete049
 LeafSet022 · ambientCG · CC0 1.0 · https://ambientcg.com/a/LeafSet022
 LeafSet030 · ambientCG · CC0 1.0 · https://ambientcg.com/a/LeafSet030
+Granular Concrete · Poly Haven · CC0 1.0 · https://polyhaven.com/a/granular_concrete
+Surface Imperfections 015 · ambientCG · CC0 1.0 · https://ambientcg.com/a/SurfaceImperfections015
+Scattered Leaves 005 · ambientCG · CC0 1.0 · https://ambientcg.com/a/ScatteredLeaves005
 MakeHuman base mesh, rig and weights · MakeHuman / MPFB team · CC0 1.0 · https://github.com/makehumancommunity/mpfb2
 Knobby knuckles target · jujube · CC0 1.0 · http://www.makehumancommunity.org/node/170
 Hand fingers correction target · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/1590
 male_casualsuit04 jeans and shoes01 · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
-middleage_asian_male and old_asian_male skins, regraded · MakeHuman team · CC0 1.0 · https://github.com/makehumancommunity/makehuman-assets
-Aksel skin normal map, reworked · Mindfront · CC0 1.0 · http://www.makehumancommunity.org/node/850
 denim_fabric_04, faded · Poly Haven · CC0 1.0 · https://polyhaven.com/a/denim_fabric_04
 Libre Franklin · The Libre Franklin Project Authors · OFL 1.1 · https://github.com/google/fonts/tree/main/ofl/librefranklin
 CashRegister_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/CashRegister_01
@@ -208,6 +227,68 @@ Peacherine Rag · Scott Joplin (score, public domain); arranged and rendered for
 Maple Leaf Rag · Scott Joplin (score, public domain); arranged and rendered for this project · Mutopia Project scores; VSCO 2 Community Edition instrument samples · CC0-1.0
 Sunflower Slow Drag · Scott Joplin (score, public domain); arranged and rendered for this project · Mutopia Project scores; VSCO 2 Community Edition instrument samples · CC0-1.0
 Elite Syncopations · Scott Joplin (score, public domain); arranged and rendered for this project · Mutopia Project scores; VSCO 2 Community Edition instrument samples · CC0-1.0
+Injured Grunts · trettfilms · https://freesound.org/s/128227/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+human grunts 3 · Halgrimm · https://freesound.org/s/218895/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Injury scream · joseppujol · https://freesound.org/s/221543/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Male Grunts · Kodack · https://freesound.org/s/256603/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Male grunt.MP3 · SoundsForHim · https://freesound.org/s/399626/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+grunt2.wav · Reitanna · https://freesound.org/s/242622/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+grunt.wav · Reitanna · https://freesound.org/s/242623/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+rough grunt.wav · Reitanna · https://freesound.org/s/252231/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Vocal Man Hit 'Ohhh'.aif · RutgerMuller · https://freesound.org/s/50924/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+ahh 2.wav · jrssandoval · https://freesound.org/s/68136/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Grunts.wav · AbuNijmeh · https://freesound.org/s/319104/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+yet another scream again.wav · Reitanna · https://freesound.org/s/343930/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+OHVD!!.wav · Reitanna · https://freesound.org/s/343948/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+yell inhale.wav · Reitanna · https://freesound.org/s/344056/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+surprise_gasps.wav · esperar · https://freesound.org/s/171942/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Male Gasp 1.wav · jawbutch · https://freesound.org/s/344407/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Male Gasp 4.wav · jawbutch · https://freesound.org/s/344415/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Male Gasp 3.wav · jawbutch · https://freesound.org/s/344416/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Male Gasp 2.wav · jawbutch · https://freesound.org/s/344417/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Young male gasping, surprised/startled · dbbaker01 · https://freesound.org/s/397982/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+surprised gasps.wav · Reitanna · https://freesound.org/s/232472/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+big gasp.wav · Reitanna · https://freesound.org/s/343878/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Women gasping.wav · FloydP · https://freesound.org/s/346213/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+gasp.mp3 · Topschool · https://freesound.org/s/360469/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Crowd gasp.wav · Adam_N · https://freesound.org/s/324895/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Gasp 4.wav · jayfrosting · https://freesound.org/s/333396/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Gasp 5.wav · jayfrosting · https://freesound.org/s/333402/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Gasp 1 with surprise.wav · jayfrosting · https://freesound.org/s/333412/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+gasp shock group.wav · DrMaysta · https://freesound.org/s/349692/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+gasp.wav · dr_skitz · https://freesound.org/s/353924/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Groan_male.wav · Adam_N · https://freesound.org/s/166124/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Male Laughter.wav · Eneasz · https://freesound.org/s/119459/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Laughing male.aif · bwav · https://freesound.org/s/203719/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Human_Male_Laughing_1.wav · SilentStrikeZ · https://freesound.org/s/389640/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Female Genuine Laughter · MadamVicious · https://freesound.org/s/238638/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+laugh chuckle thing.wav · Reitanna · https://freesound.org/s/242686/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+smiech - laugh 02.wav · monosfera · https://freesound.org/s/319346/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+pandora huuto1.wav · jukkis111 · https://freesound.org/s/45603/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+pandora huuto2.wav · jukkis111 · https://freesound.org/s/45604/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Hey.wav · AndreOnate · https://freesound.org/s/156510/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+thump (on carpet) · animationIsaac · https://freesound.org/s/133282/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Body fall_04.wav · Adam_N · https://freesound.org/s/346692/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+PUNCH-BOXING-02.wav · newagesoup · https://freesound.org/s/348243/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+VSH-22-fist-slam-concrete wall-long.wav · newagesoup · https://freesound.org/s/369096/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+VSH-14-fist-slam-concrete wall-short.wav · newagesoup · https://freesound.org/s/369109/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+VSH-18-hand-slam-concrete wall-med.wav · newagesoup · https://freesound.org/s/369114/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Thump; close.wav · TylerAM · https://freesound.org/s/389665/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+VSH-41-knuckle-thump-concrete wall-med.wav · newagesoup · https://freesound.org/s/369085/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+VSH-39-knuckle-thump-concrete wall-short.wav · newagesoup · https://freesound.org/s/369123/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+VSH-38-pop-concrete wall-med.wav · newagesoup · https://freesound.org/s/369138/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+found matress hit.wav · apinasaundi · https://freesound.org/s/405705/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Clatter wood_08.wav · Adam_N · https://freesound.org/s/349267/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Clatter wood_07.wav · Adam_N · https://freesound.org/s/349268/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Clatter wood_09.wav · Adam_N · https://freesound.org/s/349272/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+10.wav · adcbicycle · https://freesound.org/s/13862/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+22.wav · adcbicycle · https://freesound.org/s/13874/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+46.wav · adcbicycle · https://freesound.org/s/13898/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+VSH-30-hand-slap-metal pipe-short.wav · newagesoup · https://freesound.org/s/369088/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+metallic thumps.wav · eardeer · https://freesound.org/s/400866/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+metal bang.mp3 · Link-Boy · https://freesound.org/s/414848/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+VSH-49-plastic-crack-bright-slam-med.wav · newagesoup · https://freesound.org/s/369106/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
+Footstep Drag Indoors .wav · abbahoot · https://freesound.org/s/221650/ (via FSD50K) · http://creativecommons.org/publicdomain/zero/1.0/
 Limelight · Nicole Fally, Sorkin Type · OFL 1.1 · https://fonts.google.com/specimen/Limelight
 ceramic_vase_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/ceramic_vase_01
 wooden_bowl_01 · Poly Haven · CC0 1.0 · https://polyhaven.com/a/wooden_bowl_01

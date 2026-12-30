@@ -1,0 +1,5 @@
+// where the visitors are, by square of 30 m, for several places of the player
+import {chromium} from 'playwright-core';const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:900,height:500}});
+await p.goto('http://localhost:5480/');await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(5000);
+for(const[n,x,z]of[['street',1.9,-24],['west',-118,-185],['west2',-100,-120],['fantasy',-20,-330],['tomorrow',120,-170],['fanwest',-45,-215]]){await p.evaluate(([x,z])=>{Object.assign(window.game.ctx.ride,{x,z,speed:0})},[x,z]);await p.waitForTimeout(6000);console.log(n,await p.evaluate(([x,z])=>{const G=window.game.ctx.parts.people.guests.filter(g=>!g.agent.group.parked&&g.agent.group.fade>0),d=G.map(g=>Math.hypot(g.agent.x-x,g.agent.z-z));return JSON.stringify({all:G.length,'<15':d.filter(v=>v<15).length,'<30':d.filter(v=>v<30).length,'<60':d.filter(v=>v<60).length,walk:G.filter(g=>g.act==='walk').length})},[x,z]))}
+await b.close();

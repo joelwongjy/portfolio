@@ -254,6 +254,7 @@ const frame = (dt: number) => {
   own.turn.copy(camera.quaternion);
   own.set = true;
   if (!seated && !held) (ctx.parts.drive?.see as ((dt: number) => void) | undefined)?.(dt);
+  for (const p of Object.values(ctx.parts)) p.late?.(dt);
   zone();
   if (ctx.parts.light?.render) ctx.parts.light.render(dt);
   else renderer.render(scene, camera);
@@ -281,22 +282,27 @@ if (!query.has("still")) {
       frame(0);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     }
-    if ((performance.now() - began) / 4 > 19) quality.set(quality.get() + 1);
+    const cost = (performance.now() - began) / 4;
+    if (cost > 30) quality.set(quality.get() + 1);
   }
   await new Promise(requestAnimationFrame);
   await new Promise(requestAnimationFrame);
 }
-let last = performance.now();
+let last = performance.now(), woke = 0;
 let live = !query.has("still"), whole = false, sharp = false;
+const least = query.has("free") ? 0 : 12.4;     // ?free draws as fast as it can, for tools/live.mjs
 const loop = (now: number) => {
   requestAnimationFrame(loop);
-  if (now - last < 12.4) return;
+  if (now - woke < least) return;
+  woke = now;
+  const light = ctx.parts.light as unknown as { waiting?: boolean; finish(): void; split?(): void } | undefined;
+  if (live && light?.waiting) { light.finish(); return; }
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   span += (dt * 1000 - span) * 0.1;
   odd = !odd;
   if ((odd || !waiting.length) && pictures.swap(now)) skip = Math.max(skip, 1);
-  if (live) frame(dt);
+  if (live) { light?.split?.(); frame(dt); }
   cost += (Math.min(40, performance.now() - now) - cost) * 0.15;
   if (whole && !sharp && !pictures.left) { sharp = true; document.documentElement.dataset.sharp = "true"; dispatchEvent(new Event("load-progress")); }
 };

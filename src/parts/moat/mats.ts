@@ -99,7 +99,8 @@ export const bankMaterial = (ctx: Ctx) => patch(new T.MeshStandardMaterial({ ver
     .replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;")
     .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
       vec2 at = vec2(vGrow.x, vGrow.y) * 0.8;
-      vec3 soil = texture2D(uCol, at).rgb / vec3(0.08, 0.04, 0.011), leaf = texture2D(uLeaf, at * 0.9 + 0.31).rgb / vec3(0.31, 0.23, 0.1);
+      vec3 soil = texture2D(uCol, at).rgb / vec3(0.08, 0.04, 0.011), leaf = mix(texture2D(uLeaf, at * 0.9 + 0.31).rgb, texture2D(uLeaf, mat2(0.8, 0.6, -0.6, 0.8) * at * 0.37 + 0.17).rgb, 0.55) / vec3(0.31, 0.23, 0.1);
+      leaf *= 0.62 + 0.8 * texture2D(uLeaf, mat2(0.36, 0.93, -0.93, 0.36) * at * 0.043).g / 0.23 * 0.5;
       float patchy = texture2D(uLeaf, at * 0.11).g * 2.2 + texture2D(uCol, at * 0.31).g * 2.0;
       float grown = smoothstep(0.42, 0.72, patchy) * vKind.y;
       diffuseColor.rgb *= mix(vec3(0.05, 0.036, 0.023) * mix(vec3(dot(soil, vec3(0.33))), soil, 0.4), vec3(0.045, 0.07, 0.02) * mix(vec3(leaf.g), leaf, 0.5) * leaf.g, grown);

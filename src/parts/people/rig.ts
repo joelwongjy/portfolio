@@ -1,6 +1,6 @@
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
-import { settle, tread } from "./plant";
+import { settle, tread as step } from "./plant";
 import type { Plant, Shoe, Sole, Tread } from "./plant";
 
 type Slice = [number, number];
@@ -9,7 +9,10 @@ export type Cast = {
   name: string; female: boolean; child: boolean; old: boolean; sleeve: number; hem: number; one: boolean; scarf: boolean; cap: boolean; tall: number; back: number;
   hat: number[]; hair: number; lums: number[]; colour: number[][]; skin: number[]; lods: Packed[]; straps: Packed; sling: Packed; eye: number[]; rest: number[]; joint: number[]; ib: Slice; bind: Float32Array;
 };
-export type Clip = { name: string; frames: number; time: number; stride: number; hip: number; q: Slice; r: Slice; quat: Float32Array; root: Float32Array };
+export type Clip = { name: string; frames: number; time: number; stride: number; hip: number; q: Slice; r: Slice; quat: Float32Array; root: Float32Array; once?: boolean; go?: number[]; join?: number; pace?: number; feet?: number[]; plant?: number[]; beat?: number };
+/** a foot: where the ball of it was put down and which way it points, how far that is from where the recording has it, and a small step if it has to move */
+export type Foot = { on: boolean; x: number; z: number; a: number; ox: number; oz: number; oa: number; step: number; fx: number; fz: number; fa: number; up?: number };
+export type Feet = { l: Foot; r: Foot; still: boolean; down?: number };
 export type Mesh = { verts: number; words: Uint32Array; index: Uint32Array; nap?: Uint32Array };
 
 export const B = { root: 0, pelvis: 1, spine: 2, spine1: 3, chest: 4, neck: 5, head: 6, armL: 8, foreL: 9, handL: 10, armR: 12, foreR: 13, handR: 14, thighL: 15, calfL: 16, footL: 17, toeL: 18, thighR: 19, calfR: 20, footR: 21, toeR: 22 };
@@ -23,7 +26,6 @@ export type Pose = {
   perch: Perch | null;
   cast: Cast; x: number; y: number; z: number; yaw: number; size: number;
   a: Clip; pa: number; b: Clip | null; pb: number; mix: number;
-  c?: Clip | null; pc?: number; more?: number;
   arms: Clip | null; pArms: number; armsMix: number; armsSide: number;
   look: number; nod: number; lean: number; bob: number; seat: number | null; kerb: number; knees: number; slump: number; tilt: number; up: number;
   reach: Reach[];
@@ -32,18 +34,62 @@ export type Pose = {
   drop?: number;
   sink?: number;
   plant?: Plant | null;
-  dt?: number;
+  /** a third movement over the other two; whole: it also says where the middle of the body is, turns: it never does */
+  c?: Clip | null; pc?: number; cMix?: number; whole?: boolean; turns?: boolean;
+  /** feet that stay where they were put down */
+  feet?: Feet | null; plantL?: number; plantR?: number; liftL?: number; liftR?: number; dt?: number; shift?: number;
 };
 
-export function unpack(buffer: ArrayBuffer) {
+/** More frames between the recorded ones, on a curve through them instead of straight lines from one to the next. */
+const finer = (c: Clip, by: number) => {
+  const { frames: n } = c, q = c.quat, r = c.root, quat = new Float32Array(n * by * BONES * 4), root = new Float32Array(n * by * 3), at = [0, 0, 0, 0], sign = [1, 1, 1, 1];
+  for (let f = 0; f < n; f++) {
+    const [a, b, d, e] = [(f + n - 1) % n, f, (f + 1) % n, (f + 2) % n];
+    for (let k = 0; k < by; k++) {
+      const t = k / by, t2 = t * t, t3 = t2 * t, w = [(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2], o = (f * by + k) * 3;
+      for (let m = 0; m < 3; m++) root[o + m] = r[a * 3 + m] * w[0] + r[b * 3 + m] * w[1] + r[d * 3 + m] * w[2] + r[e * 3 + m] * w[3];
+      for (let m = 0; m < BONES; m++) {
+        at[0] = (a * BONES + m) * 4; at[1] = (b * BONES + m) * 4; at[2] = (d * BONES + m) * 4; at[3] = (e * BONES + m) * 4;
+        for (let j = 0; j < 4; j++) sign[j] = q[at[1]] * q[at[j]] + q[at[1] + 1] * q[at[j] + 1] + q[at[1] + 2] * q[at[j] + 2] + q[at[1] + 3] * q[at[j] + 3] < 0 ? -1 : 1;
+        const i = ((f * by + k) * BONES + m) * 4;
+        for (let j = 0; j < 4; j++) quat[i + j] = q[at[0] + j] * w[0] * sign[0] + q[at[1] + j] * w[1] + q[at[2] + j] * w[2] * sign[2] + q[at[3] + j] * w[3] * sign[3];
+        const l = 1 / Math.hypot(quat[i], quat[i + 1], quat[i + 2], quat[i + 3]); for (let j = 0; j < 4; j++) quat[i + j] *= l;
+      }
+    }
+  }
+  Object.assign(c, { frames: n * by, quat, root });
+};
+const SWAP = [0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 7, 8, 9, 10, 19, 20, 21, 22, 15, 16, 17, 18];
+const LAID = [-0.5, -0.5, -0.5, 0.5], back = (q: ArrayLike<number>) => [-q[0], -q[1], -q[2], q[3]], over = (q: ArrayLike<number>) => [q[0], -q[1], -q[2], q[3]];
+const times = (a: ArrayLike<number>, b: ArrayLike<number>) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+/** The same movement as a mirror has it: left for right. */
+export const mirrored = (c: Clip): Clip => {
+  const quat = new Float32Array(c.quat.length), root = c.root.slice(), n = c.frames;
+  for (let f = 0; f < n; f++) { root[f * 3] *= -1; for (let b = 0; b < BONES; b++) { const i = (f * BONES + b) * 4, j = (f * BONES + SWAP[b]) * 4; quat[i] = -c.quat[j]; quat[i + 1] = -c.quat[j + 1]; quat[i + 2] = c.quat[j + 2]; quat[i + 3] = c.quat[j + 3]; }
+    // the first two bones lie another way round: their mirror runs through the world, not through the bone
+    const o = f * BONES * 4, r = c.quat.subarray(o, o + 4), w = times(r, c.quat.subarray(o + 4, o + 8)), r2 = times(over(times(r, back(LAID))), LAID), base = times(LAID, LAID), w2 = times(over(times(w, back(base))), base);
+    quat.set(r2, o); quat.set(times(back(r2), w2), o + 4); }
+  const p = c.plant, plant = p && [p[2], p[3], p[0], p[1]], mid = (a: number, b: number) => { const l = b - a - Math.floor(b - a); return (a + l / 2) % 1; };
+  return { ...c, quat, root, plant, beat: plant && mid(plant[0], plant[1]), feet: c.feet && [...c.feet.slice(c.feet.length / 2), ...c.feet.slice(0, c.feet.length / 2)], go: c.go?.map((v, i) => (i % 3 === 1 ? v : -v)), join: c.join === undefined ? undefined : (c.join + 0.5) % 1 };
+};
+const fill = (buffer: ArrayBuffer, base: number, c: Clip) => {
+  const q = new Int16Array(buffer, base + c.q[0], c.q[1]);
+  c.quat = Float32Array.from(q, (v) => v / 32767);
+  c.root = new Float32Array(buffer, base + c.r[0], c.r[1]);
+};
+/** the recorded starts, stops, turns and ways of walking, tools/people-motion.mjs */
+export const moves = (buffer: ArrayBuffer): Clip[] => {
+  const size = new Uint32Array(buffer, 0, 1)[0], { clips } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))) as { clips: (Omit<Clip, "feet"> & { feet?: string | number[] })[] };
+  for (const c of clips) { fill(buffer, 4 + size, c as Clip); if (typeof c.feet === "string") c.feet = [...c.feet.replace("|", "")].map(Number); if (!c.stride) c.once = true; }
+  return clips as Clip[];
+};
+
+export function unpack(buffer: ArrayBuffer, by = 1) {
   const size = new Uint32Array(buffer, 0, 1)[0];
   const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))) as { parents: number[]; clips: Clip[]; cast: Cast[] };
   const base = 4 + size;
-  for (const c of meta.clips) {
-    const q = new Int16Array(buffer, base + c.q[0], c.q[1]);
-    c.quat = Float32Array.from(q, (v) => v / 32767);
-    c.root = new Float32Array(buffer, base + c.r[0], c.r[1]);
-  }
+  // standing about is stored at nine frames a second, a step at twenty
+  for (const c of meta.clips) { fill(buffer, base, c); if (by > 1) finer(c, c.stride ? 2 : by); }
   for (const c of meta.cast) c.bind = new Float32Array(buffer, base + c.ib[0], c.ib[1]);
   const mesh = (p: Packed): Mesh => {
     const v = new Uint8Array(p.verts * 28);
@@ -80,10 +126,10 @@ export function solver(parents: number[], flat: Clip) {
     o[i + 2] = aw * bz + ax * by - ay * bx + az * bw;
     o[i + 3] = aw * bw - ax * bx - ay * by - az * bz;
   };
-  const sample = (c: Clip, phase: number, w: number, bones: number[] | null) => {
-    const t = (phase - Math.floor(phase)) * c.frames;
+  const sample = (c: Clip, phase: number, w: number, bones: number[] | null, set = 0) => {
+    const t = c.once ? Math.min(1, Math.max(0, phase)) * (c.frames - 1) : (phase - Math.floor(phase)) * c.frames;
     const f = Math.min(c.frames - 1, Math.floor(t));
-    const g = (f + 1) % c.frames;
+    const g = c.once ? Math.min(c.frames - 1, f + 1) : (f + 1) % c.frames;
     const k = t - f;
     const q = c.quat;
     const n = bones ? bones.length : BONES;
@@ -111,11 +157,11 @@ export function solver(parents: number[], flat: Clip) {
       lq[o + 2] = z * l;
       lq[o + 3] = v * l;
     }
-    if (bones) return;
+    if (bones || set === 1) return;
     const r = c.root;
     for (let m = 0; m < 3; m++) {
       const v = (r[f * 3 + m] * (1 - k) + r[g * 3 + m] * k) / (m === 1 ? c.hip : 0.91);
-      root[m] = w < 1 ? root[m] * (1 - w) + v * w : v;
+      root[m] = w < 1 && set < 2 ? root[m] * (1 - w) + v * w : v;
     }
   };
   const rotate = (b: number, x: number, y: number, z: number, o: Float32Array) => {
@@ -155,7 +201,7 @@ export function solver(parents: number[], flat: Clip) {
     w /= l;
     for (const b of bones) spin(b, x, y, z, w);
   };
-  const ik = (a: number, b: number, c: number, tx: number, ty: number, tz: number, px: number, py: number, pz: number, w: number, p: Pose, span = 0.985) => {
+  const ik = (a: number, b: number, c: number, tx: number, ty: number, tz: number, px: number, py: number, pz: number, w: number, p: Pose, most = 0.985) => {
     const [A, M, C] = [a * 3, b * 3, c * 3];
     tx = wp[C] + (tx - wp[C]) * w;
     ty = wp[C + 1] + (ty - wp[C + 1]) * w;
@@ -164,7 +210,7 @@ export function solver(parents: number[], flat: Clip) {
     const l2 = Math.hypot(wp[C] - wp[M], wp[C + 1] - wp[M + 1], wp[C + 2] - wp[M + 2]);
     let [dx, dy, dz] = [tx - wp[A], ty - wp[A + 1], tz - wp[A + 2]];
     const raw = Math.hypot(dx, dy, dz) || 1;
-    const d = Math.min(raw, (l1 + l2) * span);
+    const d = Math.min(raw, (l1 + l2) * most);
     dx /= raw;
     dy /= raw;
     dz /= raw;
@@ -185,6 +231,54 @@ export function solver(parents: number[], flat: Clip) {
     follow(c, p);
     swing(wp[C] - wp[M], wp[C + 1] - wp[M + 1], wp[C + 2] - wp[M + 2], wp[A] + dx * d - wp[M], wp[A + 1] + dy * d - wp[M + 1], wp[A + 2] + dz * d - wp[M + 2], [b, c]);
     follow(c, p);
+  };
+
+  const pin = (f: Foot, planted: boolean, still: boolean, busy: boolean, tx: number, tz: number, yaw: number, size: number, dt: number) => {
+    if (f.step >= 0) {     // on its way to where the pose wants it
+      f.step += dt / 0.36;
+      if (f.step >= 1) { f.step = -1; f.on = true; f.x = tx; f.z = tz; f.a = yaw; f.ox = f.oz = f.oa = 0; return 0; }
+      const k = 1 - f.step * f.step * (3 - 2 * f.step), d = f.fa - yaw;
+      f.ox = (f.fx - tx) * k; f.oz = (f.fz - tz) * k; f.oa = (d - 2 * Math.PI * Math.round(d / 2 / Math.PI)) * k;
+      return Math.sin(Math.PI * f.step) * 0.05 * size;
+    }
+    if (!planted) { f.on = false; const k = Math.exp(-dt * 9); f.ox *= k; f.oz *= k; f.oa *= k; return 0; }
+    if (!f.on) { f.on = true; f.x = tx + f.ox; f.z = tz + f.oz; f.a = yaw + f.oa; }
+    const d = f.a - yaw; f.ox = f.x - tx; f.oz = f.z - tz; f.oa = d - 2 * Math.PI * Math.round(d / 2 / Math.PI);
+    const off = Math.hypot(f.ox, f.oz);
+    if (off > 0.7) { f.on = false; f.ox = f.oz = f.oa = 0; }     // they were put somewhere else
+    else if (still ? (off > 0.075 || Math.abs(f.oa) > 0.32) && !busy : off > 0.3 * size || Math.abs(f.oa) > 1.1) { f.step = 0; f.fx = f.x; f.fz = f.z; f.fa = f.a; f.on = false; }
+    return 0;
+  };
+  const kept = new Float32Array(16), LEGS = [B.thighL, B.calfL, B.footL, B.toeL, B.thighR, B.calfR, B.footR, B.toeR], goal = new Float32Array(8);
+  /** The feet stay where they were put down while the body goes on over them; standing, they are moved one at a time. */
+  const tread = (p: Pose) => {
+    const F = p.feet!, dt = p.dt ?? 0, shift = p.shift ?? 0, s = p.size, [cx, sx] = [Math.cos(p.yaw), Math.sin(p.yaw)];
+    let any = Math.abs(shift) > 5e-4, down = 0;
+    for (let i = 0; i < 2; i++) {
+      const f = i ? F.r : F.l, o = i ? F.l : F.r, foot = LEGS[i * 4 + 2], toe = LEGS[i * 4 + 3], tx = wp[toe * 3], tz = wp[toe * 3 + 2], up = pin(f, Boolean(i ? p.plantR : p.plantL), F.still, o.step >= 0, tx, tz, p.yaw, s, dt) + (f.up = (f.up ?? 0) + (((i ? p.liftR : p.liftL) ?? 0) - (f.up ?? 0)) * (1 - Math.exp(-dt * 16)));
+      const [c, n] = [Math.cos(f.oa), Math.sin(f.oa)], ax = wp[foot * 3] - tx, az = wp[foot * 3 + 2] - tz;
+      goal[i * 4] = tx + f.ox + ax * c + az * n; goal[i * 4 + 1] = wp[foot * 3 + 1] + up; goal[i * 4 + 2] = tz + f.oz - ax * n + az * c; goal[i * 4 + 3] = f.oa;
+      if (Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.oa) * 0.1 + up > 4e-4) any = true;
+    }
+    if (!any && !(F.down! > 4e-4)) return;
+    // the middle goes out over one leg, and down if a foot would not reach
+    const mx = shift * cx, mz = -shift * sx;
+    for (let i = 0; i < 2; i++) {
+      const t = LEGS[i * 4] * 3, l = (Math.hypot(wp[t + 3] - wp[t], wp[t + 4] - wp[t + 1], wp[t + 5] - wp[t + 2]) + Math.hypot(wp[t + 6] - wp[t + 3], wp[t + 7] - wp[t + 4], wp[t + 8] - wp[t + 5])) * 0.998, h = Math.hypot(goal[i * 4] - wp[t] - mx, goal[i * 4 + 2] - wp[t + 2] - mz), v = wp[t + 1] - goal[i * 4 + 1];
+      if ((i ? F.r : F.l).on && h < l) down = Math.max(down, v - Math.sqrt(l * l - h * h));
+    }
+    const was = F.down ?? 0; down = Math.min(down, 0.05 * s); down = F.down = was + (down - was) * (1 - Math.exp(-dt * (down > was ? 30 : 7)));
+    for (let b = 0; b < BONES; b++) { wp[b * 3] += mx; wp[b * 3 + 1] -= down; wp[b * 3 + 2] += mz; }
+    for (let i = 0; i < 2; i++) {
+      const [t, c, f, toe] = [LEGS[i * 4], LEGS[i * 4 + 1], LEGS[i * 4 + 2], LEGS[i * 4 + 3]], a = goal[i * 4 + 3] / 2, [sa, ca] = [Math.sin(a), Math.cos(a)];
+      for (let k = 0; k < 4; k++) { kept[k] = wq[f * 4 + k]; kept[4 + k] = wq[toe * 4 + k]; }
+      // the knee goes on bending the way the recording bends it: out from the line between hip and ankle
+      const [lx, ly, lz, kx, ky, kz] = [wp[f * 3] - wp[t * 3], wp[f * 3 + 1] - wp[t * 3 + 1], wp[f * 3 + 2] - wp[t * 3 + 2], wp[c * 3] - wp[t * 3], wp[c * 3 + 1] - wp[t * 3 + 1], wp[c * 3 + 2] - wp[t * 3 + 2]], on = (kx * lx + ky * ly + kz * lz) / (lx * lx + ly * ly + lz * lz || 1), turn = p.yaw + goal[i * 4 + 3] * 0.5;
+      ik(t, c, f, goal[i * 4], goal[i * 4 + 1], goal[i * 4 + 2], kx - lx * on + Math.sin(turn) * 0.02, ky - ly * on, kz - lz * on + Math.cos(turn) * 0.02, 1, p, 0.9995);
+      mul(wq, f * 4, 0, sa, 0, ca, kept[0], kept[1], kept[2], kept[3]);
+      mul(wq, toe * 4, 0, sa, 0, ca, kept[4], kept[5], kept[6], kept[7]);
+      follow(toe, p);
+    }
   };
 
   const chain = (p: Pose, sy: number, cy: number) => {
@@ -296,11 +390,11 @@ export function solver(parents: number[], flat: Clip) {
     shoes.set(c, s);
     return s;
   };
-  const LEGS = [[B.thighL, B.calfL, B.footL, B.toeL], [B.thighR, B.calfR, B.footR, B.toeR]], bare = (): Sole => ({ at: [0, 0, 0], heel: [0, 0, 0], ball: [0, 0, 0], tip: [0, 0, 0], floor: 0 });
+  const LIMBS = [[B.thighL, B.calfL, B.footL, B.toeL], [B.thighR, B.calfR, B.footR, B.toeR]], bare = (): Sole => ({ at: [0, 0, 0], heel: [0, 0, 0], ball: [0, 0, 0], tip: [0, 0, 0], floor: 0 });
   const under: [Sole, Sole] = [bare(), bare()], put: [Tread, Tread] = [{ x: 0, y: 0, z: 0, turn: 0 }, { x: 0, y: 0, z: 0, turn: 0 }], held = new Float32Array(8);
   const stand = (p: Pose) => {
     const plant = p.plant!, cast = shod(p.cast), dt = p.dt ?? 1 / 60;
-    LEGS.forEach(([, , f, toe], i) => {
+    LIMBS.forEach(([, , f, toe], i) => {
       const s = under[i];
       for (let k = 0; k < 3; k++) s.at[k] = wp[f * 3 + k];
       for (const [name, b] of [["heel", f], ["ball", f], ["tip", toe]] as const) {
@@ -315,16 +409,16 @@ export function solver(parents: number[], flat: Clip) {
       for (let b = 0; b < BONES; b++) wp[b * 3 + 1] -= fall;
       for (const s of under) for (const q of [s.at, s.heel, s.ball, s.tip]) q[1] -= fall;
     }
-    tread(plant, under, p.x, p.z, p.yaw, p.size, dt, put);
+    step(plant, under, p.x, p.z, p.yaw, p.size, dt, put);
     let need = 0;
-    LEGS.forEach(([t, c, f], i) => {
+    LIMBS.forEach(([t, c, f], i) => {
       const span = (a: number, b: number) => Math.hypot(wp[a * 3] - wp[b * 3], wp[a * 3 + 1] - wp[b * 3 + 1], wp[a * 3 + 2] - wp[b * 3 + 2]), l = (span(t, c) + span(c, f)) * 0.994, flat = Math.hypot(put[i].x - wp[t * 3], put[i].z - wp[t * 3 + 2]);
       need = Math.max(need, wp[t * 3 + 1] - put[i].y - Math.sqrt(Math.max(0.01, l * l - flat * flat)));
     });
     plant.dip = Math.min(0.12 * p.size, Math.max(need, plant.dip * Math.exp(-dt * 9)));
     if (plant.dip > 1e-4) for (let b = 0; b < BONES; b++) wp[b * 3 + 1] -= plant.dip;
     const [fx, fz] = [Math.sin(p.yaw) * 0.12, Math.cos(p.yaw) * 0.12];
-    LEGS.forEach(([t, c, f, toe], i) => {
+    LIMBS.forEach(([t, c, f, toe], i) => {
       const { x, y, z, turn } = put[i];
       held.set(wq.subarray(f * 4, f * 4 + 4), 0);
       held.set(wq.subarray(toe * 4, toe * 4 + 4), 4);
@@ -349,9 +443,9 @@ export function solver(parents: number[], flat: Clip) {
       soles.set(wq);
     },
     solve(p: Pose, out: Float32Array, at: number) {
-      sample(p.a, p.pa, 1, null);
-      if (p.b && p.mix > 0) sample(p.b, p.pb, p.mix, null);
-      if (p.c && p.more) sample(p.c, p.pc!, p.more, null);
+      const over = p.c ? p.cMix ?? 0 : 0, alone = over >= 1 && !p.turns;
+      if (!alone) { const only = p.b && p.mix >= 1; if (!only) sample(p.a, p.pa, 1, null); if (p.b && p.mix > 0) sample(p.b, p.pb, p.mix, null); }
+      if (over > 0) sample(p.c!, p.pc ?? 0, Math.min(1, over), null, p.turns ? 1 : p.whole ? 2 : 0);
       if (p.arms && p.armsMix > 0) {
         if (p.armsSide >= 0) sample(p.arms, p.pArms, p.armsMix, ARM_L);
         if (p.armsSide <= 0) sample(p.arms, p.pArms, p.armsMix, ARM_R);
@@ -390,6 +484,7 @@ export function solver(parents: number[], flat: Clip) {
         }
       }
       if (p.plant) { if (p.perch || p.seat !== null || p.kerb > 0) p.plant.fresh = true; else stand(p); }
+      if (p.feet && !p.perch) tread(p);
       if (p.kerb > 0) {
         for (const s of [1, -1]) {
           const [t, c, f, toe] = s > 0 ? [B.thighL, B.calfL, B.footL, B.toeL] : [B.thighR, B.calfR, B.footR, B.toeR];

@@ -6,7 +6,8 @@ import { area, type Poly, type Station } from "../hub/shape";
 
 export const WEST = -141, EAST = -58, NORTH = -216, SOUTH = -86, SHORE = -139.8, DECK = -134.6;
 export const PATIO = { west: -114, east: -84, north: -224 };
-export const jungle = (x: number, z: number) => z > (x < -124 ? -139 : -146.5);
+export const GATE = { west: -79.5, z: -153 };
+export const jungle = (x: number, z: number) => z > (x < -124 ? -139 : x > GATE.west ? GATE.z : -146.5);
 
 const tidy = (p: P[]): P[] => { const q = open(p).filter((a, i, l) => !i || Math.hypot(a[0] - l[i - 1][0], a[1] - l[i - 1][1]) > 0.12); while (q.length > 3 && Math.hypot(q[0][0] - q[q.length - 1][0], q[0][1] - q[q.length - 1][1]) < 0.12) q.pop(); return q; };
 export type Planter = { id: string; line: Station[]; poly: Poly; high: number; stone: boolean; wild: boolean };
@@ -23,7 +24,7 @@ export const planters: Planter[] = [
 ];
 
 const near = (p: P[]) => p.some(([x, z]) => x < EAST + 1 && x > WEST && z > PATIO.north && z < SOUTH);
-export const houses: { id: number; name: string; poly: Poly }[] = W_BUILDINGS.map((b, id) => ({ id, name: b.n ?? "", poly: open(b.p), l: b.l })).filter((b) => near(b.poly) && (!b.l || b.name === "Jungle Cruise") && Math.abs(area(b.poly)) > 3);
+export const houses: { id: number; name: string; poly: Poly }[] = W_BUILDINGS.map((b, id) => ({ id, name: b.n ?? "", poly: open(b.p), l: b.l })).filter((b) => near(b.poly) && (!b.l || b.name === "River Launches") && Math.abs(area(b.poly)) > 3);
 const [[ax, az], [bx, bz]] = DOCK;
 export const shore: Poly[] = [open(REGION), [[ax, az], [bx, bz], [bx - 0.93, bz - 3.06], [ax - 0.93, az - 3.06]]];
 export const plaza: Poly[] = [...beds.map((b) => outline(b.line)), ...water].filter((p) => p.some(([x]) => x < EAST));

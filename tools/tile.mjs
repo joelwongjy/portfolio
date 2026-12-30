@@ -1,0 +1,2 @@
+// node tools/tile.mjs out a b c … : shots/<name>.png side by side, two across
+import sharp from 'sharp';const[,,out,...n]=process.argv;const W=900,H=527;const c=await Promise.all(n.map(async(k,i)=>({input:await sharp(`shots/${k}.png`).resize(W,H,{fit:'cover'}).toBuffer(),left:i%2*(W+4),top:(i>>1)*(H+4)})));await sharp({create:{width:W*2+4,height:Math.ceil(n.length/2)*(H+4),channels:3,background:'#fff'}}).composite(c).jpeg({quality:88}).toFile(`shots/${out}.jpg`)

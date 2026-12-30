@@ -29,8 +29,8 @@ export const build: Build = async (ctx) => {
     if (n === "wall") mesh.castShadow = true;
     if (marks) { mesh.renderOrder = -1; pickers.push(picker(mesh.geometry, marks.all, marks.items, [24])); }
     near.add(mesh);
-    if (n === "paving" || n === "earth" || n === "planks") { const copy = new T.Mesh(mesh.geometry, mesh.material); copy.name = `trail-far-${n}`; copy.receiveShadow = true; copy.matrixAutoUpdate = false; far.add(copy); }
     await ctx.rest();
+    if (n === "paving" || n === "earth" || n === "seam" || n === "planks") { const copy = new T.Mesh(mesh.geometry, mesh.material); copy.name = `trail-far-${n}`; copy.receiveShadow = true; copy.matrixAutoUpdate = false; far.add(copy); }
   }
   pickers.push(picker(made.ware, made.all, items, [8, 18]));
   await ctx.rest();
@@ -43,7 +43,7 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   detail(-60, -172);
   await ctx.rest();
-  const green = grow(ctx, near, far), barred = () => walls.filter((w) => w.name !== "Jungle Cruise" || !ctx.parts.bazaar?.landing).flatMap((w) => w.lines);
+  const green = grow(ctx, near, far), barred = () => walls.filter((w) => w.name !== "River Launches" || !ctx.parts.bazaar?.landing).flatMap((w) => w.lines);
   await ctx.rest();
   return {
     group, height, surface, within, solids: (): Solid[] => [...solids, ...barred(), ...green.solids], planters, houses, shuts,

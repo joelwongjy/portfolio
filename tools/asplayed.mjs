@@ -1,0 +1,6 @@
+// what a player really sees: real time, whatever sharpness the game has settled on. node tools/asplayed.mjs prefix=query …
+import {chromium} from 'playwright-core';
+for(const a of process.argv.slice(2)){const i=a.indexOf('='),pre=a.slice(0,i),q=a.slice(i+1);const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:2});
+await p.goto('http://localhost:5480/?'+q);await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(15000);
+for(const[n,[x,z,h]]of Object.entries({start:[1.9,1.2,0],street:[1.9,-24,0],avenue:[135,-168.5,Math.PI/2],hub:[50,-172,Math.PI/2]})){await p.evaluate(([x,z,h])=>{const r=window.game.ctx.ride;Object.assign(r,{x,z,heading:h,speed:0});r.dial=1},[x,z,h]);await p.waitForTimeout(3500);await p.keyboard.down('w');await p.waitForTimeout(2500);await p.screenshot({path:`shots/${pre}-${n}.png`});await p.keyboard.up('w');console.log(pre,n,JSON.stringify(await p.evaluate(()=>{const s=window.game.ctx.parts.light.stats(),r=window.game.ctx.renderer;return{level:s.level,scale:+s.scale.toFixed(2),out:[r.domElement.width,r.domElement.height]}})))}
+await b.close()}

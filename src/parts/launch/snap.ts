@@ -63,7 +63,7 @@ export const makeSnap = (ctx: Ctx) => {
     for (let y = 0; y < H; y++) photo.data.set(pixels.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
     for (let i = 3; i < photo.data.length; i += 4) photo.data[i] = 255;
     g.fillStyle = "#0b1230"; g.fillRect(0, 0, c.width, c.height); g.putImageData(photo, rim, rim);
-    word(g, "SPACE MOUNTAIN", c.width / 2, H + rim + foot * 0.2, foot * 0.56, foot * 0.44, foot * 0.17, foot * 0.14, () => { g.fillStyle = "#ff6a24"; g.strokeStyle = "#ff6a24"; g.stroke(); });
+    word(g, "STARLIGHT DOME", c.width / 2, H + rim + foot * 0.2, foot * 0.56, foot * 0.44, foot * 0.17, foot * 0.14, () => { g.fillStyle = "#ff6a24"; g.strokeStyle = "#ff6a24"; g.stroke(); });
     return c;
   };
   return {

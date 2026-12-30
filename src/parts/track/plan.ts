@@ -5,7 +5,7 @@ import { T_MONORAIL, T_PEOPLE_MOVER, T_ROOFS, T_WATER } from "../../core/tomorro
 import { gap, inside, type V } from "../moat/kit";
 
 export const DECK = 5, BAND = 0.24, STAGE: P = [164.6, -172], RING = 9;
-export const LAGOON = T_WATER.find((w) => w.n === "Tomorrowland Lagoon")!.p;
+export const LAGOON = T_WATER.find((w) => w.n === "East lagoon")!.p;
 
 export const smooth = (pts: P[], step: number, closed = false): P[] => {
   const c = new T.CatmullRomCurve3(pts.map(([x, z]) => new T.Vector3(x, 0, z)), closed, "centripetal");

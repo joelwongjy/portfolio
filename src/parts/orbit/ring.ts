@@ -34,11 +34,6 @@ export const kept = (name: string, c: number, x: number, y: number, z: number) =
   if (c === 25 && t < WIDE) return false;
   return !(Math.abs(t) < WIDE + 0.14 && Math.abs(n) < 0.6);
 };
-export const moved = (x: number, z: number): P => {
-  if (Math.hypot(x, z) > 15) return [0, 0];
-  if (x < 0) return z > 0 ? [-0.52, 1.1] : [-0.3, -0.42];
-  return z < 0 ? [-0.24, -0.72] : [0, 0];
-};
 export const gone = (x: number, z: number) => { const [t, n] = across(x, z); return Math.abs(t) < WIDE - 0.1 && Math.abs(n) < 0.4; };
 export const tall = (x: number, z: number) => across(x, z)[0] > WIDE;
 
@@ -79,7 +74,7 @@ export const floor = (s: Shape, prints: Prints, low: number) => {
 };
 
 export const skirt = (s: Shape) => {
-  const rows: [number, number, string, number][] = [[5.06, 0.33, "#2a2624", 0.5], [5.06, 0.38, "#2a2624", 0.8], [5.0, 0.41, "#2a2624", 0.9], [4.98, 0.415, "#7c2430", 0.9], [4.06, 0.93, "#7c2430", 1], [4.03, 0.945, "#211f1e", 1], [3.88, 0.965, "#211f1e", 1], [3.86, 0.965, "#8d8c86", 1], [1.4, 0.975, "#807f7a", 0.45]];
+  const rows: [number, number, string, number][] = [[5.06, 0.33, "#2a2624", 0.5], [5.06, 0.38, "#2a2624", 0.8], [5.0, 0.41, "#2a2624", 0.9], [4.98, 0.415, "#1d3656", 0.9], [4.06, 0.93, "#1d3656", 1], [4.03, 0.945, "#211f1e", 1], [3.88, 0.965, "#211f1e", 1], [3.86, 0.965, "#8d8c86", 1], [1.4, 0.975, "#807f7a", 0.45]];
   rows.slice(1).forEach(([r1, y1, c], i) => {
     const [r0, y0, , ao] = rows[i], glossy = i > 1 && i < 5;
     s.coat({ c, kind: i > 5 ? SLAB : PLAIN, rough: glossy ? 0.42 : 0.8, grime: 0.7, vary: 0 });
@@ -92,24 +87,20 @@ export const skirt = (s: Shape) => {
     for (const e of [-1, 1]) s.sheet([e * 0.78 - 0.012, e * 0.78 + 0.012], [4.86, 4.175], (u, r) => at(a + u * h, r, up(r)));
     s.coat({ c: "#211f1e", rough: 0.8, vary: 0 });
     s.sheet([-0.02, 0.02], [4.98, 4.06], (u, r) => at(a + h + u * h, r, up(r) + 0.002));
-    const top: V[] = [at(a - h, 1.3, 2.05), at(a, 1.3, 2.05), at(a + h, 1.3, 2.05), at(a - h, 2.2, 1.78), at(a, 3.62, 1.16), at(a + h, 2.2, 1.78)], foot = (p: V): V => [p[0], 0.97, p[2]];
-    const face = (pts: V[], shade: number[]) => s.mesh(pts, [], pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3], null, shade);
-    s.coat({ c: "#2c62b8", rough: 0.36, metal: 0.1, grime: 0.45, vary: 0.08 });
-    face([top[0], top[3], top[1]], [0.4, 0.9, 0.5]); face([top[3], top[4], top[1]], [0.9, 1, 0.5]); face([top[1], top[4], top[5]], [0.5, 1, 0.9]); face([top[1], top[5], top[2]], [0.5, 0.9, 0.4]);
-    s.coat({ c: "#4a3324", rough: 0.55, grime: 0.6, vary: 0.05 });
-    face([foot(top[3]), foot(top[4]), top[4], top[3]], [0.3, 0.7, 0.9, 0.6]);
-    face([foot(top[4]), foot(top[5]), top[5], top[4]], [0.7, 0.3, 0.6, 0.9]);
-    const b = a + h, w: V[] = [at(b - 0.17, 2.72, 1.42), at(b, 3.5, 1.1), at(b + 0.17, 2.72, 1.42)];
-    s.coat({ c: "#2c62b8", rough: 0.36, metal: 0.1, grime: 0.45, vary: 0.08 });
-    face(w, [0.9, 1, 0.9]);
-    s.coat({ c: "#4a3324", rough: 0.55, grime: 0.6, vary: 0.05 });
-    face([foot(w[0]), foot(w[1]), w[1], w[0]], [0.4, 0.8, 1, 0.8]);
-    face([foot(w[1]), foot(w[2]), w[2], w[1]], [0.8, 0.4, 0.8, 1]);
-    face([foot(w[2]), foot(w[0]), w[0], w[2]], [0.3, 0.3, 0.6, 0.6]);
-    s.put(...at(b, 2.95, 1.334), b, () => {
-      s.coat({ c: "#b58a3a", metal: 0.8, rough: 0.35, grime: 0.4 }).turn([[0.13, 0], [0.13, 0.018], [0.115, 0.024], [0.108, 0.014], [0.05, 0.012], [0.045, 0.03], [0, 0.036]], [0, 0, 0], 20);
-      for (let j = 0; j < 8; j++) s.put(0, 0.014, 0, (j * TAU) / 8, () => s.box(0, 0, 0.078, 0.012, 0.012, 0.055));
-    }, 0.41);
+  }
+  // a shallow dial of twelve hours, and in each the moon a little older
+  const dish: [number, number][] = [[3.72, 0.97], [3.72, 1.1], [2.7, 1.36], [1.95, 1.72], [1.45, 2.25]], cone = (list: [number, number][], n = 48) => list.slice(1).forEach(([r1, y1], i) => s.sheet(range(n, 0, TAU), [0, 1], (a, k) => at(a, list[i][0] + (r1 - list[i][0]) * k, list[i][1] + (y1 - list[i][1]) * k), { ring: true, ao: (_, k) => (i === 3 ? 1 - k * 0.5 : 1) }));
+  s.coat({ c: "#17545a", rough: 0.36, metal: 0.1, grime: 0.45, vary: 0 }); cone(dish);
+  s.coat({ c: "#caa04f", metal: 0.85, rough: 0.33, grime: 0.4 }); cone([[3.74, 1.05], [3.79, 1.08], [3.79, 1.13], [3.68, 1.15]]);
+  for (let i = 0; i < ARMS; i++) {
+    const a = GATE + ((i + 0.5) * TAU) / ARMS, c = Math.cos((i / ARMS) * TAU), way = i < ARMS / 2 ? 1 : -1, r = 0.3;
+    s.coat({ c: "#caa04f", metal: 0.85, rough: 0.33, grime: 0.4 }).tube([at(a + TAU / 24, 3.66, 1.13), at(a + TAU / 24, 2.7, 1.375), at(a + TAU / 24, 1.97, 1.73)], 0.022, 5, 4);
+    s.put(...at(a, 3.18, 1.246), a, () => {
+      s.coat({ c: "#caa04f", metal: 0.85, rough: 0.33, grime: 0.4 }).turn([[r + 0.05, 0], [r + 0.05, 0.02], [r, 0.026]], [0, 0, 0], 24);
+      s.coat({ c: "#1b2a4d", rough: 0.35, grime: 0.3 }).turn([[r + 0.01, 0.014], [0, 0.016]], [0, 0, 0], 24);
+      s.coat({ c: "#f0e6cc", rough: 0.4, grime: 0.25 });
+      if (i) s.sheet([0, 1], range(12, -Math.PI / 2, Math.PI / 2), (u, g) => { const x = Math.cos(g) * r, p = u ? x : x * c; return [p * way, 0.024, Math.sin(g) * r]; }, { flip: way > 0 });
+    }, Math.atan(0.26 / 1.02));
   }
 };
 

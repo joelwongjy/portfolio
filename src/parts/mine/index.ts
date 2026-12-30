@@ -5,11 +5,12 @@ import type { Build } from "../../core/types";
 import { Soup } from "../moat/kit";
 import { buildTrees } from "../light/trees";
 import { belt, scrub } from "./green";
-import { boulders, makeField, land, lining, ponds, rockMaterial, spires } from "./rock";
+import { blocks, boulders, makeField, land, lining, ponds, rockMaterial } from "./rock";
 import { buildTrack } from "./rail";
 import { buildRide } from "./ride";
 import { buildYard, floor, signs, solids } from "./yard";
 import { timber } from "./timber";
+import { works } from "./works";
 
 export const build: Build = async (ctx) => {
   const group = new T.Group(), near = new T.Group(), far = new T.Group();
@@ -17,12 +18,12 @@ export const build: Build = async (ctx) => {
   group.name = "mine"; near.name = "near"; far.name = "far";
   group.add(near, far);
   await ctx.rest();
-  const field = await makeField(ctx.low), rock = rockMaterial(ctx), wood = timber(ctx);
+  const field = await makeField(ctx.low), rock = rockMaterial(ctx), cut = rockMaterial(ctx, T.FrontSide, true), wood = timber(ctx);
   await ctx.rest();
   const add = (to: T.Group, name: string, g: T.BufferGeometry, m: T.Material, cast = true) => { const o = new T.Mesh(g, m); o.name = `mine-${name}`; o.castShadow = cast; o.receiveShadow = true; to.add(o); return o; };
   add(near, "land", await land(field), rock);
   await ctx.rest();
-  add(near, "spires", spires(field, false), rock);
+  add(near, "blocks", blocks(field, false), cut);
   await ctx.rest();
   add(near, "boulders", boulders(field), rock);
   await ctx.rest();
@@ -30,11 +31,13 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   add(near, "lining", lining(field), rockMaterial(ctx, T.DoubleSide), false);
   await ctx.rest();
+  add(group, "works", works(field), wood);
+  await ctx.rest();
   add(near, "track", await buildTrack(field), wood);
   await ctx.rest();
   add(far, "land", await land(field, 3), rock, false);
   await ctx.rest();
-  add(far, "spires", spires(field, true), rock, false);
+  add(far, "blocks", blocks(field, true), cut, false);
   await ctx.rest();
   const wet = new T.MeshStandardMaterial({ color: "#3f4a35", roughness: 0.07, transparent: true, opacity: 0.9 });
   await ctx.rest();

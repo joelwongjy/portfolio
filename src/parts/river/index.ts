@@ -11,6 +11,7 @@ import { Motion } from "./motion";
 import { makeFloors, wharf } from "./rides";
 import { gone, WL } from "./route";
 import { HOUSE, WHEEL } from "./shape";
+import { mirror } from "./mirror";
 import { makeVoice } from "./voice";
 import { buildWater } from "./water";
 
@@ -21,9 +22,9 @@ export const build: Build = async (ctx) => {
   group.name = "river"; near.name = "near"; far.name = "far"; boat.name = "river-boat";
   group.add(near, far, boat);
   await ctx.rest();
-  const water = buildWater(ctx), made = await later(ctx.low).river, land = await buildLand(ctx, made.soil), trees = await buildTrees(ctx, land.isle, made.shapes), motion = new Motion(ctx.calm), voice = makeVoice(), person = new Person();
+  const glass = mirror(ctx, () => [water.mesh], ["light", "river", "mine"]), water = buildWater(ctx, glass.uniforms), made = await later(ctx.low).river, land = await buildLand(ctx, made.soil), trees = await buildTrees(ctx, land.isle, made.shapes), motion = new Motion(ctx.calm), voice = makeVoice(), person = new Person();
   await ctx.rest();
-  near.add(water.mesh, land.group, trees.mesh);
+  near.add(water.mesh, land.group, trees.mesh, trees.wood);
   await ctx.rest();
   const coat = buildMaterial(ctx, true), part = (g: T.BufferGeometry, parent: T.Object3D, name: string) => { const m = new T.Mesh(g, coat); m.name = name; m.castShadow = m.receiveShadow = true; m.userData.moves = true; parent.add(m); return m; };
   await ctx.rest();
@@ -48,7 +49,7 @@ export const build: Build = async (ctx) => {
     const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
     const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map, roughness: 0.6, side: T.DoubleSide })); m.position.set(...at); m.rotation.y = yaw; m.receiveShadow = true; boat.add(m);
   };
-  plate(4.6, 0.62, "MARK TWAIN", [-4.33, 4.66, 3.2], -Math.PI / 2); await ctx.rest(); plate(4.6, 0.62, "MARK TWAIN", [4.33, 4.66, 3.2], Math.PI / 2); await ctx.rest(); plate(5.2, 0.66, "MARK TWAIN", [0, 4.66, 12.28], 0);
+  plate(4.6, 0.62, "ANNA WRENN", [-4.33, 4.66, 3.2], -Math.PI / 2); await ctx.rest(); plate(4.6, 0.62, "ANNA WRENN", [4.33, 4.66, 3.2], Math.PI / 2); await ctx.rest(); plate(5.2, 0.66, "ANNA WRENN", [0, 4.66, 12.28], 0);
   await ctx.rest();
   const hands = new T.Group(), hold = new T.Object3D(); await ctx.rest(); hands.name = "river.hands"; hands.visible = false; hold.position.set(0, 0.36, 0); await ctx.rest(); lever.add(hold); await ctx.rest(); boat.add(hands);
   await ctx.rest();
@@ -119,5 +120,6 @@ export const build: Build = async (ctx) => {
       voice.hear(motion.speed, Math.max(0, 1 - Math.hypot(eye.x - motion.x, eye.z - motion.z) / 90), motion.paddle);
       void gone;
     },
+    late() { if (near.visible && group.visible) glass.update(); },
   };
 };

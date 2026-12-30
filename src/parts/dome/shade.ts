@@ -68,6 +68,25 @@ export const paint = (n: T.Texture) => dress(new T.MeshStandardMaterial({ vertex
     vec2 e = abs(fract(q) - .5), d = fwidth(q);
     float line = max(smoothstep(.45 - d.x, .5, e.x), smoothstep(.42 - d.y, .5, e.y)) * smoothstep(.8, .2, max(d.x, d.y));
     col *= (.78 + .5 * texture2D(uNoise, floor(q) * .137).r) * (1. - line * .45);
+  } else if (mode == 7.) {
+    // sheet copper: green where the rain sits, brown and bright where it runs, with lapped sheets
+    vec2 q = vMap; float side = abs(vFace.y) < .97 ? 1. : 0.;
+    float run = texture2D(uNoise, vec2(q.x * .37, q.y * .045)).g, thin = texture2D(uNoise, vec2(q.x * 1.3, q.y * .11 + .4)).b, spot = texture2D(uNoise, vSpot.xz * .11 + vSpot.y * .07).r;
+    float lap = fract(q.y * .85 + floor(q.x / 1.2) * .5), d = fwidth(q.y * .85), line = (1. - smoothstep(.0, .05 + d, lap)) * smoothstep(.6, .1, d);
+    float sheet = texture2D(uNoise, vec2(floor(q.x / 1.2) * .137, floor(q.y * .85 + floor(q.x / 1.2) * .5) * .219)).r;
+    col *= .84 + .32 * sheet;
+    float green = step(col.r, col.g);
+    col = mix(col, mix(vec3(.2, .39, .32), vec3(.17, .085, .045), green), clamp(smoothstep(.56, .86, run) * .55 + smoothstep(.6, .85, thin) * .35, 0., 1.) * side * mix(.7, .5, green));
+    col = mix(col, col * vec3(1.25, 1.3, 1.24) + .02, smoothstep(.5, .8, spot) * .3 * green);
+    col *= 1. - line * .42;
+    gRough += (sheet - .5) * .16 + smoothstep(.55, .85, run) * .12;
+  } else if (mode == 8.) {
+    vec2 q = vec2(vMap.x / .3, vMap.y / .265), e = abs(fract(q) - .5), d = fwidth(q);
+    float line = max(smoothstep(.44 - d.x, .5, e.x), smoothstep(.44 - d.y, .5, e.y)) * smoothstep(.8, .2, max(d.x, d.y));
+    col *= (.72 + .56 * texture2D(uNoise, floor(q) * .137).r) * (1. - line * .4); gRough += line * .4;
+  } else if (mode == 9.) {
+    float w = fract(vMap.x * 1.1), d = fwidth(vMap.x * 1.1), k = (1. - smoothstep(0., .06 + d, w)) * smoothstep(.7, .2, d);
+    col *= (1. - k * .4) * (.86 + .28 * texture2D(uNoise, vMap * vec2(.31, .06)).g);
   } else if (mode == 4. || mode == 5.) {
     float run = texture2D(uNoise, vec2(vMap.x * .27, vMap.y * .3)).g;
     col = mix(col, vec3(.42, .39, .32), smoothstep(.55, .85, run) * (mode == 4. ? .13 : .09));
@@ -99,16 +118,30 @@ vec4 crag(vec2 q, float s, bool stand){
   float high = smoothstep(20., 27., p.y + (wide.r - .5) * 12.);
   vec4 big = crag(q, .105, wide.b + mid.g * .5 > .72 && high < .5), small = crag(q + 1.7, .34, mid.r > .5 && high < .5);
   float lum = big.w * .6 + small.w * .4;
-  vec3 bump = big.xyz * 1.05 + small.xyz * .42;
-  col *= mix(.34, 1.38, smoothstep(.06, .82, lum));
+  vec4 grit = crag(q * 1.03 + 4.1, 1.15, false);
+  lum = lum * .84 + grit.w * .16;
+  vec3 bump = big.xyz * 1.05 + small.xyz * .5 + grit.xyz * .3;
+  col *= mix(.42, 1.26, smoothstep(.06, .82, lum));
+  // beds of rock laid down one on another and tipped a little: pale, slate and buff, with a dark seam where a soft one has weathered back
+  float dip = p.y + (p.x - 104.) * .17 - (p.z + 275.) * .05 + (wide.g - .5) * 3.4 + (mid.r - .5) * .7;
+  vec4 bed = texture2D(uNoise, vec2(.13, dip * .021)), leafy = texture2D(uNoise, vec2(.61, dip * .11));
+  float thick = smoothstep(.4, .6, bed.r), thin = smoothstep(.35, .65, leafy.g);
+  col *= mix(vec3(.6, .65, .71), vec3(1.16, 1.12, 1.05), thick) * mix(.8, 1.1, thin);
+  col = mix(col, col * vec3(1.12, .97, .8), smoothstep(.58, .7, bed.b) * .55);
+  float seam = abs(fract(dip * .235 + bed.g * .3) - .5); col *= 1. - .42 * smoothstep(.06, .015, seam) * smoothstep(.3, .6, mid.g + .1);
   float az = atan(p.x - 104., p.z + 275.);
   float drip = texture2D(uNoise, vec2(az * 3.9 + wide.b * .3, p.y * .022)).g * .6 + texture2D(uNoise, vec2(az * 11.3, p.y * .05)).b * .4;
-  col = mix(col, col * vec3(.55, .5, .46), smoothstep(.54, .7, drip) * .6 * (1. - high));
-  col = mix(col, col * vec3(1.08, .97, .86), smoothstep(.55, .75, mid.b) * .4);
-  float open = clamp(dot(diffuseColor.rgb, vec3(.33)) / .47, .28, 1.05);
-  float lie = f.y * .75 + bump.y * .42 + (mid.r - .5) * 1.5 + (wide.g - .5) * .9 + (lum - .45) * .5;
-  float snow = high * smoothstep(-.42, -.24, lie) + (1. - high) * smoothstep(.72, .82, lie) * vMat.z;
-  col = mix(col, vec3(.76, .765, .76) * (.7 + .34 * smoothstep(.1, .7, lum)) * open, clamp(snow, 0., 1.));
+  float sheer = smoothstep(.62, .25, f.y);
+  col = mix(col, col * vec3(.5, .49, .48), smoothstep(.52, .68, drip) * .75 * sheer);     // where water comes down it is nearly black with algae, and beside that chalky
+  float chalk = texture2D(uNoise, vec2(az * 6.1 + .4, p.y * .031)).r * .7 + texture2D(uNoise, vec2(az * 17., p.y * .06)).g * .3;
+  col = mix(col, col * 1.22 + .03, smoothstep(.6, .74, chalk) * .55 * sheer);
+  col = mix(col, col * vec3(1.05, .98, .9), smoothstep(.55, .75, mid.b) * .35);
+  col = mix(col, vec3(.13, .15, .07) * (.6 + lum), smoothstep(.55, .8, f.y + (mid.g - .5) * .5) * (1. - high) * smoothstep(.45, .62, mid.b + wide.r * .15) * .55 * (1. - vMat.x));
+  float open = clamp(dot(diffuseColor.rgb, vec3(.33)) / .22, .28, 1.05);
+  // snow only where it can lie: ledges and the lee of the tops
+  float lie = f.y + bump.y * .16 + (mid.r - .5) * .5 + (wide.g - .5) * .35;
+  float snow = smoothstep(.5, .64, lie) * smoothstep(23., 30., p.y + (wide.r - .5) * 8.) * vMat.z;
+  col = mix(col, vec3(.72, .735, .75) * (.72 + .34 * smoothstep(.1, .7, lum)) * open, clamp(snow, 0., 1.));
   bump *= mix(1., .55, snow);
   float hollow = smoothstep(.5, .72, vMap.x + (lum - .45) * .9);
   col *= mix(1., vMap.y, hollow);

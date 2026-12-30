@@ -1,0 +1,6 @@
+// frames a second by hour of day, same place, once settled. node tools/pace-hour.mjs
+import {chromium} from 'playwright-core';const b=await chromium.launch({channel:'chromium',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810},deviceScaleFactor:2});
+await p.goto('http://localhost:5480/');await p.waitForFunction('document.documentElement.dataset.whole',null,{timeout:400000});await p.evaluate(()=>document.querySelector('.go')?.click());await p.waitForTimeout(8000);
+const run=()=>p.evaluate(()=>new Promise(d=>{const a=[];let l=performance.now(),s=l;const f=n=>{a.push(n-l);l=n;n-s<6000?requestAnimationFrame(f):(a.shift(),a.sort((x,y)=>x-y),d({fps:+(1000*a.length/a.reduce((x,y)=>x+y)).toFixed(1),late:a.filter(x=>x>25).length,worst:+a.at(-1).toFixed(0),...(({level,scale,pair})=>({level,scale,pair}))(window.game.ctx.parts.light.stats())}))};requestAnimationFrame(f)}));
+for(const h of [0,1,2,0])for(const[n,x,z,a]of[['street',1.9,-8,0],['hub',34,-172,Math.PI/2]]){await p.evaluate(([h,x,z,a])=>{Object.assign(window.game.ctx.ride,{x,z,heading:a,speed:0});window.game.ctx.parts.light.hour(h)},[h,x,z,a]);await p.waitForTimeout(12000);await p.keyboard.down('w');console.log(h,n,JSON.stringify(await run()));await p.keyboard.up('w')}
+await b.close();

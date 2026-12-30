@@ -4,19 +4,25 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { later } from "../../core/quarry";
 import type { Rides, V3 } from "../../core/rides";
 import type { Build, Ctx, Part, Solid } from "../../core/types";
+import type { Party } from "../havoc/riders";
+import { arm, bare, COATS, craft } from "./craft";
 import { buildDesk, LIFT } from "./desk";
 import { Fittings, shape } from "./kit";
 import { ARMS, HUB, LONG, MINE, Motion, PIVOT } from "./motion";
-import { close, netting, paint } from "./paint";
+import { CUPS, cups, mast, SOCK, sock, VANE, vane } from "./mast";
+import { close, paint } from "./paint";
+import { crest, inner, outer, standards, works } from "./orrery";
 import data from "./parts.json";
 import { Person } from "./person";
 import { prints } from "./print";
-import { DECK, DESK, floor, floors, gateAt, gateposts, gone, HINGE, kept, leaf, lot, moved, skirt, tall, TURN, within } from "./ring";
+import { DECK, DESK, floor, floors, gateAt, gateposts, gone, HINGE, kept, leaf, lot, skirt, tall, TURN, within } from "./ring";
 import { buildRocket, glazing } from "./rocket";
 import { solids } from "./solids";
 
 const RIDE = new T.Vector3(61.3, 0, -172.6), STAGE = new T.Vector3(164.6, 0, -172);
-const REACH = 8, PETALS = 6, RAIL = 1.5, TAU = Math.PI * 2;
+const RAIL = 1.5, TAU = Math.PI * 2;
+const MADE: Record<string, (fine: boolean) => T.BufferGeometry> = { frame: mast, vane, cups, sock, props: standards, base: works, lower: inner, mid: outer, top: crest, arm, hull: (fine) => bare(MINE % COATS, fine), ...Object.fromEntries([0, 1, 2].map((c) => [`craft${c}`, (fine: boolean) => craft(c, fine)])) };
+const FLEET = [0, 1, 2].map((c): [string, number] => [`craft${c}`, ARMS / COATS - (c === MINE % COATS ? 1 : 0)]);
 const place = (x: number, y: number, z: number) => new T.Matrix4().makeTranslation(x, y, z);
 const turnX = (a: number) => new T.Matrix4().makeRotationX(a), turnY = (a: number) => new T.Matrix4().makeRotationY(a), turnZ = (a: number) => new T.Matrix4().makeRotationZ(a);
 const chain = (...m: T.Matrix4[]) => m.reduce((a, b) => a.multiply(b), new T.Matrix4());
@@ -49,7 +55,8 @@ class Batch {
 }
 
 const RIDERS: [number, string][] = [[0, "ridersA"], [1, "ridersB"], [3, "ridersA"], [4, "ridersB"], [6, "ridersB"], [7, "ridersA"], [9, "ridersA"], [10, "ridersB"]];
-const nose = new T.Object3D();
+const nose = new T.Object3D(), cars = Array.from({ length: ARMS }, () => new T.Matrix4()), away1 = new T.Matrix4().makeScale(0, 0, 0);
+let real = false;     // whether the visitors in the rockets are real ones just now
 
 const poseRide = (b: Batch, ride: Motion) => {
   const at = place(RIDE.x, 0, RIDE.z), t = ride.planets;
@@ -62,27 +69,20 @@ const poseRide = (b: Batch, ride: Motion) => {
     const lift = ride.lift[i], turn = chain(at, turnY(ride.spin + ((i + 0.5) * TAU) / ARMS));
     b.set("arm", i, chain(turn, place(0, PIVOT, HUB), turnY(-Math.PI / 2), turnZ(lift), new T.Matrix4().makeScale(LONG / 4.9, 1, 1)));
     const car = chain(turn, place(0, PIVOT + LONG * Math.sin(lift), HUB + LONG * Math.cos(lift)), turnX(ride.fling * (-0.42 + 0.05 * Math.sin(ride.clock * 9 + i * 1.7))), turnY(-Math.PI / 2), turnX(-ride.rise[i] * 0.4));
-    if (i === MINE) { b.set("hull", 0, car); nose.matrix.copy(car); } else b.set("rocket", i < MINE ? i : i - 1, car);
+    cars[i].copy(car);
+    if (i === MINE) { b.set("hull", 0, car); nose.matrix.copy(car); } else b.set(`craft${i % COATS}`, Math.floor(i / COATS) - (i > MINE && i % COATS === MINE % COATS ? 1 : 0), car);
     const who = b.slots.has("ridersA") ? RIDERS.find(([n]) => n === i) : undefined;
-    if (who) b.set(who[1], seats[who[1]]++, car);
+    if (who) b.set(who[1], seats[who[1]]++, real ? away1 : car);
   }
 };
 const HOME = [0, 0, 0];
 
-const poseStage = (b: Batch, nets: Batch, t: number) => {
-  const at = place(STAGE.x, 0, STAGE.z), yaw = t * 0.06;
-  b.set("turret", 0, chain(at, turnY(yaw)));
-  const scope = chain(at, turnY(yaw * 1.6 + 0.5), place(0, 18.02, 0), turnX(-0.62 + 0.16 * Math.sin(t * 0.13)));
-  b.set("cannon", 0, scope);
-  const open = 0.03 + 0.62 * T.MathUtils.smoothstep(Math.sin(t * 0.11 - 0.9), -0.35, 0.75);
-  for (let i = 0; i < PETALS * 2; i++) b.set(i % 2 ? "petalB" : "petalA", i >> 1, chain(scope, turnX(Math.PI / 2), turnY((i * Math.PI) / 6), place(0, 0.55, 0.3), turnX(open * (i % 2 ? 1 : 0.86))));
-  for (let i = 0; i < REACH; i++) {
-    const lift = 0.44 + (i % 2 ? 0.2 : -0.16) + 0.36 * Math.sin(t * 0.085 + i * 0.22 + 0.5), turn = chain(at, turnY((i * TAU) / REACH + 0.2 + yaw * 0.35), place(0, 12.35, 0.95));
-    b.set("reach", i, chain(turn, turnX(-lift)));
-    const disc = chain(turn, place(0, 6.1 * Math.sin(lift) + 0.5, 6.1 * Math.cos(lift)), turnX(1.4 - 1.05 * lift), turnY(i));
-    b.set("dish", i, disc);
-    nets.set("web", i, disc);
-  }
+// the wind goes round slowly and never quite settles; the cups keep turning, faster in a gust
+const poseStage = (b: Batch, t: number) => {
+  const at = place(STAGE.x, 0, STAGE.z), wind = 0.7 + 0.55 * Math.sin(t * 0.07) + 0.17 * Math.sin(t * 0.43) + 0.05 * Math.sin(t * 1.37), late = 0.7 + 0.55 * Math.sin(t * 0.07 - 0.05) + 0.15 * Math.sin(t * 0.43 - 0.35);
+  b.set("vane", 0, chain(at, place(...VANE), turnY(wind)));
+  b.set("sock", 0, chain(at, place(...SOCK), turnY(late), turnX(0.05 * Math.sin(t * 2.1) + 0.03 * Math.sin(t * 3.7))));
+  CUPS.forEach(([p, k], i) => b.set("cups", i, chain(at, place(...p), turnY(-(t * 2.3 + 1.4 * Math.sin(t * 0.43)) * (i ? 1.45 : 1)), new T.Matrix4().makeScale(k, k, k))));
 };
 
 export const build: Build = async (ctx) => {
@@ -95,22 +95,19 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   const coat = paint(ctx);
   await ctx.rest();
-  const net = netting(ctx);
-  await ctx.rest();
+  for (const fine of [true, false]) for (const [name, make] of Object.entries(MADE)) { stock.set(name + (fine ? 0 : 1), make(fine)); await ctx.rest(); }
   const [a, b] = [RIDERS.filter(([, n]) => n === "ridersA").length, RIDERS.filter(([, n]) => n === "ridersB").length];
   await ctx.rest();
   const runs = { panel: data.panels.filter(([x, z]) => !gone(x, z)), post: data.posts }, fence = Object.entries(runs).map(([n, l]): [string, number] => [n, l.length]);
   await ctx.rest();
   const still = new Batch(stock, [["ground", 1], ["props", 1], ...fence, ["stage", 1], ["frame", 1]], [0, 1], coat, "orbit-still");
   await ctx.rest();
-  const ride = new Batch(stock, [["base", 1], ["lower", 1], ["mid", 1], ["top", 1], ["arm", ARMS], ["rocket", ARMS - 1], ["hull", 1], ["ridersA", a], ["ridersB", b], ["turret", 1], ["cannon", 1], ["petalA", PETALS], ["petalB", PETALS], ["reach", REACH], ["dish", REACH]], [0, 1], coat, "orbit-moving");
+  const ride = new Batch(stock, [["base", 1], ["lower", 1], ["mid", 1], ["top", 1], ["arm", ARMS], ...FLEET, ["hull", 1], ["ridersA", a], ["ridersB", b], ["vane", 1], ["sock", 1], ["cups", CUPS.length]], [0, 1], coat, "orbit-moving");
   await ctx.rest();
-  const nets = new Batch(stock, [["web", REACH]], [0], net, "orbit-nets");
-  await ctx.rest();
-  const away = new Batch(stock, [["ground", 1], ["props", 1], ...fence, ["base", 1], ["lower", 1], ["mid", 1], ["top", 1], ["arm", ARMS], ["rocket", ARMS - 1], ["hull", 1]], [1], coat, "orbit-far");
+  const away = new Batch(stock, [["ground", 1], ["props", 1], ...fence, ["base", 1], ["lower", 1], ["mid", 1], ["top", 1], ["arm", ARMS], ...FLEET, ["hull", 1]], [1], coat, "orbit-far");
   await ctx.rest();
   for (const m of [still, ride]) m.mesh.castShadow = m.mesh.receiveShadow = true;
-  nets.mesh.receiveShadow = away.mesh.receiveShadow = true;
+  away.mesh.receiveShadow = true;
   ride.mesh.userData.moves = true;
   const ridePlace = place(RIDE.x, 0, RIDE.z), stagePlace = place(STAGE.x, 0, STAGE.z);
   await ctx.rest();
@@ -123,7 +120,7 @@ export const build: Build = async (ctx) => {
   await ctx.rest();
   for (const n of ["stage", "frame"]) still.set(n, 0, stagePlace);
   await ctx.rest();
-  near.add(still.mesh, ride.mesh, nets.mesh);
+  near.add(still.mesh, ride.mesh);
   await ctx.rest();
   far.add(away.mesh);
   await ctx.rest();
@@ -134,7 +131,7 @@ export const build: Build = async (ctx) => {
     m.mesh.onBeforeRender = (...q) => { sort(m); draw(...q); };
   }
   await ctx.rest();
-  const RIDING = ["ground", "props", "panel", "post", "base", "lower", "mid", "top", "arm", "rocket", "hull", "ridersA", "ridersB"];
+  const RIDING = ["ground", "props", "panel", "post", "base", "lower", "mid", "top", "arm", ...FLEET.map(([n]) => n), "hull", "ridersA", "ridersB"];
   const sort = (m: Batch) => {
     const p = ctx.camera.position, names = [...m.slots.keys()], reach = ctx.low ? 24 : 46;
     m.detail(p.distanceTo(RIDE) > reach, names.filter((n) => RIDING.includes(n)));
@@ -215,25 +212,28 @@ export const build: Build = async (ctx) => {
     glass.visible = near.visible && inShip();
     if (near.visible) live.follow();
   };
-  tick(0); await ctx.rest(); poseStage(ride, nets, clock);
+  tick(0); await ctx.rest(); poseStage(ride, clock);
   await ctx.rest();
   for (const b of [away]) poseRide(b, motion);
   await ctx.rest();
   const gate0 = () => [gateAt(ground, () => motion.open, () => motion.push())];
   const rides: Rides = { spots, floors: floors(ground, () => motion.open), lots: [lot(ground)], gates: gate0() };
   await ctx.rest();
+  const flown = Array.from({ length: ARMS }, (_, i) => i).filter((i) => i !== MINE).slice(0, 10);
+  const party: Party = { id: "rockets", x: RIDE.x, z: RIDE.z, n: flown.length, limit: 1.12, high: () => motion.speed, still: () => motion.still, free: () => true, seat: (i, m) => { m.copy(cars[flown[i]]); }, real: (on) => { real = on; },
+    rider: { hip: [0, 0.62, -0.18], feet: [[0.1, 0.18, 0.28], [-0.1, 0.18, 0.28]], hands: [[0.11, 0.98, 0.26], [-0.11, 0.98, 0.26]], yaw: 0, back: 0.08 } };
   return {
-    group,
+    group, party: [party],
     solids: solids as Solid[],
     home: HOME,
     ride: motion,
     rides,
     after() { person.dress(ctx); Object.assign(rides, { floors: floors(ground, () => motion.open), lots: [lot(ground)], gates: gate0() }); },
-    pose(t: number) { clock = t; motion.jump(t); pose(); poseStage(ride, nets, t); },
+    pose(t: number) { clock = t; motion.jump(t); pose(); poseStage(ride, t); },
     update(dt: number) {
       const steps = Math.max(1, Math.ceil(dt / 0.05));
       for (let i = 0; i < steps && dt > 0; i++) motion.step(dt / steps, !motion.seated && !motion.manual && within(eye.x, eye.y, eye.z));
-      if (!ctx.calm && dt > 0) { clock += dt; if (near.visible) poseStage(ride, nets, clock); }
+      if (!ctx.calm && dt > 0) { clock += dt; if (near.visible) poseStage(ride, clock); }
       if (near.visible || far.visible) tick(dt);
     },
   };
