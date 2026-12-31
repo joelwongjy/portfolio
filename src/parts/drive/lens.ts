@@ -93,7 +93,7 @@ const makeTrees = (ctx: Ctx, still: boolean) => {
     const grow = (x: number, y: number, z: number) => { const k = cellOf(x, y, z, LEAF); leaf.set(k, (leaf.get(k) ?? 0) + 1); };
     if (q.card) { // a picture of a tree: an egg of leaves on a stem
       const w = q.card * (q.bush ? 0.48 : 0.3), tall = q.card * (q.bush ? 0.71 : 1), [mid, half] = q.bush ? [0.42, 0.6] : [0.5, 0.52]; let n = 0;
-      for (let y = q.bush ? 0.1 : 0.12 * q.card; y < tall; y += LEAF) { const r = w * Math.sqrt(Math.max(0, 1 - ((y / tall - mid) / half) ** 2)); for (let i = -r; i <= r; i += LEAF) for (let j = -r; j <= r; j += LEAF) if (i * i + j * j <= r * r) { const k = cellOf(q.x + i, q.y + y, q.z + j, LEAF); leaf.set(k, 9); if (++n % 300 === 0) yield; } }
+      for (let y = q.bush ? 0.1 : 0.12 * q.card; y < tall; y += LEAF) { const r = w * Math.sqrt(Math.max(0, 1 - ((y / tall - mid) / half) ** 2)); for (let i = -r; i <= r; i += LEAF) for (let j = -r; j <= r; j += LEAF) if (i * i + j * j <= r * r) { const k = cellOf(q.x + i, q.y + y, q.z + j, LEAF); leaf.set(k, q.bush ? 99 : 9); if (++n % 300 === 0) yield; } }
       return;
     }
     const p = q.g.attributes.position, uv = q.g.attributes.uv, ids = q.g.index, end = q.start + q.count, wood = Boolean(q.g.attributes.root);
@@ -116,6 +116,7 @@ const makeTrees = (ctx: Ctx, still: boolean) => {
   return {
     firm: (x: number, y: number, z: number) => { const k = cellOf(x, y, z, FIRM); return firm.has(k) || firmer.has(k); },
     leaf: (x: number, y: number, z: number) => { const k = cellOf(x, y, z, LEAF); return (leaf.get(k) ?? 0) > 2 || (leafier.get(k) ?? 0) > 2; },
+    bush: (x: number, y: number, z: number) => { const k = cellOf(x, y, z, LEAF); return (leaf.get(k) ?? 0) >= 99 || (leafier.get(k) ?? 0) >= 99; },
     get size() { return { firm: firm.size, leaf: leaf.size, list: list.length, done: list.filter((q) => q.done).length }; },
     grow(x: number, y: number, z: number, far: number) {
       if (!listed) { if (!(ctx.parts.light?.thin as { settled?: boolean } | undefined)?.settled) return; listed = true; collect(); }
@@ -148,20 +149,21 @@ export const makeLens = (ctx: Ctx, still: boolean) => {
   let head = 0;
   const hard = (x: number, y: number, z: number) => blocks.has(x, y, z) || trees.firm(x, y, z) || blocks.pane(x, y, z) || (y > head && blocks.over(x, y, z));
   // Along one way from the rider: how far to the first solid thing for a beam `wide` across, how far to the first leaves, and whether that solid thing is thin and the far end is free.
-  const look = (from: T.Vector3, to: T.Vector3, wide: number, out: { firm: number; leaf: number; thin: boolean }) => {
+  const look = (from: T.Vector3, to: T.Vector3, wide: number, out: { firm: number; leaf: number; bush: number; thin: boolean }) => {
     const long = to.length(), x = to.x / long, y = to.y / long, z = to.z / long; right.set(-z, 0, x).normalize(); tip.set(-right.z * y, right.z * x - right.x * z, right.x * y);
-    out.firm = out.leaf = Infinity; out.thin = false; let lastHit = 0;
+    out.firm = out.leaf = out.bush = Infinity; out.thin = false; let lastHit = 0;
     for (let t = 0.45; t < long + 0.3; t += 0.13) {
       const px = from.x + x * t, py = from.y + y * t, pz = from.z + z * t, w = wide * Math.min(1, t * 0.7);
       if (hard(px, py, pz) || hard(px + right.x * w, py, pz + right.z * w) || hard(px - right.x * w, py, pz - right.z * w) || hard(px + tip.x * w * 0.8, py + tip.y * w * 0.8, pz + tip.z * w * 0.8)) { if (out.firm === Infinity) out.firm = t; lastHit = t; }
-      if (out.leaf === Infinity && t > 1 && (trees.leaf(px, py, pz) || (wide > 0.5 && (trees.leaf(px + right.x * w, py, pz + right.z * w) || trees.leaf(px - right.x * w, py, pz - right.z * w))))) out.leaf = t;
+      if (out.leaf === Infinity && t > 1 && trees.leaf(px, py, pz)) out.leaf = t;
+      if (wide > 0.5 && out.bush === Infinity && t > 1 && (trees.bush(px, py, pz) || trees.bush(px + right.x * w * 1.6, py, pz + right.z * w * 1.6) || trees.bush(px - right.x * w * 1.6, py, pz - right.z * w * 1.6))) out.bush = t;
     }
     // a post or a trunk is let past; an awning or a sign, as thin but broad, is not
     const px = from.x + x * out.firm, py = from.y + y * out.firm, pz = from.z + z * out.firm, broad = out.firm < Infinity && [-1, 1].some((e) => hard(px + right.x * e * 0.55, py, pz + right.z * e * 0.55) && hard(px + right.x * e * 0.95, py, pz + right.z * e * 0.95));
     out.thin = out.firm < Infinity && !broad && lastHit - out.firm < 0.7 && lastHit < long - 0.35;
     return out;
   };
-  const found = { firm: 0, leaf: 0, thin: false }, wideOf = { firm: 0, leaf: 0, thin: false };
+  const found = { firm: 0, leaf: 0, bush: 0, thin: false }, wideOf = { firm: 0, leaf: 0, bush: 0, thin: false };
   // Eight of the ways are weighed each frame, so the whole round takes a tenth of a second; it judges from where the rider will be shortly, and moves before it is shut in.
   const choose = (dt: number, aim: Aim, arm: T.Vector3, whole: number) => {
     if (dt > 0) { off.subVectors(aim.pivot, last).divideScalar(dt); if (off.lengthSq() > 400 || s.fresh) off.set(0, 0, 0); pace.lerp(off, 1 - Math.exp(-dt * 6)); }
@@ -176,8 +178,8 @@ export const makeLens = (ctx: Ctx, still: boolean) => {
       const free = Math.min(whole, found.firm - 0.25), leafy = Math.min(whole, found.leaf - 0.3), short = 1 - Math.max(0, free) / whole, veiled = 1 - Math.max(0, leafy) / whole;
       // whatever stands this near the line dissolves into dots (core/way.ts), so it would rather pass wider of it
       look(ahead, off, 0.8, wideOf);
-      const brushed = Math.max(0, Math.min(free, whole - 0.4) - (wideOf.firm - 0.25)) / whole, green = Math.max(0, whole - wideOf.leaf) / whole;   // a bush close beside the line fills half the view
-      c.cost = 0.8 * Math.min(1, green * 1.6) + 0.9 * Math.min(1, brushed * 1.6) + 3 * short * short + 1.2 * short + 1.6 * veiled + Math.max(0, 1.7 - free) * 1.6 + 0.75 * c.a * c.a + 0.55 * c.b * c.b + 0.12 * Math.abs(c.a) + (Math.abs(c.a) > 1.2 ? 2.2 : 0);
+      const brushed = Math.max(0, Math.min(free, whole - 0.4) - (wideOf.firm - 0.25)) / whole, green = Math.max(0, whole - wideOf.bush) / whole;   // a bush close beside the line fills half the view
+      c.cost = 1.1 * Math.min(1, green * 1.6) + 0.9 * Math.min(1, brushed * 1.6) + 3 * short * short + 1.2 * short + 1.6 * veiled + Math.max(0, 1.7 - free) * 1.6 + Math.max(0, 0.9 - free) * 9 + 0.75 * c.a * c.a + 0.55 * c.b * c.b + 0.12 * Math.abs(c.a) + (Math.abs(c.a) > 1.2 ? 2.2 : 0);
     }
     let best = WAYS[0], least = 1e9;
     for (const c of WAYS) { const v = c.cost + 0.4 * ((c.a - s.toR) ** 2 + (c.b - s.toO) ** 2) + (c.a * s.toR < 0 ? 0.25 : 0); if (v < least) { least = v; best = c; } }
