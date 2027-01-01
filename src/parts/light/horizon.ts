@@ -4,6 +4,7 @@ import { random } from "../../core/tools";
 import { clear } from "../chalet/plan";
 import { LOOP, levelAt } from "../track/loop";
 import { BEAM } from "../track/plan";
+import { inSight } from "../track/sight";
 import { hex, type Kit, mul, type Rgb } from "./kit";
 import { ROOFS, TAKEN } from "./park";
 
@@ -141,7 +142,7 @@ export const plantTrees = () => {
     for (let z = -304; z > -390 - off; z -= gap) belt(257 + off + range(-2, 2), z + range(-2, 2), range(lo, hi));
   }
   const legal = (t: Tree) => west(t.x, t.z) > 0 && (t.z > -92 || (act(t.x, t.z) > 1 && free(t.x, t.z) > t.size * 0.28 && !built(t.x, t.z)));
-  const open = (t: Tree) => rail(t.x, t.z).d >= berth(t.size) && clear(t.x, t.z, t.size * 0.3);
+  const open = (t: Tree) => rail(t.x, t.z).d >= berth(t.size) && clear(t.x, t.z, t.size * 0.3) && !inSight(t.x, t.z, t.size * 0.42, t.y + t.size);
   return kept.flatMap((t) => {
     if (open(t)) return [t];
     for (const scale of [1, 0.8, 0.62]) for (let far = 1; far < 15; far += 1.5) for (let k = 0; k < 12; k++) {

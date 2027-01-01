@@ -7,7 +7,7 @@ import { makeBlocks } from "./blocks";
 
 const FAR = 7;
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
-export type Aim = { pivot: T.Vector3; far: number; side: number; want: number; follow: number; low: number; rush: number; fov: number; frame: T.Object3D | null; lead?: number; drift?: number; rail?: (x: number, z: number, tx: number, tz: number) => number; hand?: { v: number; yaw: number; rough: number; jolt: number } };
+export type Aim = { pivot: T.Vector3; far: number; side: number; want: number; follow: number; low: number; rush: number; fov: number; frame: T.Object3D | null; lead?: number; turn?: number; drift?: number; rail?: (x: number, z: number, tx: number, tz: number) => number; hand?: { v: number; yaw: number; rough: number; jolt: number } };
 
 // slow noise with no beat to it, -1 to 1
 const wob = (t: number, seed: number, f: number) => {
@@ -218,7 +218,7 @@ export const makeLens = (ctx: Ctx, still: boolean) => {
     turn.copy(camera.quaternion);
     dir.set(0, 0, -1).applyQuaternion(turn);
     const yaw = Math.atan2(-dir.x, -dir.z), pitch = Math.asin(Math.min(1, Math.max(-1, dir.y))), k = s.fresh || !aim.follow ? 1 : 1 - Math.exp(-dt * aim.follow);
-    s.yaw += wrap(yaw + (aim.lead ?? 0) - s.yaw) * k;
+    s.yaw += wrap(yaw + (aim.lead ?? 0) + (aim.turn ?? 0) - s.yaw) * k;
     s.pitch += (Math.min(0.75, Math.max(-1.05, pitch + aim.low)) - s.pitch) * (s.fresh ? 1 : 1 - Math.exp(-dt * 20));
     if (aim.frame) s.round = s.over = s.vr = s.vo = s.toR = s.toO = 0;
     else {

@@ -390,6 +390,7 @@ export const build: Build = (ctx: Ctx) => {
   const sighted = () => (find(".dot").hidden = document.pointerLockElement !== canvas || lens.s.w > 0.5);
 
   const towed = { frame: null as T.Object3D | null, way: 0, x: 0, z: 0, v: 0, turn: 0 };
+  let dock = 0;     // 1 while the monorail is under its station roof, with soft ends
   const railing = (x: number, z: number, tx: number, tz: number) => {
     let best = Infinity;
     for (const k of [0.6, 1]) for (const o of world.near(x + (tx - x) * k, z + (tz - z) * k)) if ("a" in o && !world.fence.has(o) && Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) < 20) {     // not the drawn edges of kerbs
@@ -627,7 +628,7 @@ export const build: Build = (ctx: Ctx) => {
     },
     peek(level: number) { peer = level; }, note: cue.note, shade: (word: string | null) => cue.dark(word !== null, word ?? ""),
     see(dt: number) {
-      const { mode, spot } = foot.s, boxed = mode === "spot" && spot!.chase?.clear() === false, tall = innerWidth < innerHeight, plain = woke === null || (mode === "spot" ? (!boxed || wide) && foot.outside(spot!) !== flipped : mode === "foot" && foot.s.at.floor?.indoor ? false : outside);
+      const { mode, spot } = foot.s, boxed = mode === "spot" && spot!.chase?.clear() === false, line = mode === "spot" && spot!.id === "monorail.driver" ? ctx.parts.track as unknown as { monorail: { s: number; mark: number }; beam: { length: number } } : null, tall = innerWidth < innerHeight, plain = woke === null || (mode === "spot" ? (!boxed || wide || (line && towed.v > 0.3)) && foot.outside(spot!) !== flipped : mode === "foot" && foot.s.at.floor?.indoor ? false : outside);
       final = foot.embody(lens.s.w, lens.s.w > 0.35 && !lens.near);
       (ctx.parts.guest?.dress as (() => void) | undefined)?.();
       (ctx.parts.people?.embody as ((dt: number) => void) | undefined)?.(dt);
@@ -636,11 +637,16 @@ export const build: Build = (ctx: Ctx) => {
       const desk = mode === "spot" && !final.moving && !spot!.chase && DESKS.test(spot!.id) ? OVER[spot!.id] ?? DESK : undefined;
       const chase = mode === "spot" && !final.moving ? spot!.chase ?? desk : undefined, hover = mode === "spot" ? spot!.hover : undefined;
       if (desk && out && spot!.frame) { const e = spot!.frame.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; final.pivot.x -= (e[8] / l) * desk.ahead; final.pivot.z -= (e[10] / l) * desk.ahead; }
+      // the station roof comes down low over the beam and is open on the side away from the platform: from there it is filmed, under the edge, until the train is well out
+      const past = line ? (((line.monorail.s - line.monorail.mark) % line.beam.length) + line.beam.length) % line.beam.length : 0, under = line && (past < 24 || past > line.beam.length - 56) ? 1 : 0;
+      dock = !line || lens.s.w <= 0 ? under : dock + Math.min(dt / 1.4, Math.abs(under - dock)) * Math.sign(under - dock);
+      const roofed = smooth(0, 1, dock), seat = final.pivot.y, mix = (a: number, b: number) => a + (b - a) * roofed;
       if (chase && out) final.pivot.y += chase.up; else if (hover && out) final.pivot.y += hover.up;
       const far = mode === "spot" ? chase?.far ?? spot!.far ?? (spot!.kind === "stand" ? 2.6 : 5) : mode === "ride" ? 3.3 : 2.75;
-      if (wide && out) final.pivot.y += boxed ? 8 : far * 0.12;     // under a station roof it looks down from over it
+      if (wide && out) final.pivot.y += boxed && !line ? 8 : far * 0.12;     // a boat under water is looked for from over it
       const shot = LOW && out ? mode === "ride" ? { up: -0.3, far: 2.65, side: (tall ? 0.2 : 0.5) + ride.steer * 0.3, low: 0.13, lead: ride.steer * 0.2 * smooth(1, 5, Math.abs(ride.speed)) } : chase && GOLD[spot!.id] || null : null;
       if (shot) { if (chase) final.pivot.y -= chase.up; final.pivot.y += shot.up; }
+      if (roofed && out) final.pivot.y += (seat + 0.4 - final.pivot.y) * roofed;
       const riding = mode === "ride", bend = riding && ride.speed > 0 ? Math.max(-0.5, Math.min(0.5, state.yaw * 0.42 * smooth(1.2, 4, ride.speed))) : 0;   // it looks into the bend before the scooter has turned
       // on a train the camera has weight too: it looks into the bend, leans with it, and the joints of the beam come through
       let haul = 0;
@@ -651,7 +657,7 @@ export const build: Build = (ctx: Ctx) => {
         Object.assign(towed, { frame: spot!.frame, way, x: m[12], z: m[14] });
         haul = Math.max(-0.38, Math.min(0.38, towed.turn * 1.1)) * smooth(1, 5, towed.v);
       } else { towed.frame = null; towed.turn = towed.v = 0; }
-      lens.apply(dt, { lead: riding ? bend : shot?.lead ?? desk?.lead ?? haul, drift: riding || shot ? 1 : mode === "foot" ? 0.35 : chase ? 0.5 : 0, hand: riding && out ? { v: ride.speed, yaw: state.yaw, rough: 1, jolt: ride.bump } : chase && out ? { v: towed.v * 0.6, yaw: towed.turn, rough: 0.3, jolt: 0 } : undefined, rail: riding && out ? railing : undefined, frame: mode === "ride" || (foot.s.spot && foot.outside(foot.s.spot)) ? null : foot.s.spot?.frame ?? foot.s.at.floor?.frame ?? null, pivot: final.pivot, far: (shot?.far ?? far) * (tall ? 1.2 : 1) * (wide ? 1.75 : 1), side: shot ? shot.side * (tall ? 0.7 : 1) : mode === "ride" || mode === "spot" ? 0 : tall ? 0.12 : 0.34, want: out ? 1 : 0, fov: peer ? 44 : 0, follow: mode === "ride" ? 3.6 : mode === "foot" ? 24 : chase ? 2.6 : 0, low: shot ? shot.low : mode === "ride" ? 0.03 : chase?.low ?? hover?.low ?? -0.1, rush: mode === "ride" ? smooth(1.4, 5.4, Math.abs(ride.speed)) + 1.1 * smooth(5.6, 9.5, Math.abs(ride.speed)) : mode === "foot" ? smooth(1.7, 3, foot.s.pace) * 0.6 + smooth(3.1, 4.6, foot.s.pace) * 0.55 : 1.8 * smooth(3, 14, foot.s.spot?.rush?.pace() ?? 0) }, foot.under);
+      lens.apply(dt, { lead: riding ? bend : shot?.lead ?? desk?.lead ?? haul, drift: riding || shot ? 1 : mode === "foot" ? 0.35 : chase ? 0.5 : 0, hand: riding && out ? { v: ride.speed, yaw: state.yaw, rough: 1, jolt: ride.bump } : chase && out ? { v: towed.v * 0.6, yaw: towed.turn, rough: 0.3, jolt: 0 } : undefined, rail: riding && out ? railing : undefined, frame: mode === "ride" || (foot.s.spot && foot.outside(foot.s.spot)) ? null : foot.s.spot?.frame ?? foot.s.at.floor?.frame ?? null, pivot: final.pivot, far: mix((shot?.far ?? far) * (tall ? 1.2 : 1) * (wide ? 1.75 : 1), 9), turn: 0.95 * roofed, side: shot ? shot.side * (tall ? 0.7 : 1) : mode === "ride" || mode === "spot" ? 0 : tall ? 0.12 : 0.34, want: out ? 1 : 0, fov: peer ? 44 : 0, follow: mode === "ride" ? 3.6 : mode === "foot" ? 24 : chase ? 2.6 : 0, low: mix(shot ? shot.low : mode === "ride" ? 0.03 : chase?.low ?? hover?.low ?? -0.1, -0.02), rush: mode === "ride" ? smooth(1.4, 5.4, Math.abs(ride.speed)) + 1.1 * smooth(5.6, 9.5, Math.abs(ride.speed)) : mode === "foot" ? smooth(1.7, 3, foot.s.pace) * 0.6 + smooth(3.1, 4.6, foot.s.pace) * 0.55 : 1.8 * smooth(3, 14, foot.s.spot?.rush?.pace() ?? 0) }, foot.under);
       if (out && mode !== "spot" && !foot.s.at.floor) {
         const eye = ctx.camera.position;
         if (eye.y < 4) for (const o of (ctx.parts.wheels?.solids as (() => Solid[]) | undefined)?.() ?? []) if ("r" in o) {

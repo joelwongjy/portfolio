@@ -5,6 +5,7 @@ import { LANE } from "../avenue/plan";
 import { smooth } from "../hub/shape";
 import { monoFloors, moverFloors } from "../stations/rides";
 import { BEAM } from "../track/plan";
+import { SIGHT } from "../track/sight";
 import { Area, walk } from "./space";
 import type { Plant, Shape } from "./weave";
 
@@ -12,6 +13,7 @@ type Spot = { x: number; z: number; r: number; y0: number; y1: number };
 const CELL = 12, SLACK = 0.25, grid = new Map<string, Spot[]>();
 const mark = (x: number, z: number, r: number, y0: number, y1: number) => { const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; grid.set(key, [...(grid.get(key) ?? []), { x, z, r, y0, y1 }]); };
 for (let s = 0; s < BEAM.length; s += 0.8) { const [x, y, z] = BEAM.at(s); mark(x, z, 1.9, y - 0.9, y + 3); }
+for (const c of SIGHT) mark(c.x, c.z, c.r, c.y0, c.y1);     // and the way of the camera that follows it
 for (let s = 0; s < LOOP.length; s += 0.8) { const [x, z] = LOOP.flat(s), y = levelAt(s); mark(x, z, 1.5, y - 0.1, y + 2.5); }
 for (const f of [...monoFloors(() => false), ...moverFloors(() => 0, () => 0)]) {
   const a = new Area(f.edge), at = (x: number, z: number) => { const y = typeof f.y === "number" ? f.y : f.y(x, z); mark(x, z, 0.45, y - 0.1, y + 2.5); };

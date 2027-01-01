@@ -2,7 +2,7 @@ import type { P } from "../../core/plan";
 import type { Floor, Lot } from "../../core/rides";
 import { random } from "../../core/tools";
 import type { Solid } from "../../core/types";
-import { GUM, OAK, PEPPER, SLIM, SPRUCE, STONE, THICK, type Card } from "../beds/screen";
+import { GUM, OAK, PEPPER, SLIM, SPRUCE, STONE, thin, THICK, type Card } from "../beds/screen";
 import { pylons } from "../track/beam";
 import { northPosts } from "../track/deck";
 import { Line, smooth } from "../track/plan";
@@ -144,5 +144,6 @@ export const planting = (low: boolean) => {
   const inBox = () => [167 + r() * 89, -383.5 + r() * 74];
   for (let i = 0; i < (low ? 160 : 420); i++) { const [x, z] = inBox(), cell = [OAK, PEPPER, OAK, GUM, SPRUCE, STONE, SLIM][Math.floor(r() * 7)]; put(cell, x, z, cell === GUM || cell === SPRUCE || cell === SLIM || cell === STONE ? 11 + r() * 6 : 6.5 + r() * 4, 2.9); }
   for (let i = 0; i < (low ? 300 : 1100); i++) { const [x, z] = inBox(); put(THICK, x, z, 1 + r() * 1.7, 2.5); }
+  thin(cards);     // the monorail runs through here: none in its beam, nor before the camera that follows it
   return cards;
 };
